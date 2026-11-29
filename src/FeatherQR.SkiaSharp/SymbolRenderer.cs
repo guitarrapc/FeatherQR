@@ -299,11 +299,12 @@ public static class SymbolRenderer
     /// Module-based icons are validated against QR size and core occupancy at render time.
     /// Icon rectangles are snapped to the module grid, since even module sizes cannot be geometrically centered on an odd QR matrix.
     /// </remarks>
+    /// <returns>The icon rectangle and the rectangle of the icon with its border.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="iconData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the icon size, border or occupancy limit is out of range.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
-    public static (SKRect iconRect, SKRect borderRect) GetIconRects(QRCodeData data, SKRect area, IconData iconData)
+    public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData)
     {
         if (data is null)
             throw new ArgumentNullException(nameof(data));
@@ -318,7 +319,7 @@ public static class SymbolRenderer
 
         // The render draws nothing here, so neither the icon nor a border sized in pixels has anywhere to go.
         if (IsEmpty(area))
-            return (new SKRect(centerX, centerY, centerX, centerY), new SKRect(centerX, centerY, centerX, centerY));
+            return new IconRects(new SKRect(centerX, centerY, centerX, centerY), new SKRect(centerX, centerY, centerX, centerY));
 
         if (iconData.IconSizeModules is not null)
         {
@@ -348,7 +349,7 @@ public static class SymbolRenderer
                     iconHeight + borderHeight * 2)
                 : iconRect;
 
-            return (iconRect, borderRect);
+            return new IconRects(iconRect, borderRect);
         }
         else
         {
@@ -371,7 +372,7 @@ public static class SymbolRenderer
                     iconHeight + (borderWidth * 2f))
                 : iconRect;
 
-            return (iconRect, borderRect);
+            return new IconRects(iconRect, borderRect);
         }
     }
 

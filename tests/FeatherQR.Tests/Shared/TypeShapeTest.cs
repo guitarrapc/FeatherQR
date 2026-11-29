@@ -203,6 +203,7 @@ public class TypeShapeTest
         yield return () => typeof(ImagePoint);
         yield return () => typeof(ImageSize);
         yield return () => typeof(ImageRect);
+        yield return () => typeof(IconRects);
         yield return () => typeof(QRStructuredAppend);
     }
 

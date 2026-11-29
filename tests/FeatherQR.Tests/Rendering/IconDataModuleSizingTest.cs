@@ -34,6 +34,31 @@ public class IconDataModuleSizingTest
             IconData.FromImageByModules(logo, iconSizeModules, iconBorderModules, maxCoreOccupancyPercent));
     }
 
+    /// <summary>
+    /// The two rectangles come back as an <see cref="IconRects"/>: by name, and split in the order icon, border.
+    /// With a border the two differ, so a split that exchanged them shows.
+    /// </summary>
+    [Test]
+    public async Task GetIconRects_NamesItsMembers_AndSplitsAsIconThenBorder()
+    {
+        var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
+        var area = SKRect.Create(0, 0, qrData.Size * 10, qrData.Size * 10);
+        using var logo = CreateLogo(32);
+        var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+
+        IconRects rects = SymbolRenderer.GetIconRects(qrData, area, icon);
+        var (iconRect, borderRect) = rects;
+
+        await Assert.That(rects.Icon.Width).IsEqualTo(50f);
+        await Assert.That(rects.Border.Width).IsEqualTo(70f);
+        await Assert.That(iconRect).IsEqualTo(rects.Icon);
+        await Assert.That(borderRect).IsEqualTo(rects.Border);
+        await Assert.That(rects == SymbolRenderer.GetIconRects(qrData, area, icon)).IsTrue();
+        await Assert.That(rects != SymbolRenderer.GetIconRects(qrData, area, icon with { IconBorderModules = 0 })).IsTrue();
+        await Assert.That(rects.ToString()).Contains("Icon = ");
+        await Assert.That(rects.ToString()).Contains("Border = ");
+    }
+
     [Test]
     public async Task GetIconRects_ModuleSizing_WithIntegerModulePixels_AlignsToModules()
     {

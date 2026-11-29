@@ -1,5 +1,5 @@
 // FeatherQR.SkiaSharp
-// 27 exported types
+// 28 exported types
 // net10.0, netstandard2.0, netstandard2.1
 
 namespace FeatherQR.SkiaSharp
@@ -62,6 +62,13 @@ namespace FeatherQR.SkiaSharp
         public int? IconSizeModules { get; init; }
         public static IconData FromImage(SKBitmap image, int iconSizePercent = 10, int iconBorderWidth = 2);
         public static IconData FromImageByModules(SKBitmap image, int iconSizeModules, int iconBorderModules = 1, int maxCoreOccupancyPercent = 30);
+    }
+
+    public readonly struct IconRects : IEquatable<IconRects>
+    {
+        public SKRect Border { get; }
+        public SKRect Icon { get; }
+        public void Deconstruct(out SKRect icon, out SKRect border);
     }
 
     public abstract class IconShape
@@ -277,8 +284,8 @@ namespace FeatherQR.SkiaSharp
 
     public static class SymbolRenderer
     {
+        public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData);
         public static SKRect GetFinderPatternRect(QRCodeData data, int patternIndex, SKRect renderArea);
-        public static ValueTuple<SKRect, SKRect> GetIconRects(QRCodeData data, SKRect area, IconData iconData);
         public static void Render(SKCanvas canvas, SKRect area, MicroQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
         public static void Render(SKCanvas canvas, SKRect area, QRCodeData data, SKColor codeColor, SKColor backgroundColor, IconData? iconData = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
         public static void Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);

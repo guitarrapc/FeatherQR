@@ -312,6 +312,7 @@ Rendering:
 - Finder shapes now leave the light ring transparent. A styled SVG on a transparent or translucent background used to lose its finder patterns, and it now scans. Styled raster images differ by about 1 % of pixels on the finder edges.
 - `QRCodeImageBuilder` created from a `QRCodeData` throws `InvalidOperationException` on `WithErrorCorrection` and `WithEciMode`. 1.x ignored them. `QRCodeData.EccLevel` tells you the level of the data.
 - A builder created from a ready-made symbol throws `InvalidOperationException` on `WithQuietZone`. The call was ignored, because the symbol carries its own quiet zone. Set `QuietZoneSize` in the generator options.
+- `SymbolRenderer.GetIconRects` returns an `IconRects` with `Icon` and `Border`. `var (iconRect, borderRect) = ...` compiles unchanged. Code that names the tuple type, or reads `.iconRect` and `.borderRect`, uses the two properties.
 - The renderer and the shapes reject arguments that used to draw something wrong:
 
   | Argument | Exception |
