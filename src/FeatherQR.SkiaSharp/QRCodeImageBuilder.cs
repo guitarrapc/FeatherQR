@@ -520,6 +520,8 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
 
     // symbology hooks
 
+    private protected override bool HasReadyMadeSymbol => _qrCodeData is not null;
+
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
         var qrCodeData = _qrCodeData ?? QRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new QRCodeGeneratorOptions

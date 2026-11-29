@@ -308,6 +308,16 @@ public sealed class MicroQRCodeData
     }
 
     /// <summary>
+    /// Where the finder pattern is, so a renderer can draw it apart from the other modules.
+    /// </summary>
+    /// <returns>The pattern's seven by seven modules, light ring included.</returns>
+    /// <remarks>
+    /// Coordinates match the indexer and <see cref="GetModuleRectangles"/>: one unit is one module and the origin is the top-left corner including the quiet zone.
+    /// A rectangle of <see cref="GetModuleRectangles"/> never crosses the finder pattern's edge, so one whose top-left corner is inside this rectangle belongs to the pattern.
+    /// </remarks>
+    public ModuleRect GetFinderPatternRectangle() => new(_quietZoneSize, _quietZoneSize, 7, 7);
+
+    /// <summary>
     /// Gets an upper bound on the number of rectangles <see cref="GetModuleRectangles"/> can return, suitable for sizing a pooled buffer for <see cref="TryGetModuleRectangles"/>.
     /// O(1), no matrix scan.
     /// </summary>

@@ -54,6 +54,11 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     /// </summary>
     private protected virtual Vector2Slim GetDefaultCanvasSize(int matrixWidth, int matrixHeight) => new(512, 512);
 
+    /// <summary>
+    /// Whether the builder was given a ready-made symbol, so that nothing is left to encode.
+    /// </summary>
+    private protected abstract bool HasReadyMadeSymbol { get; }
+
     /// <summary>Draws the resolved symbol into the content rectangle.</summary>
     private protected abstract void RenderSymbol(SKCanvas canvas, object symbol, SKRect contentRect);
 
@@ -152,14 +157,17 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     /// </summary>
     /// <remarks>
     /// Defaults to what the specification asks for: 4 modules for Standard QR, 2 for Micro QR and rMQR.
-    /// Ignored when the builder was given a ready-made symbol, which carries its own quiet zone.
+    /// A ready-made symbol carries its own quiet zone, chosen when it was generated.
     /// </remarks>
     /// <param name="size">Width in modules, 0 to 10.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the width is outside 0 to 10.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made symbol.</exception>
     public TSelf WithQuietZone(int size)
     {
         if (size is < 0 or > 10)
             throw new ArgumentOutOfRangeException(nameof(size), "Quiet zone size must be between 0 and 10");
+        if (HasReadyMadeSymbol)
+            throw new InvalidOperationException("WithQuietZone cannot be used when the symbol is provided directly. Set the quiet zone when generating it.");
         _quietZoneSize = size;
         return (TSelf)this;
     }

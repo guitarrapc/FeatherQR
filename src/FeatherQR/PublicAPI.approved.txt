@@ -87,6 +87,7 @@ namespace FeatherQR
         public bool this[int row, int col] { get; }
         public int MaskPattern { get; }
         public int Size { get; }
+        public ModuleRect GetFinderPatternRectangle();
         public ModuleRect[] GetModuleRectangles();
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();
@@ -235,11 +236,10 @@ namespace FeatherQR
         public int MaskPattern { get; }
         public int Size { get; }
         public int Version { get; }
+        public ModuleRect GetFinderPatternRectangle(int index);
         public ModuleRect[] GetModuleRectangles();
-        public bool IsFinderPattern(int row, int col);
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();
-        public int GetFinderPatternIndex(int row, int col);
         public int GetModuleRectanglesMaxCount();
         public int GetRawData(IBufferWriter<byte> writer);
         public int GetRawDataSize();
@@ -368,6 +368,7 @@ namespace FeatherQR
         public bool this[int row, int col] { get; }
         public int Height { get; }
         public int Width { get; }
+        public ModuleRect GetFinderPatternRectangle();
         public ModuleRect[] GetModuleRectangles();
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();

@@ -507,6 +507,8 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
 
     // symbology hooks
 
+    private protected override bool HasReadyMadeSymbol => _data is not null;
+
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
         var data = _data ?? RmQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new RmQRCodeGeneratorOptions

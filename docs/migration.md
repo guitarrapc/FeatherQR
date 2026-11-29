@@ -109,6 +109,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | A finder shape that overrides `Draw(..., backgroundPaint)` | Override `Draw(canvas, rect, paint)` and `RequiresAntialiasing` ([Custom finder shapes](#custom-finder-shapes)) |
 | `new QRCodeData(version, quietZoneSize)`, and the same for Micro QR and rMQR | Removed. Create the data with a generator. For the side length of a Standard QR symbol, use `17 + 4 × version + 2 × quietZoneSize` |
 | A class that derives from `QRCodeData`, `MicroQRCodeData`, `RmQRCodeData`, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open for custom drawing |
+| `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | `qr.GetFinderPatternRectangle(index)`, in the coordinates of the indexer and `GetModuleRectangles` ([Module Rectangles for Your Renderer](../README.md#module-rectangles-for-your-renderer)) |
 | `Vector2Slim` | Removed |
 
 #### Older C# versions
@@ -305,6 +306,7 @@ Rendering:
 - `WithModuleShape(null)` and `WithFinderPatternShape(null)` throw `ArgumentNullException`. The compiler reports at most a nullable warning. To keep the default shape, do not call the setter.
 - Finder shapes now leave the light ring transparent. A styled SVG on a transparent or translucent background used to lose its finder patterns, and it now scans. Styled raster images differ by about 1 % of pixels on the finder edges.
 - `QRCodeImageBuilder` created from a `QRCodeData` throws `InvalidOperationException` on `WithErrorCorrection` and `WithEciMode`. 1.x ignored them. `QRCodeData.EccLevel` tells you the level of the data.
+- A builder created from a ready-made symbol throws `InvalidOperationException` on `WithQuietZone`. The call was ignored, because the symbol carries its own quiet zone. Set `QuietZoneSize` in the generator options.
 - The renderer and the shapes reject arguments that used to draw something wrong:
 
   | Argument | Exception |

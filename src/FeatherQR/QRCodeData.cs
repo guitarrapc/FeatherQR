@@ -388,13 +388,30 @@ public sealed class QRCodeData
     }
 
     /// <summary>
-    /// Tells whether a module belongs to one of the three finder patterns, so a renderer can style them apart.
+    /// Where a finder pattern is, so a renderer can draw the three apart from the other modules.
     /// </summary>
-    /// <param name="row">Row, within the code itself, with the quiet zone excluded.</param>
-    /// <param name="col">Column, within the code itself, with the quiet zone excluded.</param>
-    /// <returns><c>true</c> when the module is inside a finder pattern.</returns>
+    /// <param name="index">Which pattern: 0 top-left, 1 top-right, 2 bottom-left.</param>
+    /// <returns>The pattern's seven by seven modules, light ring included.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is not 0, 1 or 2.</exception>
+    /// <remarks>
+    /// Coordinates match the indexer and <see cref="GetModuleRectangles"/>: one unit is one module and the origin is the top-left corner including the quiet zone.
+    /// A rectangle of <see cref="GetModuleRectangles"/> never crosses a finder pattern's edge, so one whose top-left corner is inside this rectangle belongs to the pattern.
+    /// </remarks>
+    public ModuleRect GetFinderPatternRectangle(int index)
+    {
+        if ((uint)index > 2)
+            throw new ArgumentOutOfRangeException(nameof(index), "Pattern index must be 0 (top-left), 1 (top-right), or 2 (bottom-left).");
+
+        new Internals.StandardQrMatrixView(this).GetFinderPatternOrigin(index, out var coreRow, out var coreCol);
+        return new ModuleRect(coreCol + _quietZoneSize, coreRow + _quietZoneSize, 7, 7);
+    }
+
+    /// <summary>
+    /// Whether a core module belongs to one of the three finder patterns.
+    /// The caller keeps the position inside the core.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool IsFinderPattern(int row, int col)
+    internal bool IsFinderPattern(int row, int col)
     {
         var coreSize = GetCoreSize();
 
@@ -412,29 +429,6 @@ public sealed class QRCodeData
         if (row >= coreSize - 7 && col < 7) return true;
 
         return false;
-    }
-
-    /// <summary>
-    /// Tells which finder pattern a module belongs to, so each corner can be styled separately.
-    /// </summary>
-    /// <param name="row">Row, within the code itself, with the quiet zone excluded.</param>
-    /// <param name="col">Column, within the code itself, with the quiet zone excluded.</param>
-    /// <returns>0 for top-left, 1 for top-right, 2 for bottom-left, or -1 when the module is outside all three.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public int GetFinderPatternIndex(int row, int col)
-    {
-        var coreSize = GetCoreSize();
-
-        // Top-left (0,0 to 6,6)
-        if (row < 7 && col < 7) return 0;
-
-        // Top-right (0, coreSize-7 to coreSize-1, coreSize-1)
-        if (row < 7 && col >= coreSize - 7) return 1;
-
-        // Bottom-left (coreSize-7, 0 to coreSize-1,6)
-        if (row >= coreSize - 7 && col < 7) return 2;
-
-        return -1;
     }
 
     /// <summary>

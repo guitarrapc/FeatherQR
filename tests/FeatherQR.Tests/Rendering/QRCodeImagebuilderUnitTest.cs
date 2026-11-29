@@ -479,6 +479,31 @@ public class QRCodeImageBuilderTest
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(size));
     }
 
+    /// <summary>
+    /// A ready-made QR code carries its own quiet zone, so the call could change nothing.
+    /// It is refused like the encoding options, not dropped.
+    /// </summary>
+    [Test]
+    public async Task WithQuietZone_QRCodeDataBuilder_ThrowsInvalidOperationException()
+    {
+        var qrCodeData = QRCodeGenerator.Create(TestContent, QREccLevel.H);
+        var builder = new QRCodeImageBuilder(qrCodeData);
+
+        Assert.Throws<InvalidOperationException>(() => builder.WithQuietZone(2));
+    }
+
+    /// <summary>
+    /// The argument is checked first, so a bad width reads the same on both kinds of builder.
+    /// </summary>
+    [Test]
+    public async Task WithQuietZone_QRCodeDataBuilder_InvalidSize_ThrowsArgumentOutOfRangeException()
+    {
+        var qrCodeData = QRCodeGenerator.Create(TestContent, QREccLevel.H);
+        var builder = new QRCodeImageBuilder(qrCodeData);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(11));
+    }
+
     #endregion
 
     #region Fluent API Tests - WithColors

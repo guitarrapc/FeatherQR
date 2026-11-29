@@ -477,6 +477,8 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
 
     // symbology hooks
 
+    private protected override bool HasReadyMadeSymbol => _data is not null;
+
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
         var data = _data ?? MicroQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new MicroQRCodeGeneratorOptions { Version = _versionRange, QuietZoneSize = _quietZoneSize, MaskPattern = _maskPattern, Segmentation = _segmentation });

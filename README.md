@@ -416,7 +416,22 @@ sb.Append("\"/></svg>");
 
 If you anti-alias each rectangle separately, a faint seam shows where two rectangles meet inside a pixel. Fill them as one path, or align the edges to whole pixels. See Pattern 30 in [samples/ConsoleApp](samples/ConsoleApp) and `ToDrawingImage` in [samples/Dotfiles/Wpf.cs](samples/Dotfiles/Wpf.cs).
 
-`MicroQRCodeData` and `RmQRCodeData` have the same members. rMQR uses `Width` and `Height` instead of `Size`. To avoid allocation, size a pooled buffer with `GetModuleRectanglesMaxCount()` and call `TryGetModuleRectangles(Span<ModuleRect>, out int)`.
+`GetFinderPatternRectangle` gives each finder pattern in the same coordinates, 7 × 7 modules. To style the modules, draw the finder patterns apart and keep them solid, because a reader finds the symbol by them. No module rectangle crosses a finder pattern's edge, so a rectangle whose top-left corner is inside one belongs to it.
+
+```csharp
+ModuleRect[] finders = [qr.GetFinderPatternRectangle(0), qr.GetFinderPatternRectangle(1), qr.GetFinderPatternRectangle(2)]; // top-left, top-right, bottom-left
+
+foreach (var r in qr.GetModuleRectangles())
+{
+    if (Array.Exists(finders, f => r.X >= f.X && r.X < f.X + f.Width && r.Y >= f.Y && r.Y < f.Y + f.Height))
+        continue; // a finder pattern's modules
+    batch.AddRoundQuad(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale); // your styled module
+}
+foreach (var f in finders)
+    batch.AddFinder(f.X * scale, f.Y * scale, f.Width * scale); // your finder pattern, drawn whole
+```
+
+`MicroQRCodeData` and `RmQRCodeData` have the same members. rMQR uses `Width` and `Height` instead of `Size`. They have one finder pattern, so `GetFinderPatternRectangle()` takes no index. To avoid allocation, size a pooled buffer with `GetModuleRectanglesMaxCount()` and call `TryGetModuleRectangles(Span<ModuleRect>, out int)`.
 
 ### Plain Images with FeatherQR
 

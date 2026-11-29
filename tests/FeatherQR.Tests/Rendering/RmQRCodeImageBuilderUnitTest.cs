@@ -280,6 +280,13 @@ public class RmQRCodeImageBuilderUnitTest
     }
 
     [Test]
+    public async Task WithQuietZone_DataBuilder_ThrowsInvalidOperationException()
+    {
+        var data = RmQRCodeGenerator.Create("1", RmQREccLevel.M);
+        await Assert.That(() => new RmQRCodeImageBuilder(data).WithQuietZone(0)).Throws<InvalidOperationException>();
+    }
+
+    [Test]
     public async Task SymbologyOptions_InvalidValues_ThrowArgumentOutOfRangeException()
     {
         await Assert.That(() => new RmQRCodeImageBuilder("1").WithVersion((RmQRVersion)0)).Throws<ArgumentOutOfRangeException>();

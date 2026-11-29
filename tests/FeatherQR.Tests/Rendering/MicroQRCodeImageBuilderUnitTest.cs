@@ -210,6 +210,15 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
+    public async Task WithQuietZone_DataBuilder_ThrowsInvalidOperationException()
+    {
+        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
+        var builder = new MicroQRCodeImageBuilder(data);
+
+        Assert.Throws<InvalidOperationException>(() => builder.WithQuietZone(0));
+    }
+
+    [Test]
     public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsOnRender()
     {
         // M1 supports error detection only, so requesting ECC L on M1 must fail.
