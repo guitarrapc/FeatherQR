@@ -116,28 +116,8 @@ namespace FeatherQR.SkiaSharp
         public MicroQRCodeImageBuilder WithSegmentation(MicroQRSegmentation segmentation);
         public MicroQRCodeImageBuilder WithVersion(MicroQRVersion version);
         public MicroQRCodeImageBuilder WithVersion(MicroQRVersionRange versionRange);
-        public static Task SavePngAsync(MicroQRCodeData microQrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SavePngAsync(string content, Stream output, MicroQREccLevel eccLevel = 2, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(MicroQRCodeData microQrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(string content, Stream output, MicroQREccLevel eccLevel = 2, int size = 512, CancellationToken cancellationToken = null);
-        public static byte[] GetImageBytes(MicroQRCodeData microQrCodeData, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static byte[] GetImageBytes(string content, SKEncodedImageFormat format, MicroQREccLevel eccLevel = 2, int size = 512, int quality = 100);
-        public static byte[] GetPngBytes(MicroQRCodeData microQrCodeData, int size = 512);
         public static byte[] GetPngBytes(string content, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static byte[] GetSvgBytes(MicroQRCodeData microQrCodeData, int size = 512);
-        public static byte[] GetSvgBytes(string content, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static string GetSvgString(MicroQRCodeData microQrCodeData, int size = 512);
         public static string GetSvgString(string content, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static void SavePng(MicroQRCodeData microQrCodeData, Stream output, int size = 512);
-        public static void SavePng(string content, Stream output, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static void SaveSvg(MicroQRCodeData microQrCodeData, Stream output, int size = 512);
-        public static void SaveSvg(string content, Stream output, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static void WriteImage(MicroQRCodeData microQrCodeData, IBufferWriter<byte> writer, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static void WriteImage(string content, IBufferWriter<byte> writer, SKEncodedImageFormat format, MicroQREccLevel eccLevel = 2, int size = 512, int quality = 100);
-        public static void WritePng(MicroQRCodeData microQrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WritePng(string content, IBufferWriter<byte> writer, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static void WriteSvg(MicroQRCodeData microQrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WriteSvg(string content, IBufferWriter<byte> writer, MicroQREccLevel eccLevel = 2, int size = 512);
     }
 
     public abstract class ModuleShape
@@ -175,28 +155,8 @@ namespace FeatherQR.SkiaSharp
         public QRCodeImageBuilder WithSegmentation(QRSegmentation segmentation);
         public QRCodeImageBuilder WithVersion(QRVersionRange versionRange);
         public QRCodeImageBuilder WithVersion(int version);
-        public static Task SavePngAsync(QRCodeData qrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SavePngAsync(string content, Stream output, QREccLevel eccLevel = 1, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(QRCodeData qrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(string content, Stream output, QREccLevel eccLevel = 1, int size = 512, CancellationToken cancellationToken = null);
-        public static byte[] GetImageBytes(QRCodeData qrCodeData, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static byte[] GetImageBytes(string content, SKEncodedImageFormat format, QREccLevel eccLevel = 1, int size = 512, int quality = 100);
-        public static byte[] GetPngBytes(QRCodeData qrCodeData, int size = 512);
         public static byte[] GetPngBytes(string content, QREccLevel eccLevel = 1, int size = 512);
-        public static byte[] GetSvgBytes(QRCodeData qrCodeData, int size = 512);
-        public static byte[] GetSvgBytes(string content, QREccLevel eccLevel = 1, int size = 512);
-        public static string GetSvgString(QRCodeData qrCodeData, int size = 512);
         public static string GetSvgString(string content, QREccLevel eccLevel = 1, int size = 512);
-        public static void SavePng(QRCodeData qrCodeData, Stream output, int size = 512);
-        public static void SavePng(string content, Stream output, QREccLevel eccLevel = 1, int size = 512);
-        public static void SaveSvg(QRCodeData qrCodeData, Stream output, int size = 512);
-        public static void SaveSvg(string content, Stream output, QREccLevel eccLevel = 1, int size = 512);
-        public static void WriteImage(QRCodeData qrCodeData, IBufferWriter<byte> writer, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static void WriteImage(string content, IBufferWriter<byte> writer, SKEncodedImageFormat format, QREccLevel eccLevel = 1, int size = 512, int quality = 100);
-        public static void WritePng(QRCodeData qrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WritePng(string content, IBufferWriter<byte> writer, QREccLevel eccLevel = 1, int size = 512);
-        public static void WriteSvg(QRCodeData qrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WriteSvg(string content, IBufferWriter<byte> writer, QREccLevel eccLevel = 1, int size = 512);
     }
 
     public sealed class RectangleFinderPatternShape : FinderPatternShape
@@ -240,28 +200,8 @@ namespace FeatherQR.SkiaSharp
         public RmQRCodeImageBuilder WithSegmentation(RmQRSegmentation segmentation);
         public RmQRCodeImageBuilder WithVersion(RmQRVersion version);
         public RmQRCodeImageBuilder WithWidth(int width);
-        public static Task SavePngAsync(RmQRCodeData rmQrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SavePngAsync(string content, Stream output, RmQREccLevel eccLevel = 0, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(RmQRCodeData rmQrCodeData, Stream output, int size = 512, CancellationToken cancellationToken = null);
-        public static Task SaveSvgAsync(string content, Stream output, RmQREccLevel eccLevel = 0, int size = 512, CancellationToken cancellationToken = null);
-        public static byte[] GetImageBytes(RmQRCodeData rmQrCodeData, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static byte[] GetImageBytes(string content, SKEncodedImageFormat format, RmQREccLevel eccLevel = 0, int size = 512, int quality = 100);
-        public static byte[] GetPngBytes(RmQRCodeData rmQrCodeData, int size = 512);
         public static byte[] GetPngBytes(string content, RmQREccLevel eccLevel = 0, int size = 512);
-        public static byte[] GetSvgBytes(RmQRCodeData rmQrCodeData, int size = 512);
-        public static byte[] GetSvgBytes(string content, RmQREccLevel eccLevel = 0, int size = 512);
-        public static string GetSvgString(RmQRCodeData rmQrCodeData, int size = 512);
         public static string GetSvgString(string content, RmQREccLevel eccLevel = 0, int size = 512);
-        public static void SavePng(RmQRCodeData rmQrCodeData, Stream output, int size = 512);
-        public static void SavePng(string content, Stream output, RmQREccLevel eccLevel = 0, int size = 512);
-        public static void SaveSvg(RmQRCodeData rmQrCodeData, Stream output, int size = 512);
-        public static void SaveSvg(string content, Stream output, RmQREccLevel eccLevel = 0, int size = 512);
-        public static void WriteImage(RmQRCodeData rmQrCodeData, IBufferWriter<byte> writer, SKEncodedImageFormat format, int size = 512, int quality = 100);
-        public static void WriteImage(string content, IBufferWriter<byte> writer, SKEncodedImageFormat format, RmQREccLevel eccLevel = 0, int size = 512, int quality = 100);
-        public static void WritePng(RmQRCodeData rmQrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WritePng(string content, IBufferWriter<byte> writer, RmQREccLevel eccLevel = 0, int size = 512);
-        public static void WriteSvg(RmQRCodeData rmQrCodeData, IBufferWriter<byte> writer, int size = 512);
-        public static void WriteSvg(string content, IBufferWriter<byte> writer, RmQREccLevel eccLevel = 0, int size = 512);
     }
 
     public sealed class RoundedRectangleCircleFinderPatternShape : FinderPatternShape

@@ -110,6 +110,11 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | `new QRCodeData(version, quietZoneSize)`, and the same for Micro QR and rMQR | Removed. Create the data with a generator. For the side length of a Standard QR symbol, use `17 + 4 × version + 2 × quietZoneSize` |
 | A class that derives from `QRCodeData`, `MicroQRCodeData`, `RmQRCodeData`, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open for custom drawing |
 | `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | `qr.GetFinderPatternRectangle(index)`, in the coordinates of the indexer and `GetModuleRectangles` ([Module Rectangles for Your Renderer](../README.md#module-rectangles-for-your-renderer)) |
+| `QRCodeImageBuilder.GetImageBytes(text, format, ecc, size, quality)` | `new QRCodeImageBuilder(text).WithFormat(format, quality).ToByteArray()`. Add `WithErrorCorrection(ecc)` and `WithSize(size, size)` as needed |
+| `SavePng(text, stream)`, `WritePng(text, bufferWriter)`, `WriteImage(text, bufferWriter, format)` | `new QRCodeImageBuilder(text).SaveTo(stream)` and `SaveTo(bufferWriter)`, after `WithFormat(format)` for another format |
+| `SaveSvg(text, stream)`, `WriteSvg(text, bufferWriter)`, `GetSvgBytes(text)` | `new QRCodeImageBuilder(text).SaveToSvg(stream)` and `SaveToSvg(bufferWriter)`. For bytes, save to a `MemoryStream` |
+| `SavePngAsync(text, stream)`, `SaveSvgAsync(text, stream)` | `new QRCodeImageBuilder(text).SaveToAsync(stream, token)` and `SaveToSvgAsync(stream, token)` |
+| A static helper that takes a `QRCodeData`, such as `GetPngBytes(qr)` | `new QRCodeImageBuilder(qr).ToByteArray()`. The same holds for Micro QR and rMQR, where the helpers' `size` is `WithWidth(size)` on rMQR |
 | `Vector2Slim` | Removed |
 
 #### Older C# versions

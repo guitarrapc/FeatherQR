@@ -125,7 +125,7 @@ public class QRCodeImageBuilderOpaqueEncodingTest
         var qr = QRCodeGenerator.Create(TestContent, QREccLevel.M);
         const int size = 300;
 
-        var png = QRCodeImageBuilder.GetPngBytes(qr, size);
+        var png = new QRCodeImageBuilder(qr).WithSize(size, size).ToByteArray();
         using var decoded = SKBitmap.Decode(png);
 
         // Whole-pixel modules centered in the canvas, with the pad in the background.

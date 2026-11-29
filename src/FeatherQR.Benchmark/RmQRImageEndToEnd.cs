@@ -71,10 +71,10 @@ public class RmQRImageEndToEnd
     }
 
     [Benchmark]
-    public byte[] R7x43_512px() => RmQRCodeImageBuilder.GetPngBytes(_small, 512);
+    public byte[] R7x43_512px() => new RmQRCodeImageBuilder(_small).WithWidth(512).ToByteArray();
 
     [Benchmark]
-    public byte[] R17x139_1024px() => RmQRCodeImageBuilder.GetPngBytes(_large, 1024);
+    public byte[] R17x139_1024px() => new RmQRCodeImageBuilder(_large).WithWidth(1024).ToByteArray();
 
     [Benchmark]
     public bool R7x43_ImageDecode_Span() => RmQRCodeDecoder.TryDecodeImage(_smallLuminance, _smallImage.Width, _smallImage.Height, _decodeBuffer, out _, out _);

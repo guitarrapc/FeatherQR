@@ -331,10 +331,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task GetPngBytes_FromData_ReturnsValidPngBytes()
+    public async Task ToByteArray_FromData_ReturnsValidPngBytes()
     {
         var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var bytes = MicroQRCodeImageBuilder.GetPngBytes(data);
+        var bytes = new MicroQRCodeImageBuilder(data).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes[0]).IsEqualTo((byte)0x89);
@@ -344,19 +344,19 @@ public class MicroQRCodeImageBuilderUnitTest
     [Arguments(SKEncodedImageFormat.Png)]
     [Arguments(SKEncodedImageFormat.Jpeg)]
     [Arguments(SKEncodedImageFormat.Webp)]
-    public async Task GetImageBytes_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
+    public async Task WithFormat_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
     {
-        var bytes = MicroQRCodeImageBuilder.GetImageBytes(TestContent, format);
+        var bytes = new MicroQRCodeImageBuilder(TestContent).WithFormat(format).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes).IsNotEmpty();
     }
 
     [Test]
-    public async Task SavePng_ValidStream_WritesData()
+    public async Task SaveTo_ValidStream_WritesData()
     {
         using var stream = new MemoryStream();
-        MicroQRCodeImageBuilder.SavePng(TestContent, stream);
+        new MicroQRCodeImageBuilder(TestContent).SaveTo(stream);
 
         await Assert.That(stream.Length > 0).IsTrue();
         var bytes = stream.ToArray();
@@ -365,10 +365,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task WritePng_ValidBufferWriter_WritesData()
+    public async Task SaveTo_ValidBufferWriter_WritesData()
     {
         var writer = new ArrayBufferWriter<byte>();
-        MicroQRCodeImageBuilder.WritePng(TestContent, writer);
+        new MicroQRCodeImageBuilder(TestContent).SaveTo(writer);
 
         var writtenBytes = writer.WrittenSpan.ToArray();
         await Assert.That(writtenBytes.Length > 0).IsTrue();
@@ -388,15 +388,6 @@ public class MicroQRCodeImageBuilderUnitTest
         await Assert.That(svg).Contains("viewBox=\"0 0 512 512\"");
         // Rectangle modules at 100% size render with crispEdges (no antialias seams).
         await Assert.That(svg).Contains("shape-rendering=\"crispEdges\"");
-    }
-
-    [Test]
-    public async Task GetSvgBytes_ReturnsUtf8SvgDocument()
-    {
-        var bytes = MicroQRCodeImageBuilder.GetSvgBytes(TestContent);
-        var svg = System.Text.Encoding.UTF8.GetString(bytes);
-
-        await Assert.That(svg).Contains("<svg");
     }
 
     [Test]

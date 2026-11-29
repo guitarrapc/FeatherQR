@@ -58,13 +58,13 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 2: Static Method with Stream
       - Best for: Direct file output without byte array allocation
-      - API: QRCodeImageBuilder.SavePng()
+      - API: SaveTo(Stream)
     """);
 {
     var path = Path.Combine(outputDir, "pattern2_static_stream.png");
 
     using var stream = File.OpenWrite(path);
-    QRCodeImageBuilder.SavePng(content, stream, QREccLevel.H, size: 512);
+    new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.H).SaveTo(stream);
 
     Console.WriteLine($"  ✓ Saved to: {path}");
 }
@@ -384,7 +384,7 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 11: IBufferWriter Pattern (High Performance)
       - Best for: ASP.NET Core, high-performance scenarios
-      - API: QRCodeImageBuilder.WritePng()
+      - API: SaveTo(IBufferWriter<byte>)
     """);
 {
     var path = Path.Combine(outputDir, "pattern11_buffer_writer.png");
@@ -392,7 +392,7 @@ Console.WriteLine("""
     using var fileStream = File.Create(path);
     var bufferWriter = System.IO.Pipelines.PipeWriter.Create(fileStream);
 
-    QRCodeImageBuilder.WritePng(content, bufferWriter, QREccLevel.M, size: 512);
+    new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.M).SaveTo(bufferWriter);
     bufferWriter.Complete();
 
     Console.WriteLine($"  ✓ Saved to: {path}");
@@ -403,7 +403,7 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 12: Raster Output (PNG / JPEG / WebP)
       - Best for: Supporting multiple raster formats; default is PNG
-      - API: WithFormat() / QRCodeImageBuilder.GetImageBytes()
+      - API: WithFormat()
     """);
 {
     // Builder: switch format with WithFormat (quality applies to JPEG / WebP)
@@ -425,12 +425,11 @@ Console.WriteLine("""
         Console.WriteLine($"  ✓ WithFormat({format}): {path}");
     }
 
-    // One-liner helper (same formats)
-    var jpegBytes = QRCodeImageBuilder.GetImageBytes(
-        content, SKEncodedImageFormat.Jpeg, QREccLevel.M, size: 512, quality: 90);
+    // Straight to bytes (same formats)
+    var jpegBytes = new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.M).WithFormat(SKEncodedImageFormat.Jpeg, 90).ToByteArray();
     var oneLinerPath = Path.Combine(outputDir, "pattern12_format_oneliner.jpg");
     File.WriteAllBytes(oneLinerPath, jpegBytes);
-    Console.WriteLine($"  ✓ GetImageBytes(Jpeg): {oneLinerPath}");
+    Console.WriteLine($"  ✓ WithFormat(Jpeg).ToByteArray(): {oneLinerPath}");
 }
 Console.WriteLine();
 
@@ -859,14 +858,14 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 22: SVG Output (Vector Format)
       - Best for: Print, web embedding, infinite scaling without quality loss
-      - API: QRCodeImageBuilder.SaveSvg() / GetSvgString() / SaveToSvg() / ToSvgString()
+      - API: QRCodeImageBuilder.GetSvgString() / SaveToSvg() / ToSvgString()
     """);
 {
-    // One-liner: save SVG to stream
+    // Save SVG to a stream
     var path = Path.Combine(outputDir, "pattern22_svg_simple.svg");
     using (var stream = File.Create(path))
     {
-        QRCodeImageBuilder.SaveSvg(content, stream, QREccLevel.M, size: 512);
+        new QRCodeImageBuilder(content).SaveToSvg(stream);
     }
     Console.WriteLine($"  ✓ Saved to: {path}");
 

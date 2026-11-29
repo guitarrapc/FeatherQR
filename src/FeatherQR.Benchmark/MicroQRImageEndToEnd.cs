@@ -104,13 +104,13 @@ public class MicroQRImageEndToEnd
     }
 
     [Benchmark]
-    public byte[] M2_512px() => MicroQRCodeImageBuilder.GetPngBytes(_m2, 512);
+    public byte[] M2_512px() => new MicroQRCodeImageBuilder(_m2).WithSize(512, 512).ToByteArray();
 
     [Benchmark]
-    public byte[] M4_512px() => MicroQRCodeImageBuilder.GetPngBytes(_m4, 512);
+    public byte[] M4_512px() => new MicroQRCodeImageBuilder(_m4).WithSize(512, 512).ToByteArray();
 
     [Benchmark]
-    public byte[] M4_128px() => MicroQRCodeImageBuilder.GetPngBytes(_m4, 128);
+    public byte[] M4_128px() => new MicroQRCodeImageBuilder(_m4).WithSize(128, 128).ToByteArray();
 
     [Benchmark]
     public bool M4_ImageDecode_Span() => MicroQRCodeDecoder.TryDecodeImage(_m4Luminance, _m4ImageSide, _m4ImageSide, _decodeBuffer, out _, out _);

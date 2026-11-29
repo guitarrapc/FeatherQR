@@ -107,11 +107,11 @@ var options = new SymbolImageOptions { Width = 512, Height = 512 };
 
 | Output | `FeatherQR` | `FeatherQR.SkiaSharp` |
 | --- | --- | --- |
-| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `QRCodeImageBuilder.GetPngBytes(qr)` |
-| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `QRCodeImageBuilder.GetSvgString(qr)` |
-| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `QRCodeImageBuilder.SavePng(qr, stream)` |
-| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await QRCodeImageBuilder.SavePngAsync(qr, stream)` |
-| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `QRCodeImageBuilder.WritePng(qr, bufferWriter)` |
+| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `new QRCodeImageBuilder(qr).ToByteArray()` |
+| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `new QRCodeImageBuilder(qr).ToSvgString()` |
+| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `new QRCodeImageBuilder(qr).SaveTo(stream)` |
+| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await new QRCodeImageBuilder(qr).SaveToAsync(stream)` |
+| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `new QRCodeImageBuilder(qr).SaveTo(bufferWriter)` |
 
 ## API Overview
 
@@ -519,7 +519,7 @@ Console.Write(SymbolImageWriter.GetTerminalText(qr, invert: true)); // for a dar
 
 ### Styled Images with FeatherQR.SkiaSharp
 
-`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` render through SkiaSharp. They have one-call static helpers and a fluent builder for size, colors, gradients, shapes, icons, and format. All three support custom finder patterns. Only Standard QR supports icons.
+`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` render through SkiaSharp. `GetPngBytes` and `GetSvgString` turn text into an image in one call. The fluent builder sets size, colors, gradients, shapes, icons, and format, and writes to bytes, a stream, or a buffer writer. All three support custom finder patterns. Only Standard QR supports icons.
 
 | Goal | API | Notes |
 |---|---|---|
@@ -596,7 +596,7 @@ PNG is the default. `WithFormat` selects JPEG or WebP with a quality from 0 to 1
 
 ```csharp
 var jpeg = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Jpeg, quality: 90).ToByteArray();
-var webp = QRCodeImageBuilder.GetImageBytes("https://example.com", SKEncodedImageFormat.Webp, QREccLevel.M, size: 512, quality: 80);
+var webp = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Webp, quality: 80).ToByteArray();
 var svg = new QRCodeImageBuilder("https://example.com").WithCodeColor(SKColor.Parse("1B9CFC")).ToSvgString();
 ```
 
@@ -681,7 +681,7 @@ A search for every symbol takes longer than a decode of one, even with one symbo
 
 ## Async and Stream I/O
 
-Each builder method that writes an image to a `Stream` has an async version: `SaveToAsync`, `SaveToSvgAsync`, `SavePngAsync`, and `SaveSvgAsync`. With `FeatherQR.SkiaSharp`, the decoders read an encoded image from a stream with `Decode` or `DecodeAsync` for one symbol, and `DecodeSymbols` or `DecodeSymbolsAsync` for all. The core has no stream overloads, because it reads pixels, not image files. Methods that work in memory, such as `ToByteArray`, `TryDecode(bitmap)`, and every `SymbolImageWriter` method, have no async version because they do no I/O.
+Each builder method that writes an image to a `Stream` has an async version: `SaveToAsync` and `SaveToSvgAsync`. With `FeatherQR.SkiaSharp`, the decoders read an encoded image from a stream with `Decode` or `DecodeAsync` for one symbol, and `DecodeSymbols` or `DecodeSymbolsAsync` for all. The core has no stream overloads, because it reads pixels, not image files. Methods that work in memory, such as `ToByteArray`, `TryDecode(bitmap)`, and every `SymbolImageWriter` method, have no async version because they do no I/O.
 
 - An async write renders the whole image first, so a rendering failure leaves the stream unchanged. It does not flush the stream.
 - A stream read starts at the current position, reads to the end, and leaves the stream open. It does not apply EXIF orientation.
@@ -696,7 +696,7 @@ ASP.NET Core disables synchronous I/O on request and response bodies by default.
 app.MapGet("/qr.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
 {
     response.ContentType = "image/png";
-    await QRCodeImageBuilder.SavePngAsync(text, response.Body, cancellationToken: cancellationToken);
+    await new QRCodeImageBuilder(text).SaveToAsync(response.Body, cancellationToken);
 });
 
 app.MapGet("/qr.svg", (string text) =>

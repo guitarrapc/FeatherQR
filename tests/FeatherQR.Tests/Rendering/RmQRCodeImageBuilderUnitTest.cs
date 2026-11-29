@@ -160,7 +160,7 @@ public class RmQRCodeImageBuilderUnitTest
 
         // Static helper PNG is opaque as well (encoded without an alpha channel: the
         // codec reports the decoded surface as opaque).
-        using var png = SKBitmap.Decode(RmQRCodeImageBuilder.GetPngBytes(data));
+        using var png = SKBitmap.Decode(new RmQRCodeImageBuilder(data).ToByteArray());
         await Assert.That(png.Width).IsEqualTo(512);
         await Assert.That(png.AlphaType).IsEqualTo(SKAlphaType.Opaque);
         await Assert.That(png.GetPixel(0, png.Height / 2)).IsEqualTo(SKColors.White);
@@ -312,7 +312,7 @@ public class RmQRCodeImageBuilderUnitTest
         await Assert.That(bitmap.Height).IsEqualTo(150); // 31 × 15 → 310 × 150
 
         var data = RmQRCodeGenerator.Create("0123456789", RmQREccLevel.M);
-        using var fromData = SKBitmap.Decode(RmQRCodeImageBuilder.GetPngBytes(data, size: 62));
+        using var fromData = SKBitmap.Decode(new RmQRCodeImageBuilder(data).WithWidth(62).ToByteArray());
         await Assert.That((fromData.Width, fromData.Height)).IsEqualTo((62, 30));
     }
 
@@ -320,28 +320,28 @@ public class RmQRCodeImageBuilderUnitTest
     [Arguments(SKEncodedImageFormat.Png)]
     [Arguments(SKEncodedImageFormat.Jpeg)]
     [Arguments(SKEncodedImageFormat.Webp)]
-    public async Task GetImageBytes_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
+    public async Task WithFormat_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
     {
-        var bytes = RmQRCodeImageBuilder.GetImageBytes("Hello rMQR", format, RmQREccLevel.H, 256, 90);
+        var bytes = new RmQRCodeImageBuilder("Hello rMQR").WithWidth(256).WithErrorCorrection(RmQREccLevel.H).WithFormat(format, 90).ToByteArray();
         using var bitmap = SKBitmap.Decode(bytes);
         await Assert.That(bitmap).IsNotNull();
         await Assert.That(bitmap.Width).IsEqualTo(256);
     }
 
     [Test]
-    public async Task SavePng_WritePng_WriteImage_ProduceDecodableOutput()
+    public async Task SaveTo_StreamAndBufferWriter_ProduceDecodableOutput()
     {
         using var stream = new MemoryStream();
-        RmQRCodeImageBuilder.SavePng("Hello", stream, size: 128);
+        new RmQRCodeImageBuilder("Hello").WithWidth(128).SaveTo(stream);
         await Assert.That(stream.Length).IsGreaterThan(0);
 
         var writer = new ArrayBufferWriter<byte>();
-        RmQRCodeImageBuilder.WritePng("Hello", writer, size: 128);
+        new RmQRCodeImageBuilder("Hello").WithWidth(128).SaveTo(writer);
         using var decoded = SKBitmap.Decode(writer.WrittenSpan.ToArray());
         await Assert.That(decoded.Width).IsEqualTo(128);
 
         var writer2 = new ArrayBufferWriter<byte>();
-        RmQRCodeImageBuilder.WriteImage(RmQRCodeGenerator.Create("Hello", RmQREccLevel.M), writer2, SKEncodedImageFormat.Webp, 128, 80);
+        new RmQRCodeImageBuilder(RmQRCodeGenerator.Create("Hello", RmQREccLevel.M)).WithWidth(128).WithFormat(SKEncodedImageFormat.Webp, 80).SaveTo(writer2);
         await Assert.That(writer2.WrittenCount).IsGreaterThan(0);
     }
 
@@ -357,13 +357,11 @@ public class RmQRCodeImageBuilderUnitTest
         var round = new RmQRCodeImageBuilder("0123456789").WithModuleShape(CircleModuleShape.Default).ToSvgString();
         await Assert.That(round).DoesNotContain("crispEdges");
 
-        var bytes = RmQRCodeImageBuilder.GetSvgBytes("0123456789");
-        await Assert.That(Encoding.UTF8.GetString(bytes)).Contains("<svg");
         using var stream = new MemoryStream();
-        RmQRCodeImageBuilder.SaveSvg("0123456789", stream);
+        new RmQRCodeImageBuilder("0123456789").SaveToSvg(stream);
         await Assert.That(stream.Length).IsGreaterThan(0);
         var writer = new ArrayBufferWriter<byte>();
-        RmQRCodeImageBuilder.WriteSvg("0123456789", writer);
+        new RmQRCodeImageBuilder("0123456789").SaveToSvg(writer);
         await Assert.That(writer.WrittenCount).IsGreaterThan(0);
     }
 

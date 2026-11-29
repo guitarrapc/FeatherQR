@@ -357,12 +357,14 @@ public class QRCodeImageBuilderSvgTest
     }
 
     [Test]
-    public async Task WriteSvg_Content_MatchesGetSvgBytes()
+    public async Task SaveToSvg_BufferWriter_MatchesStream()
     {
         var writer = new ArrayBufferWriter<byte>();
-        QRCodeImageBuilder.WriteSvg(TestContent, writer, QREccLevel.M, size: 256);
+        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(writer);
+        using var stream = new MemoryStream();
+        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(stream);
 
-        await Assert.That(writer.WrittenSpan.ToArray()).IsEquivalentTo(QRCodeImageBuilder.GetSvgBytes(TestContent, QREccLevel.M, size: 256), CollectionOrdering.Matching);
+        await Assert.That(writer.WrittenSpan.ToArray()).IsEquivalentTo(stream.ToArray(), CollectionOrdering.Matching);
     }
 
     [Test]
@@ -410,40 +412,21 @@ public class QRCodeImageBuilderSvgTest
     }
 
     [Test]
-    public async Task GetSvgBytes_Content_ProducesSvg()
-    {
-        var bytes = QRCodeImageBuilder.GetSvgBytes(TestContent, QREccLevel.H, size: 300);
-
-        var doc = ParseSvg(bytes);
-        await Assert.That(doc.Root!.Attribute("width")?.Value).IsEqualTo("300");
-    }
-
-    [Test]
-    public async Task GetSvgBytes_QrCodeData_ProducesSvg()
-    {
-        var qr = QRCodeGenerator.Create(TestContent, QREccLevel.M);
-        var bytes = QRCodeImageBuilder.GetSvgBytes(qr, size: 300);
-
-        var doc = ParseSvg(bytes);
-        await Assert.That(doc.Root!.Attribute("width")?.Value).IsEqualTo("300");
-    }
-
-    [Test]
-    public async Task SaveSvg_Content_WritesToStream()
+    public async Task SaveToSvg_Content_WritesToStream()
     {
         using var stream = new MemoryStream();
-        QRCodeImageBuilder.SaveSvg(TestContent, stream, QREccLevel.M, size: 256);
+        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(stream);
 
         var doc = ParseSvg(stream.ToArray());
         await Assert.That(doc.Root!.Attribute("width")?.Value).IsEqualTo("256");
     }
 
     [Test]
-    public async Task SaveSvg_QrCodeData_WritesToStream()
+    public async Task SaveToSvg_QrCodeData_WritesToStream()
     {
         var qr = QRCodeGenerator.Create(TestContent, QREccLevel.M);
         using var stream = new MemoryStream();
-        QRCodeImageBuilder.SaveSvg(qr, stream, size: 256);
+        new QRCodeImageBuilder(qr).WithSize(256, 256).SaveToSvg(stream);
 
         var doc = ParseSvg(stream.ToArray());
         await Assert.That(doc.Root!.Attribute("width")?.Value).IsEqualTo("256");

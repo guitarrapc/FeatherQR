@@ -67,7 +67,7 @@ public class ImageOutputByPackage
 
     [Benchmark(Description = "FeatherQR.SkiaSharp_Png_V2")]
     [BenchmarkCategory("1_Png_V2")]
-    public byte[] Skia_Png_V2() => QRCodeImageBuilder.GetPngBytes(_v2);
+    public byte[] Skia_Png_V2() => new QRCodeImageBuilder(_v2).ToByteArray();
 
     [Benchmark(Baseline = true, Description = "FeatherQR_Png_V40")]
     [BenchmarkCategory("2_Png_V40")]
@@ -75,7 +75,7 @@ public class ImageOutputByPackage
 
     [Benchmark(Description = "FeatherQR.SkiaSharp_Png_V40")]
     [BenchmarkCategory("2_Png_V40")]
-    public byte[] Skia_Png_V40() => QRCodeImageBuilder.GetPngBytes(_v40);
+    public byte[] Skia_Png_V40() => new QRCodeImageBuilder(_v40).ToByteArray();
 
     [Benchmark(Baseline = true, Description = "FeatherQR_PngStyled_V2")]
     [BenchmarkCategory("3_PngStyled_V2")]
@@ -101,7 +101,7 @@ public class ImageOutputByPackage
 
     [Benchmark(Description = "FeatherQR.SkiaSharp_Svg_V2")]
     [BenchmarkCategory("5_Svg_V2")]
-    public string Skia_Svg_V2() => QRCodeImageBuilder.GetSvgString(_v2);
+    public string Skia_Svg_V2() => new QRCodeImageBuilder(_v2).ToSvgString();
 
     [Benchmark(Baseline = true, Description = "FeatherQR_Svg_V40")]
     [BenchmarkCategory("6_Svg_V40")]
@@ -109,7 +109,7 @@ public class ImageOutputByPackage
 
     [Benchmark(Description = "FeatherQR.SkiaSharp_Svg_V40")]
     [BenchmarkCategory("6_Svg_V40")]
-    public string Skia_Svg_V40() => QRCodeImageBuilder.GetSvgString(_v40);
+    public string Skia_Svg_V40() => new QRCodeImageBuilder(_v40).ToSvgString();
 
     [Benchmark(Baseline = true, Description = "FeatherQR_SvgStyled_V2")]
     [BenchmarkCategory("7_SvgStyled_V2")]

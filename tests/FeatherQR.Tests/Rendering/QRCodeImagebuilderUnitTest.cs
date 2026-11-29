@@ -78,9 +78,9 @@ public class QRCodeImageBuilderTest
     [Arguments(SKEncodedImageFormat.Png)]
     [Arguments(SKEncodedImageFormat.Jpeg)]
     [Arguments(SKEncodedImageFormat.Webp)]
-    public async Task GetImageBytes_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
+    public async Task WithFormat_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
     {
-        var bytes = QRCodeImageBuilder.GetImageBytes(TestContent, format);
+        var bytes = new QRCodeImageBuilder(TestContent).WithFormat(format).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes).IsNotEmpty();
@@ -90,9 +90,9 @@ public class QRCodeImageBuilderTest
     [Arguments(50)]
     [Arguments(75)]
     [Arguments(100)]
-    public async Task GetImageBytes_DifferentQuality_ReturnsValidBytes(int quality)
+    public async Task WithFormat_DifferentQuality_ReturnsValidBytes(int quality)
     {
-        var bytes = QRCodeImageBuilder.GetImageBytes(TestContent, SKEncodedImageFormat.Jpeg, quality: quality);
+        var bytes = new QRCodeImageBuilder(TestContent).WithFormat(SKEncodedImageFormat.Jpeg, quality).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes).IsNotEmpty();
@@ -103,10 +103,10 @@ public class QRCodeImageBuilderTest
     #region Static Method Tests - SavePng
 
     [Test]
-    public async Task SavePng_ValidStream_WritesData()
+    public async Task SaveTo_ValidStream_WritesData()
     {
         using var stream = new MemoryStream();
-        QRCodeImageBuilder.SavePng(TestContent, stream);
+        new QRCodeImageBuilder(TestContent).SaveTo(stream);
 
         await Assert.That(stream.Length > 0).IsTrue();
         stream.Position = 0;
@@ -121,10 +121,10 @@ public class QRCodeImageBuilderTest
     #region Static Method Tests - WritePng
 
     [Test]
-    public async Task WritePng_ValidBufferWriter_WritesData()
+    public async Task SaveTo_ValidBufferWriter_WritesData()
     {
         var writer = new ArrayBufferWriter<byte>();
-        QRCodeImageBuilder.WritePng(TestContent, writer);
+        new QRCodeImageBuilder(TestContent).SaveTo(writer);
 
         var writtenBytes = writer.WrittenSpan.ToArray();
         await Assert.That(writtenBytes.Length > 0).IsTrue();
@@ -141,10 +141,10 @@ public class QRCodeImageBuilderTest
     [Arguments(SKEncodedImageFormat.Png)]
     [Arguments(SKEncodedImageFormat.Jpeg)]
     [Arguments(SKEncodedImageFormat.Webp)]
-    public async Task WriteImage_DifferentFormats_WritesData(SKEncodedImageFormat format)
+    public async Task SaveTo_BufferWriter_DifferentFormats_WritesData(SKEncodedImageFormat format)
     {
         var writer = new ArrayBufferWriter<byte>();
-        QRCodeImageBuilder.WriteImage(TestContent, writer, format);
+        new QRCodeImageBuilder(TestContent).WithFormat(format).SaveTo(writer);
 
         var writtenBytes = writer.WrittenSpan.ToArray();
         await Assert.That(writtenBytes.Length > 0).IsTrue();

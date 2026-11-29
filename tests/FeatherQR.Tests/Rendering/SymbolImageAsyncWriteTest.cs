@@ -37,20 +37,20 @@ public class SymbolImageAsyncWriteTest
         yield return () => new("RmQR SaveTo", s => RmQR().SaveTo(s), (s, t) => RmQR().SaveToAsync(s, t));
         yield return () => new("RmQR SaveToSvg", s => RmQR().SaveToSvg(s), (s, t) => RmQR().SaveToSvgAsync(s, t));
 
-        yield return () => new("QR SavePng(string)", s => QRCodeImageBuilder.SavePng(Content, s, QREccLevel.Q, 300), (s, t) => QRCodeImageBuilder.SavePngAsync(Content, s, QREccLevel.Q, 300, t));
-        yield return () => new("QR SavePng(QRCodeData)", s => QRCodeImageBuilder.SavePng(QRData, s, 300), (s, t) => QRCodeImageBuilder.SavePngAsync(QRData, s, 300, t));
-        yield return () => new("QR SaveSvg(string)", s => QRCodeImageBuilder.SaveSvg(Content, s, QREccLevel.Q, 300), (s, t) => QRCodeImageBuilder.SaveSvgAsync(Content, s, QREccLevel.Q, 300, t));
-        yield return () => new("QR SaveSvg(QRCodeData)", s => QRCodeImageBuilder.SaveSvg(QRData, s, 300), (s, t) => QRCodeImageBuilder.SaveSvgAsync(QRData, s, 300, t));
+        yield return () => new("QR SaveTo, level and size", s => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveTo(s), (s, t) => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToAsync(s, t));
+        yield return () => new("QR SaveTo, ready-made data", s => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveTo(s), (s, t) => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToAsync(s, t));
+        yield return () => new("QR SaveToSvg, level and size", s => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToSvg(s), (s, t) => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToSvgAsync(s, t));
+        yield return () => new("QR SaveToSvg, ready-made data", s => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToSvg(s), (s, t) => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToSvgAsync(s, t));
 
-        yield return () => new("Micro SavePng(string)", s => MicroQRCodeImageBuilder.SavePng(MicroContent, s, MicroQREccLevel.L, 300), (s, t) => MicroQRCodeImageBuilder.SavePngAsync(MicroContent, s, MicroQREccLevel.L, 300, t));
-        yield return () => new("Micro SavePng(MicroQRCodeData)", s => MicroQRCodeImageBuilder.SavePng(MicroData, s, 300), (s, t) => MicroQRCodeImageBuilder.SavePngAsync(MicroData, s, 300, t));
-        yield return () => new("Micro SaveSvg(string)", s => MicroQRCodeImageBuilder.SaveSvg(MicroContent, s, MicroQREccLevel.L, 300), (s, t) => MicroQRCodeImageBuilder.SaveSvgAsync(MicroContent, s, MicroQREccLevel.L, 300, t));
-        yield return () => new("Micro SaveSvg(MicroQRCodeData)", s => MicroQRCodeImageBuilder.SaveSvg(MicroData, s, 300), (s, t) => MicroQRCodeImageBuilder.SaveSvgAsync(MicroData, s, 300, t));
+        yield return () => new("Micro SaveTo, level and size", s => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveTo(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToAsync(s, t));
+        yield return () => new("Micro SaveTo, ready-made data", s => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveTo(s), (s, t) => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToAsync(s, t));
+        yield return () => new("Micro SaveToSvg, level and size", s => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToSvg(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToSvgAsync(s, t));
+        yield return () => new("Micro SaveToSvg, ready-made data", s => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToSvg(s), (s, t) => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToSvgAsync(s, t));
 
-        yield return () => new("RmQR SavePng(string)", s => RmQRCodeImageBuilder.SavePng(Content, s, RmQREccLevel.H, 600), (s, t) => RmQRCodeImageBuilder.SavePngAsync(Content, s, RmQREccLevel.H, 600, t));
-        yield return () => new("RmQR SavePng(RmQRCodeData)", s => RmQRCodeImageBuilder.SavePng(RmQRData, s, 600), (s, t) => RmQRCodeImageBuilder.SavePngAsync(RmQRData, s, 600, t));
-        yield return () => new("RmQR SaveSvg(string)", s => RmQRCodeImageBuilder.SaveSvg(Content, s, RmQREccLevel.H, 600), (s, t) => RmQRCodeImageBuilder.SaveSvgAsync(Content, s, RmQREccLevel.H, 600, t));
-        yield return () => new("RmQR SaveSvg(RmQRCodeData)", s => RmQRCodeImageBuilder.SaveSvg(RmQRData, s, 600), (s, t) => RmQRCodeImageBuilder.SaveSvgAsync(RmQRData, s, 600, t));
+        yield return () => new("RmQR SaveTo, level and size", s => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveTo(s), (s, t) => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToAsync(s, t));
+        yield return () => new("RmQR SaveTo, ready-made data", s => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveTo(s), (s, t) => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToAsync(s, t));
+        yield return () => new("RmQR SaveToSvg, level and size", s => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToSvg(s), (s, t) => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToSvgAsync(s, t));
+        yield return () => new("RmQR SaveToSvg, ready-made data", s => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToSvg(s), (s, t) => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToSvgAsync(s, t));
     }
 
     [Test]
@@ -84,7 +84,7 @@ public class SymbolImageAsyncWriteTest
         Assert.Throws<NotSupportedException>(() => builder.SaveTo(new MemoryStream()));
         Assert.Throws<NotSupportedException>(() => builder.SaveTo(new System.Buffers.ArrayBufferWriter<byte>()));
         Assert.Throws<NotSupportedException>(() => builder.ToByteArray());
-        Assert.Throws<NotSupportedException>(() => QRCodeImageBuilder.GetImageBytes(Content, format));
+        Assert.Throws<NotSupportedException>(() => new QRCodeImageBuilder(Content).WithFormat(format).ToByteArray());
         await Assert.That(await Caught(builder.SaveToAsync(stream)) is NotSupportedException).IsTrue();
         await Assert.That(stream.WriteCalls).IsEqualTo(0);
     }
@@ -139,8 +139,8 @@ public class SymbolImageAsyncWriteTest
         // An Action that drops the task: an exception stored in the task would not reach Assert.Throws
         Assert.Throws<ArgumentNullException>(() => { _ = builder.SaveToAsync(null!); });
         Assert.Throws<ArgumentNullException>(() => { _ = builder.SaveToSvgAsync(null!); });
-        Assert.Throws<ArgumentNullException>(() => { _ = QRCodeImageBuilder.SavePngAsync(Content, null!); });
-        Assert.Throws<ArgumentNullException>(() => { _ = MicroQRCodeImageBuilder.SaveSvgAsync(MicroData, null!); });
+        Assert.Throws<ArgumentNullException>(() => { _ = new QRCodeImageBuilder(Content).SaveToAsync(null!); });
+        Assert.Throws<ArgumentNullException>(() => { _ = new MicroQRCodeImageBuilder(MicroData).SaveToSvgAsync(null!); });
     }
 
     [Test]
@@ -151,7 +151,7 @@ public class SymbolImageAsyncWriteTest
 
         Assert.Throws<ArgumentException>(() => { _ = builder.SaveToAsync(readOnly); });
         Assert.Throws<ArgumentException>(() => { _ = builder.SaveToSvgAsync(readOnly); });
-        Assert.Throws<ArgumentException>(() => { _ = RmQRCodeImageBuilder.SavePngAsync(RmQRData, readOnly); });
+        Assert.Throws<ArgumentException>(() => { _ = new RmQRCodeImageBuilder(RmQRData).SaveToAsync(readOnly); });
     }
 
     [Test]
@@ -159,9 +159,9 @@ public class SymbolImageAsyncWriteTest
     {
         var stream = new AsyncOnlyStream();
 
-        Assert.Throws<ArgumentException>(() => { _ = QRCodeImageBuilder.SavePngAsync("", stream); });
-        Assert.Throws<ArgumentException>(() => { _ = MicroQRCodeImageBuilder.SaveSvgAsync("", stream); });
-        Assert.Throws<ArgumentException>(() => { _ = RmQRCodeImageBuilder.SavePngAsync("", stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new QRCodeImageBuilder("").SaveToAsync(stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new MicroQRCodeImageBuilder("").SaveToSvgAsync(stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new RmQRCodeImageBuilder("").SaveToAsync(stream); });
     }
 
     [Test]
