@@ -788,7 +788,7 @@ public class SymbolImageWriterStyleTest
     }
 
     /// <summary>
-    /// Modules and finder patterns take a radius each, as the builders' <c>WithModuleStyle</c> and <c>WithFinderPatternStyle</c> do, so rounded
+    /// Modules and finder patterns take a radius each, as the builders' module and finder pattern shapes do, so rounded
     /// modules at 30 percent with rounded finder patterns at 20 percent, the rendering package's shape class defaults, are one image.
     /// Each radius leaves the other part's pixels and path alone.
     /// </summary>

@@ -131,6 +131,21 @@ public class QrImageBuilderApiParityTest
     }
 
     [Test]
+    [Arguments(typeof(QRCodeImageBuilder))]
+    [Arguments(typeof(MicroQRCodeImageBuilder))]
+    [Arguments(typeof(RmQRCodeImageBuilder))]
+    public async Task ModuleAndFinderPatternLook_IsOneMethodEach(Type builder)
+    {
+        // A shape object is the one spelling, since it also carries a caller's own shape.
+        // A second setter taking the core's style enums would set the same field.
+        var setters = builder.GetMethods()
+            .Where(m => m.Name.StartsWith("WithModuleS", StringComparison.Ordinal) || m.Name.StartsWith("WithFinderPattern", StringComparison.Ordinal))
+            .Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+
+        await Assert.That(setters).IsEquivalentTo(new[] { "WithFinderPatternShape", "WithModuleShape" }, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Segmentation_ExistsOnEveryBuilder()
     {
         await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithSegmentation")).IsTrue();
