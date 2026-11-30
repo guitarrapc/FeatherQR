@@ -17,15 +17,6 @@ public class QRCodeImageBuilderTest
         await Assert.That(builder).IsNotNull();
     }
 
-    [Test]
-    [Arguments(null)]
-    [Arguments("")]
-    [Arguments("   ")]
-    public async Task Constructor_InvalidContent_ThrowsArgumentException(string? content)
-    {
-        Assert.Throws<ArgumentException>(() => new QRCodeImageBuilder(content!));
-    }
-
     #endregion
 
     #region Static Method Tests - GetPngBytes

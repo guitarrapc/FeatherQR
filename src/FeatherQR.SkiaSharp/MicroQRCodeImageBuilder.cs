@@ -28,12 +28,13 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
     /// <param name="content">The text to encode. Micro QR holds very little, so keep it short.</param>
     /// <param name="eccLevel">How much damage the Micro QR code should survive. What is available depends on the version: M1 takes <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, M2 and M3 take L and M, and M4 adds Q.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace, or does not fit the level and options.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> does not fit the level and options.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
     public MicroQRCodeImageBuilder(string content, MicroQREccLevel eccLevel = MicroQREccLevel.M, in MicroQRCodeGeneratorOptions options = default)
     {
-        if (string.IsNullOrWhiteSpace(content))
-            throw new ArgumentException("Content cannot be empty", nameof(content));
+        if (content is null)
+            throw new ArgumentNullException(nameof(content));
 
         _data = MicroQRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
     }

@@ -27,15 +27,6 @@ public class RmQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    [Arguments("")]
-    [Arguments("   ")]
-    [Arguments(null)]
-    public async Task Constructor_InvalidContent_ThrowsArgumentException(string? content)
-    {
-        await Assert.That(() => new RmQRCodeImageBuilder(content!)).Throws<ArgumentException>();
-    }
-
-    [Test]
     public async Task Constructor_NullData_ThrowsArgumentNullException()
     {
         await Assert.That(() => new RmQRCodeImageBuilder((RmQRCodeData)null!)).Throws<ArgumentNullException>();

@@ -32,12 +32,13 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
     /// <param name="content">The text to encode.</param>
     /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace, or does not fit the level and options.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> does not fit the level and options.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
     public RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default)
     {
-        if (string.IsNullOrWhiteSpace(content))
-            throw new ArgumentException("Content cannot be empty", nameof(content));
+        if (content is null)
+            throw new ArgumentNullException(nameof(content));
 
         _data = RmQRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
     }

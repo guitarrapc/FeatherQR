@@ -30,15 +30,6 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    [Arguments(null)]
-    [Arguments("")]
-    [Arguments("   ")]
-    public async Task Constructor_InvalidContent_ThrowsArgumentException(string? content)
-    {
-        Assert.Throws<ArgumentException>(() => new MicroQRCodeImageBuilder(content!));
-    }
-
-    [Test]
     public async Task Constructor_NullData_ThrowsArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() => new MicroQRCodeImageBuilder((MicroQRCodeData)null!));

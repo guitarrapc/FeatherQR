@@ -156,13 +156,13 @@ public class SymbolImageAsyncWriteTest
     }
 
     [Test]
-    public async Task Async_EmptyContent_ThrowsBeforeReturningATask()
+    public async Task Async_NullContent_ThrowsBeforeReturningATask()
     {
         var stream = new AsyncOnlyStream();
 
-        Assert.Throws<ArgumentException>(() => { _ = new QRCodeImageBuilder("").SaveToAsync(stream); });
-        Assert.Throws<ArgumentException>(() => { _ = new MicroQRCodeImageBuilder("").SaveToSvgAsync(stream); });
-        Assert.Throws<ArgumentException>(() => { _ = new RmQRCodeImageBuilder("").SaveToAsync(stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new QRCodeImageBuilder((string)null!).SaveToAsync(stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new MicroQRCodeImageBuilder((string)null!).SaveToSvgAsync(stream); });
+        Assert.Throws<ArgumentException>(() => { _ = new RmQRCodeImageBuilder((string)null!).SaveToAsync(stream); });
     }
 
     [Test]

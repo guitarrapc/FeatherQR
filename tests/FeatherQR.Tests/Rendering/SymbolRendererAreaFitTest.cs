@@ -515,20 +515,23 @@ public class SymbolRendererAreaFitTest
     [Test]
     [Arguments("qr", "nullData")]
     [Arguments("qr", "moduleSizeAboveOne")]
+    [Arguments("qr", "moduleSizeBelowHalf")]
     [Arguments("qr", "moduleSizeNaN")]
     [Arguments("qr", "undefinedGradientDirection")]
     [Arguments("microqr", "nullData")]
     [Arguments("microqr", "moduleSizeAboveOne")]
+    [Arguments("microqr", "moduleSizeBelowHalf")]
     [Arguments("microqr", "moduleSizeNaN")]
     [Arguments("microqr", "undefinedGradientDirection")]
     [Arguments("rmqr", "nullData")]
     [Arguments("rmqr", "moduleSizeAboveOne")]
+    [Arguments("rmqr", "moduleSizeBelowHalf")]
     [Arguments("rmqr", "moduleSizeNaN")]
     [Arguments("rmqr", "undefinedGradientDirection")]
     public async Task Render_InvalidArgument_ThrowsBeforeDrawing(string symbology, string argument)
     {
         var area = SKRect.Create(10, 10, 100, 100);
-        var percent = argument == "moduleSizeAboveOne" ? 2f : argument == "moduleSizeNaN" ? float.NaN : 1f;
+        var percent = argument switch { "moduleSizeAboveOne" => 1.01f, "moduleSizeBelowHalf" => 0.49f, "moduleSizeNaN" => float.NaN, _ => 1f };
         using var bitmap = new SKBitmap(new SKImageInfo(150, 150, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Blue);
@@ -541,6 +544,21 @@ public class SymbolRendererAreaFitTest
             .Throws<ArgumentException>().Because($"{symbology} with {argument}");
         await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
             .Because($"{symbology} with {argument} must leave the canvas as it was");
+    }
+
+    /// <summary>
+    /// The smallest module the renderer draws is the smallest the builders take, and it still reads.
+    /// </summary>
+    [Test]
+    [Arguments("qr")]
+    [Arguments("microqr")]
+    [Arguments("rmqr")]
+    public async Task Render_ModuleSizeAtItsLowerBound_Reads(string symbology)
+    {
+        var area = SKRect.Create(0, 0, 900, symbology == "rmqr" ? 300 : 900);
+        using var bitmap = Canvas(area, SKColors.White, c => RenderThroughRenderer(c, symbology, area, false, 0.5f, null));
+
+        await Assert.That(TryDecode(symbology, bitmap)).IsTrue();
     }
 
     /// <summary>

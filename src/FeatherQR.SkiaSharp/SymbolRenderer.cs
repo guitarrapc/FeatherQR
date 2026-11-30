@@ -31,12 +31,12 @@ public static class SymbolRenderer
     /// <param name="backgroundColor">Behind the QR code.</param>
     /// <param name="iconData">An icon to draw over the center. None when omitted.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder patterns as. Plain squares when omitted. A shape draws the dark modules only and leaves the light rings undrawn, so the background shows through them at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size.</exception>
     public static void Render(
         SKCanvas canvas,
@@ -112,12 +112,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the Micro QR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -151,12 +151,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the rMQR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered rectangle rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -236,9 +236,9 @@ public static class SymbolRenderer
         if (data is null)
             throw new ArgumentNullException(dataParamName);
         ValidateArea(area, "area");
-        // Written as a negated range so that NaN, which is neither below 0 nor above 1, is refused as well.
-        if (moduleSizePercent is not (>= 0f and <= 1.0f))
-            throw new ArgumentOutOfRangeException(nameof(moduleSizePercent), "Module size percent must be between 0.0 and 1.0.");
+        // Written as a negated range so that NaN, which is neither below 0.5 nor above 1, is refused as well.
+        if (moduleSizePercent is not (>= 0.5f and <= 1.0f))
+            throw new ArgumentOutOfRangeException(nameof(moduleSizePercent), "Module size percent must be between 0.5 and 1.0.");
         ValidateGradient(gradientOptions);
     }
 

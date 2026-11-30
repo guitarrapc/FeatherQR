@@ -317,13 +317,14 @@ Rendering:
 - Finder shapes now leave the light ring transparent. A styled SVG on a transparent or translucent background used to lose its finder patterns, and it now scans. Styled raster images differ by about 1 % of pixels on the finder edges.
 - A builder created from a ready-made symbol has no encoding settings. 1.x ignored `WithErrorCorrection`, `WithEciMode` and `WithQuietZone` there, and those methods are removed. Set them when you generate the symbol. `QRCodeData.EccLevel` tells you the level of the data.
 - A builder encodes where it is created. Content that does not fit, or an option the generator refuses, throws from `new QRCodeImageBuilder(text, ...)`. 1.x threw from `ToByteArray()` and the other output methods, so a `try` around the output call alone no longer catches it. The same holds for Micro QR and rMQR.
+- A builder takes every content the generator takes. `new QRCodeImageBuilder("")` and `new QRCodeImageBuilder(" ")` draw a symbol, where 1.x threw `ArgumentException`. `null` content throws `ArgumentNullException`. If your code relied on the exception to refuse empty input, check it before you create the builder.
 - `SymbolRenderer.GetIconRects` returns an `IconRects` with `Icon` and `Border`. `var (iconRect, borderRect) = ...` compiles unchanged. Code that names the tuple type, or reads `.iconRect` and `.borderRect`, uses the two properties.
 - The renderer and the shapes reject arguments that used to draw something wrong:
 
   | Argument | Exception |
   |---|---|
   | An inverted area, a negative width or height | `ArgumentException`, `ArgumentOutOfRangeException` |
-  | `moduleSizePercent` of `NaN` | `ArgumentOutOfRangeException` |
+  | `moduleSizePercent` of `NaN`, or below 0.5 | `ArgumentOutOfRangeException` |
   | A `GradientDirection` outside the enum | `ArgumentOutOfRangeException` |
   | A `null` canvas | `ArgumentNullException` |
   | A rounded shape with a `NaN` corner radius | `ArgumentOutOfRangeException` |
