@@ -8,6 +8,7 @@ These rules keep the documents under `.github/docs/` from drifting apart in stru
 |---|---|
 | `README.md` | The documentation index and the only list of all documents |
 | `DESIGN.md` | Design principles (English + Japanese) |
+| `releasing.md` | Release steps for maintainers |
 | `specs/` | Design records and spec-to-code maps for shipped behavior |
 | `images/` | Figures the specs show, one folder per symbology, generated rather than drawn by hand (the decode figures by `tools/decode_figures.cs`, which also decodes each input it draws). Regenerate them with the tool instead of editing the SVG |
 | `plans/` | Forward-looking strategy and implementation plans. After implementation, durable decisions move into `specs/` and the plan file is deleted, so no completed plan survives as a second, drifting copy of the record |
