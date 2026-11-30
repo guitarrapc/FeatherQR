@@ -180,7 +180,7 @@ public class QRCodeImageBuilderSvgTest
         {
             canvas.Clear(SKColors.Red);
         }
-        var icon = IconData.FromImage(bitmap, iconSizePercent: 15, iconBorderWidth: 4);
+        var icon = IconData.FromImage(bitmap, IconSize.Percent(15, 4));
 
         var svg = new QRCodeImageBuilder(TestContent)
             .WithSize(512, 512)
@@ -218,14 +218,14 @@ public class QRCodeImageBuilderSvgTest
         var undefinedDirection = new GradientOptions([SKColors.Blue, SKColors.Purple], GradientDirection.LeftToRight) with { Direction = (GradientDirection)99 };
         Action<IBufferWriter<byte>>[] refusedToWriter =
         [
-            w => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImageByModules(logo, iconSizeModules: 60, iconBorderModules: 1, maxCoreOccupancyPercent: 100)).SaveToSvg(w),
+            w => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(w),
             w => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(w),
             w => new MicroQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
             w => new RmQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
         ];
         Action<Stream>[] refusedToStream =
         [
-            s => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImageByModules(logo, iconSizeModules: 60, iconBorderModules: 1, maxCoreOccupancyPercent: 100)).SaveToSvg(s),
+            s => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(s),
             s => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(s),
         ];
 
@@ -467,7 +467,7 @@ public class QRCodeImageBuilderSvgTest
         {
             canvas.Clear(SKColors.Red);
         }
-        var icon = IconData.FromImage(bitmap, iconSizePercent: 15, iconBorderWidth: 4);
+        var icon = IconData.FromImage(bitmap, IconSize.Percent(15, 4));
 
         var svg = new QRCodeImageBuilder(TestContent)
             .WithSize(256, 256)

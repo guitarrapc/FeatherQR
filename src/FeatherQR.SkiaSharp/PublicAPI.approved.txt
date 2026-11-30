@@ -1,5 +1,5 @@
 // FeatherQR.SkiaSharp
-// 27 exported types
+// 28 exported types
 // net10.0, netstandard2.0, netstandard2.1
 
 namespace FeatherQR.SkiaSharp
@@ -53,15 +53,10 @@ namespace FeatherQR.SkiaSharp
     public sealed class IconData : IEquatable<IconData>
     {
         [Obsolete] public IconData();
-        public IconData(IconShape icon, int iconSizePercent = 10, int iconBorderWidth = 2, int? iconSizeModules = null, int? iconBorderModules = null, int maxCoreOccupancyPercent = 30);
+        public IconData(IconShape icon, IconSize size = null);
         public IconShape Icon { get; init; }
-        public int IconBorderWidth { get; init; }
-        public int IconSizePercent { get; init; }
-        public int MaxCoreOccupancyPercent { get; init; }
-        public int? IconBorderModules { get; init; }
-        public int? IconSizeModules { get; init; }
-        public static IconData FromImage(SKBitmap image, int iconSizePercent = 10, int iconBorderWidth = 2);
-        public static IconData FromImageByModules(SKBitmap image, int iconSizeModules, int iconBorderModules = 1, int maxCoreOccupancyPercent = 30);
+        public IconSize Size { get; init; }
+        public static IconData FromImage(SKBitmap image, IconSize size = null);
     }
 
     public readonly struct IconRects : IEquatable<IconRects>
@@ -75,6 +70,13 @@ namespace FeatherQR.SkiaSharp
     {
         protected IconShape();
         public abstract void Draw(SKCanvas canvas, SKRect rect, SKRect borderRect, SKColor backgroundColor);
+    }
+
+    public readonly struct IconSize : IEquatable<IconSize>
+    {
+        public override string ToString();
+        public static IconSize Modules(int size, int border = 1, int maxCoreOccupancyPercent = 30);
+        public static IconSize Percent(int sizePercent = 10, int borderPixels = 2);
     }
 
     public sealed class ImageIconShape : IconShape

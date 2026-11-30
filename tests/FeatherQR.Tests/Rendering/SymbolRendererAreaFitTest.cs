@@ -179,8 +179,8 @@ public class SymbolRendererAreaFitTest
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
         var icon = sizing == "modules"
-            ? IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40)
-            : IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2);
+            ? IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40))
+            : IconData.FromImage(logo, IconSize.Percent(15, 2));
         var area = SKRect.Create(20, 30, width, height);
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
@@ -404,8 +404,8 @@ public class SymbolRendererAreaFitTest
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
         var icon = sizing == "modules"
-            ? IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40)
-            : IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2);
+            ? IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40))
+            : IconData.FromImage(logo, IconSize.Percent(15, 2));
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
 
@@ -419,8 +419,6 @@ public class SymbolRendererAreaFitTest
     /// hide it until the panel opens. The helper throws for these already, so the render has to agree.
     /// </summary>
     [Test]
-    [Arguments("percentZero")]
-    [Arguments("negativeBorder")]
     [Arguments("overOccupancy")]
     [Arguments("borderModulesOverflow")]
     [Arguments("sizeModulesOverflow")]
@@ -430,12 +428,10 @@ public class SymbolRendererAreaFitTest
         using var logo = new SKBitmap(32, 32);
         var icon = kind switch
         {
-            "percentZero" => IconData.FromImage(logo, iconSizePercent: 0, iconBorderWidth: 2),
-            "negativeBorder" => IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: -1),
             // Module counts near int.MaxValue: a total that wraps negative passes both limits.
-            "borderModulesOverflow" => IconData.FromImageByModules(logo, iconSizeModules: 1, iconBorderModules: int.MaxValue, maxCoreOccupancyPercent: 100),
-            "sizeModulesOverflow" => IconData.FromImageByModules(logo, iconSizeModules: int.MaxValue, iconBorderModules: 1, maxCoreOccupancyPercent: 100),
-            _ => IconData.FromImageByModules(logo, iconSizeModules: data.GetCoreSize(), iconBorderModules: 1, maxCoreOccupancyPercent: 100),
+            "borderModulesOverflow" => IconData.FromImage(logo, IconSize.Modules(1, int.MaxValue, maxCoreOccupancyPercent: 100)),
+            "sizeModulesOverflow" => IconData.FromImage(logo, IconSize.Modules(int.MaxValue, 1, maxCoreOccupancyPercent: 100)),
+            _ => IconData.FromImage(logo, IconSize.Modules(data.GetCoreSize(), 1, maxCoreOccupancyPercent: 100)),
         };
         using var bitmap = new SKBitmap(new SKImageInfo(200, 200, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
@@ -443,18 +439,10 @@ public class SymbolRendererAreaFitTest
 
         foreach (var area in new[] { SKRect.Create(50, 50, 0, 40), SKRect.Create(50, 50, 100, 100) })
         {
-            // The type is the contract: an out-of-range setting is an argument error, an icon too big for
-            // the symbol is not, and the docs name both.
-            if (kind is "overOccupancy" or "borderModulesOverflow" or "sizeModulesOverflow")
-            {
-                await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
-                    .Throws<InvalidOperationException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
-            }
-            else
-            {
-                await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
-                    .Throws<ArgumentOutOfRangeException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
-            }
+            // The type is the contract: an icon too big for the symbol is not an argument error.
+            // An out-of-range setting is one, and IconSize refuses it before an icon exists.
+            await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
+                .Throws<InvalidOperationException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
         }
 
         await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
@@ -589,7 +577,7 @@ public class SymbolRendererAreaFitTest
         }
 
         var centre = new SKRect(fitted.MidX, fitted.MidY, fitted.MidX, fitted.MidY);
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2));
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, IconData.FromImage(logo, IconSize.Percent(15, 2)));
         await Assert.That(iconRect).IsEqualTo(centre).Because("icon");
         await Assert.That(borderRect).IsEqualTo(centre).Because("border");
     }
@@ -622,13 +610,13 @@ public class SymbolRendererAreaFitTest
     public async Task Render_IconSettingsWithoutAShape_AreStillRefused()
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
-        var icon = new IconData { Icon = null!, IconSizePercent = 500 };
+        var icon = new IconData { Icon = null!, Size = IconSize.Modules(data.GetCoreSize(), 1, maxCoreOccupancyPercent: 100) };
         var area = SKRect.Create(10, 10, 100, 100);
         using var bitmap = new SKBitmap(new SKImageInfo(150, 150, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
 
-        await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon)).Throws<InvalidOperationException>();
+        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -639,7 +627,7 @@ public class SymbolRendererAreaFitTest
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40));
         var area = Invert(SKRect.Create(100, 100, 400, 200), axis);
 
         await Assert.That(() => SymbolRenderer.GetFinderPatternRect(data, 0, area)).Throws<ArgumentException>();
@@ -842,7 +830,7 @@ public class SymbolRendererAreaFitTest
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40));
 
         var disagreeing = 0;
         foreach (var area in FractionalRects())
@@ -959,9 +947,9 @@ public class SymbolRendererAreaFitTest
         var background = new SKColor(0xFF, 0xFF, 0xFF, 0x80);
         IconData? icon = overlay switch
         {
-            "percentIcon" => IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2),
-            "moduleIcon" => IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40),
-            "captionIcon" => new IconData { Icon = new ImageTextIconShape(logo, "Caption", SKColors.Black, font), IconSizePercent = 15, IconBorderWidth = 2 },
+            "percentIcon" => IconData.FromImage(logo, IconSize.Percent(15, 2)),
+            "moduleIcon" => IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40)),
+            "captionIcon" => new IconData { Icon = new ImageTextIconShape(logo, "Caption", SKColors.Black, font), Size = IconSize.Percent(15, 2) },
             _ => null,
         };
 

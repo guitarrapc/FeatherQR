@@ -89,9 +89,8 @@ public class TypeShapeTest
             // them would pass a type whose settings are split between two constructors,
             // where a caller picking either one still cannot set the rest.
             //
-            // Match on name AND type: a parameter named `iconSizeModules` typed `int` rather
-            // than `int?` would satisfy a name-only rule while making `null`, the real
-            // default, unreachable, and would quietly change the default configuration.
+            // Match on name AND type: a parameter named like a property but of another
+            // type would satisfy a name-only rule while it cannot carry the property's value.
             var initOnly = InitOnlyProperties(type);
             var covered = type.GetConstructors().Any(c =>
                 initOnly.All(p => c.GetParameters().Any(a =>
@@ -160,33 +159,17 @@ public class TypeShapeTest
     [Test]
     public async Task IconData_ConstructorAgreesWithTheObjectInitializer()
     {
-        // IconData carries three `int` and two `int?` parameters, so every value here is
-        // distinct and a crossing shows up as a wrong property rather than a wrong count.
         var shape = new ImageIconShape(new SKBitmap(8, 8));
-        await Assert.That(new IconData(
-                icon: shape,
-                iconSizePercent: 15,
-                iconBorderWidth: 3,
-                iconSizeModules: 5,
-                iconBorderModules: 1,
-                maxCoreOccupancyPercent: 40))
-            .IsEqualTo(new IconData
-            {
-                Icon = shape,
-                IconSizePercent = 15,
-                IconBorderWidth = 3,
-                IconSizeModules = 5,
-                IconBorderModules = 1,
-                MaxCoreOccupancyPercent = 40,
-            });
-        // Omitted parameters have to match what the object initializer leaves behind.
-        await Assert.That(new IconData(icon: shape)).IsEqualTo(new IconData { Icon = shape });
+        await Assert.That(new IconData(icon: shape, size: IconSize.Modules(5, 1, 40)))
+            .IsEqualTo(new IconData { Icon = shape, Size = IconSize.Modules(5, 1, 40) });
+        // The default size is what the object initializer leaves behind.
+        await Assert.That(new IconData(icon: shape, size: default)).IsEqualTo(new IconData { Icon = shape });
 
         // IconData's guard is the one place the two routes deliberately differ. The
         // constructor is reached from language versions with no nullable analysis, where
         // a null compiles silently, so it throws. The initializer needs `null!` to get
         // there at all, and a null there draws no icon.
-        await Assert.That(() => new IconData(null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new IconData(null!, default)).Throws<ArgumentNullException>();
         await Assert.That(new IconData { Icon = null! }.Icon).IsNull();
     }
 
@@ -573,13 +556,12 @@ public class TypeShapeTest
     public async Task OptionTypes_CanBeVariedWithWith()
     {
         using var logo = new SKBitmap(8, 8);
-        var icon = IconData.FromImage(logo, iconSizePercent: 10, iconBorderWidth: 2);
+        var icon = IconData.FromImage(logo, IconSize.Percent(10, 2));
 
-        var bigger = icon with { IconSizePercent = 30 };
+        var bigger = icon with { Size = IconSize.Percent(30, 2) };
 
-        await Assert.That(bigger.IconSizePercent).IsEqualTo(30);
-        await Assert.That(icon.IconSizePercent).IsEqualTo(10);
-        await Assert.That(bigger.IconBorderWidth).IsEqualTo(icon.IconBorderWidth);
+        await Assert.That(bigger.Size).IsEqualTo(IconSize.Percent(30, 2));
+        await Assert.That(icon.Size).IsEqualTo(IconSize.Percent(10, 2));
         await Assert.That(bigger.Icon).IsSameReferenceAs(icon.Icon);
         await Assert.That(bigger).IsNotEqualTo(icon);
 

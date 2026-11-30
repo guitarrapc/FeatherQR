@@ -36,8 +36,8 @@ public static class SymbolRenderer
     /// <param name="finderPatternShape">The shape to draw the finder patterns as. Plain squares when omitted. A shape draws the dark modules only and leaves the light rings undrawn, so the background shows through them at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, an <paramref name="iconData"/> size, border or occupancy limit is out of range, or <paramref name="gradientOptions"/> has a direction that is not defined. Icon settings are checked whatever the area's size, so a render that draws nothing still refuses an icon it could not draw.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -239,20 +239,14 @@ public static class SymbolRenderer
     /// </remarks>
     internal static void ValidateIcon(QRCodeData data, IconData iconData)
     {
-        if (iconData.IconSizeModules is not null)
+        // The ranges of the size's own values are checked where the size is built. A percentage has nothing more to check.
+        var iconSize = iconData.Size;
+        if (iconSize.IsModules)
         {
-            var iconBorderModules = iconData.IconBorderModules ?? 1;
-            if (iconData.IconSizeModules.Value < 1)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon size modules must be at least 1.");
-            if (iconBorderModules < 0)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon border modules must be 0 or greater.");
-            if (iconData.MaxCoreOccupancyPercent is < 1 or > 100)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Max core occupancy percent must be between 1 and 100.");
-
             // Widened: a module count near int.MaxValue overflowed the sum, and the negative total passed both limits below.
-            var totalModules = (long)iconData.IconSizeModules.Value + ((long)iconBorderModules * 2);
+            var totalModules = (long)iconSize.SizeModules + ((long)iconSize.BorderModules * 2);
             var coreSize = data.GetCoreSize();
-            var maxByCore = coreSize * iconData.MaxCoreOccupancyPercent / 100;
+            var maxByCore = coreSize * iconSize.MaxCoreOccupancyPercent / 100;
 
             if (totalModules > data.Size)
             {
@@ -264,15 +258,8 @@ public static class SymbolRenderer
             {
                 throw new InvalidOperationException(
                     $"Icon occupies {totalModules} modules, but max allowed is {maxByCore} " +
-                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconData.MaxCoreOccupancyPercent}).");
+                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconSize.MaxCoreOccupancyPercent}).");
             }
-        }
-        else
-        {
-            if (iconData.IconSizePercent is < 1 or > 100)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon size percent must be between 1 and 100.");
-            if (iconData.IconBorderWidth < 0)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon border width must be 0 or greater.");
         }
     }
 
@@ -294,7 +281,6 @@ public static class SymbolRenderer
     /// Works out where an icon and its border land inside a QR code.
     /// </summary>
     /// <remarks>
-    /// When <see cref="IconData.IconSizeModules"/> is set, sizing is module-based and percent/pixel values are ignored.
     /// A non-square area is fitted exactly as <c>Render</c> fits it, so pass the area you drew into. An area no symbol fits in, where <c>Render</c> draws nothing, gives empty rectangles at the fitted symbol's centre.
     /// Module-based icons are validated against QR size and core occupancy at render time.
     /// Icon rectangles are snapped to the module grid, since even module sizes cannot be geometrically centered on an odd QR matrix.
@@ -302,7 +288,6 @@ public static class SymbolRenderer
     /// <returns>The icon rectangle and the rectangle of the icon with its border.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="iconData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the icon size, border or occupancy limit is out of range.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
     public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData)
     {
@@ -321,10 +306,10 @@ public static class SymbolRenderer
         if (IsEmpty(area))
             return new IconRects(new SKRect(centerX, centerY, centerX, centerY), new SKRect(centerX, centerY, centerX, centerY));
 
-        if (iconData.IconSizeModules is not null)
+        if (iconData.Size.IsModules)
         {
-            var iconSizeModules = iconData.IconSizeModules.Value;
-            var iconBorderModules = iconData.IconBorderModules ?? 1;
+            var iconSizeModules = iconData.Size.SizeModules;
+            var iconBorderModules = iconData.Size.BorderModules;
             var size = data.Size;
 
             var cellWidth = area.Width / size;
@@ -353,7 +338,7 @@ public static class SymbolRenderer
         }
         else
         {
-            var iconSize = iconData.IconSizePercent / 100f;
+            var iconSize = iconData.Size.SizePercent / 100f;
             var iconWidth = area.Width * iconSize;
             var iconHeight = area.Height * iconSize;
 
@@ -363,7 +348,7 @@ public static class SymbolRenderer
                 iconWidth,
                 iconHeight);
 
-            var borderWidth = iconData.IconBorderWidth;
+            var borderWidth = iconData.Size.BorderPixels;
             var borderRect = borderWidth > 0
                 ? SKRect.Create(
                     centerX - iconWidth / 2 - borderWidth,

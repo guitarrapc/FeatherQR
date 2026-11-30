@@ -100,7 +100,9 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | `Create(plainText: ...)` | `Create(textSpan: ...)` |
 | `Compression` | Removed. Compress the bytes from `GetRawData()` yourself |
 | `QRCodeDecoder.TryDecode(bitmap, ...)` on C# 13 or earlier (the net8.0 and net9.0 default) | `QRCodeDecoderExtensions.TryDecode(bitmap, ...)` ([Decoding an SKBitmap](#decoding-an-skbitmap)) |
-| `icon.IconSizePercent = 20;` | `icon = icon with { IconSizePercent = 20 };`. Below C# 9, create a new `IconData` with the constructor and pass every setting again |
+| `icon.IconSizePercent = 20;` | `icon = icon with { Size = IconSize.Percent(20) };`. Below C# 9, `icon = new IconData(icon.Icon, IconSize.Percent(20));` |
+| `IconData.FromImage(bitmap, 15, 10)`, `IconSizePercent = 15, IconBorderWidth = 10` | `IconData.FromImage(bitmap, IconSize.Percent(15, borderPixels: 10))`, `Size = IconSize.Percent(15, borderPixels: 10)`. `IconData.FromImage(bitmap)` still compiles |
+| `IconData.FromImageByModules(bitmap, 7, 2, 40)`, `IconSizeModules = 7, IconBorderModules = 2, MaxCoreOccupancyPercent = 40` | `IconData.FromImage(bitmap, IconSize.Modules(7, border: 2, maxCoreOccupancyPercent: 40))`, `Size = IconSize.Modules(7, border: 2, maxCoreOccupancyPercent: 40)` |
 | `gradient.Colors` as an `SKColor[]` | `gradient.Colors.ToArray()` ([GradientOptions](#gradientoptions)) |
 | `WithColors(...)` with one or three colors, or with only some named | `WithCodeColor(c)`, `WithBackgroundColor(b)`, `WithClearColor(x)`. `WithColors(c, b)` still sets both |
 | `QRCodeRenderer.Render(canvas, area, data, null, null)` | `SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White)` |
@@ -124,7 +126,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 |---|---|---|
 | CS1503 on `Create("text", ...)` | .NET Framework or netstandard2.0, on C# 13 or earlier | `"text".AsSpan()` (with `using System;`) |
 | CS0121 on `Create(default, ...)` or `Create(null, ...)` | On C# 12 or earlier, without options (Micro QR: with options too) | `""` for empty text, `ReadOnlySpan<byte>.Empty` for empty bytes |
-| CS8370 or CS8400 on `new IconData { ... }` or `icon with { ... }` | Below C# 9 | `new IconData(shape, iconSizePercent: 15)` |
+| CS8370 or CS8400 on `new IconData { ... }` or `icon with { ... }` | Below C# 9 | `new IconData(shape, IconSize.Percent(15))` |
 | CS0619 on `new IconData { ... }` | A compiler older than Roslyn 4.3 (.NET SDK 6.0.4xx, Visual Studio 2022 17.3) | Update the SDK, or use the constructor |
 | An error on `options with { ... }` | Below C# 10 | Copy and assign: `var o = options; o.QuietZoneSize = 0;` |
 

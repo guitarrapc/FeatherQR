@@ -186,7 +186,7 @@ public class SymbolImageAsyncWriteTest
         logo.Erase(SKColors.Red);
         var builder = QR()
             .WithErrorCorrection(QREccLevel.H)
-            .WithIcon(IconData.FromImageByModules(logo, iconSizeModules: 60, iconBorderModules: 1, maxCoreOccupancyPercent: 100));
+            .WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100)));
 
         var stream = new AsyncOnlyStream();
         var caught = await Caught(builder.SaveToSvgAsync(stream));
@@ -229,7 +229,7 @@ public class SymbolImageAsyncWriteTest
         QRCodeImageBuilder? builder = null;
         var gate = new GateModuleShape();
         var icon = new CountingIconShape(onCopy: () => builder!.WithSize(300, 300));
-        builder = QR().WithSize(100, 100).WithModuleShape(gate).WithIcon(new IconData(icon, iconSizePercent: 20));
+        builder = QR().WithSize(100, 100).WithModuleShape(gate).WithIcon(new IconData(icon, IconSize.Percent(20)));
         var expected = Written(builder, svg);
         var stream = new AsyncOnlyStream();
         var completedOnReturn = true;
@@ -274,7 +274,7 @@ public class SymbolImageAsyncWriteTest
             EmbeddedBitmaps = true,
         };
         IconShape shape = caption ? new ImageTextIconShape(logo, "FQR", SKColors.Blue, font) : new ImageIconShape(logo);
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(new IconData(shape, iconSizePercent: 20));
+        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(new IconData(shape, IconSize.Percent(20)));
         var expected = Written(builder, svg);
         var stream = new AsyncOnlyStream();
         var completedOnReturn = true;
@@ -310,7 +310,7 @@ public class SymbolImageAsyncWriteTest
     {
         var icon = new CountingIconShape();
 
-        await Task.Run(() => QR().WithIcon(new IconData(icon, iconSizePercent: 20)).SaveToAsync(new AsyncOnlyStream()));
+        await Task.Run(() => QR().WithIcon(new IconData(icon, IconSize.Percent(20))).SaveToAsync(new AsyncOnlyStream()));
 
         await Assert.That(icon.Copies).IsEqualTo(0);
         await Assert.That(icon.Draws).IsEqualTo(1);
@@ -325,7 +325,7 @@ public class SymbolImageAsyncWriteTest
     {
         var icon = new CountingIconShape();
 
-        await RunUnder(caller, () => Write(QR().WithIcon(new IconData(icon, iconSizePercent: 20)), new AsyncOnlyStream(), svg, CancellationToken.None));
+        await RunUnder(caller, () => Write(QR().WithIcon(new IconData(icon, IconSize.Percent(20))), new AsyncOnlyStream(), svg, CancellationToken.None));
 
         await Assert.That(icon.Copies).IsEqualTo(1);
         await Assert.That(icon.Draws).IsEqualTo(1);
@@ -345,7 +345,7 @@ public class SymbolImageAsyncWriteTest
         Exception? caught = null;
 
         await RunUnder(Caller.SynchronizationContext, async () =>
-            caught = await Caught(Write(QR().WithIcon(new IconData(icon, iconSizePercent: 20)), stream, svg, cancellation.Token)));
+            caught = await Caught(Write(QR().WithIcon(new IconData(icon, IconSize.Percent(20))), stream, svg, cancellation.Token)));
 
         await Assert.That(caught is OperationCanceledException).IsTrue();
         await Assert.That(icon.Draws).IsEqualTo(0);
@@ -362,7 +362,7 @@ public class SymbolImageAsyncWriteTest
         Exception? caught = null;
 
         await RunUnder(Caller.SynchronizationContext, async () =>
-            caught = await Caught(Write(QR().WithIcon(new IconData(icon, iconSizePercent: 20)), new AsyncOnlyStream(), svg, CancellationToken.None)));
+            caught = await Caught(Write(QR().WithIcon(new IconData(icon, IconSize.Percent(20))), new AsyncOnlyStream(), svg, CancellationToken.None)));
 
         await Assert.That(caught?.Message).IsEqualTo(CountingIconShape.Refusal);
         await Assert.That(icon.Releases).IsEqualTo(1);
@@ -404,7 +404,7 @@ public class SymbolImageAsyncWriteTest
         // Premise: the bitmap draws nothing, though the last two have an info and the last a pixel store
         await Assert.That(logo.DrawsNothing).IsTrue();
         var gate = new GateModuleShape();
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(IconData.FromImage(logo, iconSizePercent: 20));
+        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
         Exception? expected = null;
         try
         {
@@ -454,7 +454,7 @@ public class SymbolImageAsyncWriteTest
             pixels[4 * p + 2] = (byte)(p * 29 + 1);
             pixels[4 * p + 3] = p % 3 == 0 ? (byte)0 : (byte)(p * 31);
         }
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, iconSizePercent: 20));
+        var builder = QR().WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
         using var expected = new MemoryStream();
         builder.SaveToSvg(expected);
         var stream = new AsyncOnlyStream();

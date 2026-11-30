@@ -7,33 +7,6 @@ public class IconDataModuleSizingTest
 {
     private const string TestContent = "HELLO-ICON";
 
-    [Test]
-    public async Task FromImageByModules_ValidArgs_SetsModuleProperties()
-    {
-        using var logo = CreateLogo(32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
-
-        await Assert.That(icon.IconSizeModules).IsEqualTo(5);
-        await Assert.That(icon.IconBorderModules).IsEqualTo(1);
-        await Assert.That(icon.MaxCoreOccupancyPercent).IsEqualTo(40);
-    }
-
-    [Test]
-    [Arguments(0, 1, 30)]
-    [Arguments(-1, 1, 30)]
-    [Arguments(5, -1, 30)]
-    [Arguments(5, 1, 0)]
-    [Arguments(5, 1, 101)]
-    public void FromImageByModules_InvalidArgs_ThrowsArgumentOutOfRangeException(
-        int iconSizeModules,
-        int iconBorderModules,
-        int maxCoreOccupancyPercent)
-    {
-        using var logo = CreateLogo(16);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            IconData.FromImageByModules(logo, iconSizeModules, iconBorderModules, maxCoreOccupancyPercent));
-    }
-
     /// <summary>
     /// The two rectangles come back as an <see cref="IconRects"/>: by name, and split in the order icon, border.
     /// With a border the two differ, so a split that exchanged them shows.
@@ -44,7 +17,7 @@ public class IconDataModuleSizingTest
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
         var area = SKRect.Create(0, 0, qrData.Size * 10, qrData.Size * 10);
         using var logo = CreateLogo(32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(5, 1, maxCoreOccupancyPercent: 40));
 
         IconRects rects = SymbolRenderer.GetIconRects(qrData, area, icon);
         var (iconRect, borderRect) = rects;
@@ -54,7 +27,7 @@ public class IconDataModuleSizingTest
         await Assert.That(iconRect).IsEqualTo(rects.Icon);
         await Assert.That(borderRect).IsEqualTo(rects.Border);
         await Assert.That(rects == SymbolRenderer.GetIconRects(qrData, area, icon)).IsTrue();
-        await Assert.That(rects != SymbolRenderer.GetIconRects(qrData, area, icon with { IconBorderModules = 0 })).IsTrue();
+        await Assert.That(rects != SymbolRenderer.GetIconRects(qrData, area, icon with { Size = IconSize.Modules(5, 0, maxCoreOccupancyPercent: 40) })).IsTrue();
         await Assert.That(rects.ToString()).Contains("Icon = ");
         await Assert.That(rects.ToString()).Contains("Border = ");
     }
@@ -71,7 +44,7 @@ public class IconDataModuleSizingTest
         var area = SKRect.Create(0, 0, imageSide, imageSide);
 
         using var logo = CreateLogo(32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40));
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
 
@@ -99,7 +72,7 @@ public class IconDataModuleSizingTest
         var area = SKRect.Create(0, 0, imageSide, imageSide);
 
         using var logo = CreateLogo(32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40));
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
 
@@ -113,70 +86,6 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    [Arguments(0)]
-    [Arguments(101)]
-    public void GetIconRects_PercentSizing_InvalidPercent_ThrowsArgumentOutOfRangeException(int iconSizePercent)
-    {
-        var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.M, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
-        var area = SKRect.Create(0, 0, 500, 500);
-        using var logo = CreateLogo(16);
-        var icon = IconData.FromImage(logo, iconSizePercent: iconSizePercent, iconBorderWidth: 2);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
-    }
-
-    [Test]
-    public void GetIconRects_PercentSizing_NegativeBorder_ThrowsArgumentOutOfRangeException()
-    {
-        var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.M, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
-        var area = SKRect.Create(0, 0, 500, 500);
-        using var logo = CreateLogo(16);
-        var icon = IconData.FromImage(logo, iconSizePercent: 10, iconBorderWidth: -1);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
-    }
-
-    [Test]
-    public async Task GetIconRects_ModuleSizing_IgnoresPercentAndPixelBorder()
-    {
-        const int modulePixelSize = 8;
-        var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 5, QuietZoneSize = 4 });
-        var imageSide = qrData.Size * modulePixelSize;
-        var area = SKRect.Create(0, 0, imageSide, imageSide);
-
-        using var logo = CreateLogo(32);
-        // Percent and pixel border are set too, and module sizing has to ignore both.
-        var icon = new IconData { Icon = new ImageIconShape(logo), IconSizeModules = 7, IconBorderModules = 1, IconSizePercent = 50, IconBorderWidth = 99 };
-
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
-
-        await Assert.That(iconRect.Width).IsEqualTo(7 * modulePixelSize);
-        await Assert.That(borderRect.Width).IsEqualTo(9 * modulePixelSize);
-    }
-
-    [Test]
-    public async Task GetIconRects_ModuleSizing_NullBorderModules_DefaultsToOne()
-    {
-        const int modulePixelSize = 10;
-        var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 5, QuietZoneSize = 4 });
-        var imageSide = qrData.Size * modulePixelSize;
-        var area = SKRect.Create(0, 0, imageSide, imageSide);
-
-        using var logo = CreateLogo(16);
-        var icon = new IconData
-        {
-            Icon = new ImageIconShape(logo),
-            IconSizeModules = 5,
-            IconBorderModules = null,
-        };
-
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
-
-        await Assert.That(iconRect.Width).IsEqualTo(50);
-        await Assert.That(borderRect.Width).IsEqualTo(70);
-    }
-
-    [Test]
     public async Task GetIconRects_ModuleSizing_ExceedsMatrixSize_ThrowsInvalidOperationException()
     {
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 0 });
@@ -184,7 +93,7 @@ public class IconDataModuleSizingTest
         var area = SKRect.Create(0, 0, 210, 210);
 
         using var logo = CreateLogo(16);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 21, iconBorderModules: 1, maxCoreOccupancyPercent: 100);
+        var icon = IconData.FromImage(logo, IconSize.Modules(21, 1, maxCoreOccupancyPercent: 100));
 
         var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
         await Assert.That(ex.Message).Contains("exceeds QR matrix size");
@@ -198,7 +107,7 @@ public class IconDataModuleSizingTest
         var area = SKRect.Create(0, 0, qrData.Size * 10, qrData.Size * 10);
 
         using var logo = CreateLogo(16);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 1); // total 7 > 6
+        var icon = IconData.FromImage(logo, IconSize.Modules(5, 1)); // total 7 > 6
 
         var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
         await Assert.That(ex.Message).Contains("max allowed is");
@@ -209,7 +118,7 @@ public class IconDataModuleSizingTest
     public async Task Builder_WithModulePixelSize_AndModuleIcon_RendersSuccessfully()
     {
         using var logo = CreateLogo(64);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 0);
+        var icon = IconData.FromImage(logo, IconSize.Modules(5, 0));
 
         using var bitmap = new QRCodeImageBuilder(TestContent)
             .WithErrorCorrection(QREccLevel.H)
@@ -230,7 +139,7 @@ public class IconDataModuleSizingTest
         var area = SKRect.Create(0, 0, 500, 500);
 
         using var logo = CreateLogo(16);
-        var icon = IconData.FromImage(logo, iconSizePercent: 20, iconBorderWidth: 10);
+        var icon = IconData.FromImage(logo, IconSize.Percent(20, 10));
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
 

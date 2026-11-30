@@ -221,14 +221,14 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 7: Builder Pattern (Advanced - Icon Overlay)
       - Best for: QR codes with logo/icon in center
-      - API: IconData.FromImageByModules() + WithSize() + WithIcon()
+      - API: IconData.FromImage() + IconSize.Modules() + WithSize() + WithIcon()
     """);
 {
     var path = Path.Combine(outputDir, "pattern7_builder_icon.png");
 
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconPath));
     // Module-based icon sizing keeps logo body/border on the QR grid.
-    var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2);
+    var icon = IconData.FromImage(logo, IconSize.Modules(7, 2));
 
     var qrBuilder = new QRCodeImageBuilder(content)
         .WithSize(248, 248)
@@ -261,8 +261,7 @@ Console.WriteLine("""
     var icon = new IconData
     {
         Icon = new ImageTextIconShape(logo, "FooBar", SKColors.Black, font, horizontalAlign: SKTextAlign.Center, verticalAlign: TextVerticalAlignment.Bottom, textPadding: 2),
-        IconSizePercent = 13,
-        IconBorderWidth = 18,
+        Size = IconSize.Percent(13, borderPixels: 18),
     };
 
     var gradient = new GradientOptions(
@@ -307,7 +306,7 @@ Console.WriteLine("""
 
     // Render with custom options
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconPath));
-    var icon = IconData.FromImage(logo, iconBorderWidth: 9);
+    var icon = IconData.FromImage(logo, IconSize.Percent(borderPixels: 9));
     var gradient = new GradientOptions([SKColors.DarkViolet, SKColors.DeepPink], GradientDirection.TopLeftToBottomRight);
 
     SymbolRenderer.Render(
@@ -460,7 +459,7 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 14: Instagram-style Profile QR Code
       - Best for: Demonstrating complex styling with a square logo
-      - API: WithModulePixelSize + FromImageByModules + gradient + shapes
+      - API: WithModulePixelSize + IconSize.Modules + gradient + shapes
     """);
 {
     var path = Path.Combine(outputDir, "pattern14_instagram_style.png");
@@ -477,7 +476,7 @@ Console.WriteLine("""
         [0f, 0.25f, 0.5f, 0.75f, 1f]);
 
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconInstaPath));
-    var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2, maxCoreOccupancyPercent: 40);
+    var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
     var qrBuilder = new QRCodeImageBuilder(content)
         .WithModulePixelSize(12)
@@ -567,7 +566,7 @@ Console.WriteLine("""
 
         // Render QR code (module-aligned size inside the frame)
         using var logo = SKBitmap.Decode(File.ReadAllBytes(iconInstaPath));
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
         var qrRect = SKRect.Create(sidePadding, topPadding, qrSize, qrSize);
         SymbolRenderer.Render(
@@ -684,7 +683,7 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 18: Module-aligned Logo (avoid overlapping module dots)
       - Best for: Clean logo islands that sit on whole modules
-      - Compare percent sizing (fractional edges) vs FromImageByModules + WithModulePixelSize
+      - Compare percent sizing (fractional edges) vs IconSize.Modules + WithModulePixelSize
     """);
 {
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconInstaPath));
@@ -692,7 +691,7 @@ Console.WriteLine("""
     // Before: percent/pixel sizing on a fixed box, logo edges can cut through modules.
     {
         var path = Path.Combine(outputDir, "pattern18a_logo_percent_overlap.png");
-        var icon = IconData.FromImage(logo, iconSizePercent: 18, iconBorderWidth: 8);
+        var icon = IconData.FromImage(logo, IconSize.Percent(18, 8));
 
         var pngBytes = new QRCodeImageBuilder(content)
             .WithSize(512, 512)
@@ -709,7 +708,7 @@ Console.WriteLine("""
     // After: module-based icon + integer module pixels, border covers whole modules cleanly.
     {
         var path = Path.Combine(outputDir, "pattern18b_logo_module_aligned.png");
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
         var pngBytes = new QRCodeImageBuilder(content)
             .WithModulePixelSize(12)
@@ -768,7 +767,7 @@ Console.WriteLine("""
     var path = Path.Combine(outputDir, "pattern20_showcase_sunset_brand.png");
 
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconInstaPath));
-    var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2, maxCoreOccupancyPercent: 40);
+    var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
     var sunset = new GradientOptions(
         [
@@ -823,9 +822,7 @@ Console.WriteLine("""
             horizontalAlign: SKTextAlign.Center,
             verticalAlign: TextVerticalAlignment.Bottom,
             textPadding: 2),
-        IconSizeModules = 5,
-        IconBorderModules = 3,
-        MaxCoreOccupancyPercent = 40,
+        Size = IconSize.Modules(5, border: 3, maxCoreOccupancyPercent: 40),
     };
 
     var neon = new GradientOptions(

@@ -145,7 +145,7 @@ Both packages use the same image settings. The core takes them in `SymbolImageOp
 | Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
 | Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(0.3f))` |
 | Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
-| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` | `.WithIcon(IconData.FromImageByModules(logo, 7))` |
+| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
 | SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `.ToSvgString()` |
 | PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `.ToByteArray()` |
 | Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `.ToBitmap()` |
@@ -572,19 +572,18 @@ var withLogo = new QRCodeImageBuilder("https://example.com")
     .WithModulePixelSize(12)
     .WithErrorCorrection(QREccLevel.H)
     .WithColors(codeColor: SKColors.DarkGreen, backgroundColor: SKColors.LightYellow)
-    .WithIcon(IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2))
+    .WithIcon(IconData.FromImage(logo, IconSize.Modules(7, border: 2)))
     .ToByteArray();
 
 // Size the icon by percent and pixels instead
-var byPercent = IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 10);
+var byPercent = IconData.FromImage(logo, IconSize.Percent(15, borderPixels: 10));
 
 // Text below the icon
 using var font = new SKFont { Size = 18, Typeface = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) };
 var withText = new IconData
 {
     Icon = new ImageTextIconShape(logo, "FooBar", SKColors.Black, font, textPadding: 2),
-    IconSizePercent = 13,
-    IconBorderWidth = 18,
+    Size = IconSize.Percent(13, borderPixels: 18),
 };
 ```
 

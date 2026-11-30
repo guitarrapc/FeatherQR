@@ -16,7 +16,7 @@ Directory.CreateDirectory(outputDirectory);
 
 // For this example, we'll use the test icon
 using var logo = SKBitmap.Decode(File.ReadAllBytes(iconPath));
-var icon = IconData.FromImage(logo, iconSizePercent: 14, iconBorderWidth: 1);
+var icon = IconData.FromImage(logo, IconSize.Percent(14, 1));
 
 var autoVersionBuilder = new QRCodeImageBuilder(content)
     .WithSize(1024, 1024)
