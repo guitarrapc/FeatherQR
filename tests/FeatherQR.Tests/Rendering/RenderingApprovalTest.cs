@@ -57,8 +57,7 @@ public class RenderingApprovalTest
         ["standardqr-icon"] = static () =>
         {
             using var icon = CreateIconBitmap();
-            return new QRCodeImageBuilder(StandardContent)
-                .WithErrorCorrection(QREccLevel.H)
+            return new QRCodeImageBuilder(StandardContent, QREccLevel.H)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
                 .WithIcon(IconData.FromImage(icon))
@@ -73,14 +72,12 @@ public class RenderingApprovalTest
 
         // Micro QR: default and the styled path.
         ["microqr-default"] = static () =>
-            new MicroQRCodeImageBuilder("MICRO1")
-                .WithErrorCorrection(MicroQREccLevel.M)
+            new MicroQRCodeImageBuilder("MICRO1", MicroQREccLevel.M)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
                 .ToBitmap(),
         ["microqr-gradient-circle"] = static () =>
-            new MicroQRCodeImageBuilder("MICRO1")
-                .WithErrorCorrection(MicroQREccLevel.M)
+            new MicroQRCodeImageBuilder("MICRO1", MicroQREccLevel.M)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
                 .WithModuleShape(CircleModuleShape.Default)
@@ -89,14 +86,12 @@ public class RenderingApprovalTest
 
         // rMQR: default (pins the rectangular layout) and the styled path.
         ["rmqr-default"] = static () =>
-            new RmQRCodeImageBuilder("RMQR-STYLE")
-                .WithErrorCorrection(RmQREccLevel.M)
+            new RmQRCodeImageBuilder("RMQR-STYLE", RmQREccLevel.M)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
                 .ToBitmap(),
         ["rmqr-gradient-rounded"] = static () =>
-            new RmQRCodeImageBuilder("RMQR-STYLE")
-                .WithErrorCorrection(RmQREccLevel.M)
+            new RmQRCodeImageBuilder("RMQR-STYLE", RmQREccLevel.M)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
                 .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.85f)
@@ -105,8 +100,7 @@ public class RenderingApprovalTest
     };
 
     private static QRCodeImageBuilder StandardBuilder() =>
-        new QRCodeImageBuilder(StandardContent)
-            .WithErrorCorrection(QREccLevel.M)
+        new QRCodeImageBuilder(StandardContent, QREccLevel.M)
             .WithModulePixelSize(4)
             .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White);
 

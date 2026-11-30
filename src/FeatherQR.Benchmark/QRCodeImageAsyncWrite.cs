@@ -29,28 +29,28 @@ public class QRCodeImageAsyncWrite
     }
 
     [Benchmark(Baseline = true), BenchmarkCategory("Png_Url")]
-    public void Png_Url_Sync() => QRCodeImageBuilder.SavePng(_url, Rewound(), 512);
+    public void Png_Url_Sync() => new QRCodeImageBuilder(_url).WithSize(512, 512).SaveTo(Rewound());
 
     [Benchmark, BenchmarkCategory("Png_Url")]
-    public Task Png_Url_Async() => QRCodeImageBuilder.SavePngAsync(_url, Rewound(), 512);
+    public Task Png_Url_Async() => new QRCodeImageBuilder(_url).WithSize(512, 512).SaveToAsync(Rewound());
 
     [Benchmark(Baseline = true), BenchmarkCategory("Png_V40")]
-    public void Png_V40_Sync() => QRCodeImageBuilder.SavePng(_v40, Rewound(), 1024);
+    public void Png_V40_Sync() => new QRCodeImageBuilder(_v40).WithSize(1024, 1024).SaveTo(Rewound());
 
     [Benchmark, BenchmarkCategory("Png_V40")]
-    public Task Png_V40_Async() => QRCodeImageBuilder.SavePngAsync(_v40, Rewound(), 1024);
+    public Task Png_V40_Async() => new QRCodeImageBuilder(_v40).WithSize(1024, 1024).SaveToAsync(Rewound());
 
     [Benchmark(Baseline = true), BenchmarkCategory("Svg_Url")]
-    public void Svg_Url_Sync() => QRCodeImageBuilder.SaveSvg(_url, Rewound(), 512);
+    public void Svg_Url_Sync() => new QRCodeImageBuilder(_url).WithSize(512, 512).SaveToSvg(Rewound());
 
     [Benchmark, BenchmarkCategory("Svg_Url")]
-    public Task Svg_Url_Async() => QRCodeImageBuilder.SaveSvgAsync(_url, Rewound(), 512);
+    public Task Svg_Url_Async() => new QRCodeImageBuilder(_url).WithSize(512, 512).SaveToSvgAsync(Rewound());
 
     [Benchmark(Baseline = true), BenchmarkCategory("Svg_V40")]
-    public void Svg_V40_Sync() => QRCodeImageBuilder.SaveSvg(_v40, Rewound(), 1024);
+    public void Svg_V40_Sync() => new QRCodeImageBuilder(_v40).WithSize(1024, 1024).SaveToSvg(Rewound());
 
     [Benchmark, BenchmarkCategory("Svg_V40")]
-    public Task Svg_V40_Async() => QRCodeImageBuilder.SaveSvgAsync(_v40, Rewound(), 1024);
+    public Task Svg_V40_Async() => new QRCodeImageBuilder(_v40).WithSize(1024, 1024).SaveToSvgAsync(Rewound());
 
     // One stream reused, so neither side pays for growing it
     private MemoryStream Rewound()

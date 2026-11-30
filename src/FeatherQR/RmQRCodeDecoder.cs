@@ -199,13 +199,15 @@ public static class RmQRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and an rMQR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
+    public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
     }
 
     /// <summary>
@@ -213,7 +215,7 @@ public static class RmQRCodeDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
+    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
     /// A full room does not say whether the image held more.
     /// </para>
     /// <para>
@@ -224,13 +226,86 @@ public static class RmQRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
+    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds every rMQR code in a grayscale image and decodes its bytes.
+    /// </summary>
+    /// <remarks>
+    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
+    /// So a symbol whose content cannot be given as text, which that call leaves out, is returned here.
+    /// </remarks>
+    /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
+    /// <param name="width">Image width in pixels.</param>
+    /// <param name="height">Image height in pixels.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
+    /// <returns>The symbols read, an empty array when there is none.</returns>
+    /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
+    public static RmQRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    {
+        ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
+
+        RmQRCodeDecodeResult[] read;
+        using (PayloadOutput.Bytes())
+            read = RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+        if (read.Length == 0)
+            return [];
+        var symbols = new RmQRCodeDecodeBytesResult[read.Length];
+        RmQRCodeDecodeBytesResult.Narrow(read, symbols);
+        return symbols;
+    }
+
+    /// <summary>
+    /// Finds the rMQR codes in a grayscale image and decodes their bytes into the room you provide, as many as it holds.
+    /// </summary>
+    /// <remarks>
+    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
+    /// A full room does not say whether the image held more.
+    /// </remarks>
+    /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
+    /// <param name="width">Image width in pixels.</param>
+    /// <param name="height">Image height in pixels.</param>
+    /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
+    /// <returns>How many symbols were written.</returns>
+    /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
+    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = default)
+    {
+        ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
+        if (destination.IsEmpty)
+            return 0;
+
+        // The search fills a room of text results, one byte a char, which are narrowed into the caller's room
+        var rented = ArrayPool<RmQRCodeDecodeResult>.Shared.Rent(destination.Length);
+        var room = rented.AsSpan(0, destination.Length);
+        room.Clear();
+        var count = 0;
+        try
+        {
+            using (PayloadOutput.Bytes())
+                RmQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken);
+        }
+        finally
+        {
+            // After a cancel too: the symbols read until then are the ones the room holds
+            count = RmQRCodeDecodeBytesResult.Narrow(room, destination);
+            // The room holds the texts, which the pool would otherwise keep alive
+            ArrayPool<RmQRCodeDecodeResult>.Shared.Return(rented, clearArray: true);
+        }
+        return count;
     }
 
     /// <summary>

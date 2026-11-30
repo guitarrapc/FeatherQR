@@ -156,7 +156,7 @@ public record struct SymbolImageOptions
     /// <remarks>
     /// Below 100 the shape sits centred in its cell with the light colour around it. A module is read at its centre, so a gap costs
     /// nothing to a reader, but the finder patterns keep their full cells whatever this is. Half the cell is the floor, as the image
-    /// builders' <c>WithModuleStyle</c> takes it.
+    /// builders' <c>WithModuleShape</c> takes it.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is outside 50 to 100.</exception>
     public int ModuleScalePercent
@@ -175,7 +175,7 @@ public record struct SymbolImageOptions
     /// </summary>
     /// <remarks>
     /// From 50 up the square is a circle, since its corners meet. The finder patterns take <see cref="FinderPatternCornerRadiusPercent"/> instead,
-    /// as the image builders' <c>WithModuleStyle</c> and <c>WithFinderPatternStyle</c> take a radius each.
+    /// as the image builders' module and finder pattern shapes take a radius each.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is outside 0 to 100.</exception>
     public int ModuleCornerRadiusPercent

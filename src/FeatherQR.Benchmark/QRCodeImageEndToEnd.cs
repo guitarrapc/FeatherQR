@@ -22,16 +22,16 @@ public class QRCodeImageEndToEnd
     }
 
     [Benchmark]
-    public byte[] Small_512px() => QRCodeImageBuilder.GetPngBytes(_small, 512);
+    public byte[] Small_512px() => new QRCodeImageBuilder(_small).WithSize(512, 512).ToByteArray();
 
     [Benchmark]
-    public byte[] Small_2048px() => QRCodeImageBuilder.GetPngBytes(_small, 2048);
+    public byte[] Small_2048px() => new QRCodeImageBuilder(_small).WithSize(2048, 2048).ToByteArray();
 
     [Benchmark]
-    public byte[] Large_512px() => QRCodeImageBuilder.GetPngBytes(_large, 512);
+    public byte[] Large_512px() => new QRCodeImageBuilder(_large).WithSize(512, 512).ToByteArray();
 
     [Benchmark]
-    public byte[] Large_2048px() => QRCodeImageBuilder.GetPngBytes(_large, 2048);
+    public byte[] Large_2048px() => new QRCodeImageBuilder(_large).WithSize(2048, 2048).ToByteArray();
 
     // Styled renders leave the merged-run fast path and draw every data module through the shape,
     // and they are also where the finder patterns stop coming from the module loop and get drawn

@@ -121,9 +121,8 @@ public class FinderPatternShapeColorTest
     {
         const string content = "Test 2";
         var backgroundColor = SKColors.Yellow;
-        var pngBytes = new QRCodeImageBuilder(content)
+        var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H)
             .WithSize(800, 800)
-            .WithErrorCorrection(QREccLevel.H)
             .WithColors(SKColors.Black, backgroundColor).WithClearColor(SKColors.Transparent)
             .WithGradient(new GradientOptions(
                 [SKColors.Blue, SKColors.Purple, SKColors.Pink],
@@ -152,9 +151,8 @@ public class FinderPatternShapeColorTest
     public async Task ToByteArray_TransparentBackground_KeepsFinderPatternInnerRingTransparent(FinderPatternShape finderPatternShape)
     {
         const string content = "transparent-finder-background-test";
-        var pngBytes = new QRCodeImageBuilder(content)
+        var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H)
             .WithSize(800, 800)
-            .WithErrorCorrection(QREccLevel.H)
             .WithColors(SKColors.Black, new SKColor(0xFF, 0xFF, 0x00, 0x00))
             .WithClearColor(SKColors.Transparent)
             .WithGradient(new GradientOptions(

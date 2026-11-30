@@ -38,7 +38,8 @@ using (var bitmap = new SKBitmap(900, 450))
     using (var canvas = new SKCanvas(bitmap))
     {
         canvas.Scale(2f, 1f);
-        canvas.Render(data, 450, 450, SKColors.White, SKColors.Black, SKColors.White);
+        canvas.Clear(SKColors.White);
+        SymbolRenderer.Render(canvas, SKRect.Create(0, 0, 450, 450), data, SKColors.Black, SKColors.White);
     }
 
     Save(bitmap, stretchedPath);

@@ -129,14 +129,11 @@ Rendering:
 
 ```csharp
 public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageBuilder>
-  RmQRCodeImageBuilder(string content);  RmQRCodeImageBuilder(RmQRCodeData data);          // default quiet zone 2
-  RmQRCodeImageBuilder WithErrorCorrection(RmQREccLevel eccLevel);  WithVersion(RmQRVersion version);
-  RmQRCodeImageBuilder WithFitStrategy(RmQRFitStrategy fitStrategy);  WithHeight(RmQRHeight height);  WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio, background over the whole image)
-  // static helpers exactly as MicroQRCodeImageBuilder (GetPngBytes / GetImageBytes / SavePng / GetSvgBytes / SaveSvg / GetSvgString / WriteSvg / WritePng / WriteImage,
-  // string + RmQREccLevel eccLevel = RmQREccLevel.M and RmQRCodeData overloads); their `int size = 512` is the image WIDTH, height follows the symbol aspect ratio
+  RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default);  RmQRCodeImageBuilder(RmQRCodeData data);
+  RmQRCodeImageBuilder WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio, background over the whole image)
+  // static helpers as MicroQRCodeImageBuilder: GetPngBytes and GetSvgString, from a string with RmQREccLevel eccLevel = RmQREccLevel.M.
+  // Their `int size = 512` is the image WIDTH, height follows the symbol aspect ratio
 SymbolRenderer.Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-SKCanvas.Render(this SKCanvas canvas, RmQRCodeData data, int width, int height, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-SKCanvas.Render(this SKCanvas canvas, RmQRCodeData data, SKRect area, …same tail…);
 ```
 
 Every rendering entry draws the symbol, quiet zone included, at a uniform module scale, centered in the target area or canvas (letterbox):
@@ -397,14 +394,14 @@ The single mask is applied to the data modules during placement. Both format cop
 
 ## Rendering
 
-`RmQRCodeImageBuilder` derives from `SymbolImageBuilderBase<TSelf>` and adds `WithErrorCorrection(RmQREccLevel)`, `WithEciMode(EciMode)`, `WithVersion(RmQRVersion)`, `WithFitStrategy(RmQRFitStrategy)` and `WithHeight(RmQRHeight)`, with a default quiet zone of 2. It has no icon overlay, because there is no ECC headroom for one. The finder shape option applies to rMQR's single finder.
+`RmQRCodeImageBuilder` derives from `SymbolImageBuilderBase<TSelf>` and takes the level and `RmQRCodeGeneratorOptions` in its text constructor, the arguments `RmQRCodeGenerator.Create` takes, so the version, fit strategy, height and quiet zone are the generator's. It has no icon overlay, because there is no ECC headroom for one. The finder shape option applies to rMQR's single finder.
 
 The canvas layout is rectangular. With a module pixel size, the content is `width × height` modules at that size. With only an explicit canvas size, the symbol is fitted at a uniform module scale and centered on whole pixels (letterbox), never stretched non-uniformly. Standard and Micro QR have shared this layout since 2026-09-10.
 
 It shipped this way on 2026-08-15, with two additions:
 
 - `WithWidth(int)`, public since the 2026-08-16 review, makes the image that wide, the height following the symbol's aspect ratio rounded to whole pixels. The background fills the image, with the symbol drawn inside at a uniform module scale and no clear-colour padding, so an opaque background gives an opaque image. The review found that letterboxing this aspect-derived canvas again left 1-3 transparent columns on 12 of the 32 versions. The static helpers use it with their `size`, default 512 when no size option is given.
-- The low-level `SymbolRenderer.Render(canvas, area, RmQRCodeData, …)` / `SKCanvas.Render` overloads letterbox into the given area, with the background filling the area.
+- The low-level `SymbolRenderer.Render(canvas, area, RmQRCodeData, …)` overload letterboxes into the given area, with the background filling the area.
 
 ---
 

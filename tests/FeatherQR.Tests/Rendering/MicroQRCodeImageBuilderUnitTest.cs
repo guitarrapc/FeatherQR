@@ -30,15 +30,6 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    [Arguments(null)]
-    [Arguments("")]
-    [Arguments("   ")]
-    public async Task Constructor_InvalidContent_ThrowsArgumentException(string? content)
-    {
-        Assert.Throws<ArgumentException>(() => new MicroQRCodeImageBuilder(content!));
-    }
-
-    [Test]
     public async Task Constructor_NullData_ThrowsArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() => new MicroQRCodeImageBuilder((MicroQRCodeData)null!));
@@ -154,21 +145,11 @@ public class MicroQRCodeImageBuilderUnitTest
         const int modulePixelSize = 4;
         var zeroQuietData = MicroQRCodeGenerator.Create(TestContent, MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
 
-        using var bitmap = new MicroQRCodeImageBuilder(TestContent)
-            .WithQuietZone(0)
+        using var bitmap = new MicroQRCodeImageBuilder(TestContent, options: new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 })
             .WithModulePixelSize(modulePixelSize)
             .ToBitmap();
 
         await Assert.That(bitmap.Width).IsEqualTo(zeroQuietData.Size * modulePixelSize);
-    }
-
-    [Test]
-    [Arguments(-1)]
-    [Arguments(11)]
-    public async Task WithQuietZone_InvalidSize_ThrowsArgumentOutOfRangeException(int size)
-    {
-        var builder = new MicroQRCodeImageBuilder(TestContent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(size));
     }
 
     #endregion
@@ -182,9 +163,7 @@ public class MicroQRCodeImageBuilderUnitTest
             .WithSize(256, 256)
             .ToBitmap();
 
-        using var actualBitmap = new MicroQRCodeImageBuilder("12345")
-            .WithErrorCorrection(MicroQREccLevel.M)
-            .WithVersion(MicroQRVersion.M4)
+        using var actualBitmap = new MicroQRCodeImageBuilder("12345", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M4 })
             .WithSize(256, 256)
             .ToBitmap();
 
@@ -192,32 +171,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task WithVersion_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var builder = new MicroQRCodeImageBuilder(data);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithVersion(MicroQRVersion.M4));
-    }
-
-    [Test]
-    public async Task WithErrorCorrection_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var builder = new MicroQRCodeImageBuilder(data);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithErrorCorrection(MicroQREccLevel.M));
-    }
-
-    [Test]
-    public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsOnRender()
+    public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsWhereItIsBuilt()
     {
         // M1 supports error detection only, so requesting ECC L on M1 must fail.
-        var builder = new MicroQRCodeImageBuilder("123")
-            .WithErrorCorrection(MicroQREccLevel.L)
-            .WithVersion(MicroQRVersion.M1);
-
-        Assert.Throws<ArgumentException>(() => builder.ToByteArray());
+        Assert.Throws<ArgumentException>(() => new MicroQRCodeImageBuilder("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M1 }));
     }
 
     #endregion
@@ -322,10 +279,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task GetPngBytes_FromData_ReturnsValidPngBytes()
+    public async Task ToByteArray_FromData_ReturnsValidPngBytes()
     {
         var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var bytes = MicroQRCodeImageBuilder.GetPngBytes(data);
+        var bytes = new MicroQRCodeImageBuilder(data).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes[0]).IsEqualTo((byte)0x89);
@@ -335,19 +292,19 @@ public class MicroQRCodeImageBuilderUnitTest
     [Arguments(SKEncodedImageFormat.Png)]
     [Arguments(SKEncodedImageFormat.Jpeg)]
     [Arguments(SKEncodedImageFormat.Webp)]
-    public async Task GetImageBytes_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
+    public async Task WithFormat_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
     {
-        var bytes = MicroQRCodeImageBuilder.GetImageBytes(TestContent, format);
+        var bytes = new MicroQRCodeImageBuilder(TestContent).WithFormat(format).ToByteArray();
 
         await Assert.That(bytes).IsNotNull();
         await Assert.That(bytes).IsNotEmpty();
     }
 
     [Test]
-    public async Task SavePng_ValidStream_WritesData()
+    public async Task SaveTo_ValidStream_WritesData()
     {
         using var stream = new MemoryStream();
-        MicroQRCodeImageBuilder.SavePng(TestContent, stream);
+        new MicroQRCodeImageBuilder(TestContent).SaveTo(stream);
 
         await Assert.That(stream.Length > 0).IsTrue();
         var bytes = stream.ToArray();
@@ -356,10 +313,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task WritePng_ValidBufferWriter_WritesData()
+    public async Task SaveTo_ValidBufferWriter_WritesData()
     {
         var writer = new ArrayBufferWriter<byte>();
-        MicroQRCodeImageBuilder.WritePng(TestContent, writer);
+        new MicroQRCodeImageBuilder(TestContent).SaveTo(writer);
 
         var writtenBytes = writer.WrittenSpan.ToArray();
         await Assert.That(writtenBytes.Length > 0).IsTrue();
@@ -379,15 +336,6 @@ public class MicroQRCodeImageBuilderUnitTest
         await Assert.That(svg).Contains("viewBox=\"0 0 512 512\"");
         // Rectangle modules at 100% size render with crispEdges (no antialias seams).
         await Assert.That(svg).Contains("shape-rendering=\"crispEdges\"");
-    }
-
-    [Test]
-    public async Task GetSvgBytes_ReturnsUtf8SvgDocument()
-    {
-        var bytes = MicroQRCodeImageBuilder.GetSvgBytes(TestContent);
-        var svg = System.Text.Encoding.UTF8.GetString(bytes);
-
-        await Assert.That(svg).Contains("<svg");
     }
 
     [Test]
@@ -431,7 +379,7 @@ public class MicroQRCodeImageBuilderUnitTest
 
     #endregion
 
-    #region Renderer / canvas extension entry points
+    #region Renderer entry point
 
     [Test]
     public async Task SymbolRenderer_Render_MicroQRData_EveryModuleMatchesMatrix()
@@ -458,24 +406,6 @@ public class MicroQRCodeImageBuilderUnitTest
                 }
             }
         }
-    }
-
-    [Test]
-    public async Task CanvasExtension_Render_MicroQRData_DrawsSymbol()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        const int side = 150; // 15 * 10: exact multiple of the M2 default matrix (11 + 2*2 quiet zone)
-
-        using var bitmap = new SKBitmap(side, side);
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Render(data, side, side);
-        }
-
-        // Finder corner: first core module is dark. Quiet zone 2 modules → module (2,2), 10px cells.
-        await Assert.That(bitmap.GetPixel(25, 25)).IsEqualTo(SKColors.Black);
-        // Quiet zone stays light (background white).
-        await Assert.That(bitmap.GetPixel(5, 5)).IsEqualTo(SKColors.White);
     }
 
     #endregion

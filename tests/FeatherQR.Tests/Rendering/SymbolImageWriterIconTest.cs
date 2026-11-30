@@ -158,7 +158,7 @@ public class SymbolImageWriterIconTest
         ImageRect rectangle = SymbolImageWriter.GetIconRectangle(qr, options);
         await Assert.That((rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height)).IsEqualTo(((4 + origin) * pixels, (4 + origin) * pixels, iconModules * pixels, iconModules * pixels));
         using var bitmap = new SKBitmap(4, 4);
-        var (iconRect, _) = SymbolRenderer.GetIconRects(qr, SKRect.Create(0, 0, width, width), new IconData(new ImageIconShape(bitmap), iconSizeModules: iconModules, iconBorderModules: borderModules));
+        var (iconRect, _) = SymbolRenderer.GetIconRects(qr, SKRect.Create(0, 0, width, width), new IconData(new ImageIconShape(bitmap), IconSize.Modules(iconModules, borderModules)));
         await Assert.That((iconRect.Left, iconRect.Top, iconRect.Width, iconRect.Height)).IsEqualTo(((float)rectangle.X, (float)rectangle.Y, (float)rectangle.Width, (float)rectangle.Height));
     }
 

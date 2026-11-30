@@ -21,43 +21,105 @@ public class SymbolRendererAreaFitTest
 {
     private const string Content = "https://githu";
 
-    public static IEnumerable<(string, string, int, int)> NonSquareAreas()
+    [Test]
+    public async Task Render_PercentIconBorderExceedsArea_ClipsAndRestoresCanvas()
+    {
+        var area = SKRect.Create(20, 20, 58, 58);
+        using var iconImage = new SKBitmap(1, 1);
+        iconImage.Erase(SKColors.Green);
+        var icon = IconData.FromImage(iconImage, IconSize.Percent(21, borderPixels: 500));
+        var code = QRCodeGenerator.Create("A", QREccLevel.L);
+        using var bitmap = Canvas(area, SKColors.Red, canvas =>
+        {
+            SymbolRenderer.Render(canvas, area, code, SKColors.Black, SKColors.White, icon);
+            using var paint = new SKPaint { Color = SKColors.Blue };
+            canvas.DrawRect(SKRect.Create(1, 1, 3, 3), paint);
+        });
+
+        await Assert.That(bitmap.GetPixel(49, 49)).IsEqualTo(SKColors.Green);
+        await Assert.That(bitmap.GetPixel(0, 0)).IsEqualTo(SKColors.Red);
+        await Assert.That(bitmap.GetPixel(2, 2)).IsEqualTo(SKColors.Blue);
+    }
+
+    [Test]
+    public async Task Render_ContainedIconWithCaptionBelowArea_ClipsCaption()
+    {
+        var area = SKRect.Create(20, 20, 58, 58);
+        using var iconImage = new SKBitmap(1, 1);
+        using var font = new SKFont(SKTypeface.Default, 20);
+        SkipWithoutGlyphs(font);
+        var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 35);
+        var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
+        var code = QRCodeGenerator.Create("A", QREccLevel.L);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(code, area, icon);
+
+        // The icon fits. Drawing the shape directly proves the caption reaches the margin.
+        await Assert.That(area.Contains(borderRect)).IsTrue();
+        using var unclipped = Canvas(area, SKColors.Red, canvas => shape.Draw(canvas, iconRect, borderRect, SKColors.White));
+        using var rendered = Canvas(area, SKColors.Red, canvas => SymbolRenderer.Render(canvas, area, code, SKColors.Black, SKColors.White, icon));
+        var belowArea = (int)area.Bottom * rendered.Width;
+        await Assert.That(unclipped.Pixels.Skip(belowArea).Any(static pixel => pixel != SKColors.Red)).IsTrue();
+        await Assert.That(rendered.Pixels.Skip(belowArea).All(static pixel => pixel == SKColors.Red)).IsTrue();
+    }
+
+    [Test]
+    public async Task Builder_CaptionBeyondSymbol_DrawsInCanvasPadding()
+    {
+        using var iconImage = new SKBitmap(1, 1);
+        using var font = new SKFont(SKTypeface.Default, 20);
+        SkipWithoutGlyphs(font);
+        var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 100);
+        var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
+
+        // The symbol ends at row 300. The caption starts around row 310 inside the image.
+        using var bitmap = new QRCodeImageBuilder("A", QREccLevel.L)
+            .WithSize(200, 400)
+            .WithFillCanvas()
+            .WithClearColor(SKColors.Red)
+            .WithIcon(icon)
+            .ToBitmap();
+
+        await Assert.That(bitmap.Pixels.Skip(300 * bitmap.Width).Any(static pixel => pixel.Blue > pixel.Red)).IsTrue();
+    }
+
+    /// <summary>
+    /// Skips a test that needs its caption drawn. The Linux native build without dependencies has no fonts of its own and reads none
+    /// from the system, so the default typeface has no glyphs there and a caption draws nothing to clip.
+    /// </summary>
+    private static void SkipWithoutGlyphs(SKFont font)
+    {
+        if (!font.ContainsGlyphs("Caption"))
+            Skip.Test("The default typeface has no glyphs on this machine.");
+    }
+
+    public static IEnumerable<(string, int, int)> NonSquareAreas()
     {
         foreach (var symbology in new[] { "qr", "microqr" })
         {
-            foreach (var entry in new[] { "renderer", "extensionArea", "extensionSize" })
-            {
-                yield return (symbology, entry, 900, 450);
-                yield return (symbology, entry, 300, 900);
-                // This payload decodes stretched to 1.5:1 too, so this row cannot catch a lost fit (the
-                // two above do). It pins that a mild aspect ratio reads fitted.
-                yield return (symbology, entry, 600, 400);
-            }
+            yield return (symbology, 900, 450);
+            yield return (symbology, 300, 900);
+            // This payload decodes stretched to 1.5:1 too, so this row cannot catch a lost fit (the
+            // two above do). It pins that a mild aspect ratio reads fitted.
+            yield return (symbology, 600, 400);
         }
 
-        // rMQR's size rows are here because nothing else renders a non-square area through that overload: without
-        // them it could transpose its width and height unnoticed. The area rows come along so the three entry
-        // points are read the same way for every symbology.
-        foreach (var entry in new[] { "renderer", "extensionArea", "extensionSize" })
-        {
-            yield return ("rmqr", entry, 900, 450);
-            yield return ("rmqr", entry, 300, 900);
-        }
+        yield return ("rmqr", 900, 450);
+        yield return ("rmqr", 300, 900);
     }
 
     [Test]
     [MethodDataSource(nameof(NonSquareAreas))]
-    public async Task Render_NonSquareArea_Decodes(string symbology, string entry, int width, int height)
+    public async Task Render_NonSquareArea_Decodes(string symbology, int width, int height)
     {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(SKColors.White);
-            Draw(canvas, symbology, entry, SKRect.Create(0, 0, width, height), SKColors.White);
+            Draw(canvas, symbology, SKRect.Create(0, 0, width, height), SKColors.White);
         }
 
         await Assert.That(TryDecode(symbology, bitmap)).IsTrue()
-            .Because($"{symbology} through {entry} at {width}x{height}");
+            .Because($"{symbology} at {width}x{height}");
     }
 
     /// <summary>
@@ -73,7 +135,7 @@ public class SymbolRendererAreaFitTest
     public async Task Render_NonSquareArea_DarkModulesSpanASquareCentredInTheArea(string symbology, int width, int height)
     {
         var area = SKRect.Create(20, 30, width, height);
-        using var bitmap = Canvas(area, SKColors.White, c => Draw(c, symbology, "renderer", area, SKColors.White));
+        using var bitmap = Canvas(area, SKColors.White, c => Draw(c, symbology,area, SKColors.White));
 
         var box = DarkBoundingBox(bitmap);
         var module = Math.Min(width, height) / (float)Size(symbology);
@@ -97,7 +159,7 @@ public class SymbolRendererAreaFitTest
     {
         var background = new SKColor(0xFF, 0xD7, 0x00, 0xFF);
         var area = SKRect.Create(20, 30, 900, 450);
-        using var bitmap = Canvas(area, SKColors.Red, c => Draw(c, symbology, "renderer", area, background));
+        using var bitmap = Canvas(area, SKColors.Red, c => Draw(c, symbology,area, background));
 
         foreach (var (x, y) in new[] { (21, 31), (918, 31), (21, 478), (918, 478) })
         {
@@ -124,7 +186,7 @@ public class SymbolRendererAreaFitTest
         {
             canvas.Clear(SKColors.White);
             canvas.Scale(2f, 1f);
-            Draw(canvas, symbology, "renderer", SKRect.Create(0, 0, 450, 450), SKColors.White);
+            Draw(canvas, symbology,SKRect.Create(0, 0, 450, 450), SKColors.White);
         }
 
         var box = DarkBoundingBox(bitmap);
@@ -188,8 +250,8 @@ public class SymbolRendererAreaFitTest
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
         var icon = sizing == "modules"
-            ? IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40)
-            : IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2);
+            ? IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40))
+            : IconData.FromImage(logo, IconSize.Percent(15, 2));
         var area = SKRect.Create(20, 30, width, height);
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
@@ -260,37 +322,6 @@ public class SymbolRendererAreaFitTest
         await Assert.That(strayed).IsEqualTo(0).Because($"{symbology} {style} draws nothing in the bands of {width}x{height}");
     }
 
-    /// <summary>
-    /// The canvas extensions clear the canvas and hand the renderer the area, so their placement and
-    /// background are the renderer's: a 900x450 call draws the fitted symbol with the background across
-    /// the whole area, not a square in the corner with the clear colour beside it.
-    /// </summary>
-    [Test]
-    [Arguments("qr", "size")]
-    [Arguments("qr", "area")]
-    [Arguments("microqr", "size")]
-    [Arguments("microqr", "area")]
-    public async Task CanvasExtension_NonSquareArea_DrawsWhatTheRendererDraws(string symbology, string overload)
-    {
-        var background = new SKColor(0xFF, 0xD7, 0x00, 0xFF);
-        var area = overload == "size" ? SKRect.Create(0, 0, 900, 450) : SKRect.Create(20, 30, 900, 450);
-
-        using var viaExtension = Canvas(area, SKColors.Blue, c =>
-        {
-            switch (symbology, overload)
-            {
-                case ("qr", "size"): c.Render(StandardQr(), 900, 450, SKColors.Red, SKColors.Black, background); break;
-                case ("qr", "area"): c.Render(StandardQr(), area, SKColors.Red, SKColors.Black, background); break;
-                case ("microqr", "size"): c.Render(MicroQr(), 900, 450, SKColors.Red, SKColors.Black, background); break;
-                default: c.Render(MicroQr(), area, SKColors.Red, SKColors.Black, background); break;
-            }
-        });
-        using var viaRenderer = Canvas(area, SKColors.Red, c => Draw(c, symbology, "renderer", area, background));
-
-        // Compared in order: the same pixels moved elsewhere are a different image.
-        await Assert.That(DifferingBytes(viaExtension.Bytes, viaRenderer.Bytes)).IsEqualTo(0);
-    }
-
     public static IEnumerable<(string, string)> InvertedAreas()
     {
         foreach (var symbology in new[] { "qr", "microqr", "rmqr" })
@@ -315,7 +346,7 @@ public class SymbolRendererAreaFitTest
         using var bitmap = new SKBitmap(600, 400);
         using var canvas = new SKCanvas(bitmap);
 
-        var exception = await Assert.That(() => Draw(canvas, symbology, "renderer", area, SKColors.White)).Throws<ArgumentException>()
+        var exception = await Assert.That(() => Draw(canvas, symbology,area, SKColors.White)).Throws<ArgumentException>()
             .Because($"{symbology} with an inverted {axis}");
 
         // The message is the only place a caller meets the mirror recipe, and a bare -1 scale draws off-canvas.
@@ -333,7 +364,7 @@ public class SymbolRendererAreaFitTest
 
         foreach (var symbology in new[] { "qr", "microqr", "rmqr" })
         {
-            await Assert.That(() => Draw(canvas, symbology, "renderer", new SKRect(0, 0, value, 50), SKColors.White)).Throws<ArgumentException>()
+            await Assert.That(() => Draw(canvas, symbology,new SKRect(0, 0, value, 50), SKColors.White)).Throws<ArgumentException>()
                 .Because(symbology);
         }
     }
@@ -352,11 +383,8 @@ public class SymbolRendererAreaFitTest
 
         foreach (var symbology in new[] { "qr", "microqr", "rmqr" })
         {
-            foreach (var entry in new[] { "renderer", "extensionArea" })
-            {
-                await Assert.That(() => Draw(canvas, symbology, entry, area, SKColors.White)).Throws<ArgumentException>()
-                    .Because($"{symbology} through {entry}");
-            }
+            await Assert.That(() => Draw(canvas, symbology, area, SKColors.White)).Throws<ArgumentException>()
+                .Because(symbology);
         }
         await Assert.That(() => SymbolRenderer.GetFinderPatternRect(StandardQr(), 0, area)).Throws<ArgumentException>();
     }
@@ -447,8 +475,8 @@ public class SymbolRendererAreaFitTest
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
         var icon = sizing == "modules"
-            ? IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40)
-            : IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2);
+            ? IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40))
+            : IconData.FromImage(logo, IconSize.Percent(15, 2));
 
         var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
 
@@ -462,8 +490,6 @@ public class SymbolRendererAreaFitTest
     /// hide it until the panel opens. The helper throws for these already, so the render has to agree.
     /// </summary>
     [Test]
-    [Arguments("percentZero")]
-    [Arguments("negativeBorder")]
     [Arguments("overOccupancy")]
     [Arguments("borderModulesOverflow")]
     [Arguments("sizeModulesOverflow")]
@@ -473,12 +499,10 @@ public class SymbolRendererAreaFitTest
         using var logo = new SKBitmap(32, 32);
         var icon = kind switch
         {
-            "percentZero" => IconData.FromImage(logo, iconSizePercent: 0, iconBorderWidth: 2),
-            "negativeBorder" => IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: -1),
             // Module counts near int.MaxValue: a total that wraps negative passes both limits.
-            "borderModulesOverflow" => IconData.FromImageByModules(logo, iconSizeModules: 1, iconBorderModules: int.MaxValue, maxCoreOccupancyPercent: 100),
-            "sizeModulesOverflow" => IconData.FromImageByModules(logo, iconSizeModules: int.MaxValue, iconBorderModules: 1, maxCoreOccupancyPercent: 100),
-            _ => IconData.FromImageByModules(logo, iconSizeModules: data.GetCoreSize(), iconBorderModules: 1, maxCoreOccupancyPercent: 100),
+            "borderModulesOverflow" => IconData.FromImage(logo, IconSize.Modules(1, int.MaxValue, maxCoreOccupancyPercent: 100)),
+            "sizeModulesOverflow" => IconData.FromImage(logo, IconSize.Modules(int.MaxValue, 1, maxCoreOccupancyPercent: 100)),
+            _ => IconData.FromImage(logo, IconSize.Modules(data.GetCoreSize(), 1, maxCoreOccupancyPercent: 100)),
         };
         using var bitmap = new SKBitmap(new SKImageInfo(200, 200, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
@@ -486,49 +510,40 @@ public class SymbolRendererAreaFitTest
 
         foreach (var area in new[] { SKRect.Create(50, 50, 0, 40), SKRect.Create(50, 50, 100, 100) })
         {
-            // The type is the contract: an out-of-range setting is an argument error, an icon too big for
-            // the symbol is not, and the docs name both.
-            if (kind is "overOccupancy" or "borderModulesOverflow" or "sizeModulesOverflow")
-            {
-                await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
-                    .Throws<InvalidOperationException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
-                await Assert.That(() => canvas.Render(data, area, SKColors.Red, SKColors.Black, SKColors.White, icon))
-                    .Throws<InvalidOperationException>().Because($"the extension with {kind} in {area.Width}x{area.Height}");
-            }
-            else
-            {
-                await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
-                    .Throws<ArgumentOutOfRangeException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
-                await Assert.That(() => canvas.Render(data, area, SKColors.Red, SKColors.Black, SKColors.White, icon))
-                    .Throws<ArgumentOutOfRangeException>().Because($"the extension with {kind} in {area.Width}x{area.Height}");
-            }
+            // The type is the contract: an icon too big for the symbol is not an argument error.
+            // An out-of-range setting is one, and IconSize refuses it before an icon exists.
+            await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon))
+                .Throws<InvalidOperationException>().Because($"the renderer with {kind} in {area.Width}x{area.Height}");
         }
 
         await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
-            .Because("the extension refuses the icon before it clears the canvas");
+            .Because("the renderer refuses the icon before it draws");
     }
 
     /// <summary>
-    /// The extensions clear the canvas, so every argument they refuse has to be refused before that,
-    /// or a refused call costs the caller whatever was on the canvas.
+    /// Every argument the renderer refuses is refused before it draws, so a refused call leaves the
+    /// canvas as it was.
     /// </summary>
     [Test]
     [Arguments("qr", "nullData")]
     [Arguments("qr", "moduleSizeAboveOne")]
+    [Arguments("qr", "moduleSizeBelowHalf")]
     [Arguments("qr", "moduleSizeNaN")]
     [Arguments("qr", "undefinedGradientDirection")]
     [Arguments("microqr", "nullData")]
     [Arguments("microqr", "moduleSizeAboveOne")]
+    [Arguments("microqr", "moduleSizeBelowHalf")]
     [Arguments("microqr", "moduleSizeNaN")]
     [Arguments("microqr", "undefinedGradientDirection")]
     [Arguments("rmqr", "nullData")]
     [Arguments("rmqr", "moduleSizeAboveOne")]
+    [Arguments("rmqr", "moduleSizeBelowHalf")]
     [Arguments("rmqr", "moduleSizeNaN")]
     [Arguments("rmqr", "undefinedGradientDirection")]
-    public async Task CanvasExtension_InvalidArgument_ThrowsBeforeClearingTheCanvas(string symbology, string argument)
+    public async Task Render_InvalidArgument_ThrowsBeforeDrawing(string symbology, string argument)
     {
         var area = SKRect.Create(10, 10, 100, 100);
-        var percent = argument == "moduleSizeAboveOne" ? 2f : argument == "moduleSizeNaN" ? float.NaN : 1f;
+        var percent = argument switch { "moduleSizeAboveOne" => 1.01f, "moduleSizeBelowHalf" => 0.49f, "moduleSizeNaN" => float.NaN, _ => 1f };
         using var bitmap = new SKBitmap(new SKImageInfo(150, 150, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Blue);
@@ -537,16 +552,25 @@ public class SymbolRendererAreaFitTest
             ? new GradientOptions([SKColors.Blue, SKColors.Red], (GradientDirection)99)
             : null;
 
-        await Assert.That(() => RenderThroughExtension(canvas, symbology, area, argument == "nullData", percent, gradient))
+        await Assert.That(() => RenderThroughRenderer(canvas, symbology, area, argument == "nullData", percent, gradient))
             .Throws<ArgumentException>().Because($"{symbology} with {argument}");
         await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
             .Because($"{symbology} with {argument} must leave the canvas as it was");
+    }
 
-        // The renderer refuses the same arguments. Only the clear is the extensions' own.
-        await Assert.That(() => RenderThroughRenderer(canvas, symbology, area, argument == "nullData", percent, gradient))
-            .Throws<ArgumentException>().Because($"the renderer with {argument}");
-        await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
-            .Because($"the renderer with {argument} must refuse it before drawing");
+    /// <summary>
+    /// The smallest module the renderer draws is the smallest the builders take, and it still reads.
+    /// </summary>
+    [Test]
+    [Arguments("qr")]
+    [Arguments("microqr")]
+    [Arguments("rmqr")]
+    public async Task Render_ModuleSizeAtItsLowerBound_Reads(string symbology)
+    {
+        var area = SKRect.Create(0, 0, 900, symbology == "rmqr" ? 300 : 900);
+        using var bitmap = Canvas(area, SKColors.White, c => RenderThroughRenderer(c, symbology, area, false, 0.5f, null));
+
+        await Assert.That(TryDecode(symbology, bitmap)).IsTrue();
     }
 
     /// <summary>
@@ -563,8 +587,6 @@ public class SymbolRendererAreaFitTest
         {
             await Assert.That(() => RenderThroughRenderer(null!, symbology, area, false, 1f, null))
                 .Throws<ArgumentNullException>().Because($"the renderer at {area.Width}x{area.Height}");
-            await Assert.That(() => RenderThroughExtension(null!, symbology, area, false, 1f, null))
-                .Throws<ArgumentNullException>().Because($"the extension at {area.Width}x{area.Height}");
         }
     }
 
@@ -590,7 +612,7 @@ public class SymbolRendererAreaFitTest
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(SKColors.Red);
-            Draw(canvas, symbology, "renderer", area, SKColors.White);
+            Draw(canvas, symbology,area, SKColors.White);
         }
 
         await Assert.That(fitted.Width * fitted.Height).IsEqualTo(0)
@@ -644,7 +666,7 @@ public class SymbolRendererAreaFitTest
         }
 
         var centre = new SKRect(fitted.MidX, fitted.MidY, fitted.MidX, fitted.MidY);
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2));
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, IconData.FromImage(logo, IconSize.Percent(15, 2)));
         await Assert.That(iconRect).IsEqualTo(centre).Because("icon");
         await Assert.That(borderRect).IsEqualTo(centre).Because("border");
     }
@@ -670,29 +692,6 @@ public class SymbolRendererAreaFitTest
     }
 
     /// <summary>
-    /// The size overloads answer for the canvas, then the symbol, then the size, as the area overloads
-    /// do. A caller reading the first failure must not be sent to the wrong argument.
-    /// </summary>
-    [Test]
-    [Arguments("qr")]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_SizeOverload_ReportsTheCanvasBeforeTheSymbolAndTheSize(string symbology)
-    {
-        using var bitmap = new SKBitmap(new SKImageInfo(50, 50, SKColorType.Rgba8888, SKAlphaType.Premul));
-        using var canvas = new SKCanvas(bitmap);
-
-        var noCanvas = await Assert.That(() => RenderThroughSizeExtension(null!, symbology, -1, 100, true)).Throws<ArgumentNullException>();
-        await Assert.That(noCanvas!.ParamName).IsEqualTo("canvas").Because(symbology);
-
-        var noData = await Assert.That(() => RenderThroughSizeExtension(canvas, symbology, -1, 100, true)).Throws<ArgumentNullException>();
-        await Assert.That(noData!.ParamName).IsEqualTo("data").Because(symbology);
-
-        var badSize = await Assert.That(() => RenderThroughSizeExtension(canvas, symbology, -1, 100, false)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(badSize!.ParamName).IsEqualTo("width").Because(symbology);
-    }
-
-    /// <summary>
     /// Icon settings are refused whether or not the icon has a shape to draw, so the render and the
     /// helper agree on what they refuse.
     /// </summary>
@@ -700,86 +699,13 @@ public class SymbolRendererAreaFitTest
     public async Task Render_IconSettingsWithoutAShape_AreStillRefused()
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
-        var icon = new IconData { Icon = null!, IconSizePercent = 500 };
+        var icon = new IconData { Icon = null!, Size = IconSize.Modules(data.GetCoreSize(), 1, maxCoreOccupancyPercent: 100) };
         var area = SKRect.Create(10, 10, 100, 100);
         using var bitmap = new SKBitmap(new SKImageInfo(150, 150, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
 
-        await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => canvas.Render(data, area, SKColors.Red, SKColors.Black, SKColors.White, icon)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<ArgumentOutOfRangeException>();
-    }
-
-    /// <summary>
-    /// The extensions clear whatever their size, so a zero size wipes the canvas and draws no code.
-    /// </summary>
-    [Test]
-    [Arguments("qr", "area")]
-    [Arguments("qr", "size")]
-    [Arguments("microqr", "area")]
-    [Arguments("microqr", "size")]
-    [Arguments("rmqr", "area")]
-    [Arguments("rmqr", "size")]
-    public async Task CanvasExtension_ZeroSize_ClearsTheCanvasAndDrawsNoCode(string symbology, string overload)
-    {
-        using var bitmap = new SKBitmap(new SKImageInfo(100, 100, SKColorType.Rgba8888, SKAlphaType.Premul));
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Clear(SKColors.Blue);
-            // A shape whose size is in pixels, so "drew no code" means the symbol, not just degenerate rects.
-            var area = SKRect.Create(10, 10, 0, 40);
-            if (overload == "area")
-                RenderThroughExtension(canvas, symbology, area, SKColors.White, FixedDotModuleShape.Default);
-            else
-                RenderThroughExtension(canvas, symbology, 0, 40, FixedDotModuleShape.Default);
-        }
-
-        var untouched = 0;
-        for (var y = 0; y < bitmap.Height; y++)
-        {
-            for (var x = 0; x < bitmap.Width; x++)
-            {
-                if (bitmap.GetPixel(x, y) == SKColors.Blue) untouched++;
-            }
-        }
-
-        await Assert.That(untouched).IsEqualTo(0).Because($"{symbology} through the {overload} overload clears the canvas");
-        await Assert.That(ChangedPixels(bitmap, bitmap.GetPixel(0, 0))).IsEqualTo(0).Because("and draws no code");
-    }
-
-    /// <summary>
-    /// The extensions refuse an inverted area before they clear the canvas, so a refused call leaves
-    /// whatever was drawn there untouched.
-    /// </summary>
-    [Test]
-    [Arguments("qr")]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_InvertedArea_ThrowsBeforeClearing(string symbology)
-    {
-        var area = Invert(SKRect.Create(10, 10, 80, 40), "width");
-        using var bitmap = new SKBitmap(new SKImageInfo(100, 100, SKColorType.Rgba8888, SKAlphaType.Premul));
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Blue);
-
-        await Assert.That(() => RenderThroughExtension(canvas, symbology, area)).Throws<ArgumentException>();
-        await Assert.That(bitmap.GetPixel(50, 50)).IsEqualTo(SKColors.Blue);
-    }
-
-    [Test]
-    [Arguments("qr", -1, 100)]
-    [Arguments("qr", 100, -1)]
-    [Arguments("microqr", -1, 100)]
-    [Arguments("microqr", 100, -1)]
-    [Arguments("rmqr", -1, 100)]
-    [Arguments("rmqr", 100, -1)]
-    public async Task CanvasExtension_NegativeSize_Throws(string symbology, int width, int height)
-    {
-        using var bitmap = new SKBitmap(100, 100);
-        using var canvas = new SKCanvas(bitmap);
-
-        await Assert.That(() => RenderThroughExtension(canvas, symbology, width, height)).Throws<ArgumentOutOfRangeException>()
-            .Because($"{symbology} at {width}x{height}");
+        await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon)).Throws<InvalidOperationException>();
+        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -790,7 +716,7 @@ public class SymbolRendererAreaFitTest
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40));
         var area = Invert(SKRect.Create(100, 100, 400, 200), axis);
 
         await Assert.That(() => SymbolRenderer.GetFinderPatternRect(data, 0, area)).Throws<ArgumentException>();
@@ -815,7 +741,7 @@ public class SymbolRendererAreaFitTest
             canvas.Clear(SKColors.Red);
             canvas.Translate(bounds.Left + bounds.Right, 0);
             canvas.Scale(-1f, 1f);
-            Draw(canvas, symbology, "renderer", bounds, SKColors.White);
+            Draw(canvas, symbology,bounds, SKColors.White);
         }
 
         var differing = 0;
@@ -993,7 +919,7 @@ public class SymbolRendererAreaFitTest
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
-        var icon = IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+        var icon = IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40));
 
         var disagreeing = 0;
         foreach (var area in FractionalRects())
@@ -1025,21 +951,15 @@ public class SymbolRendererAreaFitTest
         _ => throw new ArgumentOutOfRangeException(nameof(symbology)),
     };
 
-    private static void Draw(SKCanvas canvas, string symbology, string entry, SKRect area, SKColor background)
+    private static void Draw(SKCanvas canvas, string symbology, SKRect area, SKColor background)
     {
-        switch (symbology, entry)
+        switch (symbology)
         {
-            case ("qr", "renderer"): SymbolRenderer.Render(canvas, area, StandardQr(), SKColors.Black, background); break;
-            case ("qr", "extensionArea"): canvas.Render(StandardQr(), area, background, SKColors.Black, background); break;
-            case ("qr", "extensionSize"): canvas.Render(StandardQr(), (int)area.Width, (int)area.Height, background, SKColors.Black, background); break;
-            case ("microqr", "renderer"): SymbolRenderer.Render(canvas, area, MicroQr(), SKColors.Black, background); break;
-            case ("microqr", "extensionArea"): canvas.Render(MicroQr(), area, background, SKColors.Black, background); break;
-            case ("microqr", "extensionSize"): canvas.Render(MicroQr(), (int)area.Width, (int)area.Height, background, SKColors.Black, background); break;
-            case ("rmqr", "renderer"): SymbolRenderer.Render(canvas, area, RmQr(), SKColors.Black, background); break;
-            case ("rmqr", "extensionArea"): canvas.Render(RmQr(), area, background, SKColors.Black, background); break;
-            case ("rmqr", "extensionSize"): canvas.Render(RmQr(), (int)area.Width, (int)area.Height, background, SKColors.Black, background); break;
-            // An unknown entry must not look like a refused area: this throw is not an ArgumentException.
-            default: throw new InvalidOperationException($"{symbology}/{entry}");
+            case "qr": SymbolRenderer.Render(canvas, area, StandardQr(), SKColors.Black, background); break;
+            case "microqr": SymbolRenderer.Render(canvas, area, MicroQr(), SKColors.Black, background); break;
+            case "rmqr": SymbolRenderer.Render(canvas, area, RmQr(), SKColors.Black, background); break;
+            // An unknown symbology must not look like a refused area: this throw is not an ArgumentException.
+            default: throw new InvalidOperationException(symbology);
         }
     }
 
@@ -1116,9 +1036,9 @@ public class SymbolRendererAreaFitTest
         var background = new SKColor(0xFF, 0xFF, 0xFF, 0x80);
         IconData? icon = overlay switch
         {
-            "percentIcon" => IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 2),
-            "moduleIcon" => IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 1, maxCoreOccupancyPercent: 40),
-            "captionIcon" => new IconData { Icon = new ImageTextIconShape(logo, "Caption", SKColors.Black, font), IconSizePercent = 15, IconBorderWidth = 2 },
+            "percentIcon" => IconData.FromImage(logo, IconSize.Percent(15, 2)),
+            "moduleIcon" => IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40)),
+            "captionIcon" => new IconData { Icon = new ImageTextIconShape(logo, "Caption", SKColors.Black, font), Size = IconSize.Percent(15, 2) },
             _ => null,
         };
 
@@ -1147,16 +1067,6 @@ public class SymbolRendererAreaFitTest
             => canvas.DrawRect(SKRect.Create(rect.MidX - 2, rect.MidY - 2, 4, 4), paint);
     }
 
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, SKRect area, bool nullData, float moduleSizePercent, GradientOptions? gradient)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(nullData ? null! : StandardQr(), area, SKColors.Red, SKColors.Black, SKColors.White, null, null, moduleSizePercent, gradient); break;
-            case "microqr": canvas.Render(nullData ? null! : MicroQr(), area, SKColors.Red, SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
-            default: canvas.Render(nullData ? null! : RmQr(), area, SKColors.Red, SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
-        }
-    }
-
     private static void RenderThroughRenderer(SKCanvas canvas, string symbology, SKRect area, bool nullData, float moduleSizePercent, GradientOptions? gradient)
     {
         switch (symbology)
@@ -1164,56 +1074,6 @@ public class SymbolRendererAreaFitTest
             case "qr": SymbolRenderer.Render(canvas, area, nullData ? null! : StandardQr(), SKColors.Black, SKColors.White, null, null, moduleSizePercent, gradient); break;
             case "microqr": SymbolRenderer.Render(canvas, area, nullData ? null! : MicroQr(), SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
             default: SymbolRenderer.Render(canvas, area, nullData ? null! : RmQr(), SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
-        }
-    }
-
-    private static void RenderThroughSizeExtension(SKCanvas canvas, string symbology, int width, int height, bool nullData)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(nullData ? null! : StandardQr(), width, height); break;
-            case "microqr": canvas.Render(nullData ? null! : MicroQr(), width, height); break;
-            default: canvas.Render(nullData ? null! : RmQr(), width, height); break;
-        }
-    }
-
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, SKRect area, SKColor clearColor, ModuleShape shape)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), area, clearColor, SKColors.Black, SKColors.White, null, shape); break;
-            case "microqr": canvas.Render(MicroQr(), area, clearColor, SKColors.Black, SKColors.White, shape); break;
-            default: canvas.Render(RmQr(), area, clearColor, SKColors.Black, SKColors.White, shape); break;
-        }
-    }
-
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, int width, int height, ModuleShape shape)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), width, height, null, SKColors.Black, SKColors.White, null, shape); break;
-            case "microqr": canvas.Render(MicroQr(), width, height, null, SKColors.Black, SKColors.White, shape); break;
-            default: canvas.Render(RmQr(), width, height, null, SKColors.Black, SKColors.White, shape); break;
-        }
-    }
-
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, SKRect area)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), area, SKColors.Red); break;
-            case "microqr": canvas.Render(MicroQr(), area, SKColors.Red); break;
-            default: canvas.Render(RmQr(), area, SKColors.Red); break;
-        }
-    }
-
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, int width, int height)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), width, height); break;
-            case "microqr": canvas.Render(MicroQr(), width, height); break;
-            default: canvas.Render(RmQr(), width, height); break;
         }
     }
 
@@ -1230,7 +1090,7 @@ public class SymbolRendererAreaFitTest
         var bitmap = new SKBitmap(new SKImageInfo(600, 400, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Red);
-        Draw(canvas, symbology, "renderer", area, SKColors.White);
+        Draw(canvas, symbology,area, SKColors.White);
         return bitmap;
     }
 

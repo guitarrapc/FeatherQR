@@ -18,7 +18,9 @@ const int paddedCanvasSize = 512;
 var outputDirectory = Path.Combine(Environment.CurrentDirectory, "samples", "Dotfiles", "output", "module-pixel-size");
 Directory.CreateDirectory(outputDirectory);
 using var logo = SKBitmap.Decode(File.ReadAllBytes("samples/ConsoleApp/samples/instarich-logo.png"));
-var icon = IconData.FromImageByModules(logo, iconSizeModules: 5, iconBorderModules: 1, maxCoreOccupancyPercent: 40);
+const int iconSizeModules = 5;
+const int iconBorderModules = 1;
+var icon = IconData.FromImage(logo, IconSize.Modules(iconSizeModules, border: iconBorderModules, maxCoreOccupancyPercent: 40));
 
 var scenarios = new (int Version, int QuietZone)[]
 {
@@ -75,8 +77,8 @@ foreach (var (version, quietZone) in scenarios)
         Console.WriteLine($"  module+canvas-pad  : skipped ({paddedCanvasSize} < content {contentSide})");
     }
 
-    var iconTotalModules = (icon.IconSizeModules ?? 0) + ((icon.IconBorderModules ?? 1) * 2);
-    Console.WriteLine($"  icon               : body={icon.IconSizeModules} modules, border={icon.IconBorderModules} modules, total={iconTotalModules} modules");
+    var iconTotalModules = iconSizeModules + (iconBorderModules * 2);
+    Console.WriteLine($"  icon               : body={iconSizeModules} modules, border={iconBorderModules} modules, total={iconTotalModules} modules");
     Console.WriteLine();
 }
 

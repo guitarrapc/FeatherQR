@@ -28,7 +28,7 @@ This guide compares 2.0.0 with 1.2.0. If you used a 2.0.0 preview, also read [Up
 | Package | Contents | Depends on |
 |---|---|---|
 | `FeatherQR` | Generators, decoders, data types, options, `GetModuleRectangles`, `SymbolImageWriter` (SVG, PNG, raw pixels, terminal text) | Nothing on .NET 10. `System.Memory` and `System.Runtime.CompilerServices.Unsafe` on .NET Standard |
-| `FeatherQR.SkiaSharp` | Image builders, `SymbolRenderer`, `SKCanvas` extensions, `IconData` and shapes, `SKBitmap` decoding | `FeatherQR`, `SkiaSharp` |
+| `FeatherQR.SkiaSharp` | Image builders, `SymbolRenderer`, `IconData` and shapes, `SKBitmap` decoding | `FeatherQR`, `SkiaSharp` |
 | `SkiaSharp.QrCode` | Nothing. A compatibility package | `FeatherQR.SkiaSharp` |
 | `FeatherQR.Gs1` | New and optional. GS1 element strings and GS1 Digital Link URIs | `FeatherQR` |
 
@@ -64,7 +64,6 @@ A prefix names one symbology (`QR`, `MicroQR`, `RmQR`). No prefix means all thre
 | `QRCodeGeneratorOptions.Utf8BOM` | `.Utf8Bom` |
 | `QRCodeRenderer` | `SymbolRenderer` |
 | `QRCodeImageBuilderBase<TSelf>` | `SymbolImageBuilderBase<TSelf>` |
-| `QRCodeExtensions` | `SKCanvasExtensions` |
 
 This script makes every rename as a whole-word replacement:
 
@@ -82,8 +81,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
     -e 's/\bQrSize\b/Size/g' \
     -e 's/\bUtf8BOM\b/Utf8Bom/g' \
     -e 's/\bQRCodeRenderer\b/SymbolRenderer/g' \
-    -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g' \
-    -e 's/\bQRCodeExtensions\b/SKCanvasExtensions/g'
+    -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g'
 ```
 
 - Review the diff before you commit. Other QR libraries also use `ECCLevel` and `CreateQrCode`, and `QrSize` and `Utf8BOM` can match your own code.
@@ -102,13 +100,25 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | `Create(plainText: ...)` | `Create(textSpan: ...)` |
 | `Compression` | Removed. Compress the bytes from `GetRawData()` yourself |
 | `QRCodeDecoder.TryDecode(bitmap, ...)` on C# 13 or earlier (the net8.0 and net9.0 default) | `QRCodeDecoderExtensions.TryDecode(bitmap, ...)` ([Decoding an SKBitmap](#decoding-an-skbitmap)) |
-| `icon.IconSizePercent = 20;` | `icon = icon with { IconSizePercent = 20 };`. Below C# 9, create a new `IconData` with the constructor and pass every setting again |
+| `icon.IconSizePercent = 20;` | `icon = icon with { Size = IconSize.Percent(20) };`. Below C# 9, `icon = new IconData(icon.Icon, IconSize.Percent(20));` |
+| `IconData.FromImage(bitmap, 15, 10)`, `IconSizePercent = 15, IconBorderWidth = 10` | `IconData.FromImage(bitmap, IconSize.Percent(15, borderPixels: 10))`, `Size = IconSize.Percent(15, borderPixels: 10)`. `IconData.FromImage(bitmap)` still compiles |
+| `IconData.FromImageByModules(bitmap, 7, 2, 40)`, `IconSizeModules = 7, IconBorderModules = 2, MaxCoreOccupancyPercent = 40` | `IconData.FromImage(bitmap, IconSize.Modules(7, border: 2, maxCoreOccupancyPercent: 40))`, `Size = IconSize.Modules(7, border: 2, maxCoreOccupancyPercent: 40)` |
 | `gradient.Colors` as an `SKColor[]` | `gradient.Colors.ToArray()` ([GradientOptions](#gradientoptions)) |
 | `WithColors(...)` with one or three colors, or with only some named | `WithCodeColor(c)`, `WithBackgroundColor(b)`, `WithClearColor(x)`. `WithColors(c, b)` still sets both |
 | `QRCodeRenderer.Render(canvas, area, data, null, null)` | `SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White)` |
+| `canvas.Render(data, width, height, clearColor, codeColor, backgroundColor)`, `canvas.Render(data, area, ...)` | `canvas.Clear(clearColor);` then `SymbolRenderer.Render(canvas, SKRect.Create(0, 0, width, height), data, codeColor, backgroundColor)`. The extension methods are removed. They cleared the whole canvas, so leave out `canvas.Clear` to keep what is already drawn. The colors are required: 1.x used transparent, black and white when they were omitted |
 | A finder shape that overrides `Draw(..., backgroundPaint)` | Override `Draw(canvas, rect, paint)` and `RequiresAntialiasing` ([Custom finder shapes](#custom-finder-shapes)) |
 | `new QRCodeData(version, quietZoneSize)`, and the same for Micro QR and rMQR | Removed. Create the data with a generator. For the side length of a Standard QR symbol, use `17 + 4 × version + 2 × quietZoneSize` |
 | A class that derives from `QRCodeData`, `MicroQRCodeData`, `RmQRCodeData`, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open for custom drawing |
+| `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | `qr.GetFinderPatternRectangle(index)`, in the coordinates of the indexer and `GetModuleRectangles` ([Module Rectangles for Your Renderer](../README.md#module-rectangles-for-your-renderer)) |
+| `QRCodeImageBuilder.GetImageBytes(text, format, ecc, size, quality)` | `new QRCodeImageBuilder(text, ecc).WithFormat(format, quality).ToByteArray()`. Add `WithSize(size, size)` as needed |
+| `new QRCodeImageBuilder(text).WithErrorCorrection(ecc)` | `new QRCodeImageBuilder(text, ecc)`. The same for Micro QR and rMQR |
+| `.WithVersion(v)`, `.WithQuietZone(n)`, `.WithEciMode(m)`, `.WithMaskPattern(p)`, `.WithSegmentation(s)`, `.WithErrorCorrectionBoost()` on a builder | `new QRCodeImageBuilder(text, ecc, new QRCodeGeneratorOptions { Version = v, QuietZoneSize = n, EciMode = m, MaskPattern = p, Segmentation = s, BoostEccLevel = true })`. The builder takes the arguments `QRCodeGenerator.Create` takes, and its methods set only how the symbol is drawn |
+| `.WithFitStrategy(f)`, `.WithHeight(h)` on `RmQRCodeImageBuilder` | `new RmQRCodeImageBuilder(text, ecc, new RmQRCodeGeneratorOptions { FitStrategy = f, Height = h })` |
+| `SavePng(text, stream)`, `WritePng(text, bufferWriter)`, `WriteImage(text, bufferWriter, format)` | `new QRCodeImageBuilder(text).SaveTo(stream)` and `SaveTo(bufferWriter)`, after `WithFormat(format)` for another format |
+| `SaveSvg(text, stream)`, `WriteSvg(text, bufferWriter)`, `GetSvgBytes(text)` | `new QRCodeImageBuilder(text).SaveToSvg(stream)` and `SaveToSvg(bufferWriter)`. For bytes, save to a `MemoryStream` |
+| `SavePngAsync(text, stream)`, `SaveSvgAsync(text, stream)` | `new QRCodeImageBuilder(text).SaveToAsync(stream, token)` and `SaveToSvgAsync(stream, token)` |
+| A static helper that takes a `QRCodeData`, such as `GetPngBytes(qr)` | `new QRCodeImageBuilder(qr).ToByteArray()`. The same holds for Micro QR and rMQR, where the helpers' `size` is `WithWidth(size)` on rMQR |
 | `Vector2Slim` | Removed |
 
 #### Older C# versions
@@ -119,7 +129,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 |---|---|---|
 | CS1503 on `Create("text", ...)` | .NET Framework or netstandard2.0, on C# 13 or earlier | `"text".AsSpan()` (with `using System;`) |
 | CS0121 on `Create(default, ...)` or `Create(null, ...)` | On C# 12 or earlier, without options (Micro QR: with options too) | `""` for empty text, `ReadOnlySpan<byte>.Empty` for empty bytes |
-| CS8370 or CS8400 on `new IconData { ... }` or `icon with { ... }` | Below C# 9 | `new IconData(shape, iconSizePercent: 15)` |
+| CS8370 or CS8400 on `new IconData { ... }` or `icon with { ... }` | Below C# 9 | `new IconData(shape, IconSize.Percent(15))` |
 | CS0619 on `new IconData { ... }` | A compiler older than Roslyn 4.3 (.NET SDK 6.0.4xx, Visual Studio 2022 17.3) | Update the SDK, or use the constructor |
 | An error on `options with { ... }` | Below C# 10 | Copy and assign: `var o = options; o.QuietZoneSize = 0;` |
 
@@ -149,7 +159,7 @@ var data = QRCodeGenerator.Create(text, QREccLevel.M, new QRCodeGeneratorOptions
 });
 ```
 
-- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic.
+- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic. The image builder's `WithVersion` is removed: pass `new QRCodeGeneratorOptions { Version = 5 }` to the constructor, and leave `Version` unset where you passed `-1`.
 - A pinned version that is too small for the content throws `ArgumentException` naming the version. It used to fail inside the encoder with `ArgumentOutOfRangeException`.
 
 #### Buffer sizing
@@ -253,7 +263,7 @@ The code in this section compiles without change, but the output is different or
   | <img src="images/withsize-stretched.png" width="380" alt="A QR code stretched to 900x450"/> | <img src="images/withsize-fitted.png" width="380" alt="The same QR code fitted into 900x450"/> |
   | `WithSize(900, 450)`: stretched | 429 × 429, centered |
 
-- `SymbolRenderer.Render` and the `SKCanvas.Render` extensions also fit the symbol into the area, centered, and paint the whole area with the background color. They do not round modules to whole pixels. `GetFinderPatternRect` and `GetIconRects` fit the same way. To stretch on purpose, scale the canvas: `canvas.Scale(2f, 1f)`, then render into a square.
+- `SymbolRenderer.Render` also fits the symbol into the area, centered, and paints the whole area with the background color. It does not round modules to whole pixels. `GetFinderPatternRect` and `GetIconRects` fit the same way. To stretch on purpose, scale the canvas: `canvas.Scale(2f, 1f)`, then render into a square.
 
 #### Encoding
 
@@ -261,7 +271,7 @@ The code in this section compiles without change, but the output is different or
   - The symbol can be smaller, and the bit stream can differ from 1.x. The symbol is never larger.
   - Content that overflowed in one mode can now fit.
   - An rMQR symbol can get a different shape.
-  - To keep the 1.x output, set `Segmentation = QRSegmentation.Single` (or the Micro QR or rMQR equivalent), or call `.WithSegmentation(QRSegmentation.Single)` on a builder.
+  - To keep the 1.x output, set `Segmentation = QRSegmentation.Single` (or the Micro QR or rMQR equivalent). A builder takes the same options in its constructor.
 - `EciMode.Iso8859_1` with a character above U+00FF throws `ArgumentException`. Standard QR used to write a look-alike character, `?` or the low byte. Use `EciMode.Utf8` or `EciMode.Default`.
 - Standard QR content that does not fit version 40 throws `ArgumentException`, as Micro QR and rMQR already did. It used to throw `InvalidOperationException`. Catch `ArgumentException`, or call `TryGetRequiredBufferSize` first, which returns `false` for such content.
 
@@ -303,14 +313,18 @@ Rendering:
 
 - `SymbolRenderer.Render(canvas, area, data, default, default)` draws nothing visible. `default` was a `null` `SKColor?`, which meant black on white. It is now a transparent `SKColor`. Search for `default` in the color arguments and write the colors.
 - `WithModuleShape(null)` and `WithFinderPatternShape(null)` throw `ArgumentNullException`. The compiler reports at most a nullable warning. To keep the default shape, do not call the setter.
+- An icon sized by percent throws `InvalidOperationException` when drawn if it spans more than 30 % of the QR code's side, quiet zone excluded. 1.x drew any size. With a quiet zone of 4, a percentage up to 21 never throws, and from 22 it depends on the version. To draw a larger icon, raise the limit: `IconSize.Percent(40, maxCoreOccupancyPercent: 100)`. At 100 the icon may cover the QR code up to its quiet zone, which is 72 percent on version 1 and 95 on version 40. For an image over the whole symbol, draw it on the canvas yourself after `SymbolRenderer.Render`.
 - Finder shapes now leave the light ring transparent. A styled SVG on a transparent or translucent background used to lose its finder patterns, and it now scans. Styled raster images differ by about 1 % of pixels on the finder edges.
-- `QRCodeImageBuilder` created from a `QRCodeData` throws `InvalidOperationException` on `WithErrorCorrection` and `WithEciMode`. 1.x ignored them. `QRCodeData.EccLevel` tells you the level of the data.
+- A builder created from a ready-made symbol has no encoding settings. 1.x ignored `WithErrorCorrection`, `WithEciMode` and `WithQuietZone` there, and those methods are removed. Set them when you generate the symbol. `QRCodeData.EccLevel` tells you the level of the data.
+- A builder encodes where it is created. Content that does not fit, or an option the generator refuses, throws from `new QRCodeImageBuilder(text, ...)`. 1.x threw from `ToByteArray()` and the other output methods, so a `try` around the output call alone no longer catches it. The same holds for Micro QR and rMQR.
+- A builder takes every content the generator takes. `new QRCodeImageBuilder("")` and `new QRCodeImageBuilder(" ")` draw a symbol, where 1.x threw `ArgumentException`. `null` content throws `ArgumentNullException`. If your code relied on the exception to refuse empty input, check it before you create the builder.
+- `SymbolRenderer.GetIconRects` returns an `IconRects` with `Icon` and `Border`. `var (iconRect, borderRect) = ...` compiles unchanged. Code that names the tuple type, or reads `.iconRect` and `.borderRect`, uses the two properties.
 - The renderer and the shapes reject arguments that used to draw something wrong:
 
   | Argument | Exception |
   |---|---|
   | An inverted area, a negative width or height | `ArgumentException`, `ArgumentOutOfRangeException` |
-  | `moduleSizePercent` of `NaN` | `ArgumentOutOfRangeException` |
+  | `moduleSizePercent` of `NaN`, or below 0.5 | `ArgumentOutOfRangeException` |
   | A `GradientDirection` outside the enum | `ArgumentOutOfRangeException` |
   | A `null` canvas | `ArgumentNullException` |
   | A rounded shape with a `NaN` corner radius | `ArgumentOutOfRangeException` |
@@ -330,7 +344,7 @@ These need no migration.
 - Plain SVG, PNG, raw pixels and terminal text from the core package ([Plain Images with FeatherQR](../README.md#plain-images-with-featherqr)).
 - Bytes in and bytes out, with any ECI assignment ([Binary data](../README.md#binary-data)).
 - Async writes and stream reads ([Async and stream I/O](../README.md#async-and-stream-io)).
-- Symbol corners, several symbols in one image, all symbologies in one call, and `LuminanceConverter` for any pixel format ([Decoders](../README.md#decoders)).
+- Symbol corners, several symbols in one image as text or as bytes, all symbologies in one call, and `LuminanceConverter` for any pixel format ([Decoders](../README.md#decoders)).
 - Kanji mode with `AllowKanji` ([Kanji mode for Japanese text](../README.md#kanji-mode-for-japanese-text)).
 - Structured Append ([Structured Append](../README.md#structured-append-one-message-across-several-symbols)).
 - FNC1 and GS1 data ([GS1 data](../README.md#gs1-data)).
@@ -385,7 +399,7 @@ var data = QRCodeGenerator.CreateQrCode("https://example.com", ECCLevel.M, new Q
 - `CreateQrCode(text, ecc, default)` now binds to the options overload. The symbol is the same.
 - The options parameter has no default value on these two generators. Pass `QRCodeGeneratorOptions.Default` explicitly.
 - `Version` is a range: `Version = 15`, `Version = new(10, 20)` (both ends inclusive) or `QRCodeVersionRange.AtLeast(10)`. `-1` is not accepted. Leave `Version` unset for automatic selection.
-- A pinned version that is too small throws `ArgumentException`. This applies to the options overloads and to the image builders' `WithVersion(n)`.
+- A pinned version that is too small throws `ArgumentException`. This applies to the options overloads and to an image builder given the options.
 - `BoostEccLevel` raises the ECC level as far as the chosen version allows. `MaskPattern` pins the mask. Both are off by default and change nothing until you set them.
 
 ### rMQR
@@ -412,13 +426,13 @@ var data = RmQRCodeGenerator.CreateRmQRCode("https://example.com", RmQREccLevel.
 
 - Source compatible. Fluent chains compile unchanged.
 - Binary breaking. Recompile assemblies built against an older version.
-- `WithQuietZone()` without an argument no longer compiles. Remove the call, because the builder already uses the default.
+- `WithQuietZone()` without an argument no longer compiles. Remove the call, because the default is the same.
 
 ## 1.0.0
 
 The `QrCode` class is removed. Use `QRCodeImageBuilder`.
 
-`QrCode.GenerateImage()` used `ECCLevel.L` by default. `QRCodeImageBuilder` uses `ECCLevel.M`. To keep L, call `WithErrorCorrection(ECCLevel.L)` or pass `eccLevel` to the static methods.
+`QrCode.GenerateImage()` used `ECCLevel.L` by default. `QRCodeImageBuilder` uses `ECCLevel.M`. To keep L, pass `QREccLevel.L` to the builder's constructor or to the static methods.
 
 ### Write to a stream
 
@@ -433,9 +447,8 @@ using var stream = File.OpenWrite(path);
 QRCodeImageBuilder.SavePng(content, stream, ECCLevel.L, size: 256);
 
 // after, with the builder
-new QRCodeImageBuilder(content)
+new QRCodeImageBuilder(content, ECCLevel.L)
     .WithSize(256, 256)
-    .WithErrorCorrection(ECCLevel.L)
     .SaveTo(stream);
 ```
 

@@ -107,11 +107,11 @@ var options = new SymbolImageOptions { Width = 512, Height = 512 };
 
 | Output | `FeatherQR` | `FeatherQR.SkiaSharp` |
 | --- | --- | --- |
-| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `QRCodeImageBuilder.GetPngBytes(qr)` |
-| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `QRCodeImageBuilder.GetSvgString(qr)` |
-| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `QRCodeImageBuilder.SavePng(qr, stream)` |
-| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await QRCodeImageBuilder.SavePngAsync(qr, stream)` |
-| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `QRCodeImageBuilder.WritePng(qr, bufferWriter)` |
+| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `new QRCodeImageBuilder(qr).ToByteArray()` |
+| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `new QRCodeImageBuilder(qr).ToSvgString()` |
+| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `new QRCodeImageBuilder(qr).SaveTo(stream)` |
+| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await new QRCodeImageBuilder(qr).SaveToAsync(stream)` |
+| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `new QRCodeImageBuilder(qr).SaveTo(bufferWriter)` |
 
 ## API Overview
 
@@ -141,10 +141,11 @@ Both packages use the same image settings. The core takes them in `SymbolImageOp
 | --- | --- | --- |
 | Size, equal modules | `Width = 512, Height = 512` | `.WithSize(512, 512)` |
 | Size, filled | `Width = 512, Height = 512, FillCanvas = true` | `.WithSize(512, 512).WithFillCanvas()` |
-| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleStyle(ModuleStyle.Circle, scalePercent: 92)` |
-| Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternStyle(FinderPatternStyle.Circle)` |
+| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)` |
+| Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
+| Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(0.3f))` |
 | Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
-| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` | `.WithIcon(IconData.FromImageByModules(logo, 7))` |
+| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
 | SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `.ToSvgString()` |
 | PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `.ToByteArray()` |
 | Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `.ToBitmap()` |
@@ -174,9 +175,7 @@ var wifi = QRCodeGenerator.Create("WIFI:T:WPA;S:MyNetwork;P:MyPassword;;", QREcc
 var robust = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true });
 
 // The builders take the content and the level directly.
-var pngBytes = new QRCodeImageBuilder("https://example.com")
-    .WithErrorCorrection(QREccLevel.M)
-    .WithErrorCorrectionBoost()
+var pngBytes = new QRCodeImageBuilder("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true })
     .ToByteArray();
 ```
 
@@ -238,7 +237,7 @@ if (QRCodeDecoder.TryDecode(bitmap, out var text, out var info))
     var identical = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { MaskPattern = info.MaskPattern });
 }
 
-var png = new QRCodeImageBuilder("content").WithMaskPattern(3).ToByteArray();
+var png = new QRCodeImageBuilder("content", options: new QRCodeGeneratorOptions { MaskPattern = 3 }).ToByteArray();
 ```
 
 ### Mixed-Mode Segmentation
@@ -416,7 +415,22 @@ sb.Append("\"/></svg>");
 
 If you anti-alias each rectangle separately, a faint seam shows where two rectangles meet inside a pixel. Fill them as one path, or align the edges to whole pixels. See Pattern 30 in [samples/ConsoleApp](samples/ConsoleApp) and `ToDrawingImage` in [samples/Dotfiles/Wpf.cs](samples/Dotfiles/Wpf.cs).
 
-`MicroQRCodeData` and `RmQRCodeData` have the same members. rMQR uses `Width` and `Height` instead of `Size`. To avoid allocation, size a pooled buffer with `GetModuleRectanglesMaxCount()` and call `TryGetModuleRectangles(Span<ModuleRect>, out int)`.
+`GetFinderPatternRectangle` gives each finder pattern in the same coordinates, 7 × 7 modules. To style the modules, draw the finder patterns apart and keep them solid, because a reader finds the symbol by them. In generated symbols, a light separator keeps dark runs from crossing a finder edge, so the example classifies each run by its top-left corner. If you import raw data with damaged separators, split any run that crosses a finder edge before styling it.
+
+```csharp
+ModuleRect[] finders = [qr.GetFinderPatternRectangle(0), qr.GetFinderPatternRectangle(1), qr.GetFinderPatternRectangle(2)]; // top-left, top-right, bottom-left
+
+foreach (var r in qr.GetModuleRectangles())
+{
+    if (Array.Exists(finders, f => r.X >= f.X && r.X < f.X + f.Width && r.Y >= f.Y && r.Y < f.Y + f.Height))
+        continue; // a finder pattern's modules
+    batch.AddRoundQuad(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale); // your styled module
+}
+foreach (var f in finders)
+    batch.AddFinder(f.X * scale, f.Y * scale, f.Width * scale); // your finder pattern, drawn whole
+```
+
+`MicroQRCodeData` and `RmQRCodeData` have the same members. rMQR uses `Width` and `Height` instead of `Size`. They have one finder pattern, so `GetFinderPatternRectangle()` takes no index. To avoid allocation, size a pooled buffer with `GetModuleRectanglesMaxCount()` and call `TryGetModuleRectangles(Span<ModuleRect>, out int)`.
 
 ### Plain Images with FeatherQR
 
@@ -504,7 +518,7 @@ Console.Write(SymbolImageWriter.GetTerminalText(qr, invert: true)); // for a dar
 
 ### Styled Images with FeatherQR.SkiaSharp
 
-`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` render through SkiaSharp. They have one-call static helpers and a fluent builder for size, colors, gradients, shapes, icons, and format. All three support custom finder patterns. Only Standard QR supports icons.
+`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` render through SkiaSharp. `GetPngBytes` and `GetSvgString` turn text into an image in one call. The fluent builder sets size, colors, gradients, shapes, icons, and format, and writes to bytes, a stream, or a buffer writer. All three support custom finder patterns. Only Standard QR supports icons.
 
 | Goal | API | Notes |
 |---|---|---|
@@ -541,34 +555,30 @@ var roundedFinders = new QRCodeImageBuilder("https://example.com")
 
 #### Gradients and Icons
 
-Use `QREccLevel.H` with an icon. Size the icon in modules so that it sits on the grid. This example uses version 5 to fit a 7-module icon with a 2-module border inside the default limit of 30% of the symbol width. For a short payload, `WithVersion` requests a larger version with more room for an icon.
+Use `QREccLevel.H` with an icon. Size the icon in modules so that it sits on the grid. This example uses version 5 to fit a 7-module icon with a 2-module border inside the default limit of 30% of the symbol width. For a short payload, `Version` in the options requests a larger version with more room for an icon.
 
 ```csharp
-var gradient = new QRCodeImageBuilder("https://example.com")
-    .WithErrorCorrection(QREccLevel.H)
+var gradient = new QRCodeImageBuilder("https://example.com", QREccLevel.H)
     .WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight, [0f, 0.5f, 1f]))
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
     .ToByteArray();
 
 using var logo = SKBitmap.Decode(File.ReadAllBytes("logo.png"));
-var withLogo = new QRCodeImageBuilder("https://example.com")
-    .WithVersion(5)
+var withLogo = new QRCodeImageBuilder("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = 5 })
     .WithModulePixelSize(12)
-    .WithErrorCorrection(QREccLevel.H)
     .WithColors(codeColor: SKColors.DarkGreen, backgroundColor: SKColors.LightYellow)
-    .WithIcon(IconData.FromImageByModules(logo, iconSizeModules: 7, iconBorderModules: 2))
+    .WithIcon(IconData.FromImage(logo, IconSize.Modules(7, border: 2)))
     .ToByteArray();
 
 // Size the icon by percent and pixels instead
-var byPercent = IconData.FromImage(logo, iconSizePercent: 15, iconBorderWidth: 10);
+var byPercent = IconData.FromImage(logo, IconSize.Percent(15, borderPixels: 10));
 
 // Text below the icon
 using var font = new SKFont { Size = 18, Typeface = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) };
 var withText = new IconData
 {
     Icon = new ImageTextIconShape(logo, "FooBar", SKColors.Black, font, textPadding: 2),
-    IconSizePercent = 13,
-    IconBorderWidth = 18,
+    Size = IconSize.Percent(13, borderPixels: 18),
 };
 ```
 
@@ -581,7 +591,7 @@ PNG is the default. `WithFormat` selects JPEG or WebP with a quality from 0 to 1
 
 ```csharp
 var jpeg = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Jpeg, quality: 90).ToByteArray();
-var webp = QRCodeImageBuilder.GetImageBytes("https://example.com", SKEncodedImageFormat.Webp, QREccLevel.M, size: 512, quality: 80);
+var webp = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Webp, quality: 80).ToByteArray();
 var svg = new QRCodeImageBuilder("https://example.com").WithCodeColor(SKColor.Parse("1B9CFC")).ToSvgString();
 ```
 
@@ -662,11 +672,18 @@ foreach (var symbol in SymbolDecoder.DecodeSymbols(sheet))
     Console.WriteLine($"{symbol.Symbology}: {symbol.Text}");
 ```
 
+Use `DecodeImageSymbolsBytes` in the core to get the bytes of every symbol.
+
+```csharp
+foreach (var symbol in QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height))
+    output.Write(symbol.Bytes);
+```
+
 A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than one decoder, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type.
 
 ## Async and Stream I/O
 
-Each builder method that writes an image to a `Stream` has an async version: `SaveToAsync`, `SaveToSvgAsync`, `SavePngAsync`, and `SaveSvgAsync`. With `FeatherQR.SkiaSharp`, the decoders read an encoded image from a stream with `Decode` or `DecodeAsync` for one symbol, and `DecodeSymbols` or `DecodeSymbolsAsync` for all. The core has no stream overloads, because it reads pixels, not image files. Methods that work in memory, such as `ToByteArray`, `TryDecode(bitmap)`, and every `SymbolImageWriter` method, have no async version because they do no I/O.
+Each builder method that writes an image to a `Stream` has an async version: `SaveToAsync` and `SaveToSvgAsync`. With `FeatherQR.SkiaSharp`, the decoders read an encoded image from a stream with `Decode` or `DecodeAsync` for one symbol, and `DecodeSymbols` or `DecodeSymbolsAsync` for all. The core has no stream overloads, because it reads pixels, not image files. Methods that work in memory, such as `ToByteArray`, `TryDecode(bitmap)`, and every `SymbolImageWriter` method, have no async version because they do no I/O.
 
 - An async write renders the whole image first, so a rendering failure leaves the stream unchanged. It does not flush the stream.
 - A stream read starts at the current position, reads to the end, and leaves the stream open. It does not apply EXIF orientation.
@@ -681,7 +698,7 @@ ASP.NET Core disables synchronous I/O on request and response bodies by default.
 app.MapGet("/qr.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
 {
     response.ContentType = "image/png";
-    await QRCodeImageBuilder.SavePngAsync(text, response.Body, cancellationToken: cancellationToken);
+    await new QRCodeImageBuilder(text).SaveToAsync(response.Body, cancellationToken);
 });
 
 app.MapGet("/qr.svg", (string text) =>
@@ -732,9 +749,8 @@ Micro QR is a smaller square symbol for short data. The generator selects the sm
 ```csharp
 var pngBytes = MicroQRCodeImageBuilder.GetPngBytes("01234567", MicroQREccLevel.L, size: 256);
 
-var styled = new MicroQRCodeImageBuilder("SKU-42")
+var styled = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
     .WithModulePixelSize(14)
-    .WithErrorCorrection(MicroQREccLevel.M)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
     .WithGradient(new GradientOptions([SKColor.Parse("00B894"), SKColor.Parse("0984E3")], GradientDirection.TopLeftToBottomRight))
@@ -759,9 +775,7 @@ rMQR is a rectangular symbol for space where a square does not fit well. By defa
 var pngBytes = RmQRCodeImageBuilder.GetPngBytes("https://example.com/r/12345", RmQREccLevel.M, size: 512);
 
 // A fixed height. The generator selects the width.
-var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345")
-    .WithHeight(RmQRHeight.H9)
-    .WithErrorCorrection(RmQREccLevel.H)
+var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345", RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 })
     .WithModulePixelSize(12)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)

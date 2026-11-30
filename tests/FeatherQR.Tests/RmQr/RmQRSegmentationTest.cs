@@ -1008,10 +1008,9 @@ public class RmQRSegmentationTest
     public async Task ImageBuilder_WithSegmentation_UsesTheSmallerSymbol()
     {
         const string content = "https://example.com/p/1234567890123456";
-        var optimal = new RmQRCodeImageBuilder(content)
-            .WithSegmentation(RmQRSegmentation.Optimal)
+        var optimal = new RmQRCodeImageBuilder(content, options: new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Optimal })
             .ToByteArray();
-        var single = new RmQRCodeImageBuilder(content).WithSegmentation(RmQRSegmentation.Single).ToByteArray();
+        var single = new RmQRCodeImageBuilder(content, options: new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Single }).ToByteArray();
 
         await Assert.That(optimal).IsNotEquivalentTo(single);
 
@@ -1021,11 +1020,8 @@ public class RmQRSegmentationTest
     }
 
     [Test]
-    public async Task ImageBuilder_WithSegmentation_RejectsInvalidValueAndPrebuiltData()
+    public async Task ImageBuilder_Segmentation_RejectsInvalidValue()
     {
-        await Assert.That(() => new RmQRCodeImageBuilder("123").WithSegmentation((RmQRSegmentation)7)).Throws<ArgumentOutOfRangeException>();
-
-        var data = RmQRCodeGenerator.Create("123", RmQREccLevel.M);
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithSegmentation(RmQRSegmentation.Optimal)).Throws<InvalidOperationException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("123", options: new RmQRCodeGeneratorOptions { Segmentation = (RmQRSegmentation)7 })).Throws<ArgumentOutOfRangeException>();
     }
 }

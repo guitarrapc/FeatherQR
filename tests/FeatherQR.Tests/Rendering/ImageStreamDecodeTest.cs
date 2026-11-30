@@ -71,7 +71,7 @@ public class ImageStreamDecodeTest
         Func<Stream, CancellationToken, Task> micro = static (s, t) => MicroQRCodeDecoder.DecodeAsync(s, t);
         Func<Stream, CancellationToken, Task> rmqr = static (s, t) => RmQRCodeDecoder.DecodeAsync(s, t);
         yield return () => new("QR PNG", QRCodeImageBuilder.GetPngBytes(Content), QRBitmap, qr, QRAsync, QRSync);
-        yield return () => new("QR JPEG", QRCodeImageBuilder.GetImageBytes(Content, SKEncodedImageFormat.Jpeg, quality: 90), QRBitmap, qr, QRAsync, QRSync);
+        yield return () => new("QR JPEG", new QRCodeImageBuilder(Content).WithFormat(SKEncodedImageFormat.Jpeg, 90).ToByteArray(), QRBitmap, qr, QRAsync, QRSync);
         yield return () => new("QR blank", Blank(), QRBitmap, qr, QRAsync, QRSync);
         yield return () => new("Micro PNG", MicroQRCodeImageBuilder.GetPngBytes("12345"), MicroBitmap, micro, MicroAsync, MicroSync);
         yield return () => new("Micro blank", Blank(), MicroBitmap, micro, MicroAsync, MicroSync);

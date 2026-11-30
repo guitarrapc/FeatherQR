@@ -8,7 +8,7 @@ namespace FeatherQR.SkiaSharp;
 /// Use it when the image builders do not give you the control you need.
 /// </summary>
 /// <remarks>
-/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area.
+/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area. Built-in shapes draw within the area, including icon borders and captions. Caller-defined shapes should keep their drawing inside the rectangles they receive.
 /// To pre-distort a symbol for an output device whose dots are not square, scale the canvas and draw into a square area.
 /// An inverted area is refused rather than read as a mirror. For a mirrored symbol (a transfer print, a sticker read through glass), scale the canvas by -1 about the area.
 /// </remarks>
@@ -31,13 +31,13 @@ public static class SymbolRenderer
     /// <param name="backgroundColor">Behind the QR code.</param>
     /// <param name="iconData">An icon to draw over the center. None when omitted.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder patterns as. Plain squares when omitted. A shape draws the dark modules only and leaves the light rings undrawn, so the background shows through them at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, an <paramref name="iconData"/> size, border or occupancy limit is out of range, or <paramref name="gradientOptions"/> has a direction that is not defined. Icon settings are checked whatever the area's size, so a render that draws nothing still refuses an icon it could not draw.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -49,6 +49,20 @@ public static class SymbolRenderer
         float moduleSizePercent = 1.0f,
         GradientOptions? gradientOptions = null,
         FinderPatternShape? finderPatternShape = null)
+        => RenderStandardQr(canvas, area, data, codeColor, backgroundColor, iconData, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape, clipIconToArea: true);
+
+    internal static void RenderStandardQr(
+        SKCanvas canvas,
+        SKRect area,
+        QRCodeData data,
+        SKColor codeColor,
+        SKColor backgroundColor,
+        IconData? iconData,
+        ModuleShape? moduleShape,
+        float moduleSizePercent,
+        GradientOptions? gradientOptions,
+        FinderPatternShape? finderPatternShape,
+        bool clipIconToArea)
     {
         ValidateRenderArguments(canvas, data, area, moduleSizePercent, gradientOptions, nameof(data));
         if (iconData is not null)
@@ -59,11 +73,27 @@ public static class SymbolRenderer
         if (!DrawSymbol(canvas, area, symbolArea, new StandardQrMatrixView(data), new StandardQrFinders(data), codeColor, backgroundColor, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape))
             return;
 
-        // Draw the icon if provided
-        if (iconData?.Icon is not null)
+        if (iconData is { Icon: { } icon })
         {
             var (iconRect, borderRect) = GetIconRects(data, symbolArea, iconData);
-            iconData.Icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+            if (clipIconToArea && (icon is ImageTextIconShape || !area.Contains(borderRect)))
+            {
+                // Captions have their own bounds, and a pixel border can exceed the area at small scales.
+                var saveCount = canvas.Save();
+                try
+                {
+                    canvas.ClipRect(area);
+                    icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+                }
+                finally
+                {
+                    canvas.RestoreToCount(saveCount);
+                }
+            }
+            else
+            {
+                icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+            }
         }
     }
 
@@ -82,12 +112,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the Micro QR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -121,12 +151,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the rMQR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.0 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered rectangle rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.0 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -197,18 +227,18 @@ public static class SymbolRenderer
     }
 
     /// <summary>
-    /// Refuses what every <c>Render</c> overload takes, so the canvas extensions can refuse it before they clear the canvas.
+    /// Refuses what every <c>Render</c> overload takes, before anything is drawn.
     /// </summary>
-    internal static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, float moduleSizePercent, GradientOptions? gradientOptions, string dataParamName)
+    private static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, float moduleSizePercent, GradientOptions? gradientOptions, string dataParamName)
     {
         if (canvas is null)
             throw new ArgumentNullException(nameof(canvas));
         if (data is null)
             throw new ArgumentNullException(dataParamName);
         ValidateArea(area, "area");
-        // Written as a negated range so that NaN, which is neither below 0 nor above 1, is refused as well.
-        if (moduleSizePercent is not (>= 0f and <= 1.0f))
-            throw new ArgumentOutOfRangeException(nameof(moduleSizePercent), "Module size percent must be between 0.0 and 1.0.");
+        // Written as a negated range so that NaN, which is neither below 0.5 nor above 1, is refused as well.
+        if (moduleSizePercent is not (>= 0.5f and <= 1.0f))
+            throw new ArgumentOutOfRangeException(nameof(moduleSizePercent), "Module size percent must be between 0.5 and 1.0.");
         ValidateGradient(gradientOptions);
     }
 
@@ -239,20 +269,14 @@ public static class SymbolRenderer
     /// </remarks>
     internal static void ValidateIcon(QRCodeData data, IconData iconData)
     {
-        if (iconData.IconSizeModules is not null)
+        // The ranges of the size's own values are checked where the size is built.
+        var iconSize = iconData.Size;
+        if (iconSize.IsModules)
         {
-            var iconBorderModules = iconData.IconBorderModules ?? 1;
-            if (iconData.IconSizeModules.Value < 1)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon size modules must be at least 1.");
-            if (iconBorderModules < 0)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon border modules must be 0 or greater.");
-            if (iconData.MaxCoreOccupancyPercent is < 1 or > 100)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Max core occupancy percent must be between 1 and 100.");
-
             // Widened: a module count near int.MaxValue overflowed the sum, and the negative total passed both limits below.
-            var totalModules = (long)iconData.IconSizeModules.Value + ((long)iconBorderModules * 2);
+            var totalModules = (long)iconSize.SizeModules + ((long)iconSize.BorderModules * 2);
             var coreSize = data.GetCoreSize();
-            var maxByCore = coreSize * iconData.MaxCoreOccupancyPercent / 100;
+            var maxByCore = coreSize * iconSize.MaxCoreOccupancyPercent / 100;
 
             if (totalModules > data.Size)
             {
@@ -264,15 +288,20 @@ public static class SymbolRenderer
             {
                 throw new InvalidOperationException(
                     $"Icon occupies {totalModules} modules, but max allowed is {maxByCore} " +
-                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconData.MaxCoreOccupancyPercent}).");
+                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconSize.MaxCoreOccupancyPercent}).");
             }
         }
         else
         {
-            if (iconData.IconSizePercent is < 1 or > 100)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon size percent must be between 1 and 100.");
-            if (iconData.IconBorderWidth < 0)
-                throw new ArgumentOutOfRangeException(nameof(iconData), "Icon border width must be 0 or greater.");
+            // The icon's side is SizePercent of the symbol's side, quiet zone included, and the limit is a share of the core.
+            // Both sides of the comparison are in hundredths of a module. The border is in pixels, so it has no size in modules without an area.
+            var coreSize = data.GetCoreSize();
+            if (iconSize.SizePercent * data.Size > iconSize.MaxCoreOccupancyPercent * coreSize)
+            {
+                throw new InvalidOperationException(
+                    $"Icon occupies {iconSize.SizePercent * data.Size / 100.0:0.##} modules, but max allowed is {iconSize.MaxCoreOccupancyPercent * coreSize / 100.0:0.##} " +
+                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconSize.MaxCoreOccupancyPercent}).");
+            }
         }
     }
 
@@ -294,16 +323,15 @@ public static class SymbolRenderer
     /// Works out where an icon and its border land inside a QR code.
     /// </summary>
     /// <remarks>
-    /// When <see cref="IconData.IconSizeModules"/> is set, sizing is module-based and percent/pixel values are ignored.
     /// A non-square area is fitted exactly as <c>Render</c> fits it, so pass the area you drew into. An area no symbol fits in, where <c>Render</c> draws nothing, gives empty rectangles at the fitted symbol's centre.
-    /// Module-based icons are validated against QR size and core occupancy at render time.
-    /// Icon rectangles are snapped to the module grid, since even module sizes cannot be geometrically centered on an odd QR matrix.
+    /// The icon is checked against the QR code's size and its <see cref="IconSize"/> limit here as it is at render time.
+    /// Module-sized icons snap to the module grid because an even number of modules cannot be centered on an odd QR matrix. Percentage-sized icons are centered geometrically. A pixel border can extend outside the area. <c>Render</c> clips it when drawing.
     /// </remarks>
+    /// <returns>The icon rectangle and the rectangle of the icon with its border.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="iconData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the icon size, border or occupancy limit is out of range.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
-    public static (SKRect iconRect, SKRect borderRect) GetIconRects(QRCodeData data, SKRect area, IconData iconData)
+    public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData)
     {
         if (data is null)
             throw new ArgumentNullException(nameof(data));
@@ -318,12 +346,12 @@ public static class SymbolRenderer
 
         // The render draws nothing here, so neither the icon nor a border sized in pixels has anywhere to go.
         if (IsEmpty(area))
-            return (new SKRect(centerX, centerY, centerX, centerY), new SKRect(centerX, centerY, centerX, centerY));
+            return new IconRects(new SKRect(centerX, centerY, centerX, centerY), new SKRect(centerX, centerY, centerX, centerY));
 
-        if (iconData.IconSizeModules is not null)
+        if (iconData.Size.IsModules)
         {
-            var iconSizeModules = iconData.IconSizeModules.Value;
-            var iconBorderModules = iconData.IconBorderModules ?? 1;
+            var iconSizeModules = iconData.Size.SizeModules;
+            var iconBorderModules = iconData.Size.BorderModules;
             var size = data.Size;
 
             var cellWidth = area.Width / size;
@@ -348,11 +376,11 @@ public static class SymbolRenderer
                     iconHeight + borderHeight * 2)
                 : iconRect;
 
-            return (iconRect, borderRect);
+            return new IconRects(iconRect, borderRect);
         }
         else
         {
-            var iconSize = iconData.IconSizePercent / 100f;
+            var iconSize = iconData.Size.SizePercent / 100f;
             var iconWidth = area.Width * iconSize;
             var iconHeight = area.Height * iconSize;
 
@@ -362,7 +390,7 @@ public static class SymbolRenderer
                 iconWidth,
                 iconHeight);
 
-            var borderWidth = iconData.IconBorderWidth;
+            var borderWidth = iconData.Size.BorderPixels;
             var borderRect = borderWidth > 0
                 ? SKRect.Create(
                     centerX - iconWidth / 2 - borderWidth,
@@ -371,7 +399,7 @@ public static class SymbolRenderer
                     iconHeight + (borderWidth * 2f))
                 : iconRect;
 
-            return (iconRect, borderRect);
+            return new IconRects(iconRect, borderRect);
         }
     }
 

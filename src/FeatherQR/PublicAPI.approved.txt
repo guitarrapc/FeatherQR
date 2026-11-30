@@ -1,5 +1,5 @@
 // FeatherQR
-// 52 exported types
+// 56 exported types
 // net10.0, netstandard2.0, netstandard2.1
 
 namespace FeatherQR
@@ -87,12 +87,20 @@ namespace FeatherQR
         public bool this[int row, int col] { get; }
         public int MaskPattern { get; }
         public int Size { get; }
+        public ModuleRect GetFinderPatternRectangle();
         public ModuleRect[] GetModuleRectangles();
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();
         public int GetModuleRectanglesMaxCount();
         public int GetRawData(IBufferWriter<byte> writer);
         public int GetRawDataSize();
+    }
+
+    public readonly struct MicroQRCodeDecodeBytesResult : IEquatable<MicroQRCodeDecodeBytesResult>
+    {
+        public MicroQRCodeDecodeInfo Info { get; }
+        public bool Success { get; }
+        public byte[] Bytes { get; }
     }
 
     public readonly struct MicroQRCodeDecodeInfo : IEquatable<MicroQRCodeDecodeInfo>
@@ -114,7 +122,8 @@ namespace FeatherQR
 
     public static class MicroQRCodeDecoder
     {
-        public static MicroQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height);
+        public static MicroQRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
+        public static MicroQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
         public static bool TryDecode(MicroQRCodeData data, out string text);
         public static bool TryDecode(MicroQRCodeData data, out string text, out MicroQRCodeDecodeInfo info);
         public static bool TryDecode(ReadOnlySpan<byte> modules, int size, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info);
@@ -126,7 +135,8 @@ namespace FeatherQR
         public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out MicroQRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out MicroQRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out MicroQRCodeDecodeInfo info);
-        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> destination);
+        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> destination, CancellationToken cancellationToken = null);
+        public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = null);
         public static int GetMaxDecodedLength(MicroQRVersion version);
     }
 
@@ -235,14 +245,20 @@ namespace FeatherQR
         public int MaskPattern { get; }
         public int Size { get; }
         public int Version { get; }
+        public ModuleRect GetFinderPatternRectangle(int index);
         public ModuleRect[] GetModuleRectangles();
-        public bool IsFinderPattern(int row, int col);
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();
-        public int GetFinderPatternIndex(int row, int col);
         public int GetModuleRectanglesMaxCount();
         public int GetRawData(IBufferWriter<byte> writer);
         public int GetRawDataSize();
+    }
+
+    public readonly struct QRCodeDecodeBytesResult : IEquatable<QRCodeDecodeBytesResult>
+    {
+        public QRCodeDecodeInfo Info { get; }
+        public bool Success { get; }
+        public byte[] Bytes { get; }
     }
 
     public readonly struct QRCodeDecodeInfo : IEquatable<QRCodeDecodeInfo>
@@ -267,7 +283,8 @@ namespace FeatherQR
 
     public static class QRCodeDecoder
     {
-        public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height);
+        public static QRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
+        public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
         public static bool TryDecode(QRCodeData data, out string text);
         public static bool TryDecode(QRCodeData data, out string text, out QRCodeDecodeInfo info);
         public static bool TryDecode(ReadOnlySpan<byte> modules, int size, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info);
@@ -279,7 +296,8 @@ namespace FeatherQR
         public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out QRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out QRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out QRCodeDecodeInfo info);
-        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination);
+        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination, CancellationToken cancellationToken = null);
+        public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = null);
         public static int GetMaxDecodedLength(int version);
     }
 
@@ -368,12 +386,20 @@ namespace FeatherQR
         public bool this[int row, int col] { get; }
         public int Height { get; }
         public int Width { get; }
+        public ModuleRect GetFinderPatternRectangle();
         public ModuleRect[] GetModuleRectangles();
         public bool TryGetModuleRectangles(Span<ModuleRect> destination, out int written);
         public byte[] GetRawData();
         public int GetModuleRectanglesMaxCount();
         public int GetRawData(IBufferWriter<byte> writer);
         public int GetRawDataSize();
+    }
+
+    public readonly struct RmQRCodeDecodeBytesResult : IEquatable<RmQRCodeDecodeBytesResult>
+    {
+        public RmQRCodeDecodeInfo Info { get; }
+        public bool Success { get; }
+        public byte[] Bytes { get; }
     }
 
     public readonly struct RmQRCodeDecodeInfo : IEquatable<RmQRCodeDecodeInfo>
@@ -396,7 +422,8 @@ namespace FeatherQR
 
     public static class RmQRCodeDecoder
     {
-        public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height);
+        public static RmQRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
+        public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
         public static bool TryDecode(ReadOnlySpan<byte> modules, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info);
         public static bool TryDecode(ReadOnlySpan<byte> modules, int width, int height, out string text, out RmQRCodeDecodeInfo info);
         public static bool TryDecode(RmQRCodeData data, out string text);
@@ -408,7 +435,8 @@ namespace FeatherQR
         public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out RmQRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out RmQRCodeDecodeInfo info);
         public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out RmQRCodeDecodeInfo info);
-        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination);
+        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination, CancellationToken cancellationToken = null);
+        public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = null);
         public static int GetMaxDecodedLength(RmQRVersion version);
     }
 
@@ -518,6 +546,17 @@ namespace FeatherQR
         public bool IsEmpty { get; }
     }
 
+    public readonly struct SymbolDecodeBytesResult : IEquatable<SymbolDecodeBytesResult>
+    {
+        public MicroQRCodeDecodeBytesResult MicroQR { get; }
+        public QRCodeDecodeBytesResult StandardQR { get; }
+        public RmQRCodeDecodeBytesResult RmQR { get; }
+        public SymbolCorners Corners { get; }
+        public Symbology Symbology { get; }
+        public bool Success { get; }
+        public byte[] Bytes { get; }
+    }
+
     public readonly struct SymbolDecodeResult : IEquatable<SymbolDecodeResult>
     {
         public MicroQRCodeDecodeResult MicroQR { get; }
@@ -531,8 +570,10 @@ namespace FeatherQR
 
     public static class SymbolDecoder
     {
-        public static SymbolDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height);
-        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> destination);
+        public static SymbolDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
+        public static SymbolDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = null);
+        public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> destination, CancellationToken cancellationToken = null);
+        public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeBytesResult> destination, CancellationToken cancellationToken = null);
     }
 
     public struct SymbolImageOptions : IEquatable<SymbolImageOptions>

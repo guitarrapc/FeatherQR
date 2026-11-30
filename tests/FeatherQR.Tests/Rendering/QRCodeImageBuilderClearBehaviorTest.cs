@@ -8,20 +8,20 @@ namespace FeatherQR.Tests;
 /// The builder skips the initial canvas clear when the clear color cannot remain
 /// visible (a fresh surface is already transparent, and an opaque QR background
 /// covering the whole canvas overwrites the cleared pixels). These tests pin that
-/// the builder output stays pixel-identical to the always-clear extension render.
+/// the builder output stays pixel-identical to the always-clear renderer output.
 /// </summary>
 public class QRCodeImageBuilderClearBehaviorTest
 {
     private const string TestContent = "clear-behavior-test";
 
     [Test]
-    public async Task DefaultTransparentClear_FullCoverage_MatchesExtensionRender()
+    public async Task DefaultTransparentClear_FullCoverage_MatchesAlwaysClearRender()
     {
         var qr = QRCodeGenerator.Create(TestContent, QREccLevel.M);
         // A whole number of pixels a module, so the symbol covers the canvas.
         var side = qr.Size * 10;
         var actual = BuilderPixels(new QRCodeImageBuilder(qr).WithSize(side, side));
-        var expected = ExtensionPixels(qr, side, side, SKRect.Create(0, 0, side, side), clearColor: null, backgroundColor: null);
+        var expected = AlwaysClearPixels(qr, side, side, SKRect.Create(0, 0, side, side), clearColor: null, backgroundColor: null);
 
         await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
@@ -46,7 +46,7 @@ public class QRCodeImageBuilderClearBehaviorTest
         await Assert.That(bitmap.GetPixel(0, 0)).IsEquivalentTo(SKColors.Red);
         await Assert.That(bitmap.GetPixel(canvasSide - 1, canvasSide - 1)).IsEquivalentTo(SKColors.Red);
 
-        var expected = ExtensionPixels(qr, canvasSide, canvasSide,
+        var expected = AlwaysClearPixels(qr, canvasSide, canvasSide,
             SKRect.Create(origin, origin, contentSide, contentSide),
             clearColor: SKColors.Red, backgroundColor: null);
         await Assert.That(bitmap.Bytes).IsEquivalentTo(expected, CollectionOrdering.Matching);
@@ -64,14 +64,14 @@ public class QRCodeImageBuilderClearBehaviorTest
         var actual = BuilderPixels(new QRCodeImageBuilder(qr)
             .WithSize(side, side)
             .WithBackgroundColor(translucentWhite).WithClearColor(SKColors.Red));
-        var expected = ExtensionPixels(qr, side, side, SKRect.Create(0, 0, side, side),
+        var expected = AlwaysClearPixels(qr, side, side, SKRect.Create(0, 0, side, side),
             clearColor: SKColors.Red, backgroundColor: translucentWhite);
 
         await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
     [Test]
-    public async Task OpaqueClearColor_FullCoverage_MatchesExtensionRender()
+    public async Task OpaqueClearColor_FullCoverage_MatchesAlwaysClearRender()
     {
         // Opaque background covering the whole canvas: the clear is skipped, and
         // the output must be identical to the always-clear render.
@@ -81,7 +81,7 @@ public class QRCodeImageBuilderClearBehaviorTest
         var actual = BuilderPixels(new QRCodeImageBuilder(qr)
             .WithSize(side, side)
             .WithClearColor(SKColors.Red));
-        var expected = ExtensionPixels(qr, side, side, SKRect.Create(0, 0, side, side),
+        var expected = AlwaysClearPixels(qr, side, side, SKRect.Create(0, 0, side, side),
             clearColor: SKColors.Red, backgroundColor: null);
 
         await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
@@ -93,11 +93,12 @@ public class QRCodeImageBuilderClearBehaviorTest
         return bitmap.Bytes;
     }
 
-    private static byte[] ExtensionPixels(QRCodeData qr, int width, int height, SKRect contentRect, SKColor? clearColor, SKColor? backgroundColor)
+    private static byte[] AlwaysClearPixels(QRCodeData qr, int width, int height, SKRect contentRect, SKColor? clearColor, SKColor? backgroundColor)
     {
         using var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
-        canvas.Render(qr, contentRect, clearColor: clearColor, backgroundColor: backgroundColor);
+        canvas.Clear(clearColor ?? SKColors.Transparent);
+        SymbolRenderer.Render(canvas, contentRect, qr, SKColors.Black, backgroundColor ?? SKColors.White);
         return bitmap.Bytes;
     }
 }

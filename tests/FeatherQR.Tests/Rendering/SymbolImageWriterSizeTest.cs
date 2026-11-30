@@ -119,9 +119,9 @@ public class SymbolImageWriterSizeTest
         {
             var helper = data switch
             {
-                QRCodeData qr => QRCodeImageBuilder.GetPngBytes(qr),
-                MicroQRCodeData micro => MicroQRCodeImageBuilder.GetPngBytes(micro),
-                RmQRCodeData rm => RmQRCodeImageBuilder.GetPngBytes(rm),
+                QRCodeData qr => new QRCodeImageBuilder(qr).ToByteArray(),
+                MicroQRCodeData micro => new MicroQRCodeImageBuilder(micro).ToByteArray(),
+                RmQRCodeData rm => new RmQRCodeImageBuilder(rm).ToByteArray(),
                 _ => throw new ArgumentException(nameof(data)),
             };
             await Assert.That(DecodePng(helper)).IsEquivalentTo(core, CollectionOrdering.Matching);

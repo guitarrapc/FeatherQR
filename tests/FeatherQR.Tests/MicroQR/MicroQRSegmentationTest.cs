@@ -228,18 +228,14 @@ public class MicroQRSegmentationTest
     public async Task Builder_WithSegmentation_ProducesADecodableImage()
     {
         var content = "AB12345678901234567";
-        var png = new MicroQRCodeImageBuilder(content)
-            .WithErrorCorrection(MicroQREccLevel.L)
-            .WithSegmentation(MicroQRSegmentation.Optimal)
+        var png = new MicroQRCodeImageBuilder(content, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Segmentation = MicroQRSegmentation.Optimal })
             .ToByteArray();
 
         using var bitmap = SKBitmap.Decode(png);
         await Assert.That(MicroQRCodeDecoder.TryDecode(bitmap, out var decoded)).IsTrue();
         await Assert.That(decoded).IsEqualTo(content);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MicroQRCodeImageBuilder("12345").WithSegmentation((MicroQRSegmentation)5));
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        Assert.Throws<InvalidOperationException>(() => new MicroQRCodeImageBuilder(data).WithSegmentation(MicroQRSegmentation.Optimal));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicroQRCodeImageBuilder("12345", options: new MicroQRCodeGeneratorOptions { Segmentation = (MicroQRSegmentation)5 }));
     }
 
     [Test]
