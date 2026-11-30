@@ -135,8 +135,6 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
   // static helpers as MicroQRCodeImageBuilder: GetPngBytes and GetSvgString, from a string with RmQREccLevel eccLevel = RmQREccLevel.M.
   // Their `int size = 512` is the image WIDTH, height follows the symbol aspect ratio
 SymbolRenderer.Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-SKCanvas.Render(this SKCanvas canvas, RmQRCodeData data, int width, int height, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-SKCanvas.Render(this SKCanvas canvas, RmQRCodeData data, SKRect area, …same tail…);
 ```
 
 Every rendering entry draws the symbol, quiet zone included, at a uniform module scale, centered in the target area or canvas (letterbox):
@@ -404,7 +402,7 @@ The canvas layout is rectangular. With a module pixel size, the content is `widt
 It shipped this way on 2026-08-15, with two additions:
 
 - `WithWidth(int)`, public since the 2026-08-16 review, makes the image that wide, the height following the symbol's aspect ratio rounded to whole pixels. The background fills the image, with the symbol drawn inside at a uniform module scale and no clear-colour padding, so an opaque background gives an opaque image. The review found that letterboxing this aspect-derived canvas again left 1-3 transparent columns on 12 of the 32 versions. The static helpers use it with their `size`, default 512 when no size option is given.
-- The low-level `SymbolRenderer.Render(canvas, area, RmQRCodeData, …)` / `SKCanvas.Render` overloads letterbox into the given area, with the background filling the area.
+- The low-level `SymbolRenderer.Render(canvas, area, RmQRCodeData, …)` overload letterboxes into the given area, with the background filling the area.
 
 ---
 

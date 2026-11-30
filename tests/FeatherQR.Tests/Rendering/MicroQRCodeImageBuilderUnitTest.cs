@@ -431,7 +431,7 @@ public class MicroQRCodeImageBuilderUnitTest
 
     #endregion
 
-    #region Renderer / canvas extension entry points
+    #region Renderer entry point
 
     [Test]
     public async Task SymbolRenderer_Render_MicroQRData_EveryModuleMatchesMatrix()
@@ -458,24 +458,6 @@ public class MicroQRCodeImageBuilderUnitTest
                 }
             }
         }
-    }
-
-    [Test]
-    public async Task CanvasExtension_Render_MicroQRData_DrawsSymbol()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        const int side = 150; // 15 * 10: exact multiple of the M2 default matrix (11 + 2*2 quiet zone)
-
-        using var bitmap = new SKBitmap(side, side);
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Render(data, side, side);
-        }
-
-        // Finder corner: first core module is dark. Quiet zone 2 modules → module (2,2), 10px cells.
-        await Assert.That(bitmap.GetPixel(25, 25)).IsEqualTo(SKColors.Black);
-        // Quiet zone stays light (background white).
-        await Assert.That(bitmap.GetPixel(5, 5)).IsEqualTo(SKColors.White);
     }
 
     #endregion

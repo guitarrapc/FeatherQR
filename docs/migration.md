@@ -64,7 +64,6 @@ A prefix names one symbology (`QR`, `MicroQR`, `RmQR`). No prefix means all thre
 | `QRCodeGeneratorOptions.Utf8BOM` | `.Utf8Bom` |
 | `QRCodeRenderer` | `SymbolRenderer` |
 | `QRCodeImageBuilderBase<TSelf>` | `SymbolImageBuilderBase<TSelf>` |
-| `QRCodeExtensions` | `SKCanvasExtensions` |
 
 This script makes every rename as a whole-word replacement:
 
@@ -82,8 +81,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
     -e 's/\bQrSize\b/Size/g' \
     -e 's/\bUtf8BOM\b/Utf8Bom/g' \
     -e 's/\bQRCodeRenderer\b/SymbolRenderer/g' \
-    -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g' \
-    -e 's/\bQRCodeExtensions\b/SKCanvasExtensions/g'
+    -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g'
 ```
 
 - Review the diff before you commit. Other QR libraries also use `ECCLevel` and `CreateQrCode`, and `QrSize` and `Utf8BOM` can match your own code.
@@ -106,6 +104,7 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | `gradient.Colors` as an `SKColor[]` | `gradient.Colors.ToArray()` ([GradientOptions](#gradientoptions)) |
 | `WithColors(...)` with one or three colors, or with only some named | `WithCodeColor(c)`, `WithBackgroundColor(b)`, `WithClearColor(x)`. `WithColors(c, b)` still sets both |
 | `QRCodeRenderer.Render(canvas, area, data, null, null)` | `SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White)` |
+| `canvas.Render(data, width, height, clearColor, codeColor, backgroundColor)`, `canvas.Render(data, area, ...)` | `canvas.Clear(clearColor);` then `SymbolRenderer.Render(canvas, SKRect.Create(0, 0, width, height), data, codeColor, backgroundColor)`. The extension methods are removed. They cleared the whole canvas, so leave out `canvas.Clear` to keep what is already drawn. The colors are required: 1.x used transparent, black and white when they were omitted |
 | A finder shape that overrides `Draw(..., backgroundPaint)` | Override `Draw(canvas, rect, paint)` and `RequiresAntialiasing` ([Custom finder shapes](#custom-finder-shapes)) |
 | `new QRCodeData(version, quietZoneSize)`, and the same for Micro QR and rMQR | Removed. Create the data with a generator. For the side length of a Standard QR symbol, use `17 + 4 × version + 2 × quietZoneSize` |
 | A class that derives from `QRCodeData`, `MicroQRCodeData`, `RmQRCodeData`, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open for custom drawing |
@@ -155,7 +154,7 @@ var data = QRCodeGenerator.Create(text, QREccLevel.M, new QRCodeGeneratorOptions
 });
 ```
 
-- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic.
+- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic. The image builder's `WithVersion(-1)` throws the same way: leave the call out, or pass `QRVersionRange.Any`. `WithVersion(5)` still compiles and pins version 5.
 - A pinned version that is too small for the content throws `ArgumentException` naming the version. It used to fail inside the encoder with `ArgumentOutOfRangeException`.
 
 #### Buffer sizing
@@ -259,7 +258,7 @@ The code in this section compiles without change, but the output is different or
   | <img src="images/withsize-stretched.png" width="380" alt="A QR code stretched to 900x450"/> | <img src="images/withsize-fitted.png" width="380" alt="The same QR code fitted into 900x450"/> |
   | `WithSize(900, 450)`: stretched | 429 × 429, centered |
 
-- `SymbolRenderer.Render` and the `SKCanvas.Render` extensions also fit the symbol into the area, centered, and paint the whole area with the background color. They do not round modules to whole pixels. `GetFinderPatternRect` and `GetIconRects` fit the same way. To stretch on purpose, scale the canvas: `canvas.Scale(2f, 1f)`, then render into a square.
+- `SymbolRenderer.Render` also fits the symbol into the area, centered, and paints the whole area with the background color. It does not round modules to whole pixels. `GetFinderPatternRect` and `GetIconRects` fit the same way. To stretch on purpose, scale the canvas: `canvas.Scale(2f, 1f)`, then render into a square.
 
 #### Encoding
 

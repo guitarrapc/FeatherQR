@@ -4,8 +4,8 @@ using FeatherQR.SkiaSharp;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The range-taking <c>WithVersion</c> overload on the Standard QR and Micro QR image
-/// builders, and the existing version-taking overload keeping its meaning as the pinned case
+/// The range-taking <c>WithVersion</c> on the Standard QR and Micro QR image
+/// builders, and a single version passed to it meaning the pinned case
 /// (specs/qrcode-symbologies.md, Public API direction).
 /// </summary>
 /// <remarks>
@@ -34,7 +34,7 @@ public class ImageBuilderVersionRangeTest
     }
 
     [Test]
-    public async Task StandardQr_WithVersionExactly_EqualsWithVersionInt()
+    public async Task StandardQr_WithVersionExactly_EqualsASingleVersion()
     {
         // The smallest version that holds the content, plus both count-indicator
         // boundaries and the top of the range.
@@ -46,7 +46,7 @@ public class ImageBuilderVersionRangeTest
             var ranged = new QRCodeImageBuilder(Content).WithVersion(QRVersionRange.Exactly(version)).ToByteArray();
 
             if (!ranged.AsSpan().SequenceEqual(pinned))
-                Assert.Fail($"version {version}: WithVersion(int) and WithVersion(Exactly) rendered differently");
+                Assert.Fail($"version {version}: WithVersion(version) and WithVersion(Exactly) rendered differently");
         }
 
         await Assert.That(smallest).IsLessThan(10);   // the loop really does cover three distinct bands
@@ -57,11 +57,9 @@ public class ImageBuilderVersionRangeTest
     {
         int? absent = null;
         var untouched = new QRCodeImageBuilder(Content).ToByteArray();
-        var minusOne = new QRCodeImageBuilder(Content).WithVersion(-1).ToByteArray();
         var any = new QRCodeImageBuilder(Content).WithVersion(QRVersionRange.Any).ToByteArray();
         var nullable = new QRCodeImageBuilder(Content).WithVersion(absent).ToByteArray();
 
-        await Assert.That(minusOne).IsEquivalentTo(untouched, CollectionOrdering.Matching);
         await Assert.That(any).IsEquivalentTo(untouched, CollectionOrdering.Matching);
         await Assert.That(nullable).IsEquivalentTo(untouched, CollectionOrdering.Matching);
     }
@@ -124,7 +122,7 @@ public class ImageBuilderVersionRangeTest
     [Test]
     [Arguments(MicroQRVersion.M3)]
     [Arguments(MicroQRVersion.M4)]
-    public async Task MicroQr_WithVersionExactly_EqualsWithVersionInt(MicroQRVersion version)
+    public async Task MicroQr_WithVersionExactly_EqualsASingleVersion(MicroQRVersion version)
     {
         var pinned = new MicroQRCodeImageBuilder(MicroContent).WithErrorCorrection(MicroQREccLevel.L).WithVersion(version).ToByteArray();
         var ranged = new MicroQRCodeImageBuilder(MicroContent).WithErrorCorrection(MicroQREccLevel.L).WithVersion(MicroQRVersionRange.Exactly(version)).ToByteArray();

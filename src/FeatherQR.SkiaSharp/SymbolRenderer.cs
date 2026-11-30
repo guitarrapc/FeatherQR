@@ -8,7 +8,7 @@ namespace FeatherQR.SkiaSharp;
 /// Use it when the image builders do not give you the control you need.
 /// </summary>
 /// <remarks>
-/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area.
+/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area, and nothing outside the area is drawn or cleared.
 /// To pre-distort a symbol for an output device whose dots are not square, scale the canvas and draw into a square area.
 /// An inverted area is refused rather than read as a mirror. For a mirrored symbol (a transfer print, a sticker read through glass), scale the canvas by -1 about the area.
 /// </remarks>
@@ -197,9 +197,9 @@ public static class SymbolRenderer
     }
 
     /// <summary>
-    /// Refuses what every <c>Render</c> overload takes, so the canvas extensions can refuse it before they clear the canvas.
+    /// Refuses what every <c>Render</c> overload takes, before anything is drawn.
     /// </summary>
-    internal static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, float moduleSizePercent, GradientOptions? gradientOptions, string dataParamName)
+    private static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, float moduleSizePercent, GradientOptions? gradientOptions, string dataParamName)
     {
         if (canvas is null)
             throw new ArgumentNullException(nameof(canvas));

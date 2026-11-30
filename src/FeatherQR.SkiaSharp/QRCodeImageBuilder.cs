@@ -131,28 +131,11 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
     }
 
     /// <summary>
-    /// Pins the version instead of letting the content choose it.
+    /// Pins the version, or narrows the versions the generator may choose from, for a QR code that has to reach or stay under a physical size.
     /// </summary>
     /// <remarks>
-    /// The pinned case of <see cref="WithVersion(QRVersionRange)"/>.
+    /// A single version converts to the range that pins it, so <c>WithVersion(5)</c> pins version 5. A version outside 1 to 40 is refused by that conversion, -1 included.
     /// </remarks>
-    /// <param name="version">The version, 1 to 40, or -1 to keep it automatic.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the version is not 1-40 or -1.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithVersion(int version)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithVersion cannot be used when QRCodeData is provided directly.");
-        if (version is not -1 and (< 1 or > 40))
-            throw new ArgumentOutOfRangeException(nameof(version), "Version must be between 1 and 40, or -1 for automatic selection.");
-
-        _versionRange = version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version);
-        return this;
-    }
-
-    /// <summary>
-    /// Narrows the versions the generator may choose from, for a QR code that has to reach or stay under a physical size.
-    /// </summary>
     /// <param name="versionRange">The versions to choose from. The smallest that holds the content wins.</param>
     /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
     public QRCodeImageBuilder WithVersion(QRVersionRange versionRange)

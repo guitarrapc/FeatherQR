@@ -103,28 +103,11 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
     }
 
     /// <summary>
-    /// Pins the version instead of letting the content choose it.
+    /// Pins the version, or narrows the versions the generator may choose from, for a Micro QR code that has to reach or stay under a physical size.
     /// </summary>
     /// <remarks>
-    /// The pinned case of <see cref="WithVersion(MicroQRVersionRange)"/>.
+    /// A single version converts to the range that pins it, so <c>WithVersion(MicroQRVersion.M3)</c> pins M3. A version outside M1 to M4 is refused by that conversion.
     /// </remarks>
-    /// <param name="version">The version, M1 to M4. Left alone, the smallest that holds the content wins.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the version is not M1-M4.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
-    public MicroQRCodeImageBuilder WithVersion(MicroQRVersion version)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithVersion cannot be used when MicroQRCodeData is provided directly.");
-        if ((uint)((int)version - 1) > 3)
-            throw new ArgumentOutOfRangeException(nameof(version), $"Invalid Micro QR version: {version}");
-
-        _versionRange = MicroQRVersionRange.Exactly(version);
-        return this;
-    }
-
-    /// <summary>
-    /// Narrows the versions the generator may choose from, for a Micro QR code that has to reach or stay under a physical size.
-    /// </summary>
     /// <param name="versionRange">The versions to choose from. The smallest that holds the content wins.</param>
     /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
     public MicroQRCodeImageBuilder WithVersion(MicroQRVersionRange versionRange)

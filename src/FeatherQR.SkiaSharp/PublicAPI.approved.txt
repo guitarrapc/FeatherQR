@@ -1,5 +1,5 @@
 // FeatherQR.SkiaSharp
-// 28 exported types
+// 27 exported types
 // net10.0, netstandard2.0, netstandard2.1
 
 namespace FeatherQR.SkiaSharp
@@ -121,7 +121,6 @@ namespace FeatherQR.SkiaSharp
         public MicroQRCodeImageBuilder WithErrorCorrection(MicroQREccLevel eccLevel);
         public MicroQRCodeImageBuilder WithMaskPattern(int? maskPattern);
         public MicroQRCodeImageBuilder WithSegmentation(MicroQRSegmentation segmentation);
-        public MicroQRCodeImageBuilder WithVersion(MicroQRVersion version);
         public MicroQRCodeImageBuilder WithVersion(MicroQRVersionRange versionRange);
         public static byte[] GetPngBytes(string content, MicroQREccLevel eccLevel = 2, int size = 512);
         public static string GetSvgString(string content, MicroQREccLevel eccLevel = 2, int size = 512);
@@ -161,7 +160,6 @@ namespace FeatherQR.SkiaSharp
         public QRCodeImageBuilder WithMaskPattern(int? maskPattern);
         public QRCodeImageBuilder WithSegmentation(QRSegmentation segmentation);
         public QRCodeImageBuilder WithVersion(QRVersionRange versionRange);
-        public QRCodeImageBuilder WithVersion(int version);
         public static byte[] GetPngBytes(string content, QREccLevel eccLevel = 1, int size = 512);
         public static string GetSvgString(string content, QREccLevel eccLevel = 1, int size = 512);
     }
@@ -233,16 +231,6 @@ namespace FeatherQR.SkiaSharp
         public RoundedRectangleModuleShape(float cornerRadiusPercent = 0.3);
         public override bool RequiresAntialiasing { get; }
         public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);
-    }
-
-    public static class SKCanvasExtensions
-    {
-        public static void Render(SKCanvas canvas, MicroQRCodeData data, SKRect area, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-        public static void Render(SKCanvas canvas, MicroQRCodeData data, int width, int height, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-        public static void Render(SKCanvas canvas, QRCodeData data, SKRect area, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, IconData? iconData = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-        public static void Render(SKCanvas canvas, QRCodeData data, int width, int height, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, IconData? iconData = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-        public static void Render(SKCanvas canvas, RmQRCodeData data, SKRect area, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
-        public static void Render(SKCanvas canvas, RmQRCodeData data, int width, int height, SKColor? clearColor = null, SKColor? codeColor = null, SKColor? backgroundColor = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
     }
 
     public static class SymbolDecoderExtensions

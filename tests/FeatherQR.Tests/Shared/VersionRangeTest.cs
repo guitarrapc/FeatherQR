@@ -141,8 +141,7 @@ public class VersionRangeTest
     [Test]
     public async Task StandardRange_ImplicitFromInt_RejectsTheLegacyAutomaticSentinel()
     {
-        // -1 is automatic only in the WithVersion(int) builder method. Accepting it
-        // here would let a -1 arriving through a variable silently mean "any version".
+        // Accepting -1 would let one arriving through a variable silently mean "any version".
         await Assert.That(() => { QRVersionRange _ = -1; }).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => { QRVersionRange _ = 0; }).Throws<ArgumentOutOfRangeException>();
     }

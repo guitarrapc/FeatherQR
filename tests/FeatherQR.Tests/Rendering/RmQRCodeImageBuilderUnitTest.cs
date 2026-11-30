@@ -9,8 +9,7 @@ namespace FeatherQR.Tests;
 /// <see cref="RmQRCodeImageBuilder"/>: full-matrix module-to-pixel parity for every
 /// version, the rectangular layout rules (module pixel size, letterbox into an
 /// explicit canvas, width-only default with aspect-ratio height), quiet zone
-/// default, static helpers, SVG structure, validation, and the low-level renderer /
-/// canvas extension entry points.
+/// default, static helpers, SVG structure, validation, and the low-level renderer.
 /// </summary>
 public class RmQRCodeImageBuilderUnitTest
 {
@@ -365,10 +364,10 @@ public class RmQRCodeImageBuilderUnitTest
         await Assert.That(writer.WrittenCount).IsGreaterThan(0);
     }
 
-    // ---- low-level renderer and canvas extensions ------------------------------------------
+    // ---- low-level renderer ----------------------------------------------------------------
 
     [Test]
-    public async Task Renderer_LetterboxesIntoArea_AndExtensionsAgree()
+    public async Task Renderer_LetterboxesIntoArea()
     {
         var data = RmQRCodeGenerator.Create("0123456789", RmQREccLevel.M); // 31 × 15
         using var direct = new SKBitmap(200, 200);
@@ -383,20 +382,6 @@ public class RmQRCodeImageBuilderUnitTest
         var top = (200 - 15 * scale) / 2;
         await Assert.That(IsDark(direct.GetPixel((int)((2 + 0.5f) * scale), (int)(top + (2 + 0.5f) * scale)))).IsTrue(); // core (0,0)
         await Assert.That(IsDark(direct.GetPixel((int)((3 + 0.5f) * scale), (int)(top + (3 + 0.5f) * scale)))).IsFalse(); // core (1,1) light ring
-
-        using var viaExtension = new SKBitmap(200, 200);
-        using (var canvas = new SKCanvas(viaExtension))
-            canvas.Render(data, 200, 200, clearColor: SKColors.Red);
-        for (var y = 0; y < 200; y += 7)
-            for (var x = 0; x < 200; x += 7)
-                if (direct.GetPixel(x, y) != viaExtension.GetPixel(x, y))
-                    Assert.Fail($"extension differs from renderer at ({x},{y})");
-
-        using var viaAreaExtension = new SKBitmap(200, 200);
-        using (var canvas = new SKCanvas(viaAreaExtension))
-            canvas.Render(data, SKRect.Create(0, 0, 200, 200), clearColor: SKColors.Red);
-        await Assert.That(viaAreaExtension.GetPixel(100, 5)).IsEqualTo(SKColors.White);
-
         await Assert.That(() => SymbolRenderer.Render(null!, SKRect.Create(0, 0, 10, 10), (RmQRCodeData)null!, SKColors.Black, SKColors.White)).Throws<ArgumentNullException>();
     }
 }

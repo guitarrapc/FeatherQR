@@ -352,7 +352,7 @@ Console.WriteLine("""
     canvas.Clear(SKColors.White);
 
     // Render QR code
-    canvas.Render(qrData, info.Width, info.Height);
+    SymbolRenderer.Render(canvas, SKRect.Create(0, 0, info.Width, info.Height), qrData, SKColors.Black, SKColors.White);
 
     // Custom post-processing: Add text below QR code
     using var font = new SKFont

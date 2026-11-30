@@ -4,18 +4,15 @@ using FeatherQR.SkiaSharp;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// <see cref="SymbolRenderer"/>'s <c>Render</c> takes its two colours as values, so the defaults live in the
-/// <see cref="SKCanvasExtensions"/> overloads that can omit them.
+/// <see cref="SymbolRenderer"/>'s <c>Render</c> takes its two colours as values, with no default.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The rule is "<see langword="null"/> means the option is absent, never the default value", so the renderer's two required
 /// colours are not <c>SKColor?</c> parameters where <see langword="null"/> would mean black and white.
-/// The extensions keep their optional <c>SKColor?</c> parameters, because a C# optional parameter needs a constant default and
-/// <c>default(SKColor)</c> is transparent, and resolve them before forwarding.
 /// </para>
 /// <para>
-/// These tests pin that resolution and the two things a caller who writes a code colour needs to know about it.
+/// These tests pin the two things a caller who writes a code colour needs to know about it.
 /// A gradient takes precedence over it, the way a shader takes precedence over <c>SKPaint.Color</c>, except a gradient of
 /// <see cref="GradientDirection.None"/>, which paints it. And a colour is drawn as given, transparent included, because
 /// nothing is substituted for it.
@@ -25,73 +22,6 @@ public class SymbolRendererColorParameterTest
 {
     private const string Content = "renderer-colour-parameters";
     private static readonly SKRect Area = SKRect.Create(10, 10, 180, 180);
-    private const int SquareSide = 200;
-    private static readonly SKRect SquareArea = SKRect.Create(0, 0, SquareSide, SquareSide);
-
-    /// <summary>
-    /// Omitting both colours on the extension draws exactly what naming black on white on the renderer draws.
-    /// A swapped or wrong default in the forward shows up here as differing bytes.
-    /// </summary>
-    [Test]
-    [Arguments("qr")]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_OmittedColors_DrawBlackOnWhite(string symbology)
-    {
-        using var omitted = Canvas(c => RenderThroughExtension(c, symbology, null, null));
-        using var named = Canvas(c => RenderThroughRenderer(c, symbology, SKColors.Black, SKColors.White));
-
-        await Assert.That(DifferingBytes(omitted.Bytes, named.Bytes)).IsEqualTo(0)
-            .Because($"{symbology}: the extension's omitted colours are black on white");
-    }
-
-    /// <summary>
-    /// A colour named on the extension reaches the renderer unchanged. The control against black on white
-    /// proves the forward passes the argument rather than the default.
-    /// </summary>
-    [Test]
-    [Arguments("qr")]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_NamedColors_ReachTheRenderer(string symbology)
-    {
-        using var throughExtension = Canvas(c => RenderThroughExtension(c, symbology, SKColors.Navy, SKColors.Yellow));
-        using var throughRenderer = Canvas(c => RenderThroughRenderer(c, symbology, SKColors.Navy, SKColors.Yellow));
-        using var defaults = Canvas(c => RenderThroughRenderer(c, symbology, SKColors.Black, SKColors.White));
-
-        await Assert.That(DifferingBytes(throughExtension.Bytes, throughRenderer.Bytes)).IsEqualTo(0)
-            .Because($"{symbology}: named colours are forwarded as given");
-        await Assert.That(DifferingBytes(throughExtension.Bytes, defaults.Bytes)).IsNotEqualTo(0)
-            .Because($"{symbology}: navy on yellow is not black on white, or the control proves nothing");
-    }
-
-    /// <summary>
-    /// The size overloads carry both colours to the area overload that resolves them.
-    /// </summary>
-    /// <remarks>
-    /// Drop either colour from any of the three size forwards and the matching case here fails. For the code
-    /// colour it is the only failure in the suite, on all three symbologies, and for rMQR's background too.
-    /// The two tests that look as though they already covered this discriminate on less than they appear to:
-    /// <c>CanvasExtension_NonSquareArea_DrawsWhatTheRendererDraws</c> compares Standard QR and Micro QR against
-    /// the renderer with <see cref="SKColors.Black"/> on a gold background, so it catches those two backgrounds
-    /// and no code colour, and <c>Render_NonSquareArea_Decodes</c>, which covers the geometry of all three,
-    /// draws black on white, the resolved defaults, so it catches neither. This test is the colours.
-    /// </remarks>
-    [Test]
-    [Arguments("qr")]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_SizeOverload_ForwardsBothColors(string symbology)
-    {
-        using var throughSize = SquareCanvas(c => RenderThroughSizeExtension(c, symbology, SKColors.Navy, SKColors.Yellow));
-        using var throughArea = SquareCanvas(c => RenderThroughExtension(c, symbology, SKColors.Navy, SKColors.Yellow, SquareArea));
-        using var defaults = SquareCanvas(c => RenderThroughSizeExtension(c, symbology, SKColors.Black, SKColors.White));
-
-        await Assert.That(DifferingBytes(throughSize.Bytes, throughArea.Bytes)).IsEqualTo(0)
-            .Because($"{symbology}: the size overload draws what the area overload draws for the same rectangle");
-        await Assert.That(DifferingBytes(throughSize.Bytes, defaults.Bytes)).IsNotEqualTo(0)
-            .Because($"{symbology}: navy on yellow is not black on white, or the comparison above is vacuous");
-    }
 
     /// <summary>
     /// A colour is drawn as given, transparent included: the renderer substitutes nothing.
@@ -176,41 +106,6 @@ public class SymbolRendererColorParameterTest
             case "rmqr": SymbolRenderer.Render(canvas, Area, RmQr(), codeColor, backgroundColor, gradientOptions: gradient); break;
             default: throw new ArgumentOutOfRangeException(nameof(symbology));
         }
-    }
-
-    /// <summary>The area overloads, which hold the resolution the size overloads reach through them.</summary>
-    private static void RenderThroughExtension(SKCanvas canvas, string symbology, SKColor? codeColor, SKColor? backgroundColor, SKRect? area = null)
-    {
-        var target = area ?? Area;
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), target, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            case "microqr": canvas.Render(MicroQr(), target, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            case "rmqr": canvas.Render(RmQr(), target, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            default: throw new ArgumentOutOfRangeException(nameof(symbology));
-        }
-    }
-
-    /// <summary>The size overloads, whose area is <see cref="SquareArea"/> by construction.</summary>
-    private static void RenderThroughSizeExtension(SKCanvas canvas, string symbology, SKColor? codeColor, SKColor? backgroundColor)
-    {
-        switch (symbology)
-        {
-            case "qr": canvas.Render(StandardQr(), SquareSide, SquareSide, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            case "microqr": canvas.Render(MicroQr(), SquareSide, SquareSide, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            case "rmqr": canvas.Render(RmQr(), SquareSide, SquareSide, codeColor: codeColor, backgroundColor: backgroundColor); break;
-            default: throw new ArgumentOutOfRangeException(nameof(symbology));
-        }
-    }
-
-    /// <summary>A canvas the size overloads fill exactly, so a size render and an area render over <see cref="SquareArea"/> are comparable.</summary>
-    private static SKBitmap SquareCanvas(Action<SKCanvas> draw)
-    {
-        var bitmap = new SKBitmap(new SKImageInfo(SquareSide, SquareSide, SKColorType.Rgba8888, SKAlphaType.Premul));
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Transparent);
-        draw(canvas);
-        return bitmap;
     }
 
     /// <summary>A canvas around <see cref="Area"/>, cleared to <paramref name="ground"/>, which is transparent unless a test needs to see what the renderer leaves alone.</summary>

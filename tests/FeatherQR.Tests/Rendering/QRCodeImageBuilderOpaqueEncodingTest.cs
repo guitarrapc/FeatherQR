@@ -7,7 +7,7 @@ namespace FeatherQR.Tests;
 /// The builder renders to an opaque surface when the base layer (QR background
 /// fill or cleared canvas) is opaque everywhere, so encoders emit alpha-less
 /// output (RGB PNG). These tests pin the opacity decision and that the visible
-/// pixels stay identical to the premul (always-alpha) extension render.
+/// pixels stay identical to the premul (always-alpha) renderer output.
 /// </summary>
 public class QRCodeImageBuilderOpaqueEncodingTest
 {
@@ -134,7 +134,8 @@ public class QRCodeImageBuilderOpaqueEncodingTest
         using var reference = new SKBitmap(size, size);
         using (var canvas = new SKCanvas(reference))
         {
-            canvas.Render(qr, SKRect.Create(offset, offset, module * qr.Size, module * qr.Size), clearColor: SKColors.White);
+            canvas.Clear(SKColors.White);
+            SymbolRenderer.Render(canvas, SKRect.Create(offset, offset, module * qr.Size, module * qr.Size), qr, SKColors.Black, SKColors.White);
         }
 
         await Assert.That(decoded.Width).IsEqualTo(size);

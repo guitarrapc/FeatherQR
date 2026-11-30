@@ -1,4 +1,5 @@
 using System.Reflection;
+using TUnit.Assertions.Enums;
 using FeatherQR.SkiaSharp;
 
 namespace FeatherQR.Tests;
@@ -8,7 +9,7 @@ namespace FeatherQR.Tests;
 /// builders: every public member of <see cref="QRCodeImageBuilder"/> must exist on
 /// <see cref="MicroQRCodeImageBuilder"/> and <see cref="RmQRCodeImageBuilder"/> with
 /// the symbology types swapped (QRCodeData ⇔ MicroQRCodeData ⇔ RmQRCodeData,
-/// QREccLevel ⇔ MicroQREccLevel ⇔ RmQREccLevel, int version ⇔ MicroQRVersion ⇔
+/// QREccLevel ⇔ MicroQREccLevel ⇔ RmQREccLevel, QRVersionRange ⇔ MicroQRVersionRange ⇔
 /// RmQRVersion), and vice versa, except for the documented per-symbology options.
 /// Adding an output method or static helper to one builder without the others
 /// fails here.
@@ -43,22 +44,6 @@ public class QrImageBuilderApiParityTest
     // per-symbology exclusion list.
 
     /// <summary>
-    /// Options the two symbologies with a totally ordered version set have and rMQR does
-    /// not. rMQR's 32 versions have no min/max relation (R7x43, R9x43 and R7x59 cannot be
-    /// ordered), so a version range has no meaning there. It constrains its fit with
-    /// <c>WithFitStrategy</c> and <c>WithHeight</c> instead.
-    /// </summary>
-    /// <remarks>
-    /// Matched on the whole normalized signature rather than the member name, unlike the
-    /// lists above: <c>WithVersion</c> itself is shared by all three builders and only its
-    /// range-taking overload is absent from rMQR.
-    /// </remarks>
-    private static readonly string[] orderedVersionOnlySignatures =
-    [
-        " WithVersion(VERSIONRANGE)",
-    ];
-
-    /// <summary>
     /// Options Standard QR and Micro QR share and rMQR does not. Mask pinning: both
     /// symbologies select among several data mask patterns (eight for Standard QR,
     /// four for Micro QR, an <c>int?</c> in both builders), while rMQR has a single
@@ -82,7 +67,7 @@ public class QrImageBuilderApiParityTest
 
         var failures = new List<string>();
         Compare("MicroQRCodeImageBuilder", micro, standard.Where(s => !s.Contains(" WithEciMode(")));
-        Compare("RmQRCodeImageBuilder", rmqr, standard.Where(s => !orderedVersionOnlySignatures.Any(s.Contains) && !standardAndMicroOnlySignatures.Any(s.Contains)));
+        Compare("RmQRCodeImageBuilder", rmqr, standard.Where(s => !standardAndMicroOnlySignatures.Any(s.Contains)));
         if (failures.Count > 0)
             Assert.Fail("Image builder surfaces drifted apart.\n" + string.Join("\n", failures));
 
@@ -131,24 +116,18 @@ public class QrImageBuilderApiParityTest
     }
 
     [Test]
-    public async Task VersionRangeOverload_ExistsOnStandardAndMicro_AndNotOnRmqr()
+    public async Task WithVersion_IsOneMethodOnEveryBuilder()
     {
-        // The version constraint is one concept, so it is one method name with two
-        // overloads rather than two names. rMQR has only the pinned one.
-        await Assert.That(HasVersionOverload(typeof(QRCodeImageBuilder), typeof(QRVersionRange))).IsTrue();
-        await Assert.That(HasVersionOverload(typeof(MicroQRCodeImageBuilder), typeof(MicroQRVersionRange))).IsTrue();
+        // The version constraint is one concept, so it is one method. Standard QR and Micro QR take
+        // a range, which a single version converts to. rMQR's 32 versions have no min/max relation
+        // (R7x43, R9x43 and R7x59 cannot be ordered), so it takes the version itself.
+        await Assert.That(VersionParameters(typeof(QRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(QRVersionRange) }, CollectionOrdering.Matching);
+        await Assert.That(VersionParameters(typeof(MicroQRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(MicroQRVersionRange) }, CollectionOrdering.Matching);
+        await Assert.That(VersionParameters(typeof(RmQRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(RmQRVersion) }, CollectionOrdering.Matching);
 
-        await Assert.That(HasVersionOverload(typeof(QRCodeImageBuilder), typeof(int))).IsTrue();
-        await Assert.That(HasVersionOverload(typeof(MicroQRCodeImageBuilder), typeof(MicroQRVersion))).IsTrue();
-        await Assert.That(HasVersionOverload(typeof(RmQRCodeImageBuilder), typeof(RmQRVersion))).IsTrue();
-
-        var rmqrVersionOverloads = typeof(RmQRCodeImageBuilder).GetMethods().Count(m => m.Name == "WithVersion");
-        await Assert.That(rmqrVersionOverloads).IsEqualTo(1);
-
-        static bool HasVersionOverload(Type builder, Type parameterType)
-            => builder.GetMethods().Any(m => m.Name == "WithVersion"
-                && m.GetParameters().Length == 1
-                && m.GetParameters()[0].ParameterType == parameterType);
+        static Type[] VersionParameters(Type builder)
+            => builder.GetMethods().Where(m => m.Name == "WithVersion")
+                .SelectMany(m => m.GetParameters().Select(p => p.ParameterType)).ToArray();
     }
 
     [Test]
@@ -193,17 +172,15 @@ public class QrImageBuilderApiParityTest
         => string.Join(",", parameters.Select(p => NormalizeParameter(p.ParameterType, memberName)));
 
     /// <summary>
-    /// WithVersion legitimately differs in parameter type (int sentinel vs the
-    /// symbology version enums), so all canonicalize to VERSION for that member only.
+    /// WithVersion legitimately differs in parameter type (the two version ranges vs
+    /// rMQR's version enum), so all canonicalize to VERSION for that member only.
     /// </summary>
     private static string NormalizeParameter(Type type, string memberName)
     {
         if (memberName == "WithVersion")
         {
-            if (type == typeof(int) || type == typeof(MicroQRVersion) || type == typeof(RmQRVersion))
+            if (type == typeof(QRVersionRange) || type == typeof(MicroQRVersionRange) || type == typeof(RmQRVersion))
                 return "VERSION";
-            if (type == typeof(QRVersionRange) || type == typeof(MicroQRVersionRange))
-                return "VERSIONRANGE";
         }
         return Normalize(type);
     }

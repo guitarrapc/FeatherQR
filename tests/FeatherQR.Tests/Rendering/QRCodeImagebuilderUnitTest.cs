@@ -389,7 +389,6 @@ public class QRCodeImageBuilderTest
     #region Fluent API Tests - WithVersion
 
     [Test]
-    [Arguments(-1)]
     [Arguments(1)]
     [Arguments(10)]
     [Arguments(40)]
@@ -403,6 +402,7 @@ public class QRCodeImageBuilderTest
 
     [Test]
     [Arguments(-2)]
+    [Arguments(-1)]
     [Arguments(0)]
     [Arguments(41)]
     public async Task WithVersion_InvalidVersion_ThrowsArgumentOutOfRangeException(int version)

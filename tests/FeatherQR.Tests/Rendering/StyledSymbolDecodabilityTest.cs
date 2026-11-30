@@ -825,48 +825,6 @@ public class StyledSymbolDecodabilityTest
         await Assert.That(outside).IsEqualTo(0).Because($"{finder} must not draw outside its rect");
     }
 
-    /// <summary>
-    /// The canvas extensions are the third entry point into the same renderer, and they forward
-    /// the shape by hand. Dropping that argument leaves the plain square, which still decodes, so
-    /// the pin has to be that the pixels differ from the render without it.
-    /// </summary>
-    [Test]
-    [Arguments("microqr")]
-    [Arguments("rmqr")]
-    public async Task CanvasExtension_ForwardsTheFinderShape(string symbology)
-    {
-        byte[] Render(FinderPatternShape? shape)
-        {
-            var (width, height) = symbology == "rmqr" ? (630, 160) : (504, 504);
-            using var bitmap = new SKBitmap(width, height);
-            using (var canvas = new SKCanvas(bitmap))
-            {
-                if (symbology == "rmqr")
-                {
-                    var data = RmQRCodeGenerator.Create("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 });
-                    canvas.Render(data, SKRect.Create(0, 0, width, height), SKColors.White, SKColors.Black, SKColors.White, CircleModuleShape.Default, 0.85f, null, shape);
-                }
-                else
-                {
-                    var data = MicroQRCodeGenerator.Create("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 });
-                    canvas.Render(data, SKRect.Create(0, 0, width, height), SKColors.White, SKColors.Black, SKColors.White, CircleModuleShape.Default, 0.85f, null, shape);
-                }
-            }
-            using var image = SKImage.FromBitmap(bitmap);
-            using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
-            return encoded.ToArray();
-        }
-
-        var styled = Render(CircleFinderPatternShape.Default);
-        await Assert.That(styled).IsNotEquivalentTo(Render(null));
-
-        using var decoded = SKBitmap.Decode(styled);
-        var ok = symbology == "rmqr"
-            ? RmQRCodeDecoderExtensions.TryDecode(decoded, out _, out _)
-            : MicroQRCodeDecoderExtensions.TryDecode(decoded, out _, out _);
-        await Assert.That(ok).IsTrue();
-    }
-
     // At the core's default radius rather than the class's 20 percent, so "rounded" is one finder pattern in both packages' cases.
     private static readonly RoundedRectangleFinderPatternShape RoundedAtTheCoresRadius = new(0.3f);
 
