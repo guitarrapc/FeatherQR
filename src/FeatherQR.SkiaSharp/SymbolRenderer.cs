@@ -239,7 +239,7 @@ public static class SymbolRenderer
     /// </remarks>
     internal static void ValidateIcon(QRCodeData data, IconData iconData)
     {
-        // The ranges of the size's own values are checked where the size is built. A percentage has nothing more to check.
+        // The ranges of the size's own values are checked where the size is built.
         var iconSize = iconData.Size;
         if (iconSize.IsModules)
         {
@@ -258,6 +258,18 @@ public static class SymbolRenderer
             {
                 throw new InvalidOperationException(
                     $"Icon occupies {totalModules} modules, but max allowed is {maxByCore} " +
+                    $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconSize.MaxCoreOccupancyPercent}).");
+            }
+        }
+        else
+        {
+            // The icon's side is SizePercent of the symbol's side, quiet zone included, and the limit is a share of the core.
+            // Both sides of the comparison are in hundredths of a module. The border is in pixels, so it has no size in modules without an area.
+            var coreSize = data.GetCoreSize();
+            if (iconSize.SizePercent * data.Size > iconSize.MaxCoreOccupancyPercent * coreSize)
+            {
+                throw new InvalidOperationException(
+                    $"Icon occupies {iconSize.SizePercent * data.Size / 100.0:0.##} modules, but max allowed is {iconSize.MaxCoreOccupancyPercent * coreSize / 100.0:0.##} " +
                     $"(coreSize={coreSize}, maxCoreOccupancyPercent={iconSize.MaxCoreOccupancyPercent}).");
             }
         }
@@ -282,7 +294,7 @@ public static class SymbolRenderer
     /// </summary>
     /// <remarks>
     /// A non-square area is fitted exactly as <c>Render</c> fits it, so pass the area you drew into. An area no symbol fits in, where <c>Render</c> draws nothing, gives empty rectangles at the fitted symbol's centre.
-    /// Module-based icons are validated against QR size and core occupancy at render time.
+    /// The icon is checked against the QR code's size and its <see cref="IconSize"/> limit here as it is at render time.
     /// Icon rectangles are snapped to the module grid, since even module sizes cannot be geometrically centered on an odd QR matrix.
     /// </remarks>
     /// <returns>The icon rectangle and the rectangle of the icon with its border.</returns>

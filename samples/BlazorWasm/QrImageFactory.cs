@@ -155,7 +155,7 @@ public static class QrImageFactory
 
         return IconData.FromImage(
             bitmap,
-            IconSize.Percent(Math.Clamp(options.LogoSizePercent, 1, 40), borderPixels: Math.Clamp(options.LogoBorderWidth, 0, 24)));
+            IconSize.Percent(Math.Clamp(options.LogoSizePercent, 1, 40), borderPixels: Math.Clamp(options.LogoBorderWidth, 0, 24), maxCoreOccupancyPercent: 100));
     }
 
     private static SKColor ParseColor(string value, SKColor fallback)

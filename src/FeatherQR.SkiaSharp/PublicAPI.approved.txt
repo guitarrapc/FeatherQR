@@ -76,7 +76,7 @@ namespace FeatherQR.SkiaSharp
     {
         public override string ToString();
         public static IconSize Modules(int size, int border = 1, int maxCoreOccupancyPercent = 30);
-        public static IconSize Percent(int sizePercent = 10, int borderPixels = 2);
+        public static IconSize Percent(int sizePercent = 10, int borderPixels = 2, int maxCoreOccupancyPercent = 30);
     }
 
     public sealed class ImageIconShape : IconShape

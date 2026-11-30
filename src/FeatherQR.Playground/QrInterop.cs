@@ -1394,7 +1394,7 @@ public static partial class QrInterop
 
         return IconData.FromImage(
             bitmap,
-            IconSize.Percent(Math.Clamp(logo.SizePercent, 1, 40), borderPixels: Math.Clamp(logo.BorderWidth, 0, 64)));
+            IconSize.Percent(Math.Clamp(logo.SizePercent, 1, 40), borderPixels: Math.Clamp(logo.BorderWidth, 0, 64), maxCoreOccupancyPercent: 100));
     }
 
     /// <summary>
