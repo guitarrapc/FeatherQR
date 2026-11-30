@@ -1,16 +1,16 @@
 [![Build](https://github.com/guitarrapc/FeatherQR/actions/workflows/build.yaml/badge.svg)](https://github.com/guitarrapc/FeatherQR/actions/workflows/build.yaml)
 [![release](https://github.com/guitarrapc/FeatherQR/actions/workflows/release.yaml/badge.svg)](https://github.com/guitarrapc/FeatherQR/actions/workflows/release.yaml)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/guitarrapc/FeatherQR/blob/main/LICENSE)
 [![NuGet FeatherQR](https://img.shields.io/nuget/v/FeatherQR.svg?label=FeatherQR%20nuget)](https://www.nuget.org/packages/FeatherQR)
 [![NuGet FeatherQR.SkiaSharp](https://img.shields.io/nuget/v/FeatherQR.SkiaSharp.svg?label=FeatherQR%2ESkiaSharp%20nuget)](https://www.nuget.org/packages/FeatherQR.SkiaSharp)
 [![NuGet SkiaSharp.QrCode](https://img.shields.io/nuget/v/SkiaSharp.QrCode.svg?label=SkiaSharp%2EQrCode%20nuget)](https://www.nuget.org/packages/SkiaSharp.QrCode)
 
 # FeatherQR
 
-[Playground](https://guitarrapc.github.io/FeatherQR/) | [Migration](docs/migration.md) | [Data Capacity](docs/data-capacity.md) | [Design Docs](.github/docs)
+[Playground](https://guitarrapc.github.io/FeatherQR/) | [Migration](https://github.com/guitarrapc/FeatherQR/blob/main/docs/migration.md) | [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) | [Design Docs](https://github.com/guitarrapc/FeatherQR/tree/main/.github/docs)
 
-FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. Its hot paths allocate nothing, and it supports trimming and NativeAOT. The core package has no dependencies on .NET 10 and later, and uses only BCL compatibility packages on .NET Standard. It does not use System.Drawing.
+FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The span overloads generate and decode without allocation, and all packages support trimming and NativeAOT. The core package has no dependencies on .NET 10 and later, and only BCL compatibility packages on .NET Standard. It does not use System.Drawing.
 
 | ![Instagram-style](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern15_instagram_frame.png) | ![Gradient QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern6_builder_gradient.png) | ![Icon QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern7_builder_icon.png) |
 | --- | --- | --- |
@@ -21,9 +21,7 @@ FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. Its
 | ![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern28_rmqr_fixed_height.png) |
 | --- |
 
-[samples/ConsoleApp](samples/ConsoleApp) has the code for these images.
-
-These [benchmarks](src/FeatherQR.Benchmark) compare FeatherQR with other libraries on .NET 10 with an AMD Ryzen 9 7950X3D CPU. [Benchmarks](#benchmarks) has the results for each symbology and for image output.
+[samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) has the code for these images. The [benchmarks](#benchmarks) compare FeatherQR with other libraries:
 
 | ![Encode Performance](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_encode_net10.png) | ![Decode Performance](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_decode_net10.png) |
 | --- | --- |
@@ -47,7 +45,7 @@ These [benchmarks](src/FeatherQR.Benchmark) compare FeatherQR with other librari
 
 | Package | What |
 |---|---|
-| [FeatherQR](https://www.nuget.org/packages/FeatherQR) | Generates and decodes all three symbologies. Writes SVG, PNG, raw pixels, and terminal text. No dependencies. |
+| [FeatherQR](https://www.nuget.org/packages/FeatherQR) | Generates and decodes all three symbologies. Writes SVG, PNG, raw pixels, and terminal text. |
 | [FeatherQR.SkiaSharp](https://www.nuget.org/packages/FeatherQR.SkiaSharp) | Renders styled images (shapes, gradients, icons, JPEG, WebP) and decodes image files with SkiaSharp. |
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
@@ -65,13 +63,13 @@ dotnet add package FeatherQR.Gs1
 `FeatherQR.SkiaSharp` needs SkiaSharp native assets on Linux, with NativeAOT, and in WebAssembly. See [SkiaSharp native assets](#skiasharp-native-assets).
 
 > [!IMPORTANT]
-> 2.0.0 renames `SkiaSharp.QrCode` to `FeatherQR` and `SkiaSharp.QrCode.Image` to `FeatherQR.SkiaSharp`, with new namespaces. See the [Migration Guide](docs/migration.md).
+> 2.0.0 renames `SkiaSharp.QrCode` to `FeatherQR` and `SkiaSharp.QrCode.Image` to `FeatherQR.SkiaSharp`, with new namespaces. See the [Migration Guide](https://github.com/guitarrapc/FeatherQR/blob/main/docs/migration.md).
 
 ## Quick Start
 
-The [Playground](https://guitarrapc.github.io/FeatherQR/) runs FeatherQR in your browser as WebAssembly. Style a symbol, download it as PNG or SVG, share the settings as a link, and decode QR codes from an uploaded image.
+The [Playground](https://guitarrapc.github.io/FeatherQR/) runs FeatherQR in your browser. It styles, downloads, shares, and decodes symbols.
 
-The examples use .NET 10 and C# 14. They leave out repeated `using` directives and assume inputs such as an image file, a `bitmap`, or an ASP.NET Core `app`.
+With `FeatherQR`:
 
 ```csharp
 using FeatherQR;
@@ -98,20 +96,7 @@ if (QRCodeDecoder.TryDecode(bitmap, out var text))
     Console.WriteLine(text);
 ```
 
-Both packages write an image from the same symbol. With a 512 × 512 size, the builders' default, the two packages give the same PNG pixels.
-
-```csharp
-var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
-var options = new SymbolImageOptions { Width = 512, Height = 512 };
-```
-
-| Output | `FeatherQR` | `FeatherQR.SkiaSharp` |
-| --- | --- | --- |
-| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `new QRCodeImageBuilder(qr).ToByteArray()` |
-| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `new QRCodeImageBuilder(qr).ToSvgString()` |
-| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `new QRCodeImageBuilder(qr).SaveTo(stream)` |
-| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await new QRCodeImageBuilder(qr).SaveToAsync(stream)` |
-| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `new QRCodeImageBuilder(qr).SaveTo(bufferWriter)` |
+The examples below use .NET 10, C# 14, implicit usings, and the three `using` directives above. Replace file names such as `logo.png` with your own.
 
 ## API Overview
 
@@ -119,10 +104,11 @@ var options = new SymbolImageOptions { Width = 512, Height = 512 };
 
 | What | Standard QR | Micro QR | rMQR |
 | --- | --- | --- | --- |
-| Generate a module matrix | `QRCodeGenerator` | `MicroQRCodeGenerator` | `RmQRCodeGenerator` |
-| [Get dark modules as rectangles](#module-rectangles-for-your-renderer) for your own renderer | `GetModuleRectangles` | `GetModuleRectangles` | `GetModuleRectangles` |
+| Generate a symbol | `QRCodeGenerator` | `MicroQRCodeGenerator` | `RmQRCodeGenerator` |
+| Generated symbol | `QRCodeData` | `MicroQRCodeData` | `RmQRCodeData` |
+| [Get dark modules as rectangles](#module-rectangles-for-your-renderer) | `GetModuleRectangles` | `GetModuleRectangles` | `GetModuleRectangles` |
 | Write SVG, PNG, raw pixels, or terminal text | `SymbolImageWriter` | `SymbolImageWriter` | `SymbolImageWriter` |
-| Decode a matrix or grayscale pixels | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
+| Decode a symbol, matrix, or grayscale pixels | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
 | Decode all symbol types from grayscale pixels | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 | Convert pixels to grayscale for decoding | `LuminanceConverter` | `LuminanceConverter` | `LuminanceConverter` |
 
@@ -131,11 +117,11 @@ var options = new SymbolImageOptions { Width = 512, Height = 512 };
 | What | Standard QR | Micro QR | rMQR |
 | --- | --- | --- | --- |
 | Create styled PNG, JPEG, WebP, or SVG | `QRCodeImageBuilder` | `MicroQRCodeImageBuilder` | `RmQRCodeImageBuilder` |
-| Render a matrix to `SKCanvas` | `SymbolRenderer` | `SymbolRenderer` | `SymbolRenderer` |
+| Render a symbol to `SKCanvas` | `SymbolRenderer` | `SymbolRenderer` | `SymbolRenderer` |
 | Decode an `SKBitmap` or an image file | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
 | Decode all symbol types from an `SKBitmap` or an image file | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 
-Both packages use the same image settings. The core takes them in `SymbolImageOptions`, and the builders take them as methods. With default colors and square modules, both give the same pixels for the same size.
+The same task in each package, where `options` is a `SymbolImageOptions` and `builder` is a `QRCodeImageBuilder`:
 
 | What | `FeatherQR` | `FeatherQR.SkiaSharp` |
 | --- | --- | --- |
@@ -145,13 +131,16 @@ Both packages use the same image settings. The core takes them in `SymbolImageOp
 | Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
 | Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(0.3f))` |
 | Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
-| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
-| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `.ToSvgString()` |
-| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `.ToByteArray()` |
-| Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `.ToBitmap()` |
+| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
+| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `builder.ToByteArray()` |
+| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `builder.ToSvgString()` |
+| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `builder.SaveTo(stream)` |
+| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await builder.SaveToAsync(stream)` |
+| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `builder.SaveTo(bufferWriter)` |
+| Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `builder.ToBitmap()` |
 | Read an image | `QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
 
-For small PNG files, use the core. It writes a plain symbol as a 1-bit PNG, and `FeatherQR.SkiaSharp` writes 8-bit RGB. For the same 512 × 512 image, the core's file is about a quarter to half the size. A styled symbol needs antialiased edges, so the core writes it as a 4-bit PNG, which is larger than the 1-bit file.
+With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512. For small PNG files, use the core. It writes a plain symbol in 1 bit per pixel and a styled symbol in 4, and `FeatherQR.SkiaSharp` writes 8-bit RGB.
 
 ## Generate
 
@@ -166,29 +155,25 @@ The error correction level sets how much of a damaged or covered symbol a reader
 | `Q` | About 25% | Outdoor use, some damage expected |
 | `H` | About 30% | Icons, custom module shapes, harsh environments |
 
-Error correction boosting treats the level as a minimum. The generator selects the highest level that fits without a larger symbol.
-
 ```csharp
-var wifi = QRCodeGenerator.Create("WIFI:T:WPA;S:MyNetwork;P:MyPassword;;", QREccLevel.M);
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 
-// M is the minimum. Q or H may fit at the same symbol size.
-var robust = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true });
+// M as the minimum: the highest level that fits without a larger symbol
+var boosted = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true });
+Console.WriteLine(boosted.EccLevel); // Q, at the same version
 
-// The builders take the content and the level directly.
-var pngBytes = new QRCodeImageBuilder("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true })
-    .ToByteArray();
+// The builders take the same arguments
+var png = new QRCodeImageBuilder("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true }).ToByteArray();
 ```
 
-Default square modules scan best. Circles, rounded squares, and smaller modules leave gaps that cause more scan errors. Icons cover symbol data. Use `H`, or boosting, with any of them.
+Default square modules scan best. Circles, rounded squares, and smaller modules cause more scan errors, and icons cover symbol data. Use `H`, or boosting, with any of them.
 
 ### Generator Options
-
-Each generator has an overload that takes options. The options are record structs. `default(QRCodeGeneratorOptions)` is the same as `QRCodeGeneratorOptions.Default`, and the same holds for the other two. `with` makes a changed copy.
 
 ```csharp
 var options = new QRCodeGeneratorOptions { EciMode = EciMode.Utf8, QuietZoneSize = 0 };
 var qr = QRCodeGenerator.Create("content", QREccLevel.M, options);
-var pinned = options with { Version = 20 }; // options does not change
+var pinned = QRCodeGenerator.Create("content", QREccLevel.M, options with { Version = 20 });
 
 var rmqr = RmQRCodeGenerator.Create("content", RmQREccLevel.M, new RmQRCodeGeneratorOptions
 {
@@ -196,6 +181,8 @@ var rmqr = RmQRCodeGenerator.Create("content", RmQREccLevel.M, new RmQRCodeGener
     Segmentation = RmQRSegmentation.Single, // Prefer speed over symbol size
 });
 ```
+
+The defaults of each option. The default quiet zones, in modules, follow the standards.
 
 | Option | `QRCodeGeneratorOptions` | `MicroQRCodeGeneratorOptions` | `RmQRCodeGeneratorOptions` |
 |---|---|---|---|
@@ -211,38 +198,37 @@ var rmqr = RmQRCodeGenerator.Create("content", RmQREccLevel.M, new RmQRCodeGener
 | `Fnc1` | `None` | — | `None` |
 | `AllowKanji` | `false` | `false` | `false` |
 
-> [!TIP]
-> The default quiet zones follow the standards: 4 modules for Standard QR and 2 for Micro QR (ISO/IEC 18004), and 2 for rMQR (ISO/IEC 23941). All three accept `0`.
-
 ### Version and Mask
 
-Version 1 is 21 × 21 modules. Each version adds 4 modules per side, up to 177 × 177 at version 40. The generator selects the smallest version that fits the content at the requested level. The [Data Capacity Reference](docs/data-capacity.md) lists the capacity of each version.
-
-For Standard QR and Micro QR, set `Version` to one version or a range. If no version in the range fits, `TryGetRequiredBufferSize` returns `false` and `Create` throws.
+Version 1 is 21 × 21 modules, and each version adds 4 modules per side, up to 177 × 177 at version 40. The generator selects the smallest version that fits. [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) lists what each version holds.
 
 ```csharp
-var exact = new QRCodeGeneratorOptions { Version = 15 };                          // exactly version 15
+var exact = new QRCodeGeneratorOptions { Version = 15 };                           // exactly version 15
 var range = new QRCodeGeneratorOptions { Version = new(10, 20) };                  // 10 to 20, inclusive
 var minimum = new QRCodeGeneratorOptions { Version = QRVersionRange.AtLeast(10) }; // 10 or larger
+var micro = new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M4 };       // Micro QR takes a version or a range too
+var rmqr = new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x43 };          // rMQR takes a version, or Height and FitStrategy
+
+// false when no version in the range fits. Create throws in that case.
+if (QRCodeGenerator.TryGetRequiredBufferSize("content", QREccLevel.M, out var size, range))
+    Console.WriteLine(size.Version); // 10
 ```
 
-rMQR versions have no single size order. R7x43, R9x43, and R7x59 differ in width and height. So rMQR uses `FitStrategy` and `Height` instead. See [rMQR](#rmqr).
-
-The generator scores each mask pattern and applies the best one. Set `MaskPattern` to reproduce a symbol byte for byte, or to test a scanner with each pattern. `QRCodeData` and `MicroQRCodeData` report the final `EccLevel` and `MaskPattern`, including a boost. rMQR has one fixed mask.
+The generator applies the mask pattern that scores best. Set `MaskPattern` to fix it, or to test a scanner with each pattern. rMQR has one fixed mask.
 
 ```csharp
-// Encode again with the level and mask that the decoder read
+using var bitmap = SKBitmap.Decode("qr.png");
 if (QRCodeDecoder.TryDecode(bitmap, out var text, out var info))
 {
-    var identical = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { MaskPattern = info.MaskPattern });
+    // The same content with the version, level, and mask that the decoder read
+    var again = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { Version = info.Version, MaskPattern = info.MaskPattern });
+    Console.WriteLine($"version {again.Version}, ECC {again.EccLevel}, mask {again.MaskPattern}");
 }
-
-var png = new QRCodeImageBuilder("content", options: new QRCodeGeneratorOptions { MaskPattern = 3 }).ToByteArray();
 ```
 
 ### Mixed-Mode Segmentation
 
-The default `Optimal` segmentation splits the content into Numeric, Alphanumeric, and Byte segments to use the fewest bits. This often gives a smaller symbol, and can fit content that is too long for one mode. `Single` encodes all content in one mode, as 1.x did. rMQR has the same option as `RmQRSegmentation`.
+The default `Optimal` splits the content into Numeric, Alphanumeric, and Byte segments to use the fewest bits. `Single` encodes all content in one mode. Micro QR and rMQR have the same option as `MicroQRSegmentation` and `RmQRSegmentation`.
 
 ```csharp
 const string content = "https://example.com/item?id=123456789012345678901234567890";
@@ -262,16 +248,30 @@ The generator selects the mode of each segment.
 |---|---|---|
 | Numeric | 0–9 | About 3.3 |
 | Alphanumeric | 0–9, A–Z, space, `$ % * + - . / :` | About 5.5 |
-| Byte | ISO-8859-1 or UTF-8 | 8 |
+| Byte | ISO-8859-1 or UTF-8 | 8 per byte |
 | Kanji | JIS X 0208, with `AllowKanji` | 13 |
 
-The generators write text as ISO-8859-1, UTF-8, or Kanji mode. For another encoding, such as ISO-8859-2 or Shift JIS in Byte segments, encode the text yourself. Then pass the bytes with an `eciAssignment` that names the encoding, such as 4 for ISO-8859-2 or 20 for Shift JIS. See [Binary data](#binary-data). The decoders read Shift JIS with ECI 20, or detect it when there is no ECI header. For other encodings, they return `UnsupportedContent` and report the encoding in `EciAssignment`. Then read the bytes with `TryDecodeBytes`.
+For another encoding, encode the text yourself and name the encoding with its ECI assignment.
+
+```csharp
+using System.Text;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+var latin2 = Encoding.GetEncoding("iso-8859-2");
+var qr = QRCodeGenerator.Create(latin2.GetBytes("Łódź"), QREccLevel.M, eciAssignment: 4); // 4 is ISO-8859-2, 20 is Shift JIS
+
+// The decoders read ISO-8859-1, UTF-8, and Shift JIS as text. Read other encodings as bytes.
+if (!QRCodeDecoder.TryDecode(qr, out var text, out var info)
+    && info is { Status: DecodeStatus.UnsupportedContent, EciAssignment: 4 }
+    && QRCodeDecoder.TryDecodeBytes(qr, out var bytes, out _))
+{
+    text = latin2.GetString(bytes);
+}
+```
 
 ### Kanji Mode for Japanese Text
 
-By default, the generators write Japanese text as UTF-8 in Byte mode. With `AllowKanji`, text in JIS X 0208 uses Kanji mode, which holds about 1.85 times as many characters. The decoders read Kanji mode from any encoder.
-
-Kanji mode is off by default because some readers cannot read it. In tests, the QR scanner of an Android 17 phone and Google Lens could not read it. The iPhone camera and the dedicated readers tested could.
+By default, the generators write Japanese text as UTF-8 in Byte mode. With `AllowKanji`, text in JIS X 0208 uses Kanji mode, which holds about 1.85 times as many characters.
 
 ```csharp
 var kanji = new QRCodeGeneratorOptions { AllowKanji = true };
@@ -282,6 +282,8 @@ QRCodeGenerator.Create("東京タワー333m", QREccLevel.M, kanji);   // Kanji a
 MicroQRCodeGenerator.Create("こんにちは", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { AllowKanji = true }); // M3, where UTF-8 needs M4
 ```
 
+Kanji mode is off by default because some readers cannot read it. In tests, the QR scanner of an Android 17 phone and Google Lens could not read it. The iPhone camera and the dedicated readers tested could.
+
 Even with `AllowKanji`, the text stays UTF-8 in these cases:
 
 - A character is outside JIS X 0208, such as an emoji, ①, or halfwidth katakana.
@@ -291,39 +293,56 @@ Even with `AllowKanji`, the text stays UTF-8 in these cases:
 
 ### Binary Data
 
-The generators accept raw bytes, and the decoders return bytes without text conversion.
-
 ```csharp
 byte[] payload = [0x00, 0x01, 0x7F, 0x80, 0xFF];
-var qrData = QRCodeGenerator.Create(payload, QREccLevel.M);                        // no ECI header
-var declared = QRCodeGenerator.Create(payload, QREccLevel.M, eciAssignment: 899); // declared as binary data
+var qr = QRCodeGenerator.Create(payload, QREccLevel.M);                           // no ECI header, usual for binary data
+var declared = QRCodeGenerator.Create(payload, QREccLevel.M, eciAssignment: 899); // 0 to 999999. 899 declares binary data
+var rmqr = RmQRCodeGenerator.Create(payload, RmQREccLevel.M, eciAssignment: 899);
+var micro = MicroQRCodeGenerator.Create(payload, MicroQREccLevel.L);              // Micro QR has no ECI
 
-if (QRCodeDecoder.TryDecodeBytes(qrData, out var bytes, out var info))
-    Console.WriteLine($"{bytes.Length} bytes, ECI {info.EciAssignment?.ToString() ?? "none"}");
+if (QRCodeDecoder.TryDecodeBytes(declared, out var bytes, out var info))
+    Console.WriteLine($"{bytes.Length} bytes, ECI {info.EciAssignment?.ToString() ?? "none"}"); // 5 bytes, ECI 899
+
+// From an image. For grayscale pixels, use TryDecodeImageBytes.
+using var bitmap = SKBitmap.Decode("qr.png");
+if (QRCodeDecoder.TryDecodeBytes(bitmap, out var imageBytes, out _))
+    File.WriteAllBytes("payload.bin", imageBytes);
 ```
 
-- `eciAssignment` writes an ECI header from 0 to 999999. Without it, the symbol has no header, which is usual for binary data.
-- `RmQRCodeGenerator` has the same overloads. Micro QR has no ECI, so `MicroQRCodeGenerator` has no `eciAssignment`.
-- `TryDecodeBytes` reads a symbol, a matrix, or an `SKBitmap`. `TryDecodeImageBytes` reads luminance data. Both return Byte segments unchanged, digits and letters as ASCII, and Kanji as Shift JIS byte pairs.
+- Byte segments decode unchanged, digits and letters as ASCII, and Kanji as Shift JIS byte pairs.
 - The text-only options `EciMode`, `Utf8Bom`, `AllowKanji`, and `Fnc1` throw with byte input.
 
 > [!NOTE]
-> Phone cameras may not show binary data. In tests, an iPhone camera found a binary symbol but showed no content. A QR reader app could not read it. Both happened with and without ECI 899. Use binary data with readers your app controls. For other readers, encode the data as text. Base45 in Alphanumeric mode adds about 3% to the raw bytes, and Base64 in Byte mode adds 33%.
+> Phone cameras may not show binary data. In tests, an iPhone camera found a binary symbol but showed no content, and a QR reader app could not read it. Both happened with and without ECI 899. Use binary data with readers your app controls. For other readers, encode the data as text. Base45 in Alphanumeric mode adds about 3% to the raw bytes, and Base64 in Byte mode adds 33%.
 
 ### Structured Append: One Message Across Several Symbols
 
-`CreateStructuredAppend` splits one message across up to 16 Standard QR symbols for a reader to join. It uses the fewest symbols in the version range, all at one version. Text that fits in one symbol gives one symbol.
+`CreateStructuredAppend` splits one message across up to 16 Standard QR symbols. It uses the fewest symbols in the version range, all at one version.
 
 ```csharp
+var longText = string.Concat(Enumerable.Repeat("One message across several symbols. ", 25));
 var symbols = QRCodeGenerator.CreateStructuredAppend(longText, QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(10) });
-// symbols.Length is 1 to 16. Render each symbol as usual.
+for (var i = 0; i < symbols.Length; i++)
+    File.WriteAllBytes($"part{i}.png", SymbolImageWriter.GetPngBytes(symbols[i]));
+
+// Join the parts. Count and Parity identify the message, and Index gives the order.
+var parts = new List<(QRStructuredAppend Header, string Text)>();
+foreach (var symbol in symbols)
+{
+    if (QRCodeDecoder.TryDecode(symbol, out var part, out var info) && !info.StructuredAppend.IsEmpty)
+        parts.Add((info.StructuredAppend, part));
+}
+foreach (var message in parts.GroupBy(p => (p.Header.Count, p.Header.Parity)))
+{
+    var ordered = message.OrderBy(p => p.Header.Index).ToArray();
+    if (ordered.Select(p => p.Header.Index).SequenceEqual(Enumerable.Range(0, message.Key.Count))) // every part, once
+        Console.WriteLine(string.Concat(ordered.Select(p => p.Text)));
+}
 ```
 
-Each symbol decodes to one part. `QRCodeDecodeInfo.StructuredAppend` gives its index, count, and parity. `QRStructuredAppend` describes how to join the parts. Bytes split the same way: decode each part as bytes and join them in index order.
+Text that fits in one symbol gives one plain symbol, and its `StructuredAppend.IsEmpty` is `true`. For bytes, decode with `TryDecodeBytes` and join the bytes in the same order.
 
 ### GS1 Data
-
-`FeatherQR.Gs1` adds GS1 methods to the Standard QR and rMQR generators. It validates data against the GS1 General Specifications and converts between `(AI)` text, element strings, and GS1 Digital Link URIs.
 
 | Carrier | Used for | Method |
 |---|---|---|
@@ -342,14 +361,48 @@ var link = QRCodeGenerator.CreateGs1DigitalLink("(01)09520123456788(17)251231(10
 // Your own domain: https://brand.example/01/09520123456788
 var branded = QRCodeGenerator.CreateGs1DigitalLink("(01)09520123456788", QREccLevel.M, stem: "https://brand.example");
 
-// (AI) text from a decoded symbol of either carrier
-if (QRCodeDecoder.TryDecode(bitmap, out var text, out var info) && Gs1ElementString.TryRead(text, info.Fnc1, out var hri, out _))
-    Console.WriteLine(hri); // (01)09520123456788(17)251231(10)ABC123
+// rMQR
+var rmqr = RmQRCodeGenerator.CreateGs1("(01)09520123456788", RmQREccLevel.M);
+
+// (AI) text from a decoded symbol of either carrier. TryRead checks only the structure, not the check digit.
+if (QRCodeDecoder.TryDecode(gs1, out var text, out var info) && Gs1ElementString.TryRead(text, info.Fnc1, out var read, out _))
+    Console.WriteLine(read); // (01)09520123456788(17)251231(10)ABC123
+
+try
+{
+    QRCodeGenerator.CreateGs1("(01)09520123456789", QREccLevel.M);
+}
+catch (Gs1FormatException ex)
+{
+    Console.WriteLine($"{ex.Error.Kind} at {ex.Error.Offset}"); // InvalidCheckDigit at 17
+}
 ```
 
-Input that starts with `(` is `(AI)` text. Other input is an element string, with U+001D after each variable-length value. Invalid data throws `Gs1FormatException`, and its `Error` gives the kind of failure and its position. `TryRead` checks only the structure and accepts a wrong check digit.
+Input that starts with `(` is `(AI)` text. Other input is an element string, with U+001D after each variable-length value. `Gs1ElementString` checks and converts GS1 data without a symbol.
 
-`Gs1ElementString` also works without a symbol. `TryValidate` checks lengths, characters, check digits, dates, and AI combinations. `TryFromHri`, `TryToHri`, `TryToDigitalLink`, and `TryFromDigitalLink` convert between the forms, and `EnumerateElements` lists the AIs and values. The `Try` methods return a `Gs1Error` instead of throwing, and the conversions have span overloads that do not allocate.
+```csharp
+using FeatherQR.Gs1;
+
+// TryValidate checks lengths, characters, check digits, dates, and AI combinations
+if (!Gs1ElementString.TryFromHri("(01)09520123456788(17)251231(10)ABC123", out var element, out var error)
+    || !Gs1ElementString.TryValidate(element, out error))
+{
+    Console.WriteLine($"{error.Kind} at {error.Offset}");
+    return;
+}
+
+Gs1ElementString.TryToHri(element, out var hri, out _);
+Gs1ElementString.TryToDigitalLink(element, out var uri, out _);
+Gs1ElementString.TryFromDigitalLink(uri, out var fromUri, out _);
+
+foreach (var item in Gs1ElementString.EnumerateElements(element))
+    Console.WriteLine($"{item.Ai} = {item.Value}"); // the first line is 01 = 09520123456788
+
+// The conversions have span overloads that do not allocate
+Span<char> buffer = stackalloc char[128];
+if (Gs1ElementString.TryToHri(element, buffer, out var charsWritten, out _))
+    Console.Out.WriteLine(buffer[..charsWritten]);
+```
 
 > [!NOTE]
 > - Leave `EciMode` at its default. GS1 QR Code does not support ECI.
@@ -359,121 +412,161 @@ Input that starts with `(` is `(AI)` text. Other input is an element string, wit
 
 ### Zero-Allocation APIs
 
-All three generators can write the module matrix to your `Span<byte>`, and all three decoders can write text to your `Span<char>`. Use these overloads to pool or reuse buffers. Get the buffer size from `TryGetRequiredBufferSize`, with the same options you encode with.
+The generators and decoders of all three symbologies have span overloads.
 
 ```csharp
 using System.Buffers;
 
-// false means the content does not fit. Invalid arguments always throw.
-if (!QRCodeGenerator.TryGetRequiredBufferSize("content", QREccLevel.M, out var calculated))
+// false when the content does not fit. Invalid arguments throw. Pass the same options to both calls.
+if (!QRCodeGenerator.TryGetRequiredBufferSize("content", QREccLevel.M, out var size))
     return;
 
-var buffer = ArrayPool<byte>.Shared.Rent(calculated.BufferSize);
+var modules = ArrayPool<byte>.Shared.Rent(size.BufferSize);
+var chars = ArrayPool<char>.Shared.Rent(QRCodeDecoder.GetMaxDecodedLength(size.Version));
 try
 {
-    var written = QRCodeGenerator.Create("content", QREccLevel.M, buffer);
-    var matrix = buffer.AsSpan(0, written);
+    // One byte per module, row by row, with the quiet zone. 0 is light, and any other value is dark.
+    var written = QRCodeGenerator.Create("content", QREccLevel.M, modules);
+    var matrix = modules.AsSpan(0, written);
+    var firstFinderModuleIsDark = matrix[4 * size.Size + 4] != 0; // row 4, column 4
+
+    if (QRCodeDecoder.TryDecode(matrix, size.Size, chars, out var charsWritten, out _))
+        Console.Out.WriteLine(chars.AsSpan(0, charsWritten));
 }
 finally
 {
-    ArrayPool<byte>.Shared.Return(buffer);
+    ArrayPool<byte>.Shared.Return(modules);
+    ArrayPool<char>.Shared.Return(chars);
 }
 ```
 
-For rMQR, pass the resolved `Version` from `TryGetRequiredBufferSize` back to `Create` to skip version selection.
+For rMQR, pass the resolved version back to skip version selection.
+
+```csharp
+if (RmQRCodeGenerator.TryGetRequiredBufferSize("content", RmQREccLevel.M, out var size))
+{
+    Span<byte> modules = stackalloc byte[size.BufferSize]; // at most 143 x 21 with the default quiet zone
+    RmQRCodeGenerator.Create("content", RmQREccLevel.M, modules, new RmQRCodeGeneratorOptions { Version = size.Version });
+}
+```
 
 ## Draw and Write Images
 
-[samples/ConsoleAppCore](samples/ConsoleAppCore) and [samples/ConsoleApp](samples/ConsoleApp) make the images in this section at 248 × 248.
+[samples/ConsoleAppCore](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleAppCore) and [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) make the images in this section.
 
 ### Module Rectangles for Your Renderer
 
-`GetModuleRectangles` returns the dark modules as merged rectangles. An app that draws with a GPU or its own graphics API draws them directly, with no image to encode, decode, or upload as a texture. The edges stay sharp at any scale.
-
-The coordinates are in modules, include the quiet zone, and match the `qr[row, col]` indexer. Multiply them by the pixels per module, or scale them in a shader or an SVG `viewBox`. The rectangles cover exactly the dark modules and do not overlap, so a translucent color stays even.
+`GetModuleRectangles` returns the dark modules as merged rectangles. Draw them directly with a GPU or a graphics API, with no image to encode or upload. The coordinates are in modules, include the quiet zone, and match the `qr[row, col]` indexer. The rectangles do not overlap, so a translucent color stays even.
 
 ```csharp
-using System.Globalization;
-using System.Text;
-using FeatherQR;
-
 var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 
-// GPU: one quad per rectangle, in pixels
 const float scale = 8; // pixels per module
 foreach (var r in qr.GetModuleRectangles())
     batch.AddQuad(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale); // your sprite batch or vertex buffer
-
-// SVG: one path in module units
-var sb = new StringBuilder();
-sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {qr.Size} {qr.Size}\" shape-rendering=\"crispEdges\">");
-sb.Append("<rect width=\"100%\" height=\"100%\" fill=\"#fff\"/><path fill=\"#000\" d=\"");
-foreach (var r in qr.GetModuleRectangles())
-    sb.Append(CultureInfo.InvariantCulture, $"M{r.X},{r.Y}h{r.Width}v{r.Height}h{-r.Width}z");
-sb.Append("\"/></svg>");
 ```
 
-If you anti-alias each rectangle separately, a faint seam shows where two rectangles meet inside a pixel. Fill them as one path, or align the edges to whole pixels. See Pattern 30 in [samples/ConsoleApp](samples/ConsoleApp) and `ToDrawingImage` in [samples/Dotfiles/Wpf.cs](samples/Dotfiles/Wpf.cs).
+If you anti-alias each rectangle separately, a faint seam shows where two rectangles meet inside a pixel. Fill them as one path, or align the edges to whole pixels. See `ToDrawingImage` in [samples/Dotfiles/Wpf.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs).
 
-`GetFinderPatternRectangle` gives each finder pattern in the same coordinates, 7 × 7 modules. To style the modules, draw the finder patterns apart and keep them solid, because a reader finds the symbol by them. In generated symbols, a light separator keeps dark runs from crossing a finder edge, so the example classifies each run by its top-left corner. If you import raw data with damaged separators, split any run that crosses a finder edge before styling it.
+To style the modules, draw the finder patterns separately and keep them solid, because readers find the symbol by them.
 
 ```csharp
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 ModuleRect[] finders = [qr.GetFinderPatternRectangle(0), qr.GetFinderPatternRectangle(1), qr.GetFinderPatternRectangle(2)]; // top-left, top-right, bottom-left
 
+const float scale = 8;
 foreach (var r in qr.GetModuleRectangles())
 {
+    // In a generated symbol, no rectangle crosses a finder pattern's edge
     if (Array.Exists(finders, f => r.X >= f.X && r.X < f.X + f.Width && r.Y >= f.Y && r.Y < f.Y + f.Height))
-        continue; // a finder pattern's modules
+        continue;
     batch.AddRoundQuad(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale); // your styled module
 }
 foreach (var f in finders)
-    batch.AddFinder(f.X * scale, f.Y * scale, f.Width * scale); // your finder pattern, drawn whole
+    batch.AddFinder(f.X * scale, f.Y * scale, f.Width * scale); // your finder pattern, 7 x 7 modules
 ```
 
-`MicroQRCodeData` and `RmQRCodeData` have the same members. rMQR uses `Width` and `Height` instead of `Size`. They have one finder pattern, so `GetFinderPatternRectangle()` takes no index. To avoid allocation, size a pooled buffer with `GetModuleRectanglesMaxCount()` and call `TryGetModuleRectangles(Span<ModuleRect>, out int)`.
+Micro QR and rMQR symbols have one finder pattern, and rMQR symbols have `Width` and `Height` instead of `Size`.
+
+```csharp
+var rmqr = RmQRCodeGenerator.Create("https://example.com", RmQREccLevel.M);
+var finder = rmqr.GetFinderPatternRectangle();
+var (widthInModules, heightInModules) = (rmqr.Width, rmqr.Height);
+```
+
+To avoid allocation, rent the buffer.
+
+```csharp
+using System.Buffers;
+
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+var rects = ArrayPool<ModuleRect>.Shared.Rent(qr.GetModuleRectanglesMaxCount());
+if (qr.TryGetModuleRectangles(rects, out var count))
+{
+    foreach (var r in rects.AsSpan(0, count))
+        batch.AddQuad(r.X, r.Y, r.Width, r.Height);
+}
+ArrayPool<ModuleRect>.Shared.Return(rects);
+```
 
 ### Plain Images with FeatherQR
 
 `SymbolImageWriter` writes SVG, PNG, raw pixels, and terminal text from any symbol with only the core package. A symbol gives the same bytes on every target framework.
 
 ```csharp
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 File.WriteAllText("qrcode.svg", SymbolImageWriter.GetSvgString(qr));
 File.WriteAllBytes("qrcode.png", SymbolImageWriter.GetPngBytes(qr));
-```
 
-Each module is a sharp square of `ModulePixelSize` pixels, 8 by default. The image includes the quiet zone. To remove it, copy the symbol with `new QRCodeData(qr.GetRawData(), quietZoneSize: 0)`. PNG output is 1-bit, which keeps the file small, or 4-bit when styled. Black on white is grayscale, and other colors use a palette.
+// Without the quiet zone
+var bare = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 0 });
+File.WriteAllBytes("bare.png", SymbolImageWriter.GetPngBytes(bare));
+```
 
 #### Image Size
 
-Set `ModulePixelSize`, or set `Width` and `Height` for a fixed image size. In a fixed size, every module gets the same whole number of pixels, the largest that fits. The writer centers the symbol and fills the rest with the light color. A dimension of `0` follows the symbol's aspect ratio.
-
-`FillCanvas = true` makes the symbol fill the image, at a fractional scale where neighboring modules can differ by one pixel. Use it when the symbol must fill a fixed area while the content length changes. Without it, dense symbols are smaller: in 512 × 512, version 10 fills 89% of each side and version 40 fills 72%.
-
 ```csharp
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+
+// 10 pixels per module. The default is 8.
 var png10 = SymbolImageWriter.GetPngBytes(qr, new SymbolImageOptions { ModulePixelSize = 10 });
+
+// Exactly 512 x 512: equal whole-pixel modules, the symbol centered, the rest light
 var png512 = SymbolImageWriter.GetPngBytes(qr, new SymbolImageOptions { Width = 512, Height = 512 });
+
+// The symbol fills the image. Neighboring modules can differ by one pixel.
 var filled = SymbolImageWriter.GetPngBytes(qr, new SymbolImageOptions { Width = 512, Height = 512, FillCanvas = true });
-var svg300 = SymbolImageWriter.GetSvgString(qr, new SymbolImageOptions { Width = 300 }); // height follows the aspect ratio
-```
 
-`GetSymbolRectangle` returns the symbol's pixel rectangle without the quiet zone. Use it to draw a frame or to check the module size. The writer rounds the edges to whole pixels, so do not calculate them from the scale.
+// The height follows the aspect ratio
+var svg300 = SymbolImageWriter.GetSvgString(qr, new SymbolImageOptions { Width = 300 });
 
-```csharp
+// Where the symbol is in the image, without the quiet zone, in pixels
 var options = new SymbolImageOptions { Width = 400, Height = 300 };
 var (x, y, width, height) = SymbolImageWriter.GetSymbolRectangle(qr, options);
 ```
 
+Use `FillCanvas` when the symbol must fill a fixed area. Without it, dense symbols can be smaller. In 512 × 512, version 10 fills 89% of each side and version 40 fills 72%.
+
 #### Colors, Styles, and Icons
 
-Colors support alpha. A fully transparent light color leaves out the background. `ModuleStyle` draws modules as circles or rounded squares, and `ModuleScalePercent` shrinks them in their cells. `FinderPatternStyle` styles the finder patterns separately and keeps them recognizable. `ModuleCornerRadiusPercent` and `FinderPatternCornerRadiusPercent` set the corner radius, 30 percent by default. Styled PNG and raw pixels have antialiased edges with sixteen levels.
-
-`IconSizeModules` keeps a centered square free for an icon on a Standard QR code, and `IconBorderModules` sets its light border. SVG output embeds `IconImage`. PNG and raw pixel output leave the area light, and `GetIconRectangle` returns where to draw the icon. Use `QREccLevel.H`. The writer rejects an icon that reaches a finder pattern. It also rejects an icon whose side, with its border, exceeds `MaxCoreOccupancyPercent` of the symbol's side without the quiet zone.
+| `SymbolImageOptions` | Default | Effect |
+|---|---|---|
+| `DarkColor`, `LightColor` | Black, white | Colors with alpha. A fully transparent `LightColor` leaves out the background. |
+| `ModuleStyle` | `Square` | `Square`, `Circle`, or `RoundedSquare` modules |
+| `ModuleScalePercent` | `100` | Size of each module in its cell, 50 to 100 |
+| `ModuleCornerRadiusPercent` | `30` | Corner radius of `RoundedSquare` modules |
+| `FinderPatternStyle` | `Square` | `Square`, `Circle`, `RoundedSquare`, or `RoundedSquareCircle` finder patterns |
+| `FinderPatternCornerRadiusPercent` | `30` | Corner radius of the rounded finder patterns |
+| `IconSizeModules` | `0` | Side of the light square kept free for an icon. Standard QR only. |
+| `IconBorderModules` | `1` | Light border around the icon |
+| `IconImage`, `IconMediaType` | Empty, `image/png` | Encoded image that SVG output embeds |
+| `MaxCoreOccupancyPercent` | `30` | Largest side of the icon with its border, as a share of the symbol without the quiet zone. A larger icon throws, and so does one that reaches a finder pattern. |
 
 ```csharp
-var navyOnClear = new SymbolImageOptions
+var transparent = new SymbolImageOptions
 {
     DarkColor = new SymbolColor(0x1E, 0x3A, 0x8A),
-    LightColor = new SymbolColor(0, 0, 0, 0), // transparent background
+    LightColor = new SymbolColor(0, 0, 0, 0),
 };
 
 var styled = new SymbolImageOptions
@@ -484,11 +577,12 @@ var styled = new SymbolImageOptions
     DarkColor = new SymbolColor(0x1E, 0x3A, 0x8A),
 };
 
-// Version 5 fits a 7-module icon and its border under the 30 percent limit
-var qrH = QRCodeGenerator.Create("https://github.com/guitarrapc/FeatherQR", QREccLevel.H);
-var withIcon = new SymbolImageOptions { IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png") };
-var svgWithLogo = SymbolImageWriter.GetSvgString(qrH, withIcon);                       // the logo embedded
-var (x, y, iconWidth, iconHeight) = SymbolImageWriter.GetIconRectangle(qrH, withIcon); // draw the logo here in PNG or pixels
+// Version 5 or larger leaves room for a 7-module icon and its border
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = QRVersionRange.AtLeast(5) });
+var icon = new SymbolImageOptions { IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png") };
+var svg = SymbolImageWriter.GetSvgString(qr, icon);                       // embeds the logo
+var png = SymbolImageWriter.GetPngBytes(qr, icon);                        // leaves the area light
+var (x, y, width, height) = SymbolImageWriter.GetIconRectangle(qr, icon); // where to draw the logo in the PNG, in pixels
 ```
 
 | ![Navy modules on a transparent background](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleAppCore/samples/qr-navy-transparent.png) | ![Circle modules and rounded finder patterns](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleAppCore/samples/qr-styled.png) | ![An icon drawn into the pixels where GetIconRectangle points](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleAppCore/samples/qr-icon.png) |
@@ -496,21 +590,28 @@ var (x, y, iconWidth, iconHeight) = SymbolImageWriter.GetIconRectangle(qrH, with
 
 #### Raw Pixels, Buffer Writers, and Terminal Text
 
-`WriteSvg` and `WritePng` write to an `IBufferWriter<byte>` without allocations after warmup. `TryWritePixels` writes to your buffer in `Gray8`, `Rgba8888`, `Bgra8888`, `Rgb888x`, `Bgr888x`, `Rgb24`, or `Bgr24`. Pass a `Gray8` buffer directly to `TryDecodeImage`. Pass `premultipliedAlpha: true` when the target surface expects premultiplied alpha. It changes only colors with an alpha below 255.
-
-To write into memory that another image type owns, get the size with `GetImageSize` and pass that image's row stride. The bytes between rows stay untouched. To write into a region of a larger image, slice the buffer at the region's first pixel and pass the larger image's stride.
-
 ```csharp
+using System.Buffers;
+
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+
+// Gray8, Rgba8888, Bgra8888, Rgb888x, Bgr888x, Rgb24, or Bgr24
 var pixels = new byte[SymbolImageWriter.GetPixelBufferSize(qr, PixelLayout.Bgra8888)];
 SymbolImageWriter.TryWritePixels(qr, pixels, PixelLayout.Bgra8888, premultipliedAlpha: false, out var width, out var height);
 
-var at = (top * canvasWidth + left) * 4; // a region of a larger RGBA canvas
-SymbolImageWriter.TryWritePixels(qr, canvas.AsSpan(at), canvasWidth * 4, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out _);
-```
+// A region of a larger RGBA image: start at the region's first pixel and pass the image's row stride
+const int canvasWidth = 1000, canvasHeight = 800, left = 40, top = 60;
+var canvas = new byte[canvasWidth * canvasHeight * 4];
+var (symbolWidth, symbolHeight) = SymbolImageWriter.GetImageSize(qr); // 264 x 264
+SymbolImageWriter.TryWritePixels(qr, canvas.AsSpan((top * canvasWidth + left) * 4), rowBytes: canvasWidth * 4, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out _);
 
-`GetTerminalText` draws two module rows per line with half-block characters, including the quiet zone.
+// Buffer writers, without allocation after warmup
+var writer = new ArrayBufferWriter<byte>();
+SymbolImageWriter.WritePng(qr, writer);
+writer.ResetWrittenCount();
+SymbolImageWriter.WriteSvg(qr, writer);
 
-```csharp
+// Terminal text, two module rows per line
 Console.OutputEncoding = System.Text.Encoding.UTF8;                 // a CJK code page prints some half blocks as ?
 Console.Write(SymbolImageWriter.GetTerminalText(qr));               // for a light terminal
 Console.Write(SymbolImageWriter.GetTerminalText(qr, invert: true)); // for a dark terminal
@@ -518,26 +619,23 @@ Console.Write(SymbolImageWriter.GetTerminalText(qr, invert: true)); // for a dar
 
 ### Styled Images with FeatherQR.SkiaSharp
 
-`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` render through SkiaSharp. `GetPngBytes` and `GetSvgString` turn text into an image in one call. The fluent builder sets size, colors, gradients, shapes, icons, and format, and writes to bytes, a stream, or a buffer writer. All three support custom finder patterns. Only Standard QR supports icons.
+`QRCodeImageBuilder`, `MicroQRCodeImageBuilder`, and `RmQRCodeImageBuilder` have the same methods, but only Standard QR supports icons.
 
 | Goal | API | Notes |
 |---|---|---|
-| An exact module size | `WithModulePixelSize(n)` | Output side = `QR matrix size * n`. |
-| An exact module size in a fixed UI frame | `WithModulePixelSize(n)` + `WithSize(w, h)` | Canvas must be `>=` content size. Too-small canvas throws. |
-| A fixed pixel box | `WithSize(w, h)` | Equal modules, the largest whole number of pixels that fits. The symbol can be smaller than the box. |
-| A fixed pixel box the symbol fills | `WithSize(w, h)` + `WithFillCanvas()` | Neighboring modules can differ by one pixel. |
+| An exact module size | `WithModulePixelSize(n)` | Output side = symbol size in modules × `n` |
+| An exact module size in a larger canvas | `WithModulePixelSize(n)` + `WithSize(w, h)` | A canvas smaller than the symbol throws. |
+| A fixed image size | `WithSize(w, h)` | Equal whole-pixel modules, the symbol centered |
+| A fixed image size that the symbol fills | `WithSize(w, h)` + `WithFillCanvas()` | Neighboring modules can differ by one pixel. |
 
-The builder centers the symbol and keeps modules square. Give each module enough pixels. On clean images, FeatherQR's decoder starts to fail below about 1.5 pixels per module, and phone cameras need more. Space outside the symbol uses the background color, or the clear color if you set one.
+Give each module enough pixels. On clean images, FeatherQR's decoder starts to fail below about 1.5 pixels per module, and phone cameras need more.
 
 ```csharp
-using SkiaSharp;
-using FeatherQR.SkiaSharp;
-
 var colors = new QRCodeImageBuilder("https://example.com")
     .WithModulePixelSize(16)
-    .WithSize(800, 800) // a larger canvas, so the clear color shows
+    .WithSize(800, 800)
     .WithColors(codeColor: SKColor.Parse("#000080"), backgroundColor: SKColor.Parse("#FFE4B5"))
-    .WithClearColor(SKColors.Transparent)
+    .WithClearColor(SKColors.Transparent) // outside the symbol. The default is the background color.
     .ToByteArray();
 
 var circles = new QRCodeImageBuilder("https://example.com")
@@ -555,14 +653,13 @@ var roundedFinders = new QRCodeImageBuilder("https://example.com")
 
 #### Gradients and Icons
 
-Use `QREccLevel.H` with an icon. Size the icon in modules so that it sits on the grid. This example uses version 5 to fit a 7-module icon with a 2-module border inside the default limit of 30% of the symbol width. For a short payload, `Version` in the options requests a larger version with more room for an icon.
-
 ```csharp
 var gradient = new QRCodeImageBuilder("https://example.com", QREccLevel.H)
     .WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight, [0f, 0.5f, 1f]))
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
     .ToByteArray();
 
+// An icon sized in modules sits on the grid. Version 5 fits 7 modules and a 2-module border inside the default 30% limit.
 using var logo = SKBitmap.Decode(File.ReadAllBytes("logo.png"));
 var withLogo = new QRCodeImageBuilder("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = 5 })
     .WithModulePixelSize(12)
@@ -587,31 +684,33 @@ var withText = new IconData
 
 #### Image Formats
 
-PNG is the default. `WithFormat` selects JPEG or WebP with a quality from 0 to 100. SVG output is vector, takes every styling option, and uses the size as its viewport. Square modules give compact SVGs. Custom shapes and gradients make them larger.
-
 ```csharp
-var jpeg = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Jpeg, quality: 90).ToByteArray();
-var webp = new QRCodeImageBuilder("https://example.com").WithFormat(SKEncodedImageFormat.Webp, quality: 80).ToByteArray();
-var svg = new QRCodeImageBuilder("https://example.com").WithCodeColor(SKColor.Parse("1B9CFC")).ToSvgString();
+var builder = new QRCodeImageBuilder("https://example.com");
+byte[] png = builder.ToByteArray();
+string svg = builder.ToSvgString(); // every styling option applies, and the size is the viewport
+byte[] jpeg = builder.WithFormat(SKEncodedImageFormat.Jpeg, quality: 90).ToByteArray();
+byte[] webp = builder.WithFormat(SKEncodedImageFormat.Webp, quality: 80).ToByteArray();
 ```
 
 ### Drawing into Your Own SKCanvas
 
-`SymbolRenderer` draws `QRCodeData`, `MicroQRCodeData`, or `RmQRCodeData` on an existing `SKCanvas`, so you can place a symbol inside other SkiaSharp graphics. It centers the symbol in `area` with square modules and fills the rest of `area` with the background.
+`SymbolRenderer` draws a symbol of any type on an existing `SKCanvas`.
 
 ```csharp
-var qrData = QRCodeGenerator.Create("content", QREccLevel.M);
+var qr = QRCodeGenerator.Create("content", QREccLevel.M);
 using var surface = SKSurface.Create(new SKImageInfo(400, 400));
-SymbolRenderer.Render(surface.Canvas, SKRect.Create(50, 50, 300, 300), qrData, SKColors.Black, SKColors.White);
+
+// Centers the symbol in the area and fills the rest of the area with the background
+SymbolRenderer.Render(surface.Canvas, SKRect.Create(50, 50, 300, 300), qr, SKColors.Black, SKColors.White);
 ```
 
-Pattern 15 in [samples/ConsoleApp](samples/ConsoleApp) uses it to draw a symbol in a card with text.
+Pattern 15 in [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) draws a symbol in a card with text.
 
 ![A symbol in a card with text below it](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern15_instagram_frame.png)
 
 ### System.Drawing, WPF, and ImageSharp
 
-`SymbolImageWriter.TryWritePixels` writes the pixel layouts these libraries use, and `LuminanceConverter` turns their pixels into luminance for `TryDecodeImage`. Choose the `PixelLayout` by the byte order in memory. A format's name does not always show it.
+Choose the `PixelLayout` by the byte order in memory. A format's name does not always show it.
 
 | Library | Pixel format | `PixelLayout` |
 |---|---|---|
@@ -630,71 +729,147 @@ Pattern 15 in [samples/ConsoleApp](samples/ConsoleApp) uses it to draw a symbol 
 - A 24-bit row is often padded to a multiple of four bytes. Pass the row stride that the library reports, not width × 3.
 - The fourth byte of `Format32bppRgb` and `Bgr32` is not alpha, and files from other tools may hold 0 there. Read as `Bgra8888`, a 0 is a transparent pixel and the image turns white. Use `Bgr888x`.
 
-Each sample makes a symbol in the library's own image type and decodes it back: [System.Drawing](samples/Dotfiles/SystemDrawing.cs), [WPF](samples/Dotfiles/Wpf.cs) (with a window that reads QR codes from images), and [ImageSharp](samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
+For example, with WPF:
+
+```csharp
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+// Write a symbol into a BitmapSource
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+var pixels = new byte[SymbolImageWriter.GetPixelBufferSize(qr, PixelLayout.Bgra8888)];
+SymbolImageWriter.TryWritePixels(qr, pixels, PixelLayout.Bgra8888, premultipliedAlpha: false, out var width, out var height);
+BitmapSource bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+
+// Read any BitmapSource
+var bgra = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+var (w, h) = (bgra.PixelWidth, bgra.PixelHeight);
+var source = new byte[w * h * 4];
+bgra.CopyPixels(source, w * 4, 0);
+var luminance = new byte[w * h];
+LuminanceConverter.Convert(source, w, h, w * 4, PixelLayout.Bgra8888, premultipliedAlpha: false, luminance);
+if (QRCodeDecoder.TryDecodeImage(luminance, w, h, out string text, out _))
+    Console.WriteLine(text);
+```
+
+Full samples: [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/SystemDrawing.cs), [WPF](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs), and [ImageSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
 
 ## Decoders
 
-The decoders read module matrices, screenshots, generated images, scans, and camera photos. They handle rotated, mirrored, and tilted symbols, gradual shading, and soft-edged shadows. Glare, damage, blur, curved surfaces, steep angles, and strong lens distortion make reads less reliable. Use the decoder for the symbol type you expect, or `SymbolDecoder` for all three.
+The decoders read module matrices, screenshots, generated images, scans, and camera photos. They handle rotated, mirrored, and tilted symbols, gradual shading, and soft-edged shadows. Glare, damage, blur, curved surfaces, steep angles, and strong lens distortion make reads less reliable.
 
 ```csharp
-// A generated symbol or a byte-per-module matrix
-if (QRCodeDecoder.TryDecode(qrData, out var text))
+// A generated symbol
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+if (QRCodeDecoder.TryDecode(qr, out var text))
     Console.WriteLine(text);
 
 // An image file, with FeatherQR.SkiaSharp
 using var bitmap = SKBitmap.Decode("qr.png");
 if (QRCodeDecoder.TryDecode(bitmap, out text, out var info))
-    Console.WriteLine($"{text} (version {info.Version}, ECC {info.EccLevel})");
+{
+    Console.WriteLine($"{text} (version {info.Version}, ECC {info.EccLevel}, {info.ErrorsCorrected} errors corrected)");
 
-// Pixels from any other source, here RGBA with rows of rowBytes bytes
-var luminance = new byte[width * height];
-LuminanceConverter.Convert(rgba, width, height, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false, luminance);
-if (QRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out info))
-    Console.WriteLine(text);
+    // The corners without the quiet zone, in pixels. TopLeft is at the symbol's own top-left, wherever that is in the image.
+    var corners = info.Corners; // TopLeft, TopRight, BottomRight, BottomLeft
+    Console.WriteLine($"({corners.TopLeft.X}, {corners.TopLeft.Y})");
+}
+else
+{
+    Console.WriteLine(info.Status switch
+    {
+        DecodeStatus.NotDetected => "no symbol found",
+        DecodeStatus.DataUncorrectable => "found, but too damaged",
+        DecodeStatus.UnsupportedContent => $"read, but in an unsupported encoding (ECI {info.EciAssignment}). Use TryDecodeBytes.",
+        var other => other.ToString(),
+    });
+}
+
+// C# 13 or earlier. Also MicroQRCodeDecoderExtensions, RmQRCodeDecoderExtensions, and SymbolDecoderExtensions.
+QRCodeDecoderExtensions.TryDecode(bitmap, out text);
 ```
 
-The core decodes luminance (grayscale) pixels. `LuminanceConverter` converts the layouts that `TryWritePixels` writes, with any row stride, and composites transparent pixels on white to match the quiet zone. A camera frame in NV12, NV21, or I420 has its luminance in the Y plane. Convert that plane as `Gray8`.
+A symbol or a matrix has no corners, and `Corners.IsEmpty` is `true`. [samples/Dotfiles/DecodeCorners.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/DecodeCorners.cs) draws the outlines over sample images.
 
-`FeatherQR.SkiaSharp` adds the `SKBitmap` overloads as C# 14 extension members. On C# 13 or earlier, call `QRCodeDecoderExtensions`, `MicroQRCodeDecoderExtensions`, `RmQRCodeDecoderExtensions`, or `SymbolDecoderExtensions` directly.
+Pixels from any other source go through `LuminanceConverter`, which puts transparent pixels on white.
 
-A failed decode reports a status that names the failed stage. A successful image decode also returns `Corners`: the corners of the module area without the quiet zone, in image pixel coordinates. `TopLeft` is the corner next to the symbol's top-left finder pattern, wherever that is in the image. So the outline follows rotation, mirroring, and perspective. Matrix decodes report `Corners.IsEmpty`. [samples/Dotfiles/DecodeCorners.cs](samples/Dotfiles/DecodeCorners.cs) draws the outlines over sample images.
+```csharp
+// RGBA. rowBytes is the row stride.
+static bool ReadRgba(byte[] rgba, int width, int height, int rowBytes, out string text)
+{
+    var luminance = new byte[width * height];
+    LuminanceConverter.Convert(rgba, width, height, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false, luminance);
+    return QRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
+}
+
+// A camera frame in NV12, NV21, or I420. The Y plane is the luminance.
+static bool ReadYPlane(byte[] y, int width, int height, int rowBytes, out string text)
+{
+    var luminance = new byte[width * height];
+    LuminanceConverter.Convert(y, width, height, rowBytes, PixelLayout.Gray8, premultipliedAlpha: false, luminance);
+    return QRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
+}
+```
 
 ### Several Symbols in One Image
 
-`DecodeSymbols` reads an `SKBitmap` or a stream with `FeatherQR.SkiaSharp`, and `DecodeImageSymbols` reads luminance data with the core. Each returns every decodable symbol once, with its corners, and skips symbols inside a decoded symbol. The span overload of `DecodeImageSymbols` stops when your buffer is full. `SymbolDecoder` decodes Standard QR first, and then reads the remaining finder patterns as Micro QR and rMQR. Each result has `Symbology`, `Text`, `Corners`, and the detailed result in its `StandardQR`, `MicroQR`, or `RmQR` property.
+Each method returns every decodable symbol once and skips symbols inside a decoded symbol.
 
 ```csharp
 using var sheet = SKBitmap.Decode("sheet.jpg");
 foreach (var result in QRCodeDecoder.DecodeSymbols(sheet))
     Console.WriteLine($"{result.Text} at ({result.Info.Corners.TopLeft.X}, {result.Info.Corners.TopLeft.Y})");
 
+// All three symbologies
 foreach (var symbol in SymbolDecoder.DecodeSymbols(sheet))
-    Console.WriteLine($"{symbol.Symbology}: {symbol.Text}");
+{
+    var version = symbol.Symbology switch
+    {
+        Symbology.StandardQR => symbol.StandardQR.Info.Version.ToString(),
+        Symbology.MicroQR => symbol.MicroQR.Info.Version.ToString(),
+        _ => symbol.RmQR.Info.Version.ToString(),
+    };
+    Console.WriteLine($"{symbol.Symbology} {version}: {symbol.Text} at ({symbol.Corners.TopLeft.X}, {symbol.Corners.TopLeft.Y})");
+}
 ```
 
-Use `DecodeImageSymbolsBytes` in the core to get the bytes of every symbol.
+With the core package, pass luminance:
 
 ```csharp
-foreach (var symbol in QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height))
-    output.Write(symbol.Bytes);
+static void ReadAll(byte[] luminance, int width, int height)
+{
+    foreach (var symbol in SymbolDecoder.DecodeImageSymbols(luminance, width, height))
+        Console.WriteLine(symbol.Text);
+
+    foreach (var symbol in QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height))
+        Console.WriteLine(Convert.ToHexString(symbol.Bytes));
+
+    // Stops when the buffer is full
+    var results = new QRCodeDecodeResult[4];
+    var count = QRCodeDecoder.DecodeImageSymbols(luminance, width, height, results);
+}
 ```
 
 A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than one decoder, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type.
 
 ## Async and Stream I/O
 
-Each builder method that writes an image to a `Stream` has an async version: `SaveToAsync` and `SaveToSvgAsync`. With `FeatherQR.SkiaSharp`, the decoders read an encoded image from a stream with `Decode` or `DecodeAsync` for one symbol, and `DecodeSymbols` or `DecodeSymbolsAsync` for all. The core has no stream overloads, because it reads pixels, not image files. Methods that work in memory, such as `ToByteArray`, `TryDecode(bitmap)`, and every `SymbolImageWriter` method, have no async version because they do no I/O.
+Only methods that do I/O have an async version. These are in `FeatherQR.SkiaSharp`. The core reads pixels, not image files, so it has no stream overloads.
 
-- An async write renders the whole image first, so a rendering failure leaves the stream unchanged. It does not flush the stream.
-- A stream read starts at the current position, reads to the end, and leaves the stream open. It does not apply EXIF orientation.
-- A one-symbol read returns a result even when nothing decodes. Check `Success`, and read `Info.Status` for the reason.
-- Cancellation is checked before rendering and while writing, so a canceled write may leave partial output. A read checks it before decoding, during reads, and between symbol attempts.
-- Argument errors throw at the call. Other errors come through the task.
-- An async call captures its inputs, so you can change the builder or dispose the icon right after the call. Custom shape objects are not copied. Keep them usable until the task completes.
+| Task | Sync | Async |
+|---|---|---|
+| Write an image | `builder.SaveTo(stream)` | `builder.SaveToAsync(stream)` |
+| Write an SVG | `builder.SaveToSvg(stream)` | `builder.SaveToSvgAsync(stream)` |
+| Read one symbol | `QRCodeDecoder.Decode(stream)` | `QRCodeDecoder.DecodeAsync(stream)` |
+| Read every symbol | `QRCodeDecoder.DecodeSymbols(stream)` | `QRCodeDecoder.DecodeSymbolsAsync(stream)` |
+| Read every symbol of all symbologies | `SymbolDecoder.DecodeSymbols(stream)` | `SymbolDecoder.DecodeSymbolsAsync(stream)` |
 
 ASP.NET Core disables synchronous I/O on request and response bodies by default. Use the async methods, return the bytes, or write to the response's `PipeWriter`.
 
 ```csharp
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
 app.MapGet("/qr.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
 {
     response.ContentType = "image/png";
@@ -726,21 +901,27 @@ app.MapPost("/scan", async (HttpRequest request, CancellationToken cancellationT
         return Results.BadRequest(); // not an image, or over a limit
     }
 });
+
+app.Run();
 ```
 
-In UI apps, the async methods render and decode on the thread pool, so the UI thread stays free. Without a synchronization context, as in ASP.NET Core, the work stays on the calling thread. `SymbolImageWriter` renders even a version 40 symbol in well under one frame at 8 pixels per module. A UI app can render on the UI thread and await only the file write.
+- A write renders the whole image first, so a rendering failure leaves the stream unchanged. It does not flush the stream. A canceled write may leave partial output.
+- A read starts at the current position, reads to the end, and leaves the stream open. It does not apply EXIF orientation, so `Corners` are in the stored orientation.
+- You can change the builder or dispose the icon right after an async call. Keep custom shape objects usable until the task completes.
+- In UI apps, the async methods render and decode on the thread pool. Without a synchronization context, as in ASP.NET Core, the work stays on the calling thread.
 
-A stream read rejects input over 64 MiB, or an image over 16,777,216 pixels (4,096 × 4,096), with `InvalidDataException` before it allocates pixels. The message names the limit. The defaults allow a 12-megapixel photo, but not a 24- or 48-megapixel photo from a recent phone. At these limits, an interlaced PNG with 16 bits per channel used 192 MiB to decode. For larger images, pass `ImageStreamReadLimits`.
+A stream read rejects input over 64 MiB, or an image over 16,777,216 pixels (4,096 × 4,096), with `InvalidDataException` before it allocates pixels. The defaults allow a 12-megapixel photo, but not a 24- or 48-megapixel photo from a recent phone. For larger images, raise the limits. Memory use grows with the pixel count.
 
 ```csharp
-// A 200-megapixel photo. The same kind of PNG used 3,078 MiB at 16,384 × 16,384.
+// A 200-megapixel photo
 var limits = new ImageStreamReadLimits { MaxPixels = 16_384L * 16_384, MaxBytes = 256 * 1024 * 1024 };
-var large = await QRCodeDecoder.DecodeAsync(photo, limits, cancellationToken);
+await using var photo = File.OpenRead("photo.jpg");
+var result = await QRCodeDecoder.DecodeAsync(photo, limits);
 ```
 
 ## Micro QR and rMQR
 
-Micro QR and rMQR have their own generators, image builders, and decoders, with the same shape as the Standard QR ones. See [Data Capacity](docs/data-capacity.md) for the versions and their limits.
+Micro QR and rMQR have their own generators, image builders, and decoders, with the same shape as the Standard QR ones. See [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) for the versions and their limits.
 
 ### Micro QR
 
@@ -764,11 +945,9 @@ if (MicroQRCodeDecoder.TryDecode(micro, out var text, out var info))
 | ![Micro QR M2](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern24_microqr_static.png) | ![Styled Micro QR with a gradient](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern25_microqr_styled.png) |
 | --- | --- |
 
-[ConsoleApp](samples/ConsoleApp) patterns 24–26 have runnable examples.
-
 ### rMQR
 
-rMQR is a rectangular symbol for space where a square does not fit well. By default, the generator selects the version with the smallest area. You can fix the height instead, or prefer the shortest height.
+rMQR is a rectangular symbol for space where a square does not fit well. By default, the generator selects the version with the smallest area.
 
 ```csharp
 // size sets the width. The height follows the symbol's aspect ratio.
@@ -781,7 +960,7 @@ var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345", RmQREc
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
     .ToByteArray();
 
-// The shortest height
+// MinimizeArea, MinimizeWidth, or MinimizeHeight. They compare modules without the quiet zone.
 var flat = RmQRCodeGenerator.Create("012345678901", RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeHeight });
 Console.WriteLine(flat.Version); // R7x43
 
@@ -792,13 +971,9 @@ if (RmQRCodeDecoder.TryDecode(rmqr, out var text, out var info))
 
 ![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern28_rmqr_fixed_height.png)
 
-`RmQRFitStrategy` ranks versions by their modules without the quiet zone. With the quiet zone, a version with fewer modules can make a larger image. For example, 24 characters at ECC H go from R15x59 (63 × 19 with the quiet zone) under `Single` to R11x77 (81 × 15) under `Optimal`. Use `Single` if you depend on the exact bit stream or image size of releases before 2.0.0.
-
-[ConsoleApp](samples/ConsoleApp) patterns 27–29 have runnable examples.
-
 #### Fit a Frame with the Largest Modules
 
-To get the largest modules in a frame, find the narrowest version at each of the six heights, and then take the one with the largest modules. At a fixed height, a narrower symbol never has smaller modules, so these six calls find the best of all 32 versions. The version whose aspect ratio is closest to the frame's is often worse. For 9 characters in a 400 × 60 frame, that is R17x139 with 2-pixel modules, and the six calls choose R7x59 with 5-pixel modules.
+The version whose aspect ratio is closest to the frame's often gives smaller modules. Find the narrowest version at each height, and take the one with the largest modules.
 
 ```csharp
 const string text = "HELLO2026";
@@ -816,7 +991,7 @@ foreach (var height in Enum.GetValues<RmQRHeight>())
     if (module > bestModule)
         (best, bestModule) = (size.Version, module);
 }
-Console.WriteLine(best); // R7x59
+Console.WriteLine($"{best}, {bestModule} pixels per module"); // R7x59, 5 pixels per module. R17x139, the closest aspect ratio, gets 2.
 
 var rmqr = RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = best });
 var png = SymbolImageWriter.GetPngBytes(rmqr, new SymbolImageOptions { Width = frameWidth, Height = frameHeight });
@@ -826,67 +1001,66 @@ var png = SymbolImageWriter.GetPngBytes(rmqr, new SymbolImageOptions { Width = f
 
 ### SkiaSharp Native Assets
 
-SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itself. Add a native asset package in these cases:
+SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itself. Add a native asset package for Linux, NativeAOT, and WebAssembly.
 
-- Linux: add one of the two Linux packages below.
-- NativeAOT: add the package for each runtime you publish, as [tests/FeatherQR.AotAnalysis](tests/FeatherQR.AotAnalysis) does.
-- WebAssembly: add `SkiaSharp.NativeAssets.WebAssembly`, as the [Playground](src/FeatherQR.Playground) does.
+Linux with font support:
 
 ```xml
 <PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0-preview.9" />
-
-<!-- Linux with font support. Needs libfontconfig1. -->
 <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.148.0" />
-<!-- Linux without font dependencies -->
-<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.148.0" />
-<!-- NativeAOT on Windows or macOS -->
-<PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.148.0" />
-<PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="4.148.0" />
 ```
 
 ```bash
 sudo apt update && sudo apt install -y libfontconfig1
 ```
 
-`NoDependencies` can still draw text, but it cannot use system fonts or find fonts by character. See [SkiaSharp issue #964](https://github.com/mono/SkiaSharp/issues/964#issuecomment-549385484).
+Linux without font dependencies. It can draw text, but [cannot use system fonts](https://github.com/mono/SkiaSharp/issues/964#issuecomment-549385484) or find fonts by character.
+
+```xml
+<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.148.0" />
+```
+
+NativeAOT on Windows or macOS, for each runtime you publish:
+
+```xml
+<PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.148.0" />
+<PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="4.148.0" />
+```
+
+WebAssembly:
+
+```xml
+<PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="4.148.0" />
+```
 
 ### NativeAOT and Trimming
 
-The library sets `IsAotCompatible`. CI publishes [tests/FeatherQR.AotAnalysis](tests/FeatherQR.AotAnalysis), which includes the whole library, and treats trimming and AOT warnings as errors. With `PublishTrimmed`, check that your own content and rendering code does not depend on reflection or dynamic code.
+FeatherQR publishes without trimming or AOT warnings.
 
 ```xml
 <PropertyGroup>
   <PublishAot>true</PublishAot>
-  <PublishTrimmed>true</PublishTrimmed>
   <InvariantGlobalization>true</InvariantGlobalization>
 </PropertyGroup>
 ```
 
-On x64, a default NativeAOT build targets the minimum instruction set of the OS, without AVX. .NET then reports AVX2, BMI2, and 256-bit vectors as unavailable on any CPU, so FeatherQR uses its 128-bit SIMD paths. It takes 1.0–2.0 times as long as with the JIT: about 2 times for Standard QR encoding and 1.3–1.5 times for image decoding.
-
-If every target machine supports `x86-64-v3` (Intel Core since Haswell, AMD since Excavator), enable it. FeatherQR then runs 10% slower than with the JIT at the median. On a CPU without AVX2, such as some Pentium, Celeron, and Atom models, the app exits at startup. It reports "The required instruction sets are not supported by the current CPU." ARM64 needs no setting.
+On x64, a default NativeAOT build targets CPUs without AVX, so FeatherQR uses its 128-bit SIMD paths. It takes 1.0–2.0 times as long as with the JIT: about 2 times for Standard QR encoding and 1.3–1.5 times for image decoding. If every target machine supports `x86-64-v3` (Intel Core since Haswell, AMD since Excavator), enable it. ARM64 needs no setting.
 
 ```xml
 <PropertyGroup>
+  <!-- Without AVX2, as on some Pentium, Celeron, and Atom models, the app exits at startup with
+       "The required instruction sets are not supported by the current CPU." -->
   <IlcInstructionSet>x86-64-v3</IlcInstructionSet>
 </PropertyGroup>
 ```
 
 ### WebAssembly
 
-FeatherQR runs in Blazor WebAssembly and standalone WebAssembly. See [samples/BlazorWasm](samples/BlazorWasm) for Blazor, and the [Playground source](src/FeatherQR.Playground) for standalone WebAssembly.
-
-### LINQPad
-
-Call `Dump()` to show a QR code in the Results pane. This example uses System.Drawing on Windows only to display the image. FeatherQR does not use it.
-
-```csharp
-Bitmap.FromStream(new MemoryStream(QRCodeImageBuilder.GetPngBytes("WIFI:T:WPA;S:mynetwork;P:mypass;;"))).Dump();
-```
+See [samples/BlazorWasm](https://github.com/guitarrapc/FeatherQR/tree/main/samples/BlazorWasm) for Blazor, and the [Playground source](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR.Playground) for standalone WebAssembly.
 
 ## Benchmarks
 
-The [benchmarks](src/FeatherQR.Benchmark) run on .NET 10 with an AMD Ryzen 9 7950X3D CPU.
+The [benchmarks](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR.Benchmark) run on .NET 10 with an AMD Ryzen 9 7950X3D CPU.
 
 Each payload of the corpus:
 
@@ -912,16 +1086,4 @@ The same image from each package. The core `SymbolImageWriter` is faster and all
 
 MIT
 
-`FeatherQR.Gs1` includes [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Its AI table is generated from the Apache-2.0-licensed GS1 Barcode Syntax Dictionary.
-
-## For maintainers
-
-To release a version:
-
-From the repository root, update the versions in `.props` and `.md` files. The four packages (`FeatherQR`, `FeatherQR.SkiaSharp`, `FeatherQR.Gs1`, `SkiaSharp.QrCode`) share a version. The release workflow packs and publishes them together.
-
-```sh
-dotnet ./tools/bump_version.cs patch   # e.g. 0.1.0 → 0.1.1
-dotnet ./tools/bump_version.cs minor   # e.g. 0.1.0 → 0.2.0
-dotnet ./tools/bump_version.cs major   # e.g. 0.1.0 → 1.0.0
-```
+`FeatherQR.Gs1` includes [THIRD-PARTY-NOTICES.md](https://github.com/guitarrapc/FeatherQR/blob/main/THIRD-PARTY-NOTICES.md). Its AI table is generated from the Apache-2.0-licensed GS1 Barcode Syntax Dictionary.
