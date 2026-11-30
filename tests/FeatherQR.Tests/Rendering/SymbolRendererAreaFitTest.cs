@@ -47,6 +47,7 @@ public class SymbolRendererAreaFitTest
         var area = SKRect.Create(20, 20, 58, 58);
         using var iconImage = new SKBitmap(1, 1);
         using var font = new SKFont(SKTypeface.Default, 20);
+        SkipWithoutGlyphs(font);
         var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 35);
         var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
         var code = QRCodeGenerator.Create("A", QREccLevel.L);
@@ -66,6 +67,7 @@ public class SymbolRendererAreaFitTest
     {
         using var iconImage = new SKBitmap(1, 1);
         using var font = new SKFont(SKTypeface.Default, 20);
+        SkipWithoutGlyphs(font);
         var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 100);
         var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
 
@@ -78,6 +80,16 @@ public class SymbolRendererAreaFitTest
             .ToBitmap();
 
         await Assert.That(bitmap.Pixels.Skip(300 * bitmap.Width).Any(static pixel => pixel.Blue > pixel.Red)).IsTrue();
+    }
+
+    /// <summary>
+    /// Skips a test that needs its caption drawn. The Linux native build without dependencies has no fonts of its own and reads none
+    /// from the system, so the default typeface has no glyphs there and a caption draws nothing to clip.
+    /// </summary>
+    private static void SkipWithoutGlyphs(SKFont font)
+    {
+        if (!font.ContainsGlyphs("Caption"))
+            Skip.Test("The default typeface has no glyphs on this machine.");
     }
 
     public static IEnumerable<(string, int, int)> NonSquareAreas()
