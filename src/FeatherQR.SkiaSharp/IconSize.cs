@@ -63,7 +63,7 @@ public readonly record struct IconSize
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The border is in pixels, so it does not shrink with the symbol, and on a symbol only a few pixels across it reaches past the drawing area.
+    /// The border stays the same width in pixels as the symbol shrinks. <c>SymbolRenderer.Render</c> clips it to the supplied area.
     /// </para>
     /// <para>
     /// The percentage counts the quiet zone and the limit does not, so the largest percentage that passes follows the version: with the default limit and a quiet zone of 4, 21 on version 1 and 28 on version 40. A percentage up to 21 passes on every version.

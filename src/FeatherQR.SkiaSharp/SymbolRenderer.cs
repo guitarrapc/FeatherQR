@@ -8,7 +8,7 @@ namespace FeatherQR.SkiaSharp;
 /// Use it when the image builders do not give you the control you need.
 /// </summary>
 /// <remarks>
-/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area, and nothing outside the area is drawn or cleared.
+/// The symbol is fitted into the area at one uniform module scale and centered, whatever the area's aspect ratio, using the same fit as the image builders when they fill the canvas (they also round the offset to whole pixels): modules stay square, because a symbol whose modules are not square stops being findable well before it stops being drawn. The background covers the whole area. Built-in shapes draw within the area, including icon borders and captions. Caller-defined shapes should keep their drawing inside the rectangles they receive.
 /// To pre-distort a symbol for an output device whose dots are not square, scale the canvas and draw into a square area.
 /// An inverted area is refused rather than read as a mirror. For a mirrored symbol (a transfer print, a sticker read through glass), scale the canvas by -1 about the area.
 /// </remarks>
@@ -49,6 +49,20 @@ public static class SymbolRenderer
         float moduleSizePercent = 1.0f,
         GradientOptions? gradientOptions = null,
         FinderPatternShape? finderPatternShape = null)
+        => RenderStandardQr(canvas, area, data, codeColor, backgroundColor, iconData, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape, clipIconToArea: true);
+
+    internal static void RenderStandardQr(
+        SKCanvas canvas,
+        SKRect area,
+        QRCodeData data,
+        SKColor codeColor,
+        SKColor backgroundColor,
+        IconData? iconData,
+        ModuleShape? moduleShape,
+        float moduleSizePercent,
+        GradientOptions? gradientOptions,
+        FinderPatternShape? finderPatternShape,
+        bool clipIconToArea)
     {
         ValidateRenderArguments(canvas, data, area, moduleSizePercent, gradientOptions, nameof(data));
         if (iconData is not null)
@@ -59,11 +73,27 @@ public static class SymbolRenderer
         if (!DrawSymbol(canvas, area, symbolArea, new StandardQrMatrixView(data), new StandardQrFinders(data), codeColor, backgroundColor, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape))
             return;
 
-        // Draw the icon if provided
-        if (iconData?.Icon is not null)
+        if (iconData is { Icon: { } icon })
         {
             var (iconRect, borderRect) = GetIconRects(data, symbolArea, iconData);
-            iconData.Icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+            if (clipIconToArea && (icon is ImageTextIconShape || !area.Contains(borderRect)))
+            {
+                // Captions have their own bounds, and a pixel border can exceed the area at small scales.
+                var saveCount = canvas.Save();
+                try
+                {
+                    canvas.ClipRect(area);
+                    icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+                }
+                finally
+                {
+                    canvas.RestoreToCount(saveCount);
+                }
+            }
+            else
+            {
+                icon.Draw(canvas, iconRect, borderRect, backgroundColor);
+            }
         }
     }
 
@@ -295,7 +325,7 @@ public static class SymbolRenderer
     /// <remarks>
     /// A non-square area is fitted exactly as <c>Render</c> fits it, so pass the area you drew into. An area no symbol fits in, where <c>Render</c> draws nothing, gives empty rectangles at the fitted symbol's centre.
     /// The icon is checked against the QR code's size and its <see cref="IconSize"/> limit here as it is at render time.
-    /// Icon rectangles are snapped to the module grid, since even module sizes cannot be geometrically centered on an odd QR matrix.
+    /// Module-sized icons snap to the module grid because an even number of modules cannot be centered on an odd QR matrix. Percentage-sized icons are centered geometrically. A pixel border can extend outside the area. <c>Render</c> clips it when drawing.
     /// </remarks>
     /// <returns>The icon rectangle and the rectangle of the icon with its border.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="iconData"/> is <c>null</c>.</exception>

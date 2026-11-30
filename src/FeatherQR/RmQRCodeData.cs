@@ -316,7 +316,7 @@ public sealed class RmQRCodeData
     /// <returns>The pattern's seven by seven modules, light ring included.</returns>
     /// <remarks>
     /// Coordinates match the indexer and <see cref="GetModuleRectangles"/>: one unit is one module and the origin is the top-left corner including the quiet zone.
-    /// A rectangle of <see cref="GetModuleRectangles"/> never crosses the finder pattern's edge, so one whose top-left corner is inside this rectangle belongs to the pattern.
+    /// In a generated symbol, the light separator keeps dark module runs from crossing this edge. Imported raw data can have a damaged separator, so split any run that crosses the edge before styling it.
     /// The finder sub pattern at the bottom right is not part of it.
     /// </remarks>
     public ModuleRect GetFinderPatternRectangle() => new(_quietZoneSize, _quietZoneSize, 7, 7);

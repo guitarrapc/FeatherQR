@@ -18,7 +18,7 @@ namespace FeatherQR;
 /// A candidate inside a symbol read so far, by either scan, is decoded by neither: it is that symbol's finder or a finder-like pattern in its data.
 /// </para>
 /// <para>
-/// The finders of Micro QR and rMQR symbols can keep the Standard QR stages from reading a QR code that they read once those finders are gone. So when either reads anything, Standard QR reads again with every symbol read so far taken as read (<see cref="QRImageDecoder.DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken)"/>).
+/// The finders of Micro QR and rMQR symbols can keep the Standard QR stages from reading a QR code that they read once those finders are gone. So when either reads anything, Standard QR reads again with every symbol read so far taken as read (<see cref="QRImageDecoder.DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult})"/>).
 /// An image where neither reads, a photograph of Standard QR codes among them, pays nothing for it.
 /// </para>
 /// <para>
@@ -56,9 +56,7 @@ internal static class MixedImageDecoder
             Binarizer.FillHistogram(luminance, histogram);
             var room = rented.AsSpan(0, symbols.Length);
             var shared = rows.Over();
-            var count = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, seeded: 0, ref shared, cancellationToken);
-            for (var i = 0; i < count; i++)
-                symbols[i] = new SymbolDecodeResult(room[i]);
+            var count = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, seeded: 0, ref shared, cancellationToken, symbols);
             if (count == symbols.Length)
                 return count;
 
@@ -70,10 +68,7 @@ internal static class MixedImageDecoder
 
             for (var i = count; i < read; i++)
                 room[i] = TakenAsRead(symbols[i]);
-            var total = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, read, cancellationToken);
-            for (var i = read; i < total; i++)
-                symbols[i] = new SymbolDecodeResult(room[i]);
-            return total;
+            return QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, read, cancellationToken, symbols);
         }
         finally
         {

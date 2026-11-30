@@ -415,7 +415,7 @@ sb.Append("\"/></svg>");
 
 If you anti-alias each rectangle separately, a faint seam shows where two rectangles meet inside a pixel. Fill them as one path, or align the edges to whole pixels. See Pattern 30 in [samples/ConsoleApp](samples/ConsoleApp) and `ToDrawingImage` in [samples/Dotfiles/Wpf.cs](samples/Dotfiles/Wpf.cs).
 
-`GetFinderPatternRectangle` gives each finder pattern in the same coordinates, 7 × 7 modules. To style the modules, draw the finder patterns apart and keep them solid, because a reader finds the symbol by them. No module rectangle crosses a finder pattern's edge, so a rectangle whose top-left corner is inside one belongs to it.
+`GetFinderPatternRectangle` gives each finder pattern in the same coordinates, 7 × 7 modules. To style the modules, draw the finder patterns apart and keep them solid, because a reader finds the symbol by them. In generated symbols, a light separator keeps dark runs from crossing a finder edge, so the example classifies each run by its top-left corner. If you import raw data with damaged separators, split any run that crosses a finder edge before styling it.
 
 ```csharp
 ModuleRect[] finders = [qr.GetFinderPatternRectangle(0), qr.GetFinderPatternRectangle(1), qr.GetFinderPatternRectangle(2)]; // top-left, top-right, bottom-left
@@ -670,6 +670,13 @@ foreach (var result in QRCodeDecoder.DecodeSymbols(sheet))
 
 foreach (var symbol in SymbolDecoder.DecodeSymbols(sheet))
     Console.WriteLine($"{symbol.Symbology}: {symbol.Text}");
+```
+
+Use `DecodeImageSymbolsBytes` in the core to get the bytes of every symbol.
+
+```csharp
+foreach (var symbol in QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height))
+    output.Write(symbol.Bytes);
 ```
 
 A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than one decoder, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type.

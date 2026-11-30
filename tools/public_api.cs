@@ -550,9 +550,24 @@ string Parameters(MethodBase method) => string.Join(", ", method.GetParameters()
     var modifier = p.ParameterType.IsByRef
         ? p.IsOut ? "out " : p.IsIn ? "in " : "ref "
         : ParameterHasAttribute(p, "ParamArrayAttribute") ? "params " : "";
-    var value = p.HasDefaultValue ? $" = {Literal(p.RawDefaultValue)}" : "";
+    var value = p.HasDefaultValue ? $" = {ParameterDefault(p)}" : "";
     return $"{modifier}{TypeName(p.ParameterType, ParameterNullability(p))} {p.Name}{value}";
 }));
+
+string ParameterDefault(ParameterInfo parameter)
+{
+    var type = parameter.ParameterType;
+    if (type.IsByRef)
+        type = type.GetElementType()!;
+
+    var value = parameter.RawDefaultValue;
+    if (value is null && type.IsValueType && Nullable.GetUnderlyingType(type) is null)
+        return "default";
+    if (value is not null && type.IsEnum)
+        return Enum.GetName(type, value) is { } name ? $"{TypeName(type, null)}.{name}" : $"({TypeName(type, null)}){Literal(value)}";
+
+    return Literal(value);
+}
 
 // Friendly C# spelling. Reflection renders a generic as Span'1[Byte], which is unreadable
 // in a listing meant to be skimmed and compared by eye.

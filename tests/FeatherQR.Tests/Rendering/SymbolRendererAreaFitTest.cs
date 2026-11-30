@@ -21,6 +21,65 @@ public class SymbolRendererAreaFitTest
 {
     private const string Content = "https://githu";
 
+    [Test]
+    public async Task Render_PercentIconBorderExceedsArea_ClipsAndRestoresCanvas()
+    {
+        var area = SKRect.Create(20, 20, 58, 58);
+        using var iconImage = new SKBitmap(1, 1);
+        iconImage.Erase(SKColors.Green);
+        var icon = IconData.FromImage(iconImage, IconSize.Percent(21, borderPixels: 500));
+        var code = QRCodeGenerator.Create("A", QREccLevel.L);
+        using var bitmap = Canvas(area, SKColors.Red, canvas =>
+        {
+            SymbolRenderer.Render(canvas, area, code, SKColors.Black, SKColors.White, icon);
+            using var paint = new SKPaint { Color = SKColors.Blue };
+            canvas.DrawRect(SKRect.Create(1, 1, 3, 3), paint);
+        });
+
+        await Assert.That(bitmap.GetPixel(49, 49)).IsEqualTo(SKColors.Green);
+        await Assert.That(bitmap.GetPixel(0, 0)).IsEqualTo(SKColors.Red);
+        await Assert.That(bitmap.GetPixel(2, 2)).IsEqualTo(SKColors.Blue);
+    }
+
+    [Test]
+    public async Task Render_ContainedIconWithCaptionBelowArea_ClipsCaption()
+    {
+        var area = SKRect.Create(20, 20, 58, 58);
+        using var iconImage = new SKBitmap(1, 1);
+        using var font = new SKFont(SKTypeface.Default, 20);
+        var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 35);
+        var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
+        var code = QRCodeGenerator.Create("A", QREccLevel.L);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(code, area, icon);
+
+        // The icon fits. Drawing the shape directly proves the caption reaches the margin.
+        await Assert.That(area.Contains(borderRect)).IsTrue();
+        using var unclipped = Canvas(area, SKColors.Red, canvas => shape.Draw(canvas, iconRect, borderRect, SKColors.White));
+        using var rendered = Canvas(area, SKColors.Red, canvas => SymbolRenderer.Render(canvas, area, code, SKColors.Black, SKColors.White, icon));
+        var belowArea = (int)area.Bottom * rendered.Width;
+        await Assert.That(unclipped.Pixels.Skip(belowArea).Any(static pixel => pixel != SKColors.Red)).IsTrue();
+        await Assert.That(rendered.Pixels.Skip(belowArea).All(static pixel => pixel == SKColors.Red)).IsTrue();
+    }
+
+    [Test]
+    public async Task Builder_CaptionBeyondSymbol_DrawsInCanvasPadding()
+    {
+        using var iconImage = new SKBitmap(1, 1);
+        using var font = new SKFont(SKTypeface.Default, 20);
+        var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 100);
+        var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
+
+        // The symbol ends at row 300. The caption starts around row 310 inside the image.
+        using var bitmap = new QRCodeImageBuilder("A", QREccLevel.L)
+            .WithSize(200, 400)
+            .WithFillCanvas()
+            .WithClearColor(SKColors.Red)
+            .WithIcon(icon)
+            .ToBitmap();
+
+        await Assert.That(bitmap.Pixels.Skip(300 * bitmap.Width).Any(static pixel => pixel.Blue > pixel.Red)).IsTrue();
+    }
+
     public static IEnumerable<(string, int, int)> NonSquareAreas()
     {
         foreach (var symbology in new[] { "qr", "microqr" })

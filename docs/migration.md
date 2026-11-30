@@ -28,7 +28,7 @@ This guide compares 2.0.0 with 1.2.0. If you used a 2.0.0 preview, also read [Up
 | Package | Contents | Depends on |
 |---|---|---|
 | `FeatherQR` | Generators, decoders, data types, options, `GetModuleRectangles`, `SymbolImageWriter` (SVG, PNG, raw pixels, terminal text) | Nothing on .NET 10. `System.Memory` and `System.Runtime.CompilerServices.Unsafe` on .NET Standard |
-| `FeatherQR.SkiaSharp` | Image builders, `SymbolRenderer`, `SKCanvas` extensions, `IconData` and shapes, `SKBitmap` decoding | `FeatherQR`, `SkiaSharp` |
+| `FeatherQR.SkiaSharp` | Image builders, `SymbolRenderer`, `IconData` and shapes, `SKBitmap` decoding | `FeatherQR`, `SkiaSharp` |
 | `SkiaSharp.QrCode` | Nothing. A compatibility package | `FeatherQR.SkiaSharp` |
 | `FeatherQR.Gs1` | New and optional. GS1 element strings and GS1 Digital Link URIs | `FeatherQR` |
 
@@ -159,7 +159,7 @@ var data = QRCodeGenerator.Create(text, QREccLevel.M, new QRCodeGeneratorOptions
 });
 ```
 
-- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic. The image builder's `WithVersion(-1)` throws the same way: leave the call out, or pass `QRVersionRange.Any`. `WithVersion(5)` still compiles and pins version 5.
+- `requestedVersion: -1` meant automatic. `Version = -1` throws. Leave `Version` unset, or write `version == -1 ? QRVersionRange.Any : QRVersionRange.Exactly(version)`. For Micro QR, `null` still means automatic. The image builder's `WithVersion` is removed: pass `new QRCodeGeneratorOptions { Version = 5 }` to the constructor, and leave `Version` unset where you passed `-1`.
 - A pinned version that is too small for the content throws `ArgumentException` naming the version. It used to fail inside the encoder with `ArgumentOutOfRangeException`.
 
 #### Buffer sizing
@@ -343,7 +343,7 @@ These need no migration.
 - Plain SVG, PNG, raw pixels and terminal text from the core package ([Plain Images with FeatherQR](../README.md#plain-images-with-featherqr)).
 - Bytes in and bytes out, with any ECI assignment ([Binary data](../README.md#binary-data)).
 - Async writes and stream reads ([Async and stream I/O](../README.md#async-and-stream-io)).
-- Symbol corners, several symbols in one image, all symbologies in one call, and `LuminanceConverter` for any pixel format ([Decoders](../README.md#decoders)).
+- Symbol corners, several symbols in one image as text or as bytes, all symbologies in one call, and `LuminanceConverter` for any pixel format ([Decoders](../README.md#decoders)).
 - Kanji mode with `AllowKanji` ([Kanji mode for Japanese text](../README.md#kanji-mode-for-japanese-text)).
 - Structured Append ([Structured Append](../README.md#structured-append-one-message-across-several-symbols)).
 - FNC1 and GS1 data ([GS1 data](../README.md#gs1-data)).

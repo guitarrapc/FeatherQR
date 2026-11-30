@@ -10,8 +10,7 @@ namespace FeatherQR.SkiaSharp;
 /// Use the highest error correction level (<see cref="QREccLevel.H"/>) and keep the icon small.
 /// The size is checked against the QR code when the icon is drawn. See <see cref="IconSize"/>.
 /// <para>
-/// Equality compares <see cref="Size"/> by value and <see cref="Icon"/> by reference, so two instances built from the same <see cref="SKBitmap"/> through separate <see cref="FromImage(SKBitmap, IconSize)"/> calls are not equal.
-/// <see cref="IconShape"/> is an open extension point wrapping an <see cref="SKBitmap"/>, neither of which defines value equality, so there is nothing to compare element-wise the way <see cref="GradientOptions"/> compares its colours.
+/// Equality compares <see cref="Size"/> by value and uses the icon shape's own equality. The built-in shapes use reference equality, so separate <see cref="FromImage(SKBitmap, IconSize)"/> calls create unequal icons even when given the same bitmap.
 /// </para>
 /// </remarks>
 public sealed record class IconData

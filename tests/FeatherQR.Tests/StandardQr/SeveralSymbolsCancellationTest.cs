@@ -12,13 +12,17 @@ namespace FeatherQR.Tests;
 public class SeveralSymbolsCancellationTest
 {
     [Test]
-    public async Task Span_CanceledOnceTheFirstSymbolIsRead_StopsBeforeTheRest()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Span_CanceledOnceTheFirstSymbolIsRead_StopsBeforeTheRest(bool mixed)
     {
         var (sheet, texts) = DecodeImageSymbolsTest.Sheet(8, 6);
         using var _ = sheet;
         var luminance = DecodeImageSymbolsTest.Luminance(sheet);
-        // Premise: with no cancel the sheet reads whole
-        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, sheet.Width, sheet.Height).Length).IsEqualTo(texts.Length);
+        var resultCount = mixed
+            ? SymbolDecoder.DecodeImageSymbols(luminance, sheet.Width, sheet.Height).Length
+            : QRCodeDecoder.DecodeImageSymbols(luminance, sheet.Width, sheet.Height).Length;
+        await Assert.That(resultCount).IsEqualTo(texts.Length);
 
         // The cancel comes from another thread, which a busy machine can leave waiting until the last symbol is read.
         // Such a try proves nothing, so tries go on until one cancels in time, and a search that never stops between symbols runs out of time
@@ -27,7 +31,7 @@ public class SeveralSymbolsCancellationTest
         while (true)
         {
             tries++;
-            var (caught, written) = CancelOnceTheFirstSymbolIsRead(luminance, sheet.Width, sheet.Height);
+            var (caught, written) = CancelOnceTheFirstSymbolIsRead(luminance, sheet.Width, sheet.Height, mixed);
             await Assert.That(caught is null or OperationCanceledException).IsTrue();
             if (caught is OperationCanceledException && written > 0 && written < texts.Length)
                 break;
@@ -36,9 +40,10 @@ public class SeveralSymbolsCancellationTest
         }
     }
 
-    private static (Exception? Caught, int Written) CancelOnceTheFirstSymbolIsRead(byte[] luminance, int width, int height)
+    private static (Exception? Caught, int Written) CancelOnceTheFirstSymbolIsRead(byte[] luminance, int width, int height, bool mixed)
     {
         var room = new QRCodeDecodeResult[64];
+        var mixedRoom = new SymbolDecodeResult[64];
         using var cancellation = new CancellationTokenSource();
         using var started = new ManualResetEventSlim();
         var done = false;
@@ -46,7 +51,7 @@ public class SeveralSymbolsCancellationTest
         var watcher = new Thread(() =>
         {
             started.Set();
-            while (room[0].Text is null && !Volatile.Read(ref done))
+            while ((mixed ? mixedRoom[0].Text : room[0].Text) is null && !Volatile.Read(ref done))
                 Thread.SpinWait(20);
             cancellation.Cancel();
         });
@@ -56,7 +61,10 @@ public class SeveralSymbolsCancellationTest
         Exception? caught = null;
         try
         {
-            QRCodeDecoder.DecodeImageSymbols(luminance, width, height, room, cancellation.Token);
+            if (mixed)
+                SymbolDecoder.DecodeImageSymbols(luminance, width, height, mixedRoom, cancellation.Token);
+            else
+                QRCodeDecoder.DecodeImageSymbols(luminance, width, height, room, cancellation.Token);
         }
         catch (Exception e)
         {
@@ -65,7 +73,8 @@ public class SeveralSymbolsCancellationTest
         Volatile.Write(ref done, true);
         watcher.Join();
 
-        return (caught, room.Count(static r => r.Text is not null));
+        var written = mixed ? mixedRoom.Count(static r => r.Text is not null) : room.Count(static r => r.Text is not null);
+        return (caught, written);
     }
 
     [Test]
