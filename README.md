@@ -1006,7 +1006,7 @@ SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itsel
 Linux with font support:
 
 ```xml
-<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0-preview.9" />
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0-rc.1" />
 <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.148.0" />
 ```
 
