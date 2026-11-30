@@ -1022,6 +1022,6 @@ public class RmQRSegmentationTest
     [Test]
     public async Task ImageBuilder_Segmentation_RejectsInvalidValue()
     {
-        await Assert.That(() => new RmQRCodeImageBuilder("123", options: new RmQRCodeGeneratorOptions { Segmentation = (RmQRSegmentation)7 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("123", options: new RmQRCodeGeneratorOptions { Segmentation = (RmQRSegmentation)7 })).Throws<ArgumentOutOfRangeException>();
     }
 }

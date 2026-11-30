@@ -15,32 +15,28 @@ namespace FeatherQR.SkiaSharp;
 /// <seealso cref="SymbolImageWriter"/>
 public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuilder>
 {
-    private readonly string? _content;
-    private readonly QRCodeData? _qrCodeData;
-    private readonly QREccLevel _eccLevel;
-    private readonly QRCodeGeneratorOptions _options;
+    private readonly QRCodeData _qrCodeData;
 
     private IconData? _iconData;
 
     /// <summary>
-    /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
+    /// Encodes <paramref name="content"/> and starts a builder that draws it.
     /// </summary>
     /// <remarks>
-    /// The arguments are the ones <see cref="QRCodeGenerator.Create(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the QR code that call returns.
+    /// The arguments are the ones <see cref="QRCodeGenerator.Create(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> takes, and the builder is the one made from the QR code that call returns.
     /// The version, quiet zone, mask and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the QR code is drawn.
     /// </remarks>
     /// <param name="content">The text or URL to encode.</param>
     /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%. Reach for H when an icon or a custom module shape covers part of the QR code.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace, or does not fit the level and options.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
     public QRCodeImageBuilder(string content, QREccLevel eccLevel = QREccLevel.M, in QRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
-        _content = content;
-        _eccLevel = eccLevel;
-        _options = options;
+        _qrCodeData = QRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
     }
 
     /// <summary>
@@ -105,7 +101,7 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
 
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var qrCodeData = _qrCodeData ?? QRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
+        var qrCodeData = _qrCodeData;
         matrixWidth = matrixHeight = qrCodeData.Size;
         return qrCodeData;
     }

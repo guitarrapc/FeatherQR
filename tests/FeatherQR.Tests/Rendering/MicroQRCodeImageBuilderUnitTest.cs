@@ -180,12 +180,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsOnRender()
+    public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsWhereItIsBuilt()
     {
         // M1 supports error detection only, so requesting ECC L on M1 must fail.
-        var builder = new MicroQRCodeImageBuilder("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M1 });
-
-        Assert.Throws<ArgumentException>(() => builder.ToByteArray());
+        Assert.Throws<ArgumentException>(() => new MicroQRCodeImageBuilder("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M1 }));
     }
 
     #endregion

@@ -262,15 +262,15 @@ public class RmQRCodeImageBuilderUnitTest
     [Test]
     public async Task SymbologyOptions_InvalidValues_ThrowArgumentOutOfRangeException()
     {
-        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Version = (RmQRVersion)0 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { FitStrategy = (RmQRFitStrategy)9 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Height = (RmQRHeight)8 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Version = (RmQRVersion)0 })).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { FitStrategy = (RmQRFitStrategy)9 })).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Height = (RmQRHeight)8 })).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
-    public async Task ContentBuilder_TooLong_ThrowsOnRender_WithActionableMessage()
+    public async Task ContentBuilder_TooLong_ThrowsWhereItIsBuilt_WithActionableMessage()
     {
-        var ex = await Assert.That(() => new RmQRCodeImageBuilder(new string('a', 151)).ToBitmap()).Throws<ArgumentException>();
+        var ex = await Assert.That(() => new RmQRCodeImageBuilder(new string('a', 151))).Throws<ArgumentException>();
         await Assert.That(ex!.Message).Contains("R17x139");
     }
 

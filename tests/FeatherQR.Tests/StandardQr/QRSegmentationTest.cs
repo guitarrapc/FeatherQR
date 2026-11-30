@@ -562,7 +562,7 @@ public class QRSegmentationTest
     [Test]
     public async Task Builder_Segmentation_RejectsInvalidValue()
     {
-        await Assert.That(() => new QRCodeImageBuilder("HELLO", options: new QRCodeGeneratorOptions { Segmentation = (QRSegmentation)5 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new QRCodeImageBuilder("HELLO", options: new QRCodeGeneratorOptions { Segmentation = (QRSegmentation)5 })).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

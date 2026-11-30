@@ -42,7 +42,7 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     // ─── Symbology hooks ───
 
     /// <summary>
-    /// Resolves the symbol to render (encoding the configured content when the builder was not given pre-built data) and reports its matrix side length including the quiet zone (width and height, which are equal for square symbologies).
+    /// Gives the symbol to render, encoded or handed over when the builder was made, and reports its matrix side length including the quiet zone (width and height, which are equal for square symbologies).
     /// Called exactly once per output operation.
     /// </summary>
     private protected abstract object ResolveSymbol(out int matrixWidth, out int matrixHeight);

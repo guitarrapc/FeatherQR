@@ -197,7 +197,7 @@ public class MaskPatternOverrideTest
     [Arguments(8)]
     public async Task Builder_WithMaskPattern_OutOfRange_Throws(int maskPattern)
     {
-        await Assert.That(() => new QRCodeImageBuilder(Content, options: new QRCodeGeneratorOptions { MaskPattern = maskPattern }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new QRCodeImageBuilder(Content, options: new QRCodeGeneratorOptions { MaskPattern = maskPattern })).Throws<ArgumentOutOfRangeException>();
     }
 
     // ---- independent reader ----------------------------------------------------------

@@ -83,13 +83,50 @@ public class ImageBuilderGeneratorArgumentsTest
         await Assert.That(plain).IsEquivalentTo(plainData, CollectionOrdering.Matching);
     }
 
-    /// <summary>Content that the pinned version cannot hold is the generator's argument error, raised when the image is asked for.</summary>
+    /// <summary>
+    /// The symbol is encoded where the builder is made, so content the pinned version cannot hold is the generator's argument error
+    /// on that line, before any output method is called.
+    /// </summary>
     [Test]
-    public async Task ContentThatDoesNotFit_IsTheGeneratorsArgumentError()
+    public async Task ContentThatDoesNotFit_IsTheGeneratorsArgumentError_WhereTheBuilderIsMade()
     {
-        var builder = new QRCodeImageBuilder(new string('A', 500), QREccLevel.M, new QRCodeGeneratorOptions { Version = 1 });
-
-        var error = Assert.Throws<ArgumentException>(() => builder.ToByteArray());
+        var error = Assert.Throws<ArgumentException>(() => new QRCodeImageBuilder(new string('A', 500), QREccLevel.M, new QRCodeGeneratorOptions { Version = 1 }));
         await Assert.That(error!.Message).Contains("does not fit");
+
+        Assert.Throws<ArgumentException>(() => new MicroQRCodeImageBuilder(new string('A', 500)));
+        Assert.Throws<ArgumentException>(() => new RmQRCodeImageBuilder(new string('a', 500)));
+    }
+
+    /// <summary>
+    /// An option the generator refuses is refused on the same line, for a value the options' own setter lets through.
+    /// </summary>
+    [Test]
+    public async Task OptionsTheGeneratorRefuses_AreRefusedWhereTheBuilderIsMade()
+    {
+        await Assert.That(() => new QRCodeImageBuilder(Content, options: new QRCodeGeneratorOptions { Segmentation = (QRSegmentation)5 })).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new MicroQRCodeImageBuilder("12345", options: new MicroQRCodeGeneratorOptions { Segmentation = (MicroQRSegmentation)5 })).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("123", options: new RmQRCodeGeneratorOptions { Height = (RmQRHeight)8 })).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    /// A builder holds the symbol it was made with, so every output draws that one symbol.
+    /// The raster and the SVG of one builder agree module for module with the symbol the generator returns.
+    /// </summary>
+    [Test]
+    public async Task EveryOutput_DrawsTheOneSymbol()
+    {
+        var options = new QRCodeGeneratorOptions { QuietZoneSize = 0 };
+        var qr = QRCodeGenerator.Create(Content, QREccLevel.M, options);
+        var builder = new QRCodeImageBuilder(Content, QREccLevel.M, options).WithModulePixelSize(1);
+
+        using var first = builder.ToBitmap();
+        using var second = builder.ToBitmap();
+        for (var y = 0; y < qr.Size; y++)
+            for (var x = 0; x < qr.Size; x++)
+            {
+                if ((first.GetPixel(x, y).Red < 128) != qr[y, x] || (second.GetPixel(x, y).Red < 128) != qr[y, x])
+                    Assert.Fail("module (" + y + ", " + x + ") differs from the generator's symbol");
+            }
+        await Assert.That(first.Width).IsEqualTo(qr.Size);
     }
 }

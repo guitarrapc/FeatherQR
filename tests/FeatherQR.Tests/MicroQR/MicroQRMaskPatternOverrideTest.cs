@@ -163,7 +163,7 @@ public class MicroQRMaskPatternOverrideTest
     [Arguments(4)]
     public async Task Builder_WithMaskPattern_OutOfRange_Throws(int maskPattern)
     {
-        await Assert.That(() => new MicroQRCodeImageBuilder(Content, options: new MicroQRCodeGeneratorOptions { MaskPattern = maskPattern }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new MicroQRCodeImageBuilder(Content, options: new MicroQRCodeGeneratorOptions { MaskPattern = maskPattern })).Throws<ArgumentOutOfRangeException>();
     }
 
 }

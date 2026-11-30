@@ -19,31 +19,27 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
 {
     private const int DefaultWidth = 512;
 
-    private readonly string? _content;
-    private readonly RmQRCodeData? _data;
-    private readonly RmQREccLevel _eccLevel;
-    private readonly RmQRCodeGeneratorOptions _options;
+    private readonly RmQRCodeData _data;
     private int? _widthOnly;
 
     /// <summary>
-    /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
+    /// Encodes <paramref name="content"/> and starts a builder that draws it.
     /// </summary>
     /// <remarks>
-    /// The arguments are the ones <see cref="RmQRCodeGenerator.Create(ReadOnlySpan{char}, RmQREccLevel, in RmQRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the rMQR code that call returns.
+    /// The arguments are the ones <see cref="RmQRCodeGenerator.Create(ReadOnlySpan{char}, RmQREccLevel, in RmQRCodeGeneratorOptions)"/> takes, and the builder is the one made from the rMQR code that call returns.
     /// The version, height, fit strategy, quiet zone and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the rMQR code is drawn.
     /// </remarks>
     /// <param name="content">The text to encode.</param>
     /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace, or does not fit the level and options.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
     public RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
-        _content = content;
-        _eccLevel = eccLevel;
-        _options = options;
+        _data = RmQRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
     }
 
     /// <summary>
@@ -111,7 +107,7 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
 
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var data = _data ?? RmQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
+        var data = _data;
         matrixWidth = data.Width;
         matrixHeight = data.Height;
         return data;

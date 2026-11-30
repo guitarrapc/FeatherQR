@@ -16,30 +16,26 @@ namespace FeatherQR.SkiaSharp;
 /// <seealso cref="QRCodeImageBuilder"/>
 public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCodeImageBuilder>
 {
-    private readonly string? _content;
-    private readonly MicroQRCodeData? _data;
-    private readonly MicroQREccLevel _eccLevel;
-    private readonly MicroQRCodeGeneratorOptions _options;
+    private readonly MicroQRCodeData _data;
 
     /// <summary>
-    /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
+    /// Encodes <paramref name="content"/> and starts a builder that draws it.
     /// </summary>
     /// <remarks>
-    /// The arguments are the ones <see cref="MicroQRCodeGenerator.Create(ReadOnlySpan{char}, MicroQREccLevel, in MicroQRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the Micro QR code that call returns.
+    /// The arguments are the ones <see cref="MicroQRCodeGenerator.Create(ReadOnlySpan{char}, MicroQREccLevel, in MicroQRCodeGeneratorOptions)"/> takes, and the builder is the one made from the Micro QR code that call returns.
     /// The version, quiet zone, mask and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the Micro QR code is drawn.
     /// </remarks>
     /// <param name="content">The text to encode. Micro QR holds very little, so keep it short.</param>
     /// <param name="eccLevel">How much damage the Micro QR code should survive. What is available depends on the version: M1 takes <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, M2 and M3 take L and M, and M4 adds Q.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace, or does not fit the level and options.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
     public MicroQRCodeImageBuilder(string content, MicroQREccLevel eccLevel = MicroQREccLevel.M, in MicroQRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
-        _content = content;
-        _eccLevel = eccLevel;
-        _options = options;
+        _data = MicroQRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
     }
 
     /// <summary>
@@ -91,7 +87,7 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
 
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var data = _data ?? MicroQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
+        var data = _data;
         matrixWidth = matrixHeight = data.Size;
         return data;
     }

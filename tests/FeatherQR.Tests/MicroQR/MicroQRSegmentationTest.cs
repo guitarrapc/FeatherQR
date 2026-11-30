@@ -235,7 +235,7 @@ public class MicroQRSegmentationTest
         await Assert.That(MicroQRCodeDecoder.TryDecode(bitmap, out var decoded)).IsTrue();
         await Assert.That(decoded).IsEqualTo(content);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MicroQRCodeImageBuilder("12345", options: new MicroQRCodeGeneratorOptions { Segmentation = (MicroQRSegmentation)5 }).ToByteArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicroQRCodeImageBuilder("12345", options: new MicroQRCodeGeneratorOptions { Segmentation = (MicroQRSegmentation)5 }));
     }
 
     [Test]
