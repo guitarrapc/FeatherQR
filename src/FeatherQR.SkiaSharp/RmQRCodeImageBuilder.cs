@@ -21,36 +21,39 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
 
     private readonly string? _content;
     private readonly RmQRCodeData? _data;
-    private RmQREccLevel _eccLevel = RmQREccLevel.M;
-    private EciMode _eciMode = EciMode.Default;
-    private RmQRVersion? _requestedVersion;
-    private RmQRFitStrategy _fitStrategy = RmQRFitStrategy.MinimizeArea;
-    private RmQRHeight? _height;
-    private RmQRSegmentation _segmentation = RmQRSegmentation.Optimal;
+    private readonly RmQREccLevel _eccLevel;
+    private readonly RmQRCodeGeneratorOptions _options;
     private int? _widthOnly;
 
     /// <summary>
     /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
-    /// Error correction, version and fit keep their defaults until you set them.
     /// </summary>
+    /// <remarks>
+    /// The arguments are the ones <see cref="RmQRCodeGenerator.Create(ReadOnlySpan{char}, RmQREccLevel, in RmQRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the rMQR code that call returns.
+    /// The version, height, fit strategy, quiet zone and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the rMQR code is drawn.
+    /// </remarks>
     /// <param name="content">The text to encode.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace.</exception>
-    public RmQRCodeImageBuilder(string content) : base(defaultQuietZoneSize: default(RmQRCodeGeneratorOptions).QuietZoneSize)
+    /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
+    /// <param name="options">The generator's options. The defaults when omitted.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    public RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
         _content = content;
+        _eccLevel = eccLevel;
+        _options = options;
     }
 
     /// <summary>
     /// Starts a builder that draws an rMQR code you have already generated.
-    /// The rMQR code is drawn exactly as given, so only the appearance options apply and the encoding options throw <see cref="InvalidOperationException"/>.
+    /// The rMQR code is drawn exactly as given.
     /// The level it was written at is <see cref="RmQRCodeData.EccLevel"/>.
     /// </summary>
     /// <param name="rmQrCodeData">The rMQR code to draw.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="rmQrCodeData"/> is null.</exception>
-    public RmQRCodeImageBuilder(RmQRCodeData rmQrCodeData) : base(defaultQuietZoneSize: default(RmQRCodeGeneratorOptions).QuietZoneSize)
+    public RmQRCodeImageBuilder(RmQRCodeData rmQrCodeData)
     {
         if (rmQrCodeData is null)
             throw new ArgumentNullException(nameof(rmQrCodeData));
@@ -68,9 +71,8 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
     /// <param name="size">Image width in pixels (height follows the rMQR code aspect ratio). Default is 512.</param>
     public static byte[] GetPngBytes(string content, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
     {
-        return new RmQRCodeImageBuilder(content)
+        return new RmQRCodeImageBuilder(content, eccLevel)
             .WithWidth(size)
-            .WithErrorCorrection(eccLevel)
             .ToByteArray();
     }
 
@@ -82,109 +84,12 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
     /// <param name="size">Image width in pixels (height follows the rMQR code aspect ratio). Default is 512.</param>
     public static string GetSvgString(string content, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
     {
-        return new RmQRCodeImageBuilder(content)
+        return new RmQRCodeImageBuilder(content, eccLevel)
             .WithWidth(size)
-            .WithErrorCorrection(eccLevel)
             .ToSvgString();
     }
 
     // rMQR-specific builder methods
-
-    /// <summary>
-    /// Sets how much damage the rMQR code should survive, M or H.
-    /// </summary>
-    /// <param name="eccLevel">The level to encode at.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made rMQR code.</exception>
-    public RmQRCodeImageBuilder WithErrorCorrection(RmQREccLevel eccLevel)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithErrorCorrection cannot be used when RmQRCodeData is provided directly.");
-
-        _eccLevel = eccLevel;
-        return this;
-    }
-
-    /// <summary>Sets the character encoding to declare in the rMQR code.</summary>
-    /// <param name="eciMode">The encoding to declare. The default picks it from the content.</param>
-    public RmQRCodeImageBuilder WithEciMode(EciMode eciMode)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithEciMode cannot be used when RmQRCodeData is provided directly.");
-
-        _eciMode = eciMode;
-        return this;
-    }
-
-    /// <summary>
-    /// Pins the version instead of letting the content choose it.
-    /// </summary>
-    /// <param name="version">The version to encode at. Left alone, <see cref="WithFitStrategy"/> chooses, optionally within <see cref="WithHeight"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the version is not an rMQR version.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made rMQR code.</exception>
-    public RmQRCodeImageBuilder WithVersion(RmQRVersion version)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithVersion cannot be used when RmQRCodeData is provided directly.");
-        if (!Enum.IsDefined(typeof(RmQRVersion), version))
-            throw new ArgumentOutOfRangeException(nameof(version), $"Invalid rMQR version: {version}");
-
-        _requestedVersion = version;
-        return this;
-    }
-
-    /// <summary>
-    /// Configure how the version is chosen among those that hold the content. The default, <see cref="RmQRFitStrategy.MinimizeArea"/>, takes the fewest modules and may prefer a taller, narrower rMQR code. Use <see cref="RmQRFitStrategy.MinimizeHeight"/> or <see cref="WithHeight"/> for the flattest fit.
-    /// </summary>
-    /// <param name="fitStrategy">Fit strategy.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="fitStrategy"/> is not a defined strategy.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made rMQR code.</exception>
-    public RmQRCodeImageBuilder WithFitStrategy(RmQRFitStrategy fitStrategy)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithFitStrategy cannot be used when RmQRCodeData is provided directly.");
-        if (fitStrategy is < RmQRFitStrategy.MinimizeArea or > RmQRFitStrategy.MinimizeHeight)
-            throw new ArgumentOutOfRangeException(nameof(fitStrategy), $"Invalid rMQR fit strategy: {fitStrategy}");
-
-        _fitStrategy = fitStrategy;
-        return this;
-    }
-
-    /// <summary>
-    /// Restrict automatic version selection to one rMQR code height (fixed height, automatic width).
-    /// Must agree with <see cref="WithVersion"/> when both are used.
-    /// </summary>
-    /// <param name="height">rMQR code height in modules.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the height is not a valid rMQR height.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made rMQR code.</exception>
-    public RmQRCodeImageBuilder WithHeight(RmQRHeight height)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithHeight cannot be used when RmQRCodeData is provided directly.");
-        if (height is not (RmQRHeight.H7 or RmQRHeight.H9 or RmQRHeight.H11 or RmQRHeight.H13 or RmQRHeight.H15 or RmQRHeight.H17))
-            throw new ArgumentOutOfRangeException(nameof(height), $"Invalid rMQR height: {height}");
-
-        _height = height;
-        return this;
-    }
-
-    /// <summary>
-    /// Split the content into mixed-mode segments when that lowers the module count (see <see cref="RmQRSegmentation"/>).
-    /// Defaults to <see cref="RmQRSegmentation.Optimal"/>.
-    /// Fewer modules is not the same as a smaller image: a flatter, wider rMQR code can render onto a larger grid.
-    /// </summary>
-    /// <param name="segmentation">Segmentation strategy.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the segmentation strategy is invalid.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made rMQR code.</exception>
-    public RmQRCodeImageBuilder WithSegmentation(RmQRSegmentation segmentation)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithSegmentation cannot be used when RmQRCodeData is provided directly.");
-        if (segmentation is not (RmQRSegmentation.Single or RmQRSegmentation.Optimal))
-            throw new ArgumentOutOfRangeException(nameof(segmentation), $"Invalid rMQR segmentation: {segmentation}");
-
-        _segmentation = segmentation;
-        return this;
-    }
 
     /// <summary>
     /// Configure the image width in pixels. The height follows the rMQR code aspect ratio, rounded up to whole pixels, and the symbol is laid out in that canvas as <see cref="SymbolImageBuilderBase{TSelf}.WithSize"/> lays it out, the same image <see cref="SymbolImageWriter"/> writes for that width alone.
@@ -204,19 +109,9 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
 
     // symbology hooks
 
-    private protected override bool HasReadyMadeSymbol => _data is not null;
-
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var data = _data ?? RmQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new RmQRCodeGeneratorOptions
-        {
-            EciMode = _eciMode,
-            Version = _requestedVersion,
-            FitStrategy = _fitStrategy,
-            Height = _height,
-            QuietZoneSize = _quietZoneSize,
-            Segmentation = _segmentation,
-        });
+        var data = _data ?? RmQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
         matrixWidth = data.Width;
         matrixHeight = data.Height;
         return data;

@@ -64,7 +64,7 @@ Console.WriteLine("""
     var path = Path.Combine(outputDir, "pattern2_static_stream.png");
 
     using var stream = File.OpenWrite(path);
-    new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.H).SaveTo(stream);
+    new QRCodeImageBuilder(content, QREccLevel.H).WithSize(512, 512).SaveTo(stream);
 
     Console.WriteLine($"  ✓ Saved to: {path}");
 }
@@ -79,10 +79,8 @@ Console.WriteLine("""
 {
     var path = Path.Combine(outputDir, "pattern3_builder_basic.png");
 
-    var qrBuilder = new QRCodeImageBuilder(content)
-        .WithSize(1024, 1024)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(2);
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 2 })
+        .WithSize(1024, 1024);
 
     var pngBytes = qrBuilder.ToByteArray();
     File.WriteAllBytes(path, pngBytes);
@@ -101,10 +99,8 @@ Console.WriteLine("""
 {
     var path = Path.Combine(outputDir, "pattern3b_module_pixel_size.png");
 
-    var pngBytes = new QRCodeImageBuilder(content)
+    var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(10)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(4)
         .ToByteArray();
 
     File.WriteAllBytes(path, pngBytes);
@@ -124,12 +120,10 @@ Console.WriteLine("""
     var path = Path.Combine(outputDir, "pattern3c_module_pixel_size_padded.png");
 
     // Content is module-aligned; larger canvas pads with a visible clearColor.
-    var pngBytes = new QRCodeImageBuilder(content)
+    var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(8)
         .WithSize(512, 512)
         .WithClearColor(SKColor.Parse("E8EEF5"))
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(4)
         .ToByteArray();
 
     File.WriteAllBytes(path, pngBytes);
@@ -148,9 +142,8 @@ Console.WriteLine("""
     var path = Path.Combine(outputDir, "pattern4_builder_colors.png");
     using var stream = File.Create(path);
 
-    new QRCodeImageBuilder(content)
+    new QRCodeImageBuilder(content, QREccLevel.H)
         .WithSize(248, 248)
-        .WithErrorCorrection(QREccLevel.H)
         .WithColors(
             codeColor: SKColor.Parse("000080"),       // Navy
             backgroundColor: SKColor.Parse("FFE4B5")) // Moccasin
@@ -170,9 +163,8 @@ Console.WriteLine("""
 {
     var path = Path.Combine(outputDir, "pattern5_builder_shape.png");
 
-    var qrBuilder = new QRCodeImageBuilder(content)
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H)
         .WithSize(248, 248)
-        .WithErrorCorrection(QREccLevel.H)
         .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.95f)
         .WithCodeColor(SKColors.DarkBlue);
 
@@ -199,9 +191,8 @@ Console.WriteLine("""
         GradientDirection.TopLeftToBottomRight,
         [0f, 0.5f, 1f]);
 
-    var qrBuilder = new QRCodeImageBuilder(content)
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H)
         .WithSize(248, 248)
-        .WithErrorCorrection(QREccLevel.H)
         .WithGradient(gradient)
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f);
 
@@ -230,9 +221,8 @@ Console.WriteLine("""
     // Module-based icon sizing keeps logo body/border on the QR grid.
     var icon = IconData.FromImage(logo, IconSize.Modules(7, 2));
 
-    var qrBuilder = new QRCodeImageBuilder(content)
-        .WithSize(248, 248)
-        .WithErrorCorrection(QREccLevel.H) // H recommended for icons
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H)
+        .WithSize(248, 248) // H recommended for icons
         .WithColors(codeColor: SKColors.DarkGreen, backgroundColor: SKColors.LightYellow)
         .WithIcon(icon);
 
@@ -268,12 +258,9 @@ Console.WriteLine("""
         [SKColor.Parse("FF6B35"), SKColor.Parse("F7931E"), SKColor.Parse("FDC830")],
         GradientDirection.LeftToRight);
 
-    var qrBuilder = new QRCodeImageBuilder(content)
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { EciMode = EciMode.Utf8, QuietZoneSize = 3 })
         .WithSize(1024, 1024)
         .WithFormat(SKEncodedImageFormat.Png, quality: 100)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithEciMode(EciMode.Utf8)
-        .WithQuietZone(3)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColors.Transparent)
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
         .WithGradient(gradient)
@@ -391,7 +378,7 @@ Console.WriteLine("""
     using var fileStream = File.Create(path);
     var bufferWriter = System.IO.Pipelines.PipeWriter.Create(fileStream);
 
-    new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.M).SaveTo(bufferWriter);
+    new QRCodeImageBuilder(content, QREccLevel.M).WithSize(512, 512).SaveTo(bufferWriter);
     bufferWriter.Complete();
 
     Console.WriteLine($"  ✓ Saved to: {path}");
@@ -425,7 +412,7 @@ Console.WriteLine("""
     }
 
     // Straight to bytes (same formats)
-    var jpegBytes = new QRCodeImageBuilder(content).WithSize(512, 512).WithErrorCorrection(QREccLevel.M).WithFormat(SKEncodedImageFormat.Jpeg, 90).ToByteArray();
+    var jpegBytes = new QRCodeImageBuilder(content, QREccLevel.M).WithSize(512, 512).WithFormat(SKEncodedImageFormat.Jpeg, 90).ToByteArray();
     var oneLinerPath = Path.Combine(outputDir, "pattern12_format_oneliner.jpg");
     File.WriteAllBytes(oneLinerPath, jpegBytes);
     Console.WriteLine($"  ✓ WithFormat(Jpeg).ToByteArray(): {oneLinerPath}");
@@ -478,10 +465,8 @@ Console.WriteLine("""
     using var logo = SKBitmap.Decode(File.ReadAllBytes(iconInstaPath));
     var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
-    var qrBuilder = new QRCodeImageBuilder(content)
+    var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(12)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(4)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColors.White)
         .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.95f)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
@@ -693,10 +678,8 @@ Console.WriteLine("""
         var path = Path.Combine(outputDir, "pattern18a_logo_percent_overlap.png");
         var icon = IconData.FromImage(logo, IconSize.Percent(18, 8));
 
-        var pngBytes = new QRCodeImageBuilder(content)
+        var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(512, 512)
-            .WithErrorCorrection(QREccLevel.H)
-            .WithQuietZone(4)
             .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)
             .WithIcon(icon)
             .ToByteArray();
@@ -710,10 +693,8 @@ Console.WriteLine("""
         var path = Path.Combine(outputDir, "pattern18b_logo_module_aligned.png");
         var icon = IconData.FromImage(logo, IconSize.Modules(7, 2, maxCoreOccupancyPercent: 40));
 
-        var pngBytes = new QRCodeImageBuilder(content)
+        var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithModulePixelSize(12)
-            .WithErrorCorrection(QREccLevel.H)
-            .WithQuietZone(4)
             .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)
             .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
             .WithIcon(icon)
@@ -743,10 +724,8 @@ Console.WriteLine("""
         GradientDirection.TopLeftToBottomRight,
         [0f, 0.35f, 0.7f, 1f]);
 
-    var pngBytes = new QRCodeImageBuilder(content)
+    var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 3 })
         .WithModulePixelSize(12)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(3)
         .WithBackgroundColor(SKColor.Parse("0B1320")).WithClearColor(SKColor.Parse("0B1320"))
         .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.88f)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
@@ -780,11 +759,9 @@ Console.WriteLine("""
         [0f, 0.35f, 0.7f, 1f]);
 
     // Content stays module-aligned; WithSize adds centered padding for a card-like frame.
-    var pngBytes = new QRCodeImageBuilder(content)
+    var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(10)
         .WithSize(640, 640)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(4)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColor.Parse("FFF5EE"))
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
         .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
@@ -835,10 +812,8 @@ Console.WriteLine("""
         GradientDirection.TopRightToBottomLeft,
         [0f, 0.33f, 0.66f, 1f]);
 
-    var pngBytes = new QRCodeImageBuilder(content)
+    var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(11)
-        .WithErrorCorrection(QREccLevel.H)
-        .WithQuietZone(4)
         .WithBackgroundColor(SKColor.Parse("111111")).WithClearColor(SKColor.Parse("111111"))
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.85f)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
@@ -874,9 +849,8 @@ Console.WriteLine("""
 
     using (var stream = File.Create(styledPath))
     {
-        new QRCodeImageBuilder(content)
+        new QRCodeImageBuilder(content, QREccLevel.H)
             .WithModulePixelSize(10)
-            .WithErrorCorrection(QREccLevel.H)
             .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
             .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
             .WithGradient(gradient)
@@ -1013,9 +987,8 @@ Console.WriteLine("""
         [SKColor.Parse("00B894"), SKColor.Parse("0984E3")],
         GradientDirection.TopLeftToBottomRight);
 
-    var pngBytes = new MicroQRCodeImageBuilder("SKU-42")
+    var pngBytes = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
         .WithSize(248, 248)
-        .WithErrorCorrection(MicroQREccLevel.M)
         .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
         .WithGradient(gradient)
@@ -1080,9 +1053,9 @@ Console.WriteLine();
 Console.WriteLine("""
     Pattern 28: rMQR, Builder (fit strategy, fixed height, styling)
       - Best for: Fitting a label lane of fixed height; styled output within symbology limits
-      - API: new RmQRCodeImageBuilder().WithHeight() / WithFitStrategy() / WithVersion()
+      - API: RmQRCodeGeneratorOptions.Height / FitStrategy / Version
       - Default fit is fewest modules (matches other encoders): 12 digits at M give R11x27, not the flatter R7x43;
-        use MinimizeHeight or WithHeight for the flattest symbol
+        use MinimizeHeight or Height for the flattest symbol
     """);
 {
     var path = Path.Combine(outputDir, "pattern28_rmqr_fixed_height.png");
@@ -1090,9 +1063,7 @@ Console.WriteLine("""
         [SKColor.Parse("00B894"), SKColor.Parse("0984E3")],
         GradientDirection.LeftToRight);
 
-    var pngBytes = new RmQRCodeImageBuilder(rmqrContent)
-        .WithHeight(RmQRHeight.H9)                  // 9 modules high, width chosen automatically
-        .WithErrorCorrection(RmQREccLevel.H)
+    var pngBytes = new RmQRCodeImageBuilder(rmqrContent, RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 }) // 9 modules high, width chosen automatically
         .WithWidth(798)                             // image width in pixels, the height follows the symbol
         .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
         .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)

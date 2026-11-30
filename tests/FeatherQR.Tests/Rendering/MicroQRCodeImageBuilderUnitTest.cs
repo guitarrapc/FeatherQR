@@ -154,21 +154,11 @@ public class MicroQRCodeImageBuilderUnitTest
         const int modulePixelSize = 4;
         var zeroQuietData = MicroQRCodeGenerator.Create(TestContent, MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
 
-        using var bitmap = new MicroQRCodeImageBuilder(TestContent)
-            .WithQuietZone(0)
+        using var bitmap = new MicroQRCodeImageBuilder(TestContent, options: new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 })
             .WithModulePixelSize(modulePixelSize)
             .ToBitmap();
 
         await Assert.That(bitmap.Width).IsEqualTo(zeroQuietData.Size * modulePixelSize);
-    }
-
-    [Test]
-    [Arguments(-1)]
-    [Arguments(11)]
-    public async Task WithQuietZone_InvalidSize_ThrowsArgumentOutOfRangeException(int size)
-    {
-        var builder = new MicroQRCodeImageBuilder(TestContent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(size));
     }
 
     #endregion
@@ -182,9 +172,7 @@ public class MicroQRCodeImageBuilderUnitTest
             .WithSize(256, 256)
             .ToBitmap();
 
-        using var actualBitmap = new MicroQRCodeImageBuilder("12345")
-            .WithErrorCorrection(MicroQREccLevel.M)
-            .WithVersion(MicroQRVersion.M4)
+        using var actualBitmap = new MicroQRCodeImageBuilder("12345", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M4 })
             .WithSize(256, 256)
             .ToBitmap();
 
@@ -192,39 +180,10 @@ public class MicroQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task WithVersion_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var builder = new MicroQRCodeImageBuilder(data);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithVersion(MicroQRVersion.M4));
-    }
-
-    [Test]
-    public async Task WithErrorCorrection_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var builder = new MicroQRCodeImageBuilder(data);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithErrorCorrection(MicroQREccLevel.M));
-    }
-
-    [Test]
-    public async Task WithQuietZone_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L);
-        var builder = new MicroQRCodeImageBuilder(data);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithQuietZone(0));
-    }
-
-    [Test]
     public async Task ContentBuilder_IllegalVersionEccCombination_ThrowsOnRender()
     {
         // M1 supports error detection only, so requesting ECC L on M1 must fail.
-        var builder = new MicroQRCodeImageBuilder("123")
-            .WithErrorCorrection(MicroQREccLevel.L)
-            .WithVersion(MicroQRVersion.M1);
+        var builder = new MicroQRCodeImageBuilder("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M1 });
 
         Assert.Throws<ArgumentException>(() => builder.ToByteArray());
     }

@@ -27,10 +27,8 @@ public class StyledSymbolDecodabilityTest
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
     public async Task StandardQR_Styled_StillDecodes(Style style, int sizePercent)
     {
-        using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR")
+        using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(900, 900)
-            .WithErrorCorrection(QREccLevel.M)
-            .WithQuietZone(4)
             .WithColors(SKColors.Black, SKColors.White)
             .WithModuleShape(ShapeOf(style), sizePercent / 100f)
             .ToBitmap();
@@ -44,10 +42,8 @@ public class StyledSymbolDecodabilityTest
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
     public async Task MicroQR_Styled_StillDecodes(Style style, int sizePercent)
     {
-        using var bitmap = new MicroQRCodeImageBuilder("https://githu")
+        using var bitmap = new MicroQRCodeImageBuilder("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 })
             .WithSize(504, 504)
-            .WithErrorCorrection(MicroQREccLevel.M)
-            .WithQuietZone(2)
             .WithColors(SKColors.Black, SKColors.White)
             .WithModuleShape(ShapeOf(style), sizePercent / 100f)
             .ToBitmap();
@@ -61,11 +57,8 @@ public class StyledSymbolDecodabilityTest
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
     public async Task RmQR_Styled_StillDecodes(Style style, int sizePercent)
     {
-        using var bitmap = new RmQRCodeImageBuilder("https://githu")
+        using var bitmap = new RmQRCodeImageBuilder("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 })
             .WithSize(630, 160)
-            .WithErrorCorrection(RmQREccLevel.M)
-            .WithVersion(RmQRVersion.R11x59)
-            .WithQuietZone(2)
             .WithColors(SKColors.Black, SKColors.White)
             .WithModuleShape(ShapeOf(style), sizePercent / 100f)
             .ToBitmap();
@@ -87,10 +80,8 @@ public class StyledSymbolDecodabilityTest
     {
         var shape = FinderShapeOf(finder);
 
-        using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR")
+        using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(900, 900)
-            .WithErrorCorrection(QREccLevel.M)
-            .WithQuietZone(4)
             .WithColors(SKColors.Black, SKColors.White)
             .WithModuleShape(CircleModuleShape.Default, 0.85f)
             .WithFinderPatternShape(shape)
@@ -244,10 +235,8 @@ public class StyledSymbolDecodabilityTest
     {
         static byte[] Render(FinderPatternShape? shape)
         {
-            var builder = new MicroQRCodeImageBuilder("https://githu")
+            var builder = new MicroQRCodeImageBuilder("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 })
                 .WithSize(504, 504)
-                .WithErrorCorrection(MicroQREccLevel.M)
-                .WithQuietZone(2)
                 .WithColors(SKColors.Black, SKColors.White)
                 .WithModuleShape(CircleModuleShape.Default, 0.85f);
             return (shape is null ? builder : builder.WithFinderPatternShape(shape)).ToByteArray();
@@ -272,11 +261,8 @@ public class StyledSymbolDecodabilityTest
     {
         static byte[] Render(FinderPatternShape? shape)
         {
-            var builder = new RmQRCodeImageBuilder("https://githu")
+            var builder = new RmQRCodeImageBuilder("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 })
                 .WithSize(630, 160)
-                .WithErrorCorrection(RmQREccLevel.M)
-                .WithVersion(RmQRVersion.R11x59)
-                .WithQuietZone(2)
                 .WithColors(SKColors.Black, SKColors.White)
                 .WithModuleShape(CircleModuleShape.Default, 0.85f);
             return (shape is null ? builder : builder.WithFinderPatternShape(shape)).ToByteArray();
@@ -306,7 +292,7 @@ public class StyledSymbolDecodabilityTest
             using var stream = new MemoryStream();
             if (symbology == "rmqr")
             {
-                var rm = new RmQRCodeImageBuilder("https://githu").WithSize(630, 160).WithVersion(RmQRVersion.R11x59);
+                var rm = new RmQRCodeImageBuilder("https://githu", options: new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59 }).WithSize(630, 160);
                 (shape is null ? rm : rm.WithFinderPatternShape(shape)).SaveToSvg(stream);
             }
             else
@@ -351,7 +337,7 @@ public class StyledSymbolDecodabilityTest
             var background = SKColors.White.WithAlpha(alpha);
             return symbology switch
             {
-                "rmqr" => new RmQRCodeImageBuilder("https://githu").WithSize(630, 160).WithVersion(RmQRVersion.R11x59)
+                "rmqr" => new RmQRCodeImageBuilder("https://githu", options: new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59 }).WithSize(630, 160)
                     .WithBackgroundColor(background).WithFinderPatternShape(shape).ToSvgString(),
                 "microqr" => new MicroQRCodeImageBuilder("https://githu").WithSize(504, 504)
                     .WithBackgroundColor(background).WithFinderPatternShape(shape).ToSvgString(),
@@ -850,11 +836,8 @@ public class StyledSymbolDecodabilityTest
     public async Task StandardQR_AlignmentPatterns_TolerateShrunkModules(int version)
     {
         const string content = "https://githu";
-        using var bitmap = new QRCodeImageBuilder(content)
+        using var bitmap = new QRCodeImageBuilder(content, QREccLevel.M, new QRCodeGeneratorOptions { Version = version, QuietZoneSize = 4 })
             .WithSize(1200, 1200)
-            .WithErrorCorrection(QREccLevel.M)
-            .WithVersion(version)
-            .WithQuietZone(4)
             .WithColors(SKColors.Black, SKColors.White)
             .WithModuleShape(RectangleModuleShape.Default, 0.75f)
             .ToBitmap();

@@ -353,89 +353,7 @@ public class QRCodeImageBuilderTest
 
     #endregion
 
-    #region Fluent API Tests - WithErrorCorrection
-
-    [Test]
-    [Arguments(QREccLevel.L)]
-    [Arguments(QREccLevel.M)]
-    [Arguments(QREccLevel.Q)]
-    [Arguments(QREccLevel.H)]
-    public async Task WithErrorCorrection_AllLevels_ReturnsBuilder(QREccLevel eccLevel)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-        var result = builder.WithErrorCorrection(eccLevel);
-
-        await Assert.That(result).IsSameReferenceAs(builder);
-    }
-
-    #endregion
-
-    #region Fluent API Tests - WithEciMode
-
-    [Test]
-    [Arguments(EciMode.Default)]
-    [Arguments(EciMode.Iso8859_1)]
-    [Arguments(EciMode.Utf8)]
-    public async Task WithEciMode_ValidModes_ReturnsBuilder(EciMode eciMode)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-        var result = builder.WithEciMode(eciMode);
-
-        await Assert.That(result).IsSameReferenceAs(builder);
-    }
-
-    #endregion
-
-    #region Fluent API Tests - WithVersion
-
-    [Test]
-    [Arguments(1)]
-    [Arguments(10)]
-    [Arguments(40)]
-    public async Task WithVersion_ValidVersions_ReturnsBuilder(int version)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-        var result = builder.WithVersion(version);
-
-        await Assert.That(result).IsSameReferenceAs(builder);
-    }
-
-    [Test]
-    [Arguments(-2)]
-    [Arguments(-1)]
-    [Arguments(0)]
-    [Arguments(41)]
-    public async Task WithVersion_InvalidVersion_ThrowsArgumentOutOfRangeException(int version)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithVersion(version));
-    }
-
-    [Test]
-    public async Task WithVersion_QRCodeDataBuilder_ThrowsInvalidOperationException()
-    {
-        var qrCodeData = QRCodeGenerator.Create(TestContent, QREccLevel.H);
-        var builder = new QRCodeImageBuilder(qrCodeData);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithVersion(10));
-    }
-
-    [Test]
-    public async Task WithErrorCorrection_QRCodeDataBuilder_ThrowsInvalidOperationException()
-    {
-        var builder = new QRCodeImageBuilder(QRCodeGenerator.Create(TestContent, QREccLevel.L));
-
-        await Assert.That(() => builder.WithErrorCorrection(QREccLevel.H)).Throws<InvalidOperationException>();
-    }
-
-    [Test]
-    public async Task WithEciMode_QRCodeDataBuilder_ThrowsInvalidOperationException()
-    {
-        var builder = new QRCodeImageBuilder(QRCodeGenerator.Create(TestContent, QREccLevel.L));
-
-        await Assert.That(() => builder.WithEciMode(EciMode.Utf8)).Throws<InvalidOperationException>();
-    }
+    #region Generator arguments
 
     [Test]
     public async Task WithVersion_FixedVersion_MatchesQRCodeDataRendering()
@@ -445,63 +363,11 @@ public class QRCodeImageBuilderTest
             .WithSize(256, 256)
             .ToBitmap();
 
-        using var actualBitmap = new QRCodeImageBuilder(TestContent)
-            .WithErrorCorrection(QREccLevel.H)
-            .WithVersion(fixedVersion)
+        using var actualBitmap = new QRCodeImageBuilder(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = fixedVersion })
             .WithSize(256, 256)
             .ToBitmap();
 
         await Assert.That(BitmapsAreEqual(expectedBitmap, actualBitmap)).IsTrue();
-    }
-
-    #endregion
-
-    #region Fluent API Tests - WithQuietZone
-
-    [Test]
-    [Arguments(0)]
-    [Arguments(4)]
-    [Arguments(10)]
-    public async Task WithQuietZone_ValidSize_ReturnsBuilder(int size)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-        var result = builder.WithQuietZone(size);
-
-        await Assert.That(result).IsSameReferenceAs(builder);
-    }
-
-    [Test]
-    [Arguments(-1)]
-    [Arguments(11)]
-    public async Task WithQuietZone_InvalidSize_ThrowsArgumentOutOfRangeException(int size)
-    {
-        var builder = new QRCodeImageBuilder(TestContent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(size));
-    }
-
-    /// <summary>
-    /// A ready-made QR code carries its own quiet zone, so the call could change nothing.
-    /// It is refused like the encoding options, not dropped.
-    /// </summary>
-    [Test]
-    public async Task WithQuietZone_QRCodeDataBuilder_ThrowsInvalidOperationException()
-    {
-        var qrCodeData = QRCodeGenerator.Create(TestContent, QREccLevel.H);
-        var builder = new QRCodeImageBuilder(qrCodeData);
-
-        Assert.Throws<InvalidOperationException>(() => builder.WithQuietZone(2));
-    }
-
-    /// <summary>
-    /// The argument is checked first, so a bad width reads the same on both kinds of builder.
-    /// </summary>
-    [Test]
-    public async Task WithQuietZone_QRCodeDataBuilder_InvalidSize_ThrowsArgumentOutOfRangeException()
-    {
-        var qrCodeData = QRCodeGenerator.Create(TestContent, QREccLevel.H);
-        var builder = new QRCodeImageBuilder(qrCodeData);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithQuietZone(11));
     }
 
     #endregion
@@ -691,10 +557,8 @@ public class QRCodeImageBuilderTest
     [Test]
     public async Task FluentAPI_ChainMultipleMethods_GeneratesValidQRCode()
     {
-        var builder = new QRCodeImageBuilder(TestContent)
+        var builder = new QRCodeImageBuilder(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 2 })
             .WithSize(400, 400)
-            .WithErrorCorrection(QREccLevel.H)
-            .WithQuietZone(2)
             .WithColors(SKColors.DarkBlue, SKColors.LightYellow)
             .WithFormat(SKEncodedImageFormat.Png, 95);
 
@@ -720,12 +584,9 @@ public class QRCodeImageBuilderTest
     public async Task FluentAPI_WithAllCustomizations_GeneratesValidQRCode()
     {
         var gradientOptions = new GradientOptions([SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight);
-        var builder = new QRCodeImageBuilder(TestContent)
+        var builder = new QRCodeImageBuilder(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { EciMode = EciMode.Utf8, QuietZoneSize = 3 })
             .WithSize(600, 600)
             .WithFillCanvas()
-            .WithErrorCorrection(QREccLevel.H)
-            .WithEciMode(EciMode.Utf8)
-            .WithQuietZone(3)
             .WithColors(SKColors.Navy, SKColors.Beige).WithClearColor(SKColors.Transparent)
             .WithModuleShape(CircleModuleShape.Default, 0.9f)
             .WithGradient(gradientOptions)
@@ -742,12 +603,9 @@ public class QRCodeImageBuilderTest
 
         // The gradient is the option that would be silently lost here, and the one the chain exists
         // to combine: its two ends are different colors, so the dark modules are not one color.
-        using var withoutGradient = new QRCodeImageBuilder(TestContent)
+        using var withoutGradient = new QRCodeImageBuilder(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { EciMode = EciMode.Utf8, QuietZoneSize = 3 })
             .WithSize(600, 600)
             .WithFillCanvas()
-            .WithErrorCorrection(QREccLevel.H)
-            .WithEciMode(EciMode.Utf8)
-            .WithQuietZone(3)
             .WithColors(SKColors.Navy, SKColors.Beige).WithClearColor(SKColors.Transparent)
             .WithModuleShape(CircleModuleShape.Default, 0.9f)
             .WithFormat(SKEncodedImageFormat.Png, 100)

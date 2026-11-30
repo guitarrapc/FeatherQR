@@ -111,7 +111,10 @@ grep -rlZ --include='*.cs' -e ECCLevel -e QRCode -e CreateQrCode -e CreateMicroQ
 | `new QRCodeData(version, quietZoneSize)`, and the same for Micro QR and rMQR | Removed. Create the data with a generator. For the side length of a Standard QR symbol, use `17 + 4 × version + 2 × quietZoneSize` |
 | A class that derives from `QRCodeData`, `MicroQRCodeData`, `RmQRCodeData`, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open for custom drawing |
 | `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | `qr.GetFinderPatternRectangle(index)`, in the coordinates of the indexer and `GetModuleRectangles` ([Module Rectangles for Your Renderer](../README.md#module-rectangles-for-your-renderer)) |
-| `QRCodeImageBuilder.GetImageBytes(text, format, ecc, size, quality)` | `new QRCodeImageBuilder(text).WithFormat(format, quality).ToByteArray()`. Add `WithErrorCorrection(ecc)` and `WithSize(size, size)` as needed |
+| `QRCodeImageBuilder.GetImageBytes(text, format, ecc, size, quality)` | `new QRCodeImageBuilder(text, ecc).WithFormat(format, quality).ToByteArray()`. Add `WithSize(size, size)` as needed |
+| `new QRCodeImageBuilder(text).WithErrorCorrection(ecc)` | `new QRCodeImageBuilder(text, ecc)`. The same for Micro QR and rMQR |
+| `.WithVersion(v)`, `.WithQuietZone(n)`, `.WithEciMode(m)`, `.WithMaskPattern(p)`, `.WithSegmentation(s)`, `.WithErrorCorrectionBoost()` on a builder | `new QRCodeImageBuilder(text, ecc, new QRCodeGeneratorOptions { Version = v, QuietZoneSize = n, EciMode = m, MaskPattern = p, Segmentation = s, BoostEccLevel = true })`. The builder takes the arguments `QRCodeGenerator.Create` takes, and its methods set only how the symbol is drawn |
+| `.WithFitStrategy(f)`, `.WithHeight(h)` on `RmQRCodeImageBuilder` | `new RmQRCodeImageBuilder(text, ecc, new RmQRCodeGeneratorOptions { FitStrategy = f, Height = h })` |
 | `SavePng(text, stream)`, `WritePng(text, bufferWriter)`, `WriteImage(text, bufferWriter, format)` | `new QRCodeImageBuilder(text).SaveTo(stream)` and `SaveTo(bufferWriter)`, after `WithFormat(format)` for another format |
 | `SaveSvg(text, stream)`, `WriteSvg(text, bufferWriter)`, `GetSvgBytes(text)` | `new QRCodeImageBuilder(text).SaveToSvg(stream)` and `SaveToSvg(bufferWriter)`. For bytes, save to a `MemoryStream` |
 | `SavePngAsync(text, stream)`, `SaveSvgAsync(text, stream)` | `new QRCodeImageBuilder(text).SaveToAsync(stream, token)` and `SaveToSvgAsync(stream, token)` |
@@ -268,7 +271,7 @@ The code in this section compiles without change, but the output is different or
   - The symbol can be smaller, and the bit stream can differ from 1.x. The symbol is never larger.
   - Content that overflowed in one mode can now fit.
   - An rMQR symbol can get a different shape.
-  - To keep the 1.x output, set `Segmentation = QRSegmentation.Single` (or the Micro QR or rMQR equivalent), or call `.WithSegmentation(QRSegmentation.Single)` on a builder.
+  - To keep the 1.x output, set `Segmentation = QRSegmentation.Single` (or the Micro QR or rMQR equivalent). A builder takes the same options in its constructor.
 - `EciMode.Iso8859_1` with a character above U+00FF throws `ArgumentException`. Standard QR used to write a look-alike character, `?` or the low byte. Use `EciMode.Utf8` or `EciMode.Default`.
 - Standard QR content that does not fit version 40 throws `ArgumentException`, as Micro QR and rMQR already did. It used to throw `InvalidOperationException`. Catch `ArgumentException`, or call `TryGetRequiredBufferSize` first, which returns `false` for such content.
 
@@ -312,8 +315,8 @@ Rendering:
 - `WithModuleShape(null)` and `WithFinderPatternShape(null)` throw `ArgumentNullException`. The compiler reports at most a nullable warning. To keep the default shape, do not call the setter.
 - An icon sized by percent throws `InvalidOperationException` when drawn if it spans more than 30 % of the QR code's side, quiet zone excluded. 1.x drew any size. With a quiet zone of 4, a percentage up to 21 never throws, and from 22 it depends on the version. To draw a larger icon, raise the limit: `IconSize.Percent(40, maxCoreOccupancyPercent: 100)`. At 100 the icon may cover the QR code up to its quiet zone, which is 72 percent on version 1 and 95 on version 40. For an image over the whole symbol, draw it on the canvas yourself after `SymbolRenderer.Render`.
 - Finder shapes now leave the light ring transparent. A styled SVG on a transparent or translucent background used to lose its finder patterns, and it now scans. Styled raster images differ by about 1 % of pixels on the finder edges.
-- `QRCodeImageBuilder` created from a `QRCodeData` throws `InvalidOperationException` on `WithErrorCorrection` and `WithEciMode`. 1.x ignored them. `QRCodeData.EccLevel` tells you the level of the data.
-- A builder created from a ready-made symbol throws `InvalidOperationException` on `WithQuietZone`. The call was ignored, because the symbol carries its own quiet zone. Set `QuietZoneSize` in the generator options.
+- A builder created from a ready-made symbol has no encoding settings. 1.x ignored `WithErrorCorrection`, `WithEciMode` and `WithQuietZone` there, and those methods are removed. Set them when you generate the symbol. `QRCodeData.EccLevel` tells you the level of the data.
+- A builder checks its generator options when the image is asked for. An undefined `Segmentation` or rMQR `Version`, `FitStrategy` or `Height` used to throw from the builder's setter. It now throws from `ToByteArray()` and the other output methods, as content that does not fit does.
 - `SymbolRenderer.GetIconRects` returns an `IconRects` with `Icon` and `Border`. `var (iconRect, borderRect) = ...` compiles unchanged. Code that names the tuple type, or reads `.iconRect` and `.borderRect`, uses the two properties.
 - The renderer and the shapes reject arguments that used to draw something wrong:
 
@@ -395,7 +398,7 @@ var data = QRCodeGenerator.CreateQrCode("https://example.com", ECCLevel.M, new Q
 - `CreateQrCode(text, ecc, default)` now binds to the options overload. The symbol is the same.
 - The options parameter has no default value on these two generators. Pass `QRCodeGeneratorOptions.Default` explicitly.
 - `Version` is a range: `Version = 15`, `Version = new(10, 20)` (both ends inclusive) or `QRCodeVersionRange.AtLeast(10)`. `-1` is not accepted. Leave `Version` unset for automatic selection.
-- A pinned version that is too small throws `ArgumentException`. This applies to the options overloads and to the image builders' `WithVersion(n)`.
+- A pinned version that is too small throws `ArgumentException`. This applies to the options overloads and to an image builder given the options.
 - `BoostEccLevel` raises the ECC level as far as the chosen version allows. `MaskPattern` pins the mask. Both are off by default and change nothing until you set them.
 
 ### rMQR
@@ -422,13 +425,13 @@ var data = RmQRCodeGenerator.CreateRmQRCode("https://example.com", RmQREccLevel.
 
 - Source compatible. Fluent chains compile unchanged.
 - Binary breaking. Recompile assemblies built against an older version.
-- `WithQuietZone()` without an argument no longer compiles. Remove the call, because the builder already uses the default.
+- `WithQuietZone()` without an argument no longer compiles. Remove the call, because the default is the same.
 
 ## 1.0.0
 
 The `QrCode` class is removed. Use `QRCodeImageBuilder`.
 
-`QrCode.GenerateImage()` used `ECCLevel.L` by default. `QRCodeImageBuilder` uses `ECCLevel.M`. To keep L, call `WithErrorCorrection(ECCLevel.L)` or pass `eccLevel` to the static methods.
+`QrCode.GenerateImage()` used `ECCLevel.L` by default. `QRCodeImageBuilder` uses `ECCLevel.M`. To keep L, pass `QREccLevel.L` to the builder's constructor or to the static methods.
 
 ### Write to a stream
 
@@ -443,9 +446,8 @@ using var stream = File.OpenWrite(path);
 QRCodeImageBuilder.SavePng(content, stream, ECCLevel.L, size: 256);
 
 // after, with the builder
-new QRCodeImageBuilder(content)
+new QRCodeImageBuilder(content, ECCLevel.L)
     .WithSize(256, 256)
-    .WithErrorCorrection(ECCLevel.L)
     .SaveTo(stream);
 ```
 

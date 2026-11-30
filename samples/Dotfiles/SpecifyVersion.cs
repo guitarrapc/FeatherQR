@@ -18,10 +18,8 @@ Directory.CreateDirectory(outputDirectory);
 using var logo = SKBitmap.Decode(File.ReadAllBytes(iconPath));
 var icon = IconData.FromImage(logo, IconSize.Percent(14, 1));
 
-var autoVersionBuilder = new QRCodeImageBuilder(content)
+var autoVersionBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
     .WithSize(1024, 1024)
-    .WithErrorCorrection(QREccLevel.H)
-    .WithQuietZone(4)
     .WithColors(
         codeColor: SKColor.Parse("ff6000"),
         backgroundColor: SKColors.White)
@@ -30,11 +28,8 @@ var autoVersionBuilder = new QRCodeImageBuilder(content)
     .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
     .WithIcon(icon);
 
-var fixedVersionBuilder = new QRCodeImageBuilder(content)
+var fixedVersionBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { Version = 10, QuietZoneSize = 4 })
     .WithSize(1024, 1024)
-    .WithErrorCorrection(QREccLevel.H)
-    .WithVersion(10)
-    .WithQuietZone(4)
     .WithColors(
         codeColor: SKColor.Parse("ff6000"),
         backgroundColor: SKColors.White)

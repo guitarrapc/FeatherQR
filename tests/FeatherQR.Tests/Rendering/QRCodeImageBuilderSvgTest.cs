@@ -182,9 +182,8 @@ public class QRCodeImageBuilderSvgTest
         }
         var icon = IconData.FromImage(bitmap, IconSize.Percent(15, 4));
 
-        var svg = new QRCodeImageBuilder(TestContent)
+        var svg = new QRCodeImageBuilder(TestContent, QREccLevel.H)
             .WithSize(512, 512)
-            .WithErrorCorrection(QREccLevel.H)
             .WithIcon(icon)
             .ToSvgString();
 
@@ -218,14 +217,14 @@ public class QRCodeImageBuilderSvgTest
         var undefinedDirection = new GradientOptions([SKColors.Blue, SKColors.Purple], GradientDirection.LeftToRight) with { Direction = (GradientDirection)99 };
         Action<IBufferWriter<byte>>[] refusedToWriter =
         [
-            w => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(w),
+            w => new QRCodeImageBuilder(TestContent, QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(w),
             w => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(w),
             w => new MicroQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
             w => new RmQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
         ];
         Action<Stream>[] refusedToStream =
         [
-            s => new QRCodeImageBuilder(TestContent).WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(s),
+            s => new QRCodeImageBuilder(TestContent, QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(s),
             s => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(s),
         ];
 
@@ -348,9 +347,8 @@ public class QRCodeImageBuilderSvgTest
     [Test]
     public async Task GetSvgString_Content_MatchesToSvgString()
     {
-        var expected = new QRCodeImageBuilder(TestContent)
+        var expected = new QRCodeImageBuilder(TestContent, QREccLevel.H)
             .WithSize(512, 512)
-            .WithErrorCorrection(QREccLevel.H)
             .ToSvgString();
 
         await Assert.That(QRCodeImageBuilder.GetSvgString(TestContent, QREccLevel.H, size: 512)).IsEqualTo(expected);
@@ -360,9 +358,9 @@ public class QRCodeImageBuilderSvgTest
     public async Task SaveToSvg_BufferWriter_MatchesStream()
     {
         var writer = new ArrayBufferWriter<byte>();
-        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(writer);
+        new QRCodeImageBuilder(TestContent, QREccLevel.M).WithSize(256, 256).SaveToSvg(writer);
         using var stream = new MemoryStream();
-        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(stream);
+        new QRCodeImageBuilder(TestContent, QREccLevel.M).WithSize(256, 256).SaveToSvg(stream);
 
         await Assert.That(writer.WrittenSpan.ToArray()).IsEquivalentTo(stream.ToArray(), CollectionOrdering.Matching);
     }
@@ -415,7 +413,7 @@ public class QRCodeImageBuilderSvgTest
     public async Task SaveToSvg_Content_WritesToStream()
     {
         using var stream = new MemoryStream();
-        new QRCodeImageBuilder(TestContent).WithSize(256, 256).WithErrorCorrection(QREccLevel.M).SaveToSvg(stream);
+        new QRCodeImageBuilder(TestContent, QREccLevel.M).WithSize(256, 256).SaveToSvg(stream);
 
         var doc = ParseSvg(stream.ToArray());
         await Assert.That(doc.Root!.Attribute("width")?.Value).IsEqualTo("256");
@@ -469,9 +467,8 @@ public class QRCodeImageBuilderSvgTest
         }
         var icon = IconData.FromImage(bitmap, IconSize.Percent(15, 4));
 
-        var svg = new QRCodeImageBuilder(TestContent)
+        var svg = new QRCodeImageBuilder(TestContent, QREccLevel.H)
             .WithSize(256, 256)
-            .WithErrorCorrection(QREccLevel.H)
             .WithIcon(icon)
             .ToSvgString();
 

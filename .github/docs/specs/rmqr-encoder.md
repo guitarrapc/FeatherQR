@@ -129,9 +129,8 @@ Rendering:
 
 ```csharp
 public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageBuilder>
-  RmQRCodeImageBuilder(string content);  RmQRCodeImageBuilder(RmQRCodeData data);          // default quiet zone 2
-  RmQRCodeImageBuilder WithErrorCorrection(RmQREccLevel eccLevel);  WithVersion(RmQRVersion version);
-  RmQRCodeImageBuilder WithFitStrategy(RmQRFitStrategy fitStrategy);  WithHeight(RmQRHeight height);  WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio, background over the whole image)
+  RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default);  RmQRCodeImageBuilder(RmQRCodeData data);
+  RmQRCodeImageBuilder WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio, background over the whole image)
   // static helpers as MicroQRCodeImageBuilder: GetPngBytes and GetSvgString, from a string with RmQREccLevel eccLevel = RmQREccLevel.M.
   // Their `int size = 512` is the image WIDTH, height follows the symbol aspect ratio
 SymbolRenderer.Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
@@ -395,7 +394,7 @@ The single mask is applied to the data modules during placement. Both format cop
 
 ## Rendering
 
-`RmQRCodeImageBuilder` derives from `SymbolImageBuilderBase<TSelf>` and adds `WithErrorCorrection(RmQREccLevel)`, `WithEciMode(EciMode)`, `WithVersion(RmQRVersion)`, `WithFitStrategy(RmQRFitStrategy)` and `WithHeight(RmQRHeight)`, with a default quiet zone of 2. It has no icon overlay, because there is no ECC headroom for one. The finder shape option applies to rMQR's single finder.
+`RmQRCodeImageBuilder` derives from `SymbolImageBuilderBase<TSelf>` and takes the level and `RmQRCodeGeneratorOptions` in its text constructor, the arguments `RmQRCodeGenerator.Create` takes, so the version, fit strategy, height and quiet zone are the generator's. It has no icon overlay, because there is no ECC headroom for one. The finder shape option applies to rMQR's single finder.
 
 The canvas layout is rectangular. With a module pixel size, the content is `width × height` modules at that size. With only an explicit canvas size, the symbol is fitted at a uniform module scale and centered on whole pixels (letterbox), never stretched non-uniformly. Standard and Micro QR have shared this layout since 2026-09-10.
 

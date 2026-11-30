@@ -199,9 +199,7 @@ public class EccBoostTest
     {
         var boostedData = QRCodeGenerator.Create("HELLO", QREccLevel.L, new QRCodeGeneratorOptions { BoostEccLevel = true });
 
-        var viaBuilder = new QRCodeImageBuilder("HELLO")
-            .WithErrorCorrection(QREccLevel.L)
-            .WithErrorCorrectionBoost()
+        var viaBuilder = new QRCodeImageBuilder("HELLO", QREccLevel.L, new QRCodeGeneratorOptions { BoostEccLevel = true })
             .ToByteArray();
         var viaData = new QRCodeImageBuilder(boostedData).ToByteArray();
 
@@ -213,8 +211,7 @@ public class EccBoostTest
     {
         var unboostedData = QRCodeGenerator.Create("HELLO", QREccLevel.L);
 
-        var viaBuilder = new QRCodeImageBuilder("HELLO")
-            .WithErrorCorrection(QREccLevel.L)
+        var viaBuilder = new QRCodeImageBuilder("HELLO", QREccLevel.L)
             .ToByteArray();
         var viaData = new QRCodeImageBuilder(unboostedData).ToByteArray();
 

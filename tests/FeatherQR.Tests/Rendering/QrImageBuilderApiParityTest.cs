@@ -9,49 +9,36 @@ namespace FeatherQR.Tests;
 /// builders: every public member of <see cref="QRCodeImageBuilder"/> must exist on
 /// <see cref="MicroQRCodeImageBuilder"/> and <see cref="RmQRCodeImageBuilder"/> with
 /// the symbology types swapped (QRCodeData ⇔ MicroQRCodeData ⇔ RmQRCodeData,
-/// QREccLevel ⇔ MicroQREccLevel ⇔ RmQREccLevel, QRVersionRange ⇔ MicroQRVersionRange ⇔
-/// RmQRVersion), and vice versa, except for the documented per-symbology options.
+/// QREccLevel ⇔ MicroQREccLevel ⇔ RmQREccLevel, and the three generator option types),
+/// and vice versa, except for the documented per-symbology options.
 /// Adding an output method or static helper to one builder without the others
 /// fails here.
 /// </summary>
 public class QrImageBuilderApiParityTest
 {
     /// <summary>
-    /// Icon overlays and ECC boosting are Standard QR-only API options.
+    /// Icon overlays are a Standard QR-only option.
     /// Finder styling is shared and must remain covered by the parity check.
     /// </summary>
     private static readonly string[] standardOnlyMembers =
     [
         "WithIcon",
-        "WithErrorCorrectionBoost",
     ];
 
     /// <summary>
-    /// rMQR-only fluent options: version fit is two-dimensional (design record
-    /// specs/rmqr-encoder.md), so the rMQR builder alone exposes the fit strategy and
-    /// the fixed-height constraint. The symbol is rectangular, so the width-only
-    /// sizing rule (height from the aspect ratio) is a builder option of its own.
+    /// The rMQR symbol is rectangular, so the width-only sizing rule (height from the
+    /// aspect ratio) is a builder option of its own.
     /// </summary>
     private static readonly string[] rmqrOnlyMembers =
     [
-        "WithFitStrategy",
-        "WithHeight",
         "WithWidth",
     ];
 
-    // WithSegmentation is shared by all three builders (each with its own
-    // segmentation enum, canonicalized to SEGMENTATION below), so it needs no
-    // per-symbology exclusion list.
-
-    /// <summary>
-    /// Options Standard QR and Micro QR share and rMQR does not. Mask pinning: both
-    /// symbologies select among several data mask patterns (eight for Standard QR,
-    /// four for Micro QR, an <c>int?</c> in both builders), while rMQR has a single
-    /// fixed mask (ISO/IEC 23941), so there is nothing to pin.
-    /// </summary>
-    private static readonly string[] standardAndMicroOnlySignatures =
+    private static readonly (Type Builder, Type Generator)[] builders =
     [
-        " WithMaskPattern(",
+        (typeof(QRCodeImageBuilder), typeof(QRCodeGenerator)),
+        (typeof(MicroQRCodeImageBuilder), typeof(MicroQRCodeGenerator)),
+        (typeof(RmQRCodeImageBuilder), typeof(RmQRCodeGenerator)),
     ];
 
     [Test]
@@ -66,19 +53,18 @@ public class QrImageBuilderApiParityTest
             .ToHashSet();
 
         var failures = new List<string>();
-        Compare("MicroQRCodeImageBuilder", micro, standard.Where(s => !s.Contains(" WithEciMode(")));
-        Compare("RmQRCodeImageBuilder", rmqr, standard.Where(s => !standardAndMicroOnlySignatures.Any(s.Contains)));
+        Compare("MicroQRCodeImageBuilder", micro);
+        Compare("RmQRCodeImageBuilder", rmqr);
         if (failures.Count > 0)
             Assert.Fail("Image builder surfaces drifted apart.\n" + string.Join("\n", failures));
 
         // Sanity: the normalization must leave a substantial shared surface
         await Assert.That(standard.Count).IsGreaterThan(20);
 
-        void Compare(string name, HashSet<string> other, IEnumerable<string>? expected = null)
+        void Compare(string name, HashSet<string> other)
         {
-            var expectedSet = (expected ?? standard).ToHashSet();
-            var missingOnOther = expectedSet.Except(other).OrderBy(s => s).ToArray();
-            var missingOnStandard = other.Except(expectedSet).OrderBy(s => s).ToArray();
+            var missingOnOther = standard.Except(other).OrderBy(s => s).ToArray();
+            var missingOnStandard = other.Except(standard).OrderBy(s => s).ToArray();
             if (missingOnOther.Length > 0 || missingOnStandard.Length > 0)
             {
                 failures.Add(
@@ -86,14 +72,6 @@ public class QrImageBuilderApiParityTest
                     $"Missing on QRCodeImageBuilder (present on {name}):\n  {string.Join("\n  ", missingOnStandard)}");
             }
         }
-    }
-
-    [Test]
-    public async Task EciMode_ExistsOnSymbologiesThatDefineEci()
-    {
-        await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithEciMode")).IsTrue();
-        await Assert.That(typeof(RmQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithEciMode")).IsTrue();
-        await Assert.That(typeof(MicroQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithEciMode")).IsFalse();
     }
 
     [Test]
@@ -108,26 +86,61 @@ public class QrImageBuilderApiParityTest
     }
 
     [Test]
-    public async Task MaskPattern_ExistsOnSymbologiesThatSelectAMask()
+    public async Task RmqrOnlyMembers_ExistOnRmqr_AndNotOnOthers()
     {
-        await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithMaskPattern")).IsTrue();
-        await Assert.That(typeof(MicroQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithMaskPattern")).IsTrue();
-        await Assert.That(typeof(RmQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithMaskPattern")).IsFalse();
+        foreach (var name in rmqrOnlyMembers)
+        {
+            await Assert.That(typeof(RmQRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsTrue();
+            await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsFalse();
+            await Assert.That(typeof(MicroQRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsFalse();
+        }
     }
 
+    /// <summary>
+    /// A builder made from text takes the level and the options its generator's <c>Create</c> takes after the text, in that order
+    /// and with the same defaults. An option added to the generator then reaches the builder with no change here.
+    /// </summary>
     [Test]
-    public async Task WithVersion_IsOneMethodOnEveryBuilder()
+    public async Task TextConstructor_TakesWhatTheGeneratorsCreateTakes()
     {
-        // The version constraint is one concept, so it is one method. Standard QR and Micro QR take
-        // a range, which a single version converts to. rMQR's 32 versions have no min/max relation
-        // (R7x43, R9x43 and R7x59 cannot be ordered), so it takes the version itself.
-        await Assert.That(VersionParameters(typeof(QRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(QRVersionRange) }, CollectionOrdering.Matching);
-        await Assert.That(VersionParameters(typeof(MicroQRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(MicroQRVersionRange) }, CollectionOrdering.Matching);
-        await Assert.That(VersionParameters(typeof(RmQRCodeImageBuilder))).IsEquivalentTo(new[] { typeof(RmQRVersion) }, CollectionOrdering.Matching);
+        foreach (var (builder, generator) in builders)
+        {
+            var constructor = builder.GetConstructors().Single(c => c.GetParameters()[0].ParameterType == typeof(string));
+            var create = generator.GetMethods().Single(m => m.Name == "Create" && m.GetParameters() is { Length: 3 } p
+                && p[0].ParameterType == typeof(ReadOnlySpan<char>) && p[2].ParameterType.IsByRef);
 
-        static Type[] VersionParameters(Type builder)
-            => builder.GetMethods().Where(m => m.Name == "WithVersion")
-                .SelectMany(m => m.GetParameters().Select(p => p.ParameterType)).ToArray();
+            var taken = constructor.GetParameters().Skip(1).Select(p => (p.Name, p.ParameterType, p.IsIn)).ToArray();
+            var given = create.GetParameters().Skip(1).Select(p => (p.Name, p.ParameterType, p.IsIn)).ToArray();
+
+            await Assert.That(taken).IsEquivalentTo(given, CollectionOrdering.Matching).Because(builder.Name);
+            await Assert.That(constructor.GetParameters().Skip(1).All(p => p.HasDefaultValue)).IsTrue().Because(builder.Name);
+        }
+    }
+
+    /// <summary>
+    /// The builders' methods set how a symbol is drawn. Nothing on them sets how it is encoded, which is the text constructor's
+    /// arguments alone, so no method exists that a builder made from a ready-made symbol would have to refuse.
+    /// </summary>
+    [Test]
+    public async Task NoMethod_TakesAnEncodingSetting()
+    {
+        var encodingTypes = new HashSet<Type>
+        {
+            typeof(QREccLevel), typeof(MicroQREccLevel), typeof(RmQREccLevel),
+            typeof(QRVersionRange), typeof(MicroQRVersionRange), typeof(RmQRVersion), typeof(RmQRHeight), typeof(RmQRFitStrategy),
+            typeof(QRSegmentation), typeof(MicroQRSegmentation), typeof(RmQRSegmentation), typeof(EciMode), typeof(Fnc1Mode),
+            typeof(QRCodeGeneratorOptions), typeof(MicroQRCodeGeneratorOptions), typeof(RmQRCodeGeneratorOptions),
+        };
+        string[] encodingNames = ["WithQuietZone", "WithMaskPattern", "WithErrorCorrectionBoost"];
+
+        foreach (var (builder, _) in builders)
+        {
+            var offenders = builder.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(m => encodingNames.Contains(m.Name) || m.GetParameters().Any(p => encodingTypes.Contains(Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType)))
+                .Select(m => m.Name).ToArray();
+
+            await Assert.That(offenders).IsEmpty().Because(builder.Name);
+        }
     }
 
     [Test]
@@ -145,25 +158,6 @@ public class QrImageBuilderApiParityTest
         await Assert.That(setters).IsEquivalentTo(new[] { "WithFinderPatternShape", "WithModuleShape" }, CollectionOrdering.Matching);
     }
 
-    [Test]
-    public async Task Segmentation_ExistsOnEveryBuilder()
-    {
-        await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithSegmentation")).IsTrue();
-        await Assert.That(typeof(MicroQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithSegmentation")).IsTrue();
-        await Assert.That(typeof(RmQRCodeImageBuilder).GetMethods().Any(m => m.Name == "WithSegmentation")).IsTrue();
-    }
-
-    [Test]
-    public async Task RmqrOnlyMembers_ExistOnRmqr_AndNotOnOthers()
-    {
-        foreach (var name in rmqrOnlyMembers)
-        {
-            await Assert.That(typeof(RmQRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsTrue();
-            await Assert.That(typeof(QRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsFalse();
-            await Assert.That(typeof(MicroQRCodeImageBuilder).GetMethods().Any(m => m.Name == name)).IsFalse();
-        }
-    }
-
     /// <summary>
     /// Public constructors and methods (declared + inherited, static + instance) as
     /// normalized signature strings with symbology-specific types canonicalized.
@@ -172,42 +166,30 @@ public class QrImageBuilderApiParityTest
     {
         foreach (var ctor in builder.GetConstructors())
         {
-            yield return $"ctor({ParameterList(ctor.GetParameters(), ctor.Name)})";
+            yield return $"ctor({ParameterList(ctor.GetParameters())})";
         }
 
         var methods = builder.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
             .Where(m => m.DeclaringType != typeof(object));
         foreach (var method in methods)
         {
-            yield return $"{Normalize(method.ReturnType)} {method.Name}({ParameterList(method.GetParameters(), method.Name)})";
+            yield return $"{Normalize(method.ReturnType)} {method.Name}({ParameterList(method.GetParameters())})";
         }
     }
 
-    private static string ParameterList(ParameterInfo[] parameters, string memberName)
-        => string.Join(",", parameters.Select(p => NormalizeParameter(p.ParameterType, memberName)));
-
-    /// <summary>
-    /// WithVersion legitimately differs in parameter type (the two version ranges vs
-    /// rMQR's version enum), so all canonicalize to VERSION for that member only.
-    /// </summary>
-    private static string NormalizeParameter(Type type, string memberName)
-    {
-        if (memberName == "WithVersion")
-        {
-            if (type == typeof(QRVersionRange) || type == typeof(MicroQRVersionRange) || type == typeof(RmQRVersion))
-                return "VERSION";
-        }
-        return Normalize(type);
-    }
+    private static string ParameterList(ParameterInfo[] parameters)
+        => string.Join(",", parameters.Select(p => Normalize(p.ParameterType)));
 
     private static string Normalize(Type type)
     {
+        if (type.IsByRef)
+            return "ref " + Normalize(type.GetElementType()!);
         if (type == typeof(QRCodeData) || type == typeof(MicroQRCodeData) || type == typeof(RmQRCodeData))
             return "SYMBOL_DATA";
         if (type == typeof(QREccLevel) || type == typeof(MicroQREccLevel) || type == typeof(RmQREccLevel))
             return "ECC";
-        if (type == typeof(QRSegmentation) || type == typeof(MicroQRSegmentation) || type == typeof(RmQRSegmentation))
-            return "SEGMENTATION";
+        if (type == typeof(QRCodeGeneratorOptions) || type == typeof(MicroQRCodeGeneratorOptions) || type == typeof(RmQRCodeGeneratorOptions))
+            return "OPTIONS";
         if (type == typeof(QRCodeImageBuilder) || type == typeof(MicroQRCodeImageBuilder) || type == typeof(RmQRCodeImageBuilder))
             return "SELF";
         return type.FullName ?? type.Name;

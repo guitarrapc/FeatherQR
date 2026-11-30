@@ -17,37 +17,40 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
 {
     private readonly string? _content;
     private readonly QRCodeData? _qrCodeData;
-    private QREccLevel _eccLevel = QREccLevel.M;
-    private bool _boostEccLevel;
-    private EciMode _eciMode = EciMode.Default;
-    private QRVersionRange _versionRange;
-    private int? _maskPattern;
-    private QRSegmentation _segmentation = QRSegmentation.Optimal;
+    private readonly QREccLevel _eccLevel;
+    private readonly QRCodeGeneratorOptions _options;
 
     private IconData? _iconData;
 
     /// <summary>
     /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
-    /// Error correction, version and every other option keep their defaults until you set them.
     /// </summary>
+    /// <remarks>
+    /// The arguments are the ones <see cref="QRCodeGenerator.Create(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the QR code that call returns.
+    /// The version, quiet zone, mask and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the QR code is drawn.
+    /// </remarks>
     /// <param name="content">The text or URL to encode.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace.</exception>
-    public QRCodeImageBuilder(string content) : base(defaultQuietZoneSize: 4)
+    /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%. Reach for H when an icon or a custom module shape covers part of the QR code.</param>
+    /// <param name="options">The generator's options. The defaults when omitted.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    public QRCodeImageBuilder(string content, QREccLevel eccLevel = QREccLevel.M, in QRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
         _content = content;
+        _eccLevel = eccLevel;
+        _options = options;
     }
 
     /// <summary>
     /// Starts a builder that draws a QR code you have already generated.
-    /// The QR code is used exactly as given, so only the appearance options apply and the encoding options throw <see cref="InvalidOperationException"/>.
+    /// The QR code is drawn exactly as given.
     /// The level and mask it was written with are <see cref="QRCodeData.EccLevel"/> and <see cref="QRCodeData.MaskPattern"/>.
     /// </summary>
     /// <param name="qrCodeData">The QR code to draw.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="qrCodeData"/> is null.</exception>
-    public QRCodeImageBuilder(QRCodeData qrCodeData) : base(defaultQuietZoneSize: 4)
+    public QRCodeImageBuilder(QRCodeData qrCodeData)
     {
         if (qrCodeData is null)
             throw new ArgumentNullException(nameof(qrCodeData));
@@ -65,9 +68,8 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
     /// <param name="size">Image side length in pixels.</param>
     public static byte[] GetPngBytes(string content, QREccLevel eccLevel = QREccLevel.M, int size = 512)
     {
-        return new QRCodeImageBuilder(content)
+        return new QRCodeImageBuilder(content, eccLevel)
             .WithSize(size, size)
-            .WithErrorCorrection(eccLevel)
             .ToByteArray();
     }
 
@@ -79,115 +81,16 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
     /// <param name="size">Viewport side length in SVG units.</param>
     public static string GetSvgString(string content, QREccLevel eccLevel = QREccLevel.M, int size = 512)
     {
-        return new QRCodeImageBuilder(content)
+        return new QRCodeImageBuilder(content, eccLevel)
             .WithSize(size, size)
-            .WithErrorCorrection(eccLevel)
             .ToSvgString();
-    }
-
-    // Standard QR-specific builder methods
-
-    /// <summary>
-    /// Sets how much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%.
-    /// </summary>
-    /// <param name="eccLevel">The level to encode at. Reach for H when an icon or a custom module shape covers part of the QR code.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithErrorCorrection(QREccLevel eccLevel)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithErrorCorrection cannot be used when QRCodeData is provided directly.");
-
-        _eccLevel = eccLevel;
-        return this;
-    }
-
-    /// <summary>
-    /// Raise the error correction level above the one configured with <see cref="WithErrorCorrection(QREccLevel)"/> when the chosen version's capacity allows it, without changing the version or the QR code size.
-    /// Recommended together with <see cref="WithIcon(IconData?)"/>: the spare capacity absorbs the modules the icon covers.
-    /// </summary>
-    /// <param name="boostEccLevel">Whether to boost. See <see cref="QRCodeGeneratorOptions.BoostEccLevel"/>.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithErrorCorrectionBoost(bool boostEccLevel = true)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithErrorCorrectionBoost cannot be used when QRCodeData is provided directly.");
-
-        _boostEccLevel = boostEccLevel;
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the character encoding to declare in the QR code.
-    /// </summary>
-    /// <param name="eciMode">The encoding to declare. The default picks it from the content.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithEciMode(EciMode eciMode)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithEciMode cannot be used when QRCodeData is provided directly.");
-
-        _eciMode = eciMode;
-        return this;
-    }
-
-    /// <summary>
-    /// Pins the version, or narrows the versions the generator may choose from, for a QR code that has to reach or stay under a physical size.
-    /// </summary>
-    /// <remarks>
-    /// A single version converts to the range that pins it, so <c>WithVersion(5)</c> pins version 5. A version outside 1 to 40 is refused by that conversion, -1 included.
-    /// </remarks>
-    /// <param name="versionRange">The versions to choose from. The smallest that holds the content wins.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithVersion(QRVersionRange versionRange)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithVersion cannot be used when QRCodeData is provided directly.");
-
-        _versionRange = versionRange;
-        return this;
-    }
-
-    /// <summary>
-    /// Pin one of the eight data mask patterns (0-7) instead of the automatic penalty-scored selection. See <see cref="QRCodeGeneratorOptions.MaskPattern"/>.
-    /// </summary>
-    /// <param name="maskPattern">Mask pattern (0-7), or null for automatic selection.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maskPattern"/> is not 0-7 or null.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithMaskPattern(int? maskPattern)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithMaskPattern cannot be used when QRCodeData is provided directly.");
-        if (maskPattern is < 0 or > 7)
-            throw new ArgumentOutOfRangeException(nameof(maskPattern), $"Mask pattern must be 0-7, or null for automatic selection, but was {maskPattern}");
-
-        _maskPattern = maskPattern;
-        return this;
-    }
-
-    /// <summary>
-    /// Split the content into mixed-mode segments when that lowers the version (see <see cref="QRSegmentation"/>).
-    /// Defaults to <see cref="QRSegmentation.Optimal"/>.
-    /// Never selects a larger version, and produces the identical QR code when a split would not shrink it.
-    /// </summary>
-    /// <param name="segmentation">Segmentation strategy.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="segmentation"/> is not a defined value.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made QR code.</exception>
-    public QRCodeImageBuilder WithSegmentation(QRSegmentation segmentation)
-    {
-        if (_qrCodeData is not null)
-            throw new InvalidOperationException("WithSegmentation cannot be used when QRCodeData is provided directly.");
-        if (segmentation is not (QRSegmentation.Single or QRSegmentation.Optimal))
-            throw new ArgumentOutOfRangeException(nameof(segmentation), $"Invalid segmentation: {segmentation}");
-
-        _segmentation = segmentation;
-        return this;
     }
 
     /// <summary>
     /// Draws an icon over the center of the QR code.
     /// </summary>
     /// <remarks>
-    /// The icon covers modules, so pair it with a high error correction level or <see cref="WithErrorCorrectionBoost(bool)"/>, and scan what you ship.
+    /// The icon covers modules, so pair it with a high error correction level or <see cref="QRCodeGeneratorOptions.BoostEccLevel"/>, and scan what you ship.
     /// An icon that would cover more of the symbol than it can spare is refused when the image is rendered, not here, because how many modules it covers depends on the version the content selects.
     /// </remarks>
     /// <param name="iconData">The icon to draw. No icon when omitted.</param>
@@ -200,19 +103,9 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
 
     // symbology hooks
 
-    private protected override bool HasReadyMadeSymbol => _qrCodeData is not null;
-
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var qrCodeData = _qrCodeData ?? QRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new QRCodeGeneratorOptions
-        {
-            EciMode = _eciMode,
-            Version = _versionRange,
-            QuietZoneSize = _quietZoneSize,
-            BoostEccLevel = _boostEccLevel,
-            MaskPattern = _maskPattern,
-            Segmentation = _segmentation,
-        });
+        var qrCodeData = _qrCodeData ?? QRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
         matrixWidth = matrixHeight = qrCodeData.Size;
         return qrCodeData;
     }

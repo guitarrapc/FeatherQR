@@ -175,9 +175,7 @@ var wifi = QRCodeGenerator.Create("WIFI:T:WPA;S:MyNetwork;P:MyPassword;;", QREcc
 var robust = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true });
 
 // The builders take the content and the level directly.
-var pngBytes = new QRCodeImageBuilder("https://example.com")
-    .WithErrorCorrection(QREccLevel.M)
-    .WithErrorCorrectionBoost()
+var pngBytes = new QRCodeImageBuilder("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true })
     .ToByteArray();
 ```
 
@@ -239,7 +237,7 @@ if (QRCodeDecoder.TryDecode(bitmap, out var text, out var info))
     var identical = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { MaskPattern = info.MaskPattern });
 }
 
-var png = new QRCodeImageBuilder("content").WithMaskPattern(3).ToByteArray();
+var png = new QRCodeImageBuilder("content", options: new QRCodeGeneratorOptions { MaskPattern = 3 }).ToByteArray();
 ```
 
 ### Mixed-Mode Segmentation
@@ -557,20 +555,17 @@ var roundedFinders = new QRCodeImageBuilder("https://example.com")
 
 #### Gradients and Icons
 
-Use `QREccLevel.H` with an icon. Size the icon in modules so that it sits on the grid. This example uses version 5 to fit a 7-module icon with a 2-module border inside the default limit of 30% of the symbol width. For a short payload, `WithVersion` requests a larger version with more room for an icon.
+Use `QREccLevel.H` with an icon. Size the icon in modules so that it sits on the grid. This example uses version 5 to fit a 7-module icon with a 2-module border inside the default limit of 30% of the symbol width. For a short payload, `Version` in the options requests a larger version with more room for an icon.
 
 ```csharp
-var gradient = new QRCodeImageBuilder("https://example.com")
-    .WithErrorCorrection(QREccLevel.H)
+var gradient = new QRCodeImageBuilder("https://example.com", QREccLevel.H)
     .WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight, [0f, 0.5f, 1f]))
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
     .ToByteArray();
 
 using var logo = SKBitmap.Decode(File.ReadAllBytes("logo.png"));
-var withLogo = new QRCodeImageBuilder("https://example.com")
-    .WithVersion(5)
+var withLogo = new QRCodeImageBuilder("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = 5 })
     .WithModulePixelSize(12)
-    .WithErrorCorrection(QREccLevel.H)
     .WithColors(codeColor: SKColors.DarkGreen, backgroundColor: SKColors.LightYellow)
     .WithIcon(IconData.FromImage(logo, IconSize.Modules(7, border: 2)))
     .ToByteArray();
@@ -747,9 +742,8 @@ Micro QR is a smaller square symbol for short data. The generator selects the sm
 ```csharp
 var pngBytes = MicroQRCodeImageBuilder.GetPngBytes("01234567", MicroQREccLevel.L, size: 256);
 
-var styled = new MicroQRCodeImageBuilder("SKU-42")
+var styled = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
     .WithModulePixelSize(14)
-    .WithErrorCorrection(MicroQREccLevel.M)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
     .WithGradient(new GradientOptions([SKColor.Parse("00B894"), SKColor.Parse("0984E3")], GradientDirection.TopLeftToBottomRight))
@@ -774,9 +768,7 @@ rMQR is a rectangular symbol for space where a square does not fit well. By defa
 var pngBytes = RmQRCodeImageBuilder.GetPngBytes("https://example.com/r/12345", RmQREccLevel.M, size: 512);
 
 // A fixed height. The generator selects the width.
-var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345")
-    .WithHeight(RmQRHeight.H9)
-    .WithErrorCorrection(RmQREccLevel.H)
+var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345", RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 })
     .WithModulePixelSize(12)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
     .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)

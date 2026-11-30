@@ -18,6 +18,7 @@ public class SymbolImageAsyncWriteTest
     private static readonly RmQRCodeData RmQRData = RmQRCodeGenerator.Create(Content, RmQREccLevel.M);
 
     private static QRCodeImageBuilder QR() => new(Content);
+    private static QRCodeImageBuilder QRAtH() => new(Content, QREccLevel.H);
     private static MicroQRCodeImageBuilder Micro() => new(MicroContent);
     private static RmQRCodeImageBuilder RmQR() => new(Content);
 
@@ -37,19 +38,19 @@ public class SymbolImageAsyncWriteTest
         yield return () => new("RmQR SaveTo", s => RmQR().SaveTo(s), (s, t) => RmQR().SaveToAsync(s, t));
         yield return () => new("RmQR SaveToSvg", s => RmQR().SaveToSvg(s), (s, t) => RmQR().SaveToSvgAsync(s, t));
 
-        yield return () => new("QR SaveTo, level and size", s => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveTo(s), (s, t) => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToAsync(s, t));
+        yield return () => new("QR SaveTo, level and size", s => new QRCodeImageBuilder(Content, QREccLevel.Q).WithSize(300, 300).SaveTo(s), (s, t) => new QRCodeImageBuilder(Content, QREccLevel.Q).WithSize(300, 300).SaveToAsync(s, t));
         yield return () => new("QR SaveTo, ready-made data", s => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveTo(s), (s, t) => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToAsync(s, t));
-        yield return () => new("QR SaveToSvg, level and size", s => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToSvg(s), (s, t) => new QRCodeImageBuilder(Content).WithSize(300, 300).WithErrorCorrection(QREccLevel.Q).SaveToSvgAsync(s, t));
+        yield return () => new("QR SaveToSvg, level and size", s => new QRCodeImageBuilder(Content, QREccLevel.Q).WithSize(300, 300).SaveToSvg(s), (s, t) => new QRCodeImageBuilder(Content, QREccLevel.Q).WithSize(300, 300).SaveToSvgAsync(s, t));
         yield return () => new("QR SaveToSvg, ready-made data", s => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToSvg(s), (s, t) => new QRCodeImageBuilder(QRData).WithSize(300, 300).SaveToSvgAsync(s, t));
 
-        yield return () => new("Micro SaveTo, level and size", s => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveTo(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToAsync(s, t));
+        yield return () => new("Micro SaveTo, level and size", s => new MicroQRCodeImageBuilder(MicroContent, MicroQREccLevel.L).WithSize(300, 300).SaveTo(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent, MicroQREccLevel.L).WithSize(300, 300).SaveToAsync(s, t));
         yield return () => new("Micro SaveTo, ready-made data", s => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveTo(s), (s, t) => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToAsync(s, t));
-        yield return () => new("Micro SaveToSvg, level and size", s => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToSvg(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent).WithSize(300, 300).WithErrorCorrection(MicroQREccLevel.L).SaveToSvgAsync(s, t));
+        yield return () => new("Micro SaveToSvg, level and size", s => new MicroQRCodeImageBuilder(MicroContent, MicroQREccLevel.L).WithSize(300, 300).SaveToSvg(s), (s, t) => new MicroQRCodeImageBuilder(MicroContent, MicroQREccLevel.L).WithSize(300, 300).SaveToSvgAsync(s, t));
         yield return () => new("Micro SaveToSvg, ready-made data", s => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToSvg(s), (s, t) => new MicroQRCodeImageBuilder(MicroData).WithSize(300, 300).SaveToSvgAsync(s, t));
 
-        yield return () => new("RmQR SaveTo, level and size", s => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveTo(s), (s, t) => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToAsync(s, t));
+        yield return () => new("RmQR SaveTo, level and size", s => new RmQRCodeImageBuilder(Content, RmQREccLevel.H).WithWidth(600).SaveTo(s), (s, t) => new RmQRCodeImageBuilder(Content, RmQREccLevel.H).WithWidth(600).SaveToAsync(s, t));
         yield return () => new("RmQR SaveTo, ready-made data", s => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveTo(s), (s, t) => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToAsync(s, t));
-        yield return () => new("RmQR SaveToSvg, level and size", s => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToSvg(s), (s, t) => new RmQRCodeImageBuilder(Content).WithWidth(600).WithErrorCorrection(RmQREccLevel.H).SaveToSvgAsync(s, t));
+        yield return () => new("RmQR SaveToSvg, level and size", s => new RmQRCodeImageBuilder(Content, RmQREccLevel.H).WithWidth(600).SaveToSvg(s), (s, t) => new RmQRCodeImageBuilder(Content, RmQREccLevel.H).WithWidth(600).SaveToSvgAsync(s, t));
         yield return () => new("RmQR SaveToSvg, ready-made data", s => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToSvg(s), (s, t) => new RmQRCodeImageBuilder(RmQRData).WithWidth(600).SaveToSvgAsync(s, t));
     }
 
@@ -184,8 +185,7 @@ public class SymbolImageAsyncWriteTest
     {
         using var logo = new SKBitmap(16, 16);
         logo.Erase(SKColors.Red);
-        var builder = QR()
-            .WithErrorCorrection(QREccLevel.H)
+        var builder = QRAtH()
             .WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100)));
 
         var stream = new AsyncOnlyStream();
@@ -274,7 +274,7 @@ public class SymbolImageAsyncWriteTest
             EmbeddedBitmaps = true,
         };
         IconShape shape = caption ? new ImageTextIconShape(logo, "FQR", SKColors.Blue, font) : new ImageIconShape(logo);
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(new IconData(shape, IconSize.Percent(20)));
+        var builder = QRAtH().WithModuleShape(gate).WithIcon(new IconData(shape, IconSize.Percent(20)));
         var expected = Written(builder, svg);
         var stream = new AsyncOnlyStream();
         var completedOnReturn = true;
@@ -375,7 +375,7 @@ public class SymbolImageAsyncWriteTest
     {
         // IconData with a null Icon draws no icon, as the renderer reads it
         using var context = new SingleThreadSynchronizationContext();
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithIcon(new IconData { Icon = null! });
+        var builder = QRAtH().WithIcon(new IconData { Icon = null! });
         using var expected = new MemoryStream();
         if (svg) builder.SaveToSvg(expected); else builder.SaveTo(expected);
         var stream = new AsyncOnlyStream();
@@ -404,7 +404,7 @@ public class SymbolImageAsyncWriteTest
         // Premise: the bitmap draws nothing, though the last two have an info and the last a pixel store
         await Assert.That(logo.DrawsNothing).IsTrue();
         var gate = new GateModuleShape();
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithModuleShape(gate).WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
+        var builder = QRAtH().WithModuleShape(gate).WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
         Exception? expected = null;
         try
         {
@@ -454,7 +454,7 @@ public class SymbolImageAsyncWriteTest
             pixels[4 * p + 2] = (byte)(p * 29 + 1);
             pixels[4 * p + 3] = p % 3 == 0 ? (byte)0 : (byte)(p * 31);
         }
-        var builder = QR().WithErrorCorrection(QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
+        var builder = QRAtH().WithIcon(IconData.FromImage(logo, IconSize.Percent(20)));
         using var expected = new MemoryStream();
         builder.SaveToSvg(expected);
         var stream = new AsyncOnlyStream();

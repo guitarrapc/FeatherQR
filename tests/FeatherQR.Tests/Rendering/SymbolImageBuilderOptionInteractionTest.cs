@@ -31,7 +31,6 @@ public class SymbolImageBuilderOptionInteractionTest
         yield return "ModuleSizePercent";
         yield return "FinderPatternShape";
         yield return "Gradient";
-        yield return "QuietZone";
         yield return "ModulePixelSize";
         yield return "Size";
     }
@@ -42,7 +41,6 @@ public class SymbolImageBuilderOptionInteractionTest
     /// </summary>
     public static IEnumerable<string> LaterSetters()
     {
-        yield return "QuietZone";
         yield return "ModulePixelSize";
         yield return "Size";
         yield return "Format";
@@ -152,8 +150,7 @@ public class SymbolImageBuilderOptionInteractionTest
     }
 
     /// <summary>
-    /// Applies one named option. The quiet zone only reaches a builder constructed from content,
-    /// since a ready-made symbol carries its own, so every builder here is content-constructed.
+    /// Applies one named option.
     /// </summary>
     private static QRCodeImageBuilder Apply(QRCodeImageBuilder builder, string option) => option switch
     {
@@ -164,7 +161,6 @@ public class SymbolImageBuilderOptionInteractionTest
         "ModuleSizePercent" => builder.WithModuleShape(RectangleModuleShape.Default, 0.7f),
         "FinderPatternShape" => builder.WithFinderPatternShape(CircleFinderPatternShape.Default),
         "Gradient" => builder.WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple], GradientDirection.TopLeftToBottomRight)),
-        "QuietZone" => builder.WithQuietZone(1),
         "ModulePixelSize" => builder.WithModulePixelSize(4),
         "Size" => builder.WithSize(CanvasWidth - 80, CanvasHeight),
         "Format" => builder.WithFormat(SKEncodedImageFormat.Jpeg, 60),

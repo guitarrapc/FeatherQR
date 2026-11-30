@@ -183,8 +183,7 @@ public class MaskPatternOverrideTest
     [Test]
     public async Task Builder_WithMaskPattern_PinsTheMask()
     {
-        using var bitmap = new QRCodeImageBuilder(Content)
-            .WithMaskPattern(3)
+        using var bitmap = new QRCodeImageBuilder(Content, options: new QRCodeGeneratorOptions { MaskPattern = 3 })
             .WithModulePixelSize(10)
             .ToBitmap();
 
@@ -198,14 +197,7 @@ public class MaskPatternOverrideTest
     [Arguments(8)]
     public async Task Builder_WithMaskPattern_OutOfRange_Throws(int maskPattern)
     {
-        await Assert.That(() => new QRCodeImageBuilder(Content).WithMaskPattern(maskPattern)).Throws<ArgumentOutOfRangeException>();
-    }
-
-    [Test]
-    public async Task Builder_WithMaskPattern_OnPrebuiltData_Throws()
-    {
-        var qr = QRCodeGenerator.Create(Content, QREccLevel.M);
-        await Assert.That(() => new QRCodeImageBuilder(qr).WithMaskPattern(3)).Throws<InvalidOperationException>();
+        await Assert.That(() => new QRCodeImageBuilder(Content, options: new QRCodeGeneratorOptions { MaskPattern = maskPattern }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
     }
 
     // ---- independent reader ----------------------------------------------------------

@@ -120,10 +120,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(64);
         var icon = IconData.FromImage(logo, IconSize.Modules(5, 0));
 
-        using var bitmap = new QRCodeImageBuilder(TestContent)
-            .WithErrorCorrection(QREccLevel.H)
-            .WithVersion(1)
-            .WithQuietZone(4)
+        using var bitmap = new QRCodeImageBuilder(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 })
             .WithModulePixelSize(10)
             .WithIcon(icon)
             .ToBitmap();

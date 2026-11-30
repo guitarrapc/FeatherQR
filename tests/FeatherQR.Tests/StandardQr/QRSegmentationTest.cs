@@ -551,8 +551,7 @@ public class QRSegmentationTest
     public async Task Builder_WithSegmentation_ProducesADecodableImage()
     {
         var content = "https://example.com/item?id=123456789012345678901234567890";
-        var png = new QRCodeImageBuilder(content)
-            .WithSegmentation(QRSegmentation.Optimal)
+        var png = new QRCodeImageBuilder(content, options: new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Optimal })
             .ToByteArray();
 
         using var bitmap = SKBitmap.Decode(png);
@@ -561,12 +560,9 @@ public class QRSegmentationTest
     }
 
     [Test]
-    public async Task Builder_WithSegmentation_RejectsInvalidValueAndPrebuiltData()
+    public async Task Builder_Segmentation_RejectsInvalidValue()
     {
-        await Assert.That(() => new QRCodeImageBuilder("HELLO").WithSegmentation((QRSegmentation)5)).Throws<ArgumentOutOfRangeException>();
-
-        var data = QRCodeGenerator.Create("HELLO", QREccLevel.M, QrSingle);
-        await Assert.That(() => new QRCodeImageBuilder(data).WithSegmentation(QRSegmentation.Optimal)).Throws<InvalidOperationException>();
+        await Assert.That(() => new QRCodeImageBuilder("HELLO", options: new QRCodeGeneratorOptions { Segmentation = (QRSegmentation)5 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

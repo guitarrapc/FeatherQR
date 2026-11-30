@@ -18,33 +18,38 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
 {
     private readonly string? _content;
     private readonly MicroQRCodeData? _data;
-    private MicroQREccLevel _eccLevel = MicroQREccLevel.M;
-    private MicroQRVersionRange _versionRange;
-    private int? _maskPattern;
-    private MicroQRSegmentation _segmentation = MicroQRSegmentation.Optimal;
+    private readonly MicroQREccLevel _eccLevel;
+    private readonly MicroQRCodeGeneratorOptions _options;
 
     /// <summary>
     /// Starts a builder that will encode <paramref name="content"/> when you ask for an image.
-    /// Error correction, version and every other option keep their defaults until you set them.
     /// </summary>
+    /// <remarks>
+    /// The arguments are the ones <see cref="MicroQRCodeGenerator.Create(ReadOnlySpan{char}, MicroQREccLevel, in MicroQRCodeGeneratorOptions)"/> takes, and the image is the one a builder draws from the Micro QR code that call returns.
+    /// The version, quiet zone, mask and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the Micro QR code is drawn.
+    /// </remarks>
     /// <param name="content">The text to encode. Micro QR holds very little, so keep it short.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace.</exception>
-    public MicroQRCodeImageBuilder(string content) : base(defaultQuietZoneSize: 2)
+    /// <param name="eccLevel">How much damage the Micro QR code should survive. What is available depends on the version: M1 takes <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, M2 and M3 take L and M, and M4 adds Q.</param>
+    /// <param name="options">The generator's options. The defaults when omitted.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> is empty or only whitespace. Content that does not fit the options throws when the image is asked for.</exception>
+    public MicroQRCodeImageBuilder(string content, MicroQREccLevel eccLevel = MicroQREccLevel.M, in MicroQRCodeGeneratorOptions options = default)
     {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty", nameof(content));
 
         _content = content;
+        _eccLevel = eccLevel;
+        _options = options;
     }
 
     /// <summary>
     /// Starts a builder that draws a Micro QR code you have already generated.
-    /// The Micro QR code is drawn exactly as given, so only the appearance options apply and the encoding options throw <see cref="InvalidOperationException"/>.
+    /// The Micro QR code is drawn exactly as given.
     /// The level and mask it was written with are <see cref="MicroQRCodeData.EccLevel"/> and <see cref="MicroQRCodeData.MaskPattern"/>.
     /// </summary>
     /// <param name="microQrCodeData">The Micro QR code to draw.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="microQrCodeData"/> is null.</exception>
-    public MicroQRCodeImageBuilder(MicroQRCodeData microQrCodeData) : base(defaultQuietZoneSize: 2)
+    public MicroQRCodeImageBuilder(MicroQRCodeData microQrCodeData)
     {
         if (microQrCodeData is null)
             throw new ArgumentNullException(nameof(microQrCodeData));
@@ -62,9 +67,8 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
     /// <param name="size">Image side length in pixels.</param>
     public static byte[] GetPngBytes(string content, MicroQREccLevel eccLevel = MicroQREccLevel.M, int size = 512)
     {
-        return new MicroQRCodeImageBuilder(content)
+        return new MicroQRCodeImageBuilder(content, eccLevel)
             .WithSize(size, size)
-            .WithErrorCorrection(eccLevel)
             .ToByteArray();
     }
 
@@ -76,92 +80,18 @@ public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCode
     /// <param name="size">Viewport side length in SVG units.</param>
     public static string GetSvgString(string content, MicroQREccLevel eccLevel = MicroQREccLevel.M, int size = 512)
     {
-        return new MicroQRCodeImageBuilder(content)
+        return new MicroQRCodeImageBuilder(content, eccLevel)
             .WithSize(size, size)
-            .WithErrorCorrection(eccLevel)
             .ToSvgString();
     }
 
     // Micro QR-specific builder methods
 
-    /// <summary>
-    /// Sets how much damage the Micro QR code should survive.
-    /// </summary>
-    /// <remarks>
-    /// What is available depends on the version: M1 takes <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, M2 and M3 take L and M, and M4 adds Q.
-    /// A combination that does not exist throws when the Micro QR code is generated.
-    /// </remarks>
-    /// <param name="eccLevel">The level to encode at.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
-    public MicroQRCodeImageBuilder WithErrorCorrection(MicroQREccLevel eccLevel)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithErrorCorrection cannot be used when MicroQRCodeData is provided directly.");
-
-        _eccLevel = eccLevel;
-        return this;
-    }
-
-    /// <summary>
-    /// Pins the version, or narrows the versions the generator may choose from, for a Micro QR code that has to reach or stay under a physical size.
-    /// </summary>
-    /// <remarks>
-    /// A single version converts to the range that pins it, so <c>WithVersion(MicroQRVersion.M3)</c> pins M3. A version outside M1 to M4 is refused by that conversion.
-    /// </remarks>
-    /// <param name="versionRange">The versions to choose from. The smallest that holds the content wins.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
-    public MicroQRCodeImageBuilder WithVersion(MicroQRVersionRange versionRange)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithVersion cannot be used when MicroQRCodeData is provided directly.");
-
-        _versionRange = versionRange;
-        return this;
-    }
-
-    /// <summary>
-    /// Pin one of the four Micro QR data mask patterns (0-3) instead of the automatic edge-score selection. See <see cref="MicroQRCodeGeneratorOptions.MaskPattern"/>.
-    /// </summary>
-    /// <param name="maskPattern">Mask pattern (0-3), or null for automatic selection.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maskPattern"/> is not 0-3 or null.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
-    public MicroQRCodeImageBuilder WithMaskPattern(int? maskPattern)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithMaskPattern cannot be used when MicroQRCodeData is provided directly.");
-        if (maskPattern is < 0 or > 3)
-            throw new ArgumentOutOfRangeException(nameof(maskPattern), $"Mask pattern must be 0-3, or null for automatic selection, but was {maskPattern}");
-
-        _maskPattern = maskPattern;
-        return this;
-    }
-
-    /// <summary>
-    /// Split the content into mixed-mode segments when that lowers the version (see <see cref="MicroQRSegmentation"/>).
-    /// Defaults to <see cref="MicroQRSegmentation.Optimal"/>.
-    /// Never selects a larger version, and produces the identical Micro QR code when a split would not shrink it.
-    /// </summary>
-    /// <param name="segmentation">Segmentation strategy.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="segmentation"/> is not a defined value.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the builder was given a ready-made Micro QR code.</exception>
-    public MicroQRCodeImageBuilder WithSegmentation(MicroQRSegmentation segmentation)
-    {
-        if (_data is not null)
-            throw new InvalidOperationException("WithSegmentation cannot be used when MicroQRCodeData is provided directly.");
-        if (segmentation is not (MicroQRSegmentation.Single or MicroQRSegmentation.Optimal))
-            throw new ArgumentOutOfRangeException(nameof(segmentation), $"Invalid segmentation: {segmentation}");
-
-        _segmentation = segmentation;
-        return this;
-    }
-
     // symbology hooks
-
-    private protected override bool HasReadyMadeSymbol => _data is not null;
 
     private protected override object ResolveSymbol(out int matrixWidth, out int matrixHeight)
     {
-        var data = _data ?? MicroQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, new MicroQRCodeGeneratorOptions { Version = _versionRange, QuietZoneSize = _quietZoneSize, MaskPattern = _maskPattern, Segmentation = _segmentation });
+        var data = _data ?? MicroQRCodeGenerator.Create(_content.AsSpan(), _eccLevel, _options);
         matrixWidth = matrixHeight = data.Size;
         return data;
     }

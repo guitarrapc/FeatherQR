@@ -45,21 +45,12 @@ public class RmQRCodeImageBuilderUnitTest
     public async Task WithEciMode_ExplicitUtf8_UsesTheEciAwareGeneratorPath()
     {
         var expected = RmQRCodeGenerator.Create("a", RmQREccLevel.H, new RmQRCodeGeneratorOptions { EciMode = EciMode.Utf8 });
-        using var bitmap = new RmQRCodeImageBuilder("a")
-            .WithErrorCorrection(RmQREccLevel.H)
-            .WithEciMode(EciMode.Utf8)
+        using var bitmap = new RmQRCodeImageBuilder("a", RmQREccLevel.H, new RmQRCodeGeneratorOptions { EciMode = EciMode.Utf8 })
             .WithModulePixelSize(1)
             .ToBitmap();
 
         await Assert.That(bitmap.Width).IsEqualTo(expected.Width);
         await Assert.That(bitmap.Height).IsEqualTo(expected.Height);
-    }
-
-    [Test]
-    public async Task WithEciMode_WhenDataWasProvided_ThrowsImmediately()
-    {
-        var data = RmQRCodeGenerator.Create("a", RmQREccLevel.M);
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithEciMode(EciMode.Utf8)).Throws<InvalidOperationException>();
     }
 
     // ---- module-to-pixel parity --------------------------------------------------------
@@ -258,9 +249,9 @@ public class RmQRCodeImageBuilderUnitTest
     public async Task WithVersion_FitStrategy_Height_AffectTheGeneratedSymbol()
     {
         using var area = new RmQRCodeImageBuilder("012345678901").WithModulePixelSize(1).ToBitmap();      // R11x27 → 31 × 15
-        using var height = new RmQRCodeImageBuilder("012345678901").WithFitStrategy(RmQRFitStrategy.MinimizeHeight).WithModulePixelSize(1).ToBitmap(); // R7x43 → 47 × 11
-        using var fixedHeight = new RmQRCodeImageBuilder("012345678901").WithHeight(RmQRHeight.H13).WithModulePixelSize(1).ToBitmap(); // R13x27 → 31 × 17
-        using var version = new RmQRCodeImageBuilder("012345678901").WithVersion(RmQRVersion.R17x139).WithModulePixelSize(1).ToBitmap();
+        using var height = new RmQRCodeImageBuilder("012345678901", options: new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeHeight }).WithModulePixelSize(1).ToBitmap(); // R7x43 → 47 × 11
+        using var fixedHeight = new RmQRCodeImageBuilder("012345678901", options: new RmQRCodeGeneratorOptions { Height = RmQRHeight.H13 }).WithModulePixelSize(1).ToBitmap(); // R13x27 → 31 × 17
+        using var version = new RmQRCodeImageBuilder("012345678901", options: new RmQRCodeGeneratorOptions { Version = RmQRVersion.R17x139 }).WithModulePixelSize(1).ToBitmap();
 
         await Assert.That((area.Width, area.Height)).IsEqualTo((31, 15));
         await Assert.That((height.Width, height.Height)).IsEqualTo((47, 11));
@@ -269,28 +260,11 @@ public class RmQRCodeImageBuilderUnitTest
     }
 
     [Test]
-    public async Task SymbologyOptions_DataBuilder_ThrowInvalidOperationException()
-    {
-        var data = RmQRCodeGenerator.Create("1", RmQREccLevel.M);
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithErrorCorrection(RmQREccLevel.H)).Throws<InvalidOperationException>();
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithVersion(RmQRVersion.R7x43)).Throws<InvalidOperationException>();
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithFitStrategy(RmQRFitStrategy.MinimizeHeight)).Throws<InvalidOperationException>();
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithHeight(RmQRHeight.H7)).Throws<InvalidOperationException>();
-    }
-
-    [Test]
-    public async Task WithQuietZone_DataBuilder_ThrowsInvalidOperationException()
-    {
-        var data = RmQRCodeGenerator.Create("1", RmQREccLevel.M);
-        await Assert.That(() => new RmQRCodeImageBuilder(data).WithQuietZone(0)).Throws<InvalidOperationException>();
-    }
-
-    [Test]
     public async Task SymbologyOptions_InvalidValues_ThrowArgumentOutOfRangeException()
     {
-        await Assert.That(() => new RmQRCodeImageBuilder("1").WithVersion((RmQRVersion)0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RmQRCodeImageBuilder("1").WithFitStrategy((RmQRFitStrategy)9)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RmQRCodeImageBuilder("1").WithHeight((RmQRHeight)8)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Version = (RmQRVersion)0 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { FitStrategy = (RmQRFitStrategy)9 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RmQRCodeImageBuilder("1", options: new RmQRCodeGeneratorOptions { Height = (RmQRHeight)8 }).ToByteArray()).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -321,7 +295,7 @@ public class RmQRCodeImageBuilderUnitTest
     [Arguments(SKEncodedImageFormat.Webp)]
     public async Task WithFormat_DifferentFormats_ReturnsValidBytes(SKEncodedImageFormat format)
     {
-        var bytes = new RmQRCodeImageBuilder("Hello rMQR").WithWidth(256).WithErrorCorrection(RmQREccLevel.H).WithFormat(format, 90).ToByteArray();
+        var bytes = new RmQRCodeImageBuilder("Hello rMQR", RmQREccLevel.H).WithWidth(256).WithFormat(format, 90).ToByteArray();
         using var bitmap = SKBitmap.Decode(bytes);
         await Assert.That(bitmap).IsNotNull();
         await Assert.That(bitmap.Width).IsEqualTo(256);
