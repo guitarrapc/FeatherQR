@@ -202,26 +202,27 @@ internal static partial class QRImageDecoder
     /// <param name="histogram">The image's histogram, as <see cref="Binarizer.FillHistogram"/> fills it from those pixels. Each round's passes at full size take their thresholds from it.</param>
     /// <param name="symbols">The seeded symbols, then the room the codes read are written to.</param>
     /// <param name="seeded">How many symbols at the start of <paramref name="symbols"/> are taken as read.</param>
+    /// <param name="cancellationToken">Checked before each code is tried.</param>
     /// <returns>How many symbols the room holds, the seeded ones included.</returns>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, CancellationToken cancellationToken = default)
     {
         var nothing = default(SharedRowHits);
-        return DecodeSymbolsBeside(luminance, width, height, histogram, symbols, seeded, ref nothing);
+        return DecodeSymbolsBeside(luminance, width, height, histogram, symbols, seeded, ref nothing, cancellationToken);
     }
 
     /// <summary>
-    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>).
+    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>).
     /// </summary>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref SharedRowHits shared)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken = default)
     {
         if (seeded >= symbols.Length)
             return seeded;
         QRCodeDecodeResult[]? none = null;
-        return DecodeSymbolsBesideCore(luminance, width, height, histogram, symbols, seeded, ref none, ref shared, CancellationToken.None);
+        return DecodeSymbolsBesideCore(luminance, width, height, histogram, symbols, seeded, ref none, ref shared, cancellationToken);
     }
 
     /// <summary>
-    /// Decodes every QR code of a grayscale image that is not one of the first <paramref name="seeded"/> symbols of <paramref name="room"/>, as <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int)"/> does in a room that grows as it fills.
+    /// Decodes every QR code of a grayscale image that is not one of the first <paramref name="seeded"/> symbols of <paramref name="room"/>, as <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken)"/> does in a room that grows as it fills.
     /// </summary>
     /// <remarks>
     /// <paramref name="room"/> is an array rented from <see cref="ArrayPool{T}.Shared"/> holding the seeded symbols: each time it fills, a rental of twice its length takes its place and it goes back to the pool cleared. The caller returns the last, after a cancel too.

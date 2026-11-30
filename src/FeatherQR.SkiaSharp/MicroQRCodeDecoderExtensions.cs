@@ -2,7 +2,6 @@ using System.Buffers;
 using FeatherQR.SkiaSharp.Internals;
 using SkiaSharp;
 using FeatherQR.Internals.ImageDecoders;
-using FeatherQR.Internals.MicroQR;
 
 namespace FeatherQR.SkiaSharp;
 
@@ -189,7 +188,7 @@ public static class MicroQRCodeDecoderExtensions
         /// Finds and decodes every Micro QR code in a bitmap.
         /// </summary>
         /// <remarks>
-        /// Reads the bitmap's luminance as <see cref="MicroQRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int)"/> reads it: each symbol that decodes, once, in the order found.
+        /// Reads the bitmap's luminance as <see cref="MicroQRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
@@ -292,7 +291,7 @@ public static class MicroQRCodeDecoderExtensions
         {
             var luminance = rented.AsSpan(0, pixelCount);
             BitmapLuminanceConverter.Convert(bitmap, luminance);
-            return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            return MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken);
         }
         finally
         {

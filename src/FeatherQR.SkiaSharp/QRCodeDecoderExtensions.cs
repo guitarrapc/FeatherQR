@@ -2,7 +2,6 @@ using System.Buffers;
 using FeatherQR.SkiaSharp.Internals;
 using SkiaSharp;
 using FeatherQR.Internals.ImageDecoders;
-using FeatherQR.Internals.StandardQR;
 
 namespace FeatherQR.SkiaSharp;
 
@@ -188,7 +187,7 @@ public static class QRCodeDecoderExtensions
         /// Finds and decodes every QR code in a bitmap.
         /// </summary>
         /// <remarks>
-        /// Reads the bitmap's luminance as <see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int)"/> reads it: each symbol that decodes, once, in the order found.
+        /// Reads the bitmap's luminance as <see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
@@ -290,7 +289,7 @@ public static class QRCodeDecoderExtensions
         {
             var luminance = rented.AsSpan(0, pixelCount);
             BitmapLuminanceConverter.Convert(bitmap, luminance);
-            return QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            return QRCodeDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken);
         }
         finally
         {

@@ -205,13 +205,15 @@ public static class QRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and a QR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
+    public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return QRImageDecoder.DecodeSymbols(luminance, width, height);
+        return QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
     }
 
     /// <summary>
@@ -219,7 +221,7 @@ public static class QRCodeDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
+    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
     /// A full room does not say whether the image held more.
     /// </para>
     /// <para>
@@ -230,13 +232,15 @@ public static class QRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
+    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return QRImageDecoder.DecodeSymbols(luminance, width, height, destination);
+        return QRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
     }
 
     /// <summary>

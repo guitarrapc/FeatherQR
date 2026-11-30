@@ -17,7 +17,7 @@ public static class SymbolDecoderExtensions
         /// Finds and decodes every symbol of any symbology in a bitmap.
         /// </summary>
         /// <remarks>
-        /// Reads the bitmap's luminance as <see cref="SymbolDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int)"/> reads it: each symbol that decodes, once, as its own symbology.
+        /// Reads the bitmap's luminance as <see cref="SymbolDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> reads it: each symbol that decodes, once, as its own symbology.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
@@ -114,7 +114,7 @@ public static class SymbolDecoderExtensions
         {
             var luminance = rented.AsSpan(0, pixelCount);
             BitmapLuminanceConverter.Convert(bitmap, luminance);
-            return MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            return SymbolDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken);
         }
         finally
         {

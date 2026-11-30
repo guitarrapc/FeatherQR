@@ -50,18 +50,19 @@ public class NetStandardBuildParityTest
 
         // Only the span entry needs a bridge. The result array belongs to the loaded build and is read through reflection.
         var target = build.GetType("FeatherQR.SymbolDecoder", throwOnError: true)!
-            .GetMethod("DecodeImageSymbols", [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int)])!;
+            .GetMethod("DecodeImageSymbols", [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int), typeof(CancellationToken)])!;
         var method = new DynamicMethod("SymbolDecoder.DecodeImageSymbols", typeof(Array),
-            [typeof(byte[]), typeof(int), typeof(int)], typeof(NetStandardBuildParityTest).Module);
+            [typeof(byte[]), typeof(int), typeof(int), typeof(CancellationToken)], typeof(NetStandardBuildParityTest).Module);
         var il = method.GetILGenerator();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Newobj, typeof(ReadOnlySpan<byte>).GetConstructor([typeof(byte[])])!);
         il.Emit(OpCodes.Ldarg_1);
         il.Emit(OpCodes.Ldarg_2);
+        il.Emit(OpCodes.Ldarg_3);
         il.Emit(OpCodes.Call, target);
         il.Emit(OpCodes.Ret);
-        var decode = method.CreateDelegate<Func<byte[], int, int, Array>>();
-        var actual = decode(luminance, width, height);
+        var decode = method.CreateDelegate<Func<byte[], int, int, CancellationToken, Array>>();
+        var actual = decode(luminance, width, height, CancellationToken.None);
 
         await Assert.That(actual.Length).IsEqualTo(expected.Length);
         for (var i = 0; i < actual.Length; i++)

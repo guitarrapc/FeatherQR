@@ -56,7 +56,7 @@ public class SeveralSymbolsCancellationTest
         Exception? caught = null;
         try
         {
-            QRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellation.Token);
+            QRCodeDecoder.DecodeImageSymbols(luminance, width, height, room, cancellation.Token);
         }
         catch (Exception e)
         {
