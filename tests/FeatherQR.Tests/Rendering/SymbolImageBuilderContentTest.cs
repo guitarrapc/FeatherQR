@@ -36,14 +36,14 @@ public class SymbolImageBuilderContentTest
     }
 
     [Test]
-    public async Task Constructor_NullContent_ThrowsNamingTheArgument()
+    public async Task Constructor_NullText_ThrowsNamingTheArgument()
     {
         var standard = Assert.Throws<ArgumentNullException>(() => new QRCodeImageBuilder((string)null!));
         var micro = Assert.Throws<ArgumentNullException>(() => new MicroQRCodeImageBuilder((string)null!));
         var rmqr = Assert.Throws<ArgumentNullException>(() => new RmQRCodeImageBuilder((string)null!));
 
-        await Assert.That(standard.ParamName).IsEqualTo("content");
-        await Assert.That(micro.ParamName).IsEqualTo("content");
-        await Assert.That(rmqr.ParamName).IsEqualTo("content");
+        await Assert.That(standard.ParamName).IsEqualTo("text");
+        await Assert.That(micro.ParamName).IsEqualTo("text");
+        await Assert.That(rmqr.ParamName).IsEqualTo("text");
     }
 }

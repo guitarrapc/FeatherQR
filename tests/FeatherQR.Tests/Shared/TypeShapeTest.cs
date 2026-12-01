@@ -979,4 +979,25 @@ public class TypeShapeTest
         await Assert.That(areas.Where(x => x.Name != "area").Select(x => $"{x.Method.Name}({x.Name})")).IsEmpty();
         await Assert.That(rendererIndex.Name).IsEqualTo(index.Name);
     }
+
+    /// <summary>
+    /// The image builders call their text <c>text</c> as the generators do, and their data <c>data</c> as the renderer and the writer do.
+    /// </summary>
+    [Test]
+    public async Task ImageBuilders_CallTheirTextAndDataTheSameNames()
+    {
+        Type[] builders = [typeof(QRCodeImageBuilder), typeof(MicroQRCodeImageBuilder), typeof(RmQRCodeImageBuilder)];
+        Type[] dataTypes = [typeof(QRCodeData), typeof(MicroQRCodeData), typeof(RmQRCodeData)];
+        var parameters = builders
+            .SelectMany(t => t.GetConstructors().Concat<MethodBase>(t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)))
+            .SelectMany(m => m.GetParameters().Select(p => (Method: m, Parameter: p)))
+            .ToArray();
+        var texts = parameters.Where(x => x.Parameter.ParameterType == typeof(string)).ToArray();
+        var data = parameters.Where(x => dataTypes.Contains(x.Parameter.ParameterType)).ToArray();
+
+        await Assert.That(texts.Length).IsEqualTo(builders.Length * 3);
+        await Assert.That(data.Length).IsEqualTo(builders.Length);
+        await Assert.That(texts.Where(x => x.Parameter.Name != "text").Select(x => $"{x.Method.DeclaringType!.Name}.{x.Method.Name}({x.Parameter.Name})")).IsEmpty();
+        await Assert.That(data.Where(x => x.Parameter.Name != "data").Select(x => $"{x.Method.DeclaringType!.Name}({x.Parameter.Name})")).IsEmpty();
+    }
 }

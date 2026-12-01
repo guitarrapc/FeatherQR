@@ -20,24 +20,24 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
     private IconData? _iconData;
 
     /// <summary>
-    /// Encodes <paramref name="content"/> and starts a builder that draws it.
+    /// Encodes <paramref name="text"/> and starts a builder that draws it.
     /// </summary>
     /// <remarks>
     /// The arguments are the ones <see cref="QRCodeGenerator.Create(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> takes, and the builder is the one made from the QR code that call returns.
     /// The version, quiet zone, mask and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the QR code is drawn.
     /// </remarks>
-    /// <param name="content">The text or URL to encode.</param>
+    /// <param name="text">The text or URL to encode.</param>
     /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%. Reach for H when an icon or a custom module shape covers part of the QR code.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> does not fit the level and options.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="text"/> does not fit the level and options.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
-    public QRCodeImageBuilder(string content, QREccLevel eccLevel = QREccLevel.M, in QRCodeGeneratorOptions options = default)
+    public QRCodeImageBuilder(string text, QREccLevel eccLevel = QREccLevel.M, in QRCodeGeneratorOptions options = default)
     {
-        if (content is null)
-            throw new ArgumentNullException(nameof(content));
+        if (text is null)
+            throw new ArgumentNullException(nameof(text));
 
-        _qrCodeData = QRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
+        _qrCodeData = QRCodeGenerator.Create(text.AsSpan(), eccLevel, options);
     }
 
     /// <summary>
@@ -45,40 +45,40 @@ public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuild
     /// The QR code is drawn exactly as given.
     /// The level and mask it was written with are <see cref="QRCodeData.EccLevel"/> and <see cref="QRCodeData.MaskPattern"/>.
     /// </summary>
-    /// <param name="qrCodeData">The QR code to draw.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="qrCodeData"/> is null.</exception>
-    public QRCodeImageBuilder(QRCodeData qrCodeData)
+    /// <param name="data">The QR code to draw.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null.</exception>
+    public QRCodeImageBuilder(QRCodeData data)
     {
-        if (qrCodeData is null)
-            throw new ArgumentNullException(nameof(qrCodeData));
+        if (data is null)
+            throw new ArgumentNullException(nameof(data));
 
-        _qrCodeData = qrCodeData;
+        _qrCodeData = data;
     }
 
     // static methods for quick generation
 
     /// <summary>
-    /// Encodes the content and returns a PNG image.
+    /// Encodes the text and returns a PNG image.
     /// </summary>
-    /// <param name="content">The text or URL to encode.</param>
+    /// <param name="text">The text or URL to encode.</param>
     /// <param name="eccLevel">How much damage the QR code should survive.</param>
     /// <param name="size">Image side length in pixels.</param>
-    public static byte[] GetPngBytes(string content, QREccLevel eccLevel = QREccLevel.M, int size = 512)
+    public static byte[] GetPngBytes(string text, QREccLevel eccLevel = QREccLevel.M, int size = 512)
     {
-        return new QRCodeImageBuilder(content, eccLevel)
+        return new QRCodeImageBuilder(text, eccLevel)
             .WithSize(size, size)
             .ToByteArray();
     }
 
     /// <summary>
-    /// Encodes the content and returns an SVG document as a string.
+    /// Encodes the text and returns an SVG document as a string.
     /// </summary>
-    /// <param name="content">The text or URL to encode.</param>
+    /// <param name="text">The text or URL to encode.</param>
     /// <param name="eccLevel">How much damage the QR code should survive.</param>
     /// <param name="size">Viewport side length in SVG units.</param>
-    public static string GetSvgString(string content, QREccLevel eccLevel = QREccLevel.M, int size = 512)
+    public static string GetSvgString(string text, QREccLevel eccLevel = QREccLevel.M, int size = 512)
     {
-        return new QRCodeImageBuilder(content, eccLevel)
+        return new QRCodeImageBuilder(text, eccLevel)
             .WithSize(size, size)
             .ToSvgString();
     }

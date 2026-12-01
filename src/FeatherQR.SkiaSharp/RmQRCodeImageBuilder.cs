@@ -23,24 +23,24 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
     private int? _widthOnly;
 
     /// <summary>
-    /// Encodes <paramref name="content"/> and starts a builder that draws it.
+    /// Encodes <paramref name="text"/> and starts a builder that draws it.
     /// </summary>
     /// <remarks>
     /// The arguments are the ones <see cref="RmQRCodeGenerator.Create(ReadOnlySpan{char}, RmQREccLevel, in RmQRCodeGeneratorOptions)"/> takes, and the builder is the one made from the rMQR code that call returns.
     /// The version, height, fit strategy, quiet zone and every other encoding choice are in <paramref name="options"/>. The builder's own methods set only how the rMQR code is drawn.
     /// </remarks>
-    /// <param name="content">The text to encode.</param>
+    /// <param name="text">The text to encode.</param>
     /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
     /// <param name="options">The generator's options. The defaults when omitted.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="content"/> does not fit the level and options.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="text"/> does not fit the level and options.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the level or an option is not a value the generator takes.</exception>
-    public RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default)
+    public RmQRCodeImageBuilder(string text, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default)
     {
-        if (content is null)
-            throw new ArgumentNullException(nameof(content));
+        if (text is null)
+            throw new ArgumentNullException(nameof(text));
 
-        _data = RmQRCodeGenerator.Create(content.AsSpan(), eccLevel, options);
+        _data = RmQRCodeGenerator.Create(text.AsSpan(), eccLevel, options);
     }
 
     /// <summary>
@@ -48,40 +48,40 @@ public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageB
     /// The rMQR code is drawn exactly as given.
     /// The level it was written at is <see cref="RmQRCodeData.EccLevel"/>.
     /// </summary>
-    /// <param name="rmQrCodeData">The rMQR code to draw.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="rmQrCodeData"/> is null.</exception>
-    public RmQRCodeImageBuilder(RmQRCodeData rmQrCodeData)
+    /// <param name="data">The rMQR code to draw.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null.</exception>
+    public RmQRCodeImageBuilder(RmQRCodeData data)
     {
-        if (rmQrCodeData is null)
-            throw new ArgumentNullException(nameof(rmQrCodeData));
+        if (data is null)
+            throw new ArgumentNullException(nameof(data));
 
-        _data = rmQrCodeData;
+        _data = data;
     }
 
     // static methods for quick generation
 
     /// <summary>
-    /// Encodes the content and returns a PNG image.
+    /// Encodes the text and returns a PNG image.
     /// </summary>
-    /// <param name="content">The text or URL to encode.</param>
+    /// <param name="text">The text or URL to encode.</param>
     /// <param name="eccLevel">Error correction level. Default is M.</param>
     /// <param name="size">Image width in pixels (height follows the rMQR code aspect ratio). Default is 512.</param>
-    public static byte[] GetPngBytes(string content, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
+    public static byte[] GetPngBytes(string text, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
     {
-        return new RmQRCodeImageBuilder(content, eccLevel)
+        return new RmQRCodeImageBuilder(text, eccLevel)
             .WithWidth(size)
             .ToByteArray();
     }
 
     /// <summary>
-    /// Encodes the content and returns an SVG document as a string.
+    /// Encodes the text and returns an SVG document as a string.
     /// </summary>
-    /// <param name="content">The text or URL to encode.</param>
+    /// <param name="text">The text or URL to encode.</param>
     /// <param name="eccLevel">Error correction level. Default is M.</param>
     /// <param name="size">Image width in pixels (height follows the rMQR code aspect ratio). Default is 512.</param>
-    public static string GetSvgString(string content, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
+    public static string GetSvgString(string text, RmQREccLevel eccLevel = RmQREccLevel.M, int size = DefaultWidth)
     {
-        return new RmQRCodeImageBuilder(content, eccLevel)
+        return new RmQRCodeImageBuilder(text, eccLevel)
             .WithWidth(size)
             .ToSvgString();
     }

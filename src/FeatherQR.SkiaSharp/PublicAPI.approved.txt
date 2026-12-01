@@ -118,10 +118,10 @@ namespace FeatherQR.SkiaSharp
 
     public sealed class MicroQRCodeImageBuilder : SymbolImageBuilderBase<MicroQRCodeImageBuilder>
     {
-        public MicroQRCodeImageBuilder(MicroQRCodeData microQrCodeData);
-        public MicroQRCodeImageBuilder(string content, MicroQREccLevel eccLevel = 2, in MicroQRCodeGeneratorOptions options = null);
-        public static byte[] GetPngBytes(string content, MicroQREccLevel eccLevel = 2, int size = 512);
-        public static string GetSvgString(string content, MicroQREccLevel eccLevel = 2, int size = 512);
+        public MicroQRCodeImageBuilder(MicroQRCodeData data);
+        public MicroQRCodeImageBuilder(string text, MicroQREccLevel eccLevel = 2, in MicroQRCodeGeneratorOptions options = null);
+        public static byte[] GetPngBytes(string text, MicroQREccLevel eccLevel = 2, int size = 512);
+        public static string GetSvgString(string text, MicroQREccLevel eccLevel = 2, int size = 512);
     }
 
     public abstract class ModuleShape
@@ -149,11 +149,11 @@ namespace FeatherQR.SkiaSharp
 
     public sealed class QRCodeImageBuilder : SymbolImageBuilderBase<QRCodeImageBuilder>
     {
-        public QRCodeImageBuilder(QRCodeData qrCodeData);
-        public QRCodeImageBuilder(string content, QREccLevel eccLevel = 1, in QRCodeGeneratorOptions options = null);
+        public QRCodeImageBuilder(QRCodeData data);
+        public QRCodeImageBuilder(string text, QREccLevel eccLevel = 1, in QRCodeGeneratorOptions options = null);
         public QRCodeImageBuilder WithIcon(IconData? iconData);
-        public static byte[] GetPngBytes(string content, QREccLevel eccLevel = 1, int size = 512);
-        public static string GetSvgString(string content, QREccLevel eccLevel = 1, int size = 512);
+        public static byte[] GetPngBytes(string text, QREccLevel eccLevel = 1, int size = 512);
+        public static string GetSvgString(string text, QREccLevel eccLevel = 1, int size = 512);
     }
 
     public sealed class RectangleFinderPatternShape : FinderPatternShape
@@ -188,11 +188,11 @@ namespace FeatherQR.SkiaSharp
 
     public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageBuilder>
     {
-        public RmQRCodeImageBuilder(RmQRCodeData rmQrCodeData);
-        public RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = 0, in RmQRCodeGeneratorOptions options = null);
+        public RmQRCodeImageBuilder(RmQRCodeData data);
+        public RmQRCodeImageBuilder(string text, RmQREccLevel eccLevel = 0, in RmQRCodeGeneratorOptions options = null);
         public RmQRCodeImageBuilder WithWidth(int width);
-        public static byte[] GetPngBytes(string content, RmQREccLevel eccLevel = 0, int size = 512);
-        public static string GetSvgString(string content, RmQREccLevel eccLevel = 0, int size = 512);
+        public static byte[] GetPngBytes(string text, RmQREccLevel eccLevel = 0, int size = 512);
+        public static string GetSvgString(string text, RmQREccLevel eccLevel = 0, int size = 512);
     }
 
     public sealed class RoundedRectangleCircleFinderPatternShape : FinderPatternShape
