@@ -3,6 +3,7 @@ import { RMQR_VERSIONS } from './symbol-options.js';
 import { PRESETS } from './presets.js';
 import { createStateControls, presetToState, requestError, requestFor } from './state-controls.js';
 import { MAX_SYMBOL_BYTES, convertContent, eciAssignmentError, formatHex, hexDump } from './binary-content.js';
+import { createGeneratedOutput } from './generated-output.js';
 import { dotnet } from './_framework/dotnet.js';
 import {
   decodeShareHash,
@@ -98,7 +99,6 @@ const formatSelect = document.getElementById('format-select');
 const gs1StemRow = document.getElementById('gs1-stem-row');
 const gs1StemInput = document.getElementById('gs1-stem-input');
 const gs1ExampleBtn = document.getElementById('gs1-example-btn');
-const gs1EncodedEl = document.getElementById('gs1-encoded');
 const decodeGs1El = document.getElementById('decode-gs1');
 const versionSelect = document.getElementById('version-select');
 const rmqrFitRow = document.getElementById('rmqr-fit-row');
@@ -133,9 +133,7 @@ const logoSizeRange = document.getElementById('logo-size-range');
 const logoSizeOut = document.getElementById('logo-size-out');
 const logoBorderRange = document.getElementById('logo-border-range');
 const logoBorderOut = document.getElementById('logo-border-out');
-const previewImg = document.getElementById('qr-preview');
-const statsEl = document.getElementById('qr-stats');
-const generateErrorEl = document.getElementById('generate-error');
+const generatedOutput = createGeneratedOutput(document, selfCheckLine);
 const downloadBtn = document.getElementById('download-btn');
 const downloadSvgBtn = document.getElementById('download-svg-btn');
 const copyImageBtn = document.getElementById('copy-image-btn');
@@ -154,7 +152,6 @@ const decodeCanvasEl = document.getElementById('decode-canvas');
 const decodePreviewCaptionEl = document.getElementById('decode-preview-caption');
 /** Where a preview of a read is drawn: the decode panel's, or the photograph panel's. */
 const decodeView = { canvas: decodeCanvasEl, figure: decodePreviewEl, caption: decodePreviewCaptionEl, corners: decodeCornersCheck };
-const decodeVerifyEl = document.getElementById('decode-verify');
 const benchModeSelect = document.getElementById('bench-mode-select');
 const benchCountSelect = document.getElementById('bench-count-select');
 const benchRunBtn = document.getElementById('bench-run-btn');
@@ -412,15 +409,11 @@ function handleRuntimeDeath() {
   benchCancelled = true;
   limitCancelled = true;
   // Everything below either needs the runtime or would act on stale output.
-  downloadBtn.disabled = true;
-  downloadSvgBtn.disabled = true;
-  copyImageBtn.disabled = true;
+  generatedOutput.showError('Runtime crashed, please reload the page.');
   permalinkBtn.disabled = true;
   benchRunBtn.disabled = true;
   limitRunBtn.disabled = true;
   showToast('The WebAssembly runtime has crashed. Please reload the page to continue.', 'error', 60000);
-  generateErrorEl.hidden = false;
-  generateErrorEl.textContent = 'Runtime crashed, please reload the page.';
 }
 
 function syncVersionBadge() {
@@ -441,9 +434,6 @@ function syncVersionBadge() {
 /* ─── Generation ─── */
 
 const utf8Decoder = new TextDecoder();
-/** Most recent successful PNG, backing Download / Copy image. */
-let lastPngBytes = null;
-let lastObjectUrl = null;
 let generateTimer = null;
 
 // setTimeout (not requestAnimationFrame): rAF does not fire in hidden/background tabs,
@@ -506,18 +496,7 @@ function generate() {
     return;
   }
 
-  lastPngBytes = bytes;
-  const blob = new Blob([bytes], { type: 'image/png' });
-  const url = URL.createObjectURL(blob);
-  if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
-  lastObjectUrl = url;
-  previewImg.src = url;
-  previewImg.hidden = false;
-  generateErrorEl.hidden = true;
-  downloadBtn.disabled = false;
-  downloadSvgBtn.disabled = false;
-  copyImageBtn.disabled = false;
-
+  let stats = '';
   let encoded = null;
   photoSource = null;
   try {
@@ -531,72 +510,48 @@ function generate() {
     };
     const versionLabel = symbolLabel(meta.symbology, meta.qrVersion);
     const matrixLabel = `${meta.matrixSize}×${meta.matrixHeight ?? meta.matrixSize}`;
-    statsEl.textContent =
-      `${versionLabel} · ${matrixLabel} modules · `
+    stats = `${versionLabel} · ${matrixLabel} modules · `
       + `${meta.totalMs} ms in WASM (${interopMs.toFixed(1)} ms total) · ${formatBytes(meta.bytes)}`;
     encoded = meta.encoded ?? null;
   } catch {
-    statsEl.textContent = '';
+    /* the code shows without its stats line */
   }
-  gs1EncodedEl.hidden = encoded === null;
-  gs1EncodedEl.textContent = encoded === null
-    ? ''
-    : `${request.gs1 === 'link' ? 'Digital Link URI' : 'Element string, under FNC1 in first position'}: ${displayText(encoded)}`;
-
-  scheduleVerifyDecode(bytes, expectedDecode(request, encoded));
+  generatedOutput.show(bytes, {
+    stats,
+    encoded: encoded === null
+      ? null
+      : `${request.gs1 === 'link' ? 'Digital Link URI' : 'Element string, under FNC1 in first position'}: ${displayText(encoded)}`,
+    expected: expectedDecode(request, encoded),
+  });
   photoCardStale = true;
   if (photoPanelEl.open) schedulePhotograph();
 }
 
 /* ─── Decode (self-verify + image upload) ─── */
 
-// Self-verify runs the library's own decoder over the freshly generated PNG.
-// Debounced independently of generation so slider drags do not pay the decode cost.
-const VERIFY_DEBOUNCE_MS = 250;
-let verifyTimer = null;
-let pendingVerify = null;
-
-/** @param {object} request what the image should decode to: the content and the FNC1 mode (see expectedDecode) */
-function scheduleVerifyDecode(pngBytes, request) {
-  // Clear immediately so the line never describes a previous image
-  if (decodeVerifyEl) decodeVerifyEl.textContent = '';
-  pendingVerify = { pngBytes, request };
-  if (verifyTimer !== null) return;
-  verifyTimer = window.setTimeout(() => {
-    verifyTimer = null;
-    const job = pendingVerify;
-    pendingVerify = null;
-    if (job) runVerifyDecode(job.pngBytes, job.request);
-  }, VERIFY_DEBOUNCE_MS);
-}
-
-function runVerifyDecode(pngBytes, request) {
-  if (!runtimeAlive || !runtimeReady || !exports || !decodeVerifyEl) return;
+/**
+ * Runs the library's own decoder over a generated image and returns the self-check line, empty when it could not run.
+ * @param {object} request what the image should decode to: the content and the FNC1 mode (see expectedDecode)
+ */
+function selfCheckLine(pngBytes, request) {
+  if (!runtimeAlive || !runtimeReady || !exports) return '';
   const result = callDecode(pngBytes);
-  if (!result || result.error) {
-    decodeVerifyEl.textContent = '';
-    return;
-  }
-  if (request.contentKind === 'bytes' && result.ok) {
-    decodeVerifyEl.textContent = bytesVerdict(result, request);
-    return;
-  }
+  if (!result || result.error) return '';
+  if (request.contentKind === 'bytes' && result.ok) return bytesVerdict(result, request);
   // The mode changes how the text reads, so a symbol is only right when both come back.
   if (result.ok && result.text === request.content && decodedModeMatches(result, request)) {
     const corrected = result.errorsCorrected > 0 ? ` · ${result.errorsCorrected} codewords corrected` : '';
     // The decoded ECC is shown rather than the requested one: with "Boost ECC"
     // enabled the two can differ, and this line is where the boost is observable.
     const ecc = result.ecc ? ` · ECC ${result.ecc}` : '';
-    decodeVerifyEl.textContent = `✓ Decodes back to the input (self-check${ecc}${fnc1Label(result)}${corrected} · ${result.totalMs} ms)`;
-  } else if (result.ok && result.text === request.content) {
-    const mode = fnc1Label(result).replace(/^ · /, '') || 'no FNC1';
-    decodeVerifyEl.textContent = `⚠ Self-check read the text under another mode (${mode}), please test-scan this code.`;
-  } else if (result.ok) {
-    decodeVerifyEl.textContent = '⚠ Self-check decoded different text, please test-scan this code.';
-  } else {
-    decodeVerifyEl.textContent =
-      `✗ Self-check: ${result.status}, the built-in decoder could not read this styling; a camera app may still scan it.`;
+    return `✓ Decodes back to the input (self-check${ecc}${fnc1Label(result)}${corrected} · ${result.totalMs} ms)`;
   }
+  if (result.ok && result.text === request.content) {
+    const mode = fnc1Label(result).replace(/^ · /, '') || 'no FNC1';
+    return `⚠ Self-check read the text under another mode (${mode}), please test-scan this code.`;
+  }
+  if (result.ok) return '⚠ Self-check decoded different text, please test-scan this code.';
+  return `✗ Self-check: ${result.status}, the built-in decoder could not read this styling; a camera app may still scan it.`;
 }
 
 /** The self-check line for a symbol read from bytes: it compares the bytes and the assignment, as the text check compares the text and the mode. */
@@ -1098,12 +1053,12 @@ function readsAsGenerated(read, expected) {
 /** Hands the last generated image to the WASM side as the card. Returns false, with the reason shown, when it cannot. */
 function ensurePhotoCard(statusEl) {
   if (!photoCardStale) return true;
-  if (!lastPngBytes || !photoSource) {
+  if (!generatedOutput.png || !photoSource) {
     setStatus(statusEl, 'Generate a code first.');
     return false;
   }
   const { symbology, matrixWidth, matrixHeight, quietZone } = photoSource;
-  const error = exports.FeatherQR.Playground.QrInterop.SetPhotoCard(lastPngBytes, symbology, matrixWidth, matrixHeight, quietZone);
+  const error = exports.FeatherQR.Playground.QrInterop.SetPhotoCard(generatedOutput.png, symbology, matrixWidth, matrixHeight, quietZone);
   if (error) {
     setStatus(statusEl, JSON.parse(error).error, true);
     return false;
@@ -1126,7 +1081,11 @@ async function takePhotograph() {
   // The camera blocks the main thread, so the status line is painted first.
   setStatus(photoResultEl, 'Photographing…');
   await afterPaint();
-  if (generation !== photoGeneration || !ensurePhotoCard(photoResultEl)) return;
+  if (generation !== photoGeneration) return;
+  if (!ensurePhotoCard(photoResultEl)) {
+    clearPhotograph();
+    return;
+  }
 
   const request = photoRequest();
   let bytes;
@@ -1177,6 +1136,14 @@ async function takePhotograph() {
   lastPhotoBitmap = bitmap;
   lastPhotoResult = decodedSymbols(read);
   drawDecodePreview(bitmap, lastPhotoResult, photoView);
+}
+
+/** Takes the photograph away, so the picture of an earlier code does not stay under a status that is not its own. */
+function clearPhotograph() {
+  lastPhotoBitmap?.close();
+  lastPhotoBitmap = null;
+  lastPhotoResult = null;
+  photoView.figure.hidden = true;
 }
 
 function syncPhotoOutputs() {
@@ -1332,7 +1299,7 @@ async function runLimitSearch() {
   const stopped = failure
     ? `Stopped: ${failure}`
     : photoSource !== source
-      ? 'Stopped: the code was generated again.'
+      ? `Stopped: ${photoSource ? 'the code was generated again' : 'the content gives no code'}.`
       : limitCancelled ? 'Cancelled.' : '';
   setStatus(limitSummaryEl, [stopped, limitSummary(effect, results, seeds, varied)].filter(Boolean).join(' '), failure !== null);
 }
@@ -1365,10 +1332,12 @@ function limitSummary(effect, results, seeds, varied) {
 
 limitRunBtn.addEventListener('click', runLimitSearch);
 
-/** Shows an inline error while keeping the last good image visible. */
+/** Shows why the content gives no code, and leaves the photograph panel without one too. */
 function showGenerateError(message) {
-  generateErrorEl.hidden = false;
-  generateErrorEl.textContent = message;
+  generatedOutput.showError(message);
+  photoSource = null;
+  photoCardStale = true;
+  if (photoPanelEl.open) schedulePhotograph();
 }
 
 function formatBytes(n) {
@@ -1495,8 +1464,8 @@ logoFile.addEventListener('change', async () => {
 /* ─── Download / copy image ─── */
 
 downloadBtn.addEventListener('click', () => {
-  if (!lastPngBytes) return;
-  const blob = new Blob([lastPngBytes], { type: 'image/png' });
+  if (!generatedOutput.png) return;
+  const blob = new Blob([generatedOutput.png], { type: 'image/png' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1557,9 +1526,9 @@ downloadSvgBtn.addEventListener('click', () => {
 });
 
 copyImageBtn.addEventListener('click', async () => {
-  if (!lastPngBytes) return;
+  if (!generatedOutput.png) return;
   try {
-    const blob = new Blob([lastPngBytes], { type: 'image/png' });
+    const blob = new Blob([generatedOutput.png], { type: 'image/png' });
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
     showToast('Image copied to clipboard.', 'success');
   } catch (e) {

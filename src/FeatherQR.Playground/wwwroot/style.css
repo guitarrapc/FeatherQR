@@ -330,6 +330,11 @@ input[type="file"]::file-selector-button:hover {
   image-rendering: -webkit-optimize-contrast;
 }
 
+/* The content gives no code, so the image is of an earlier one. */
+#qr-preview.is-stale {
+  opacity: 0.25;
+}
+
 .status-line {
   font-size: 0.78rem;
   color: var(--text-muted);

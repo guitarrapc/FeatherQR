@@ -3662,7 +3662,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.Gs1.Gs1Error" data-name="featherqr.gs1.gs1error" data-text="featherqr.gs1.gs1error public readonly struct gs1error : iequatable&lt;gs1error&gt; why a conversion or check refused its input: the kind , and where in the input ( offset and length , both 0 when the kind names no place). the default is none . tostring is the message the generator entry points put in their gs1formatexception .  constructor public gs1error(gs1errorkind kind, int offset, int length); creates an error. offset and length are positions in the input the error is about, 0 where the kind names no place.  property public gs1errorkind kind { get; } what was wrong.  property public int length { get; } how many characters of the input it covers. 0 when the kind names no place or a missing thing.  property public int offset { get; } where it starts in the input, in characters. 0 when the kind names no place.  method public override string tostring(); the kind, the place and a sentence, such as invalidcheckdigit at 15 (1 character): the check digit is wrong. ">
+        <article class="type" id="FeatherQR.Gs1.Gs1Error" data-name="featherqr.gs1.gs1error" data-text="featherqr.gs1.gs1error public readonly struct gs1error : iequatable&lt;gs1error&gt; why a conversion or check refused its input: the kind , and where in the input ( offset and length , both 0 when the kind names no place). the default is none . tostring is the message the generator entry points put in their gs1formatexception .  constructor public gs1error(gs1errorkind kind, int offset, int length); creates an error. offset and length are positions in the input the error is about, 0 where the kind names no place.  property public gs1errorkind kind { get; } what was wrong.  property public int length { get; } how many characters of the input it covers. 0 when the kind names no place or a missing thing.  property public int offset { get; } where it starts in the input, in characters. 0 when the kind names no place.  method public override string tostring(); the kind, the place and a sentence, such as invalidcheckdigit at 15 (1 character): the check digit or check character pair is wrong. ">
           <h3><a class="anchor" href="#FeatherQR.Gs1.Gs1Error" aria-label="Link to FeatherQR.Gs1.Gs1Error">#</a><span class="kind">struct</span> <span class="name">Gs1Error</span></h3>
           <pre class="sig"><code>public readonly struct Gs1Error : IEquatable&lt;Gs1Error&gt;</code></pre>
           <p class="doc">Why a conversion or check refused its input: the Kind , and where in the input ( Offset and Length , both 0 when the kind names no place). The default is None . ToString is the message the generator entry points put in their Gs1FormatException .</p>
@@ -3687,10 +3687,10 @@
               <pre class="sig"><code>public int Offset { get; }</code></pre>
               <p class="doc">Where it starts in the input, in characters. 0 when the kind names no place.</p>
             </div>
-            <div class="member" data-text="method public override string tostring(); the kind, the place and a sentence, such as invalidcheckdigit at 15 (1 character): the check digit is wrong. ">
+            <div class="member" data-text="method public override string tostring(); the kind, the place and a sentence, such as invalidcheckdigit at 15 (1 character): the check digit or check character pair is wrong. ">
               <h4><span class="kind">method</span> <span class="name">ToString</span></h4>
               <pre class="sig"><code>public override string ToString();</code></pre>
-              <p class="doc">The kind, the place and a sentence, such as InvalidCheckDigit at 15 (1 character): the check digit is wrong.</p>
+              <p class="doc">The kind, the place and a sentence, such as InvalidCheckDigit at 15 (1 character): the check digit or check character pair is wrong.</p>
             </div>
           </div>
         </article>

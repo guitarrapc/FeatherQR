@@ -26,12 +26,33 @@ public class Gs1ErrorTest
     }
 
     [Test]
-    [Arguments(Gs1ErrorKind.InvalidCheckDigit, 15, 1, "InvalidCheckDigit at 15 (1 character): the check digit is wrong.")]
+    [Arguments(Gs1ErrorKind.InvalidCheckDigit, 15, 1, "InvalidCheckDigit at 15 (1 character): the check digit or check character pair is wrong.")]
     [Arguments(Gs1ErrorKind.MissingRequiredAi, 0, 5, "MissingRequiredAi at 0 (5 characters): a required AI is missing.")]
     [Arguments(Gs1ErrorKind.DestinationTooSmall, 0, 0, "DestinationTooSmall: the destination is too small.")]
     public async Task ToString_NamesTheKindAndThePlace(Gs1ErrorKind kind, int offset, int length, string message)
     {
         await Assert.That(new Gs1Error(kind, offset, length).ToString()).IsEqualTo(message);
+    }
+
+    // Each GMN has an allowed length and characters of CSET 82, so its check character pair is what is refused.
+    [Test]
+    [Arguments("(01)00000000000123(8013)ABC", "BC", "InvalidCheckDigit at 25 (2 characters): the check digit or check character pair is wrong.")]
+    [Arguments("(8013)1987654Ad4X4bL5ttr2310c2L", "2L", "InvalidCheckDigit at 29 (2 characters): the check digit or check character pair is wrong.")]
+    [Arguments("(01)00000000000124", "4", "InvalidCheckDigit at 17 (1 character): the check digit or check character pair is wrong.")]
+    public async Task Create_WrongCheckDigitOrPair_SaysBothAndPointsAtIt(string text, string fault, string message)
+    {
+        var thrown = await Assert.That(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.H)).Throws<Gs1FormatException>();
+        await Assert.That(thrown!.Message).IsEqualTo(message);
+        await Assert.That(text.Substring(thrown.Error.Offset, thrown.Error.Length)).IsEqualTo(fault);
+    }
+
+    [Test]
+    [Arguments("(01)00000000000123(8013)1987654Ad4X4bL5ttr2310c2K")]
+    [Arguments("(8013)1234AG2")]
+    [Arguments("(01)00000000000123")]
+    public async Task Create_RightCheckDigitAndPair_IsAccepted(string text)
+    {
+        await Assert.That(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.H)).ThrowsNothing();
     }
 
     [Test]
