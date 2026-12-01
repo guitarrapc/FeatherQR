@@ -215,6 +215,11 @@ jobs:
           title: ${{ needs.validate.outputs.tag }}
           gh-token: ${{ secrets.GITHUB_TOKEN }}
       # upload nuget (--skip-duplicate keeps re-runs / dispatch re-releases idempotent)
-      - run: dotnet nuget push "./nuget/*.nupkg" --skip-duplicate -s https://api.nuget.org/v3/index.json -k "${NUGET_KEY}"
+      - run: dotnet nuget push "./nuget/FeatherQR*.nupkg" --skip-duplicate -s https://api.nuget.org/v3/index.json -k "${NUGET_KEY}"
+        env:
+          NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+      # SkiaSharp.QrCode metapackage is outside the FeatherQR.* scope of the trusted publishing key (403), so it must not block the release.
+      # Add SkiaSharp.QrCode to the NuGet trusted publishing policy to publish it from here.
+      - run: dotnet nuget push "./nuget/SkiaSharp.QrCode*.nupkg" --skip-duplicate -s https://api.nuget.org/v3/index.json -k "${NUGET_KEY}" || echo "::warning::SkiaSharp.QrCode push failed; check the NuGet trusted publishing policy"
         env:
           NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
