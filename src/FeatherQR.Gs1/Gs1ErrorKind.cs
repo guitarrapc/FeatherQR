@@ -39,7 +39,7 @@ public enum Gs1ErrorKind
     /// <summary>An element with no value.</summary>
     EmptyValue = 11,
 
-    /// <summary>A value shorter than its AI's format requires.</summary>
+    /// <summary>A value shorter than its AI's format requires, or too short to hold its check character pair.</summary>
     ValueTooShort = 12,
 
     /// <summary>A value longer than its AI's format allows.</summary>
@@ -48,7 +48,7 @@ public enum Gs1ErrorKind
     /// <summary>A character outside the character set of its component (digits, CSET 82, CSET 39 or CSET 64 with its padding rule).</summary>
     InvalidCharacter = 14,
 
-    /// <summary>A wrong check digit or check character pair.</summary>
+    /// <summary>A wrong check digit.</summary>
     InvalidCheckDigit = 15,
 
     /// <summary>A date or time component that no calendar or clock holds: month 13, day 31 of a short month, 29 February of a common year, hour 24.</summary>
@@ -65,4 +65,7 @@ public enum Gs1ErrorKind
 
     /// <summary>The same AI twice with different values in an element string, or twice at all in a Digital Link URI.</summary>
     RepeatedAi = 20,
+
+    /// <summary>A wrong check character pair, the two characters that end an alphanumeric key such as a Global Model Number (8013).</summary>
+    InvalidCheckCharacterPair = 21,
 }

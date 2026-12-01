@@ -56,7 +56,7 @@ Run the JavaScript tests with Node.js 22 or later:
 node --experimental-default-type=module --test tests/FeatherQR.Playground.Tests/*.test.mjs
 ```
 
-The tests cover preset and symbology combinations, control edits, share-link restoration, hex parsing and the Bytes mode control rules.
+The tests cover preset and symbology combinations, control edits, share-link restoration, hex parsing, the Bytes mode control rules and the preview column while the content gives no code.
 Also verify generation, decode preview, the benchmark panel and a share-link round trip in the published app.
 The `build-playground` job in [build.yaml](../../.github/workflows/build.yaml) runs the JavaScript tests and publishes Release without AOT.
 
@@ -77,6 +77,7 @@ The release workflow regenerates the page with `--source-links` to link declarat
 - [share-state.js](wwwroot/share-state.js) validates the shared state before it reaches the controls.
 - [share-payload.js](wwwroot/share-payload.js) encodes and decodes URL payloads.
 - [binary-content.js](wwwroot/binary-content.js) parses hex content and formats the decoded hex dump.
+- [generated-output.js](wwwroot/generated-output.js) shows the generated image, the lines that describe it and the buttons that export it.
 - [main.js](wwwroot/main.js) connects events, rendering hooks and WebAssembly.
 
 Links use `#1.<base64url>` for deflate-raw UTF-8 JSON or `#0.<base64url>` for uncompressed UTF-8 JSON.

@@ -62,10 +62,43 @@ public class Gs1LinterTest
         await Assert.That(Gs1Linters.Check(Gs1Linter.Couponcode, value, Year, out _, out _) == Gs1ErrorKind.None).IsEqualTo(valid);
     }
 
-    /// <summary>A failing linter names the kind its failure maps to: check digits, dates and times, or a value rule.</summary>
+    /// <summary>The check linters name what the reference names: the digit, the pair, a value too short to hold it, or a character outside the set.</summary>
+    [Test]
+    [Arguments("Csum")]
+    [Arguments("Csumalpha")]
+    public async Task CheckLinter_NamesTheReferenceError(string name)
+    {
+        var linter = Enum.Parse<Gs1Linter>(name);
+        var seen = new HashSet<Gs1ErrorKind>();
+        foreach (var vector in Gs1FixtureLoader.LoadLinter(name.ToLowerInvariant()).Cases.Where(v => !v.Pass))
+        {
+            var expected = vector.Error switch
+            {
+                "GS1_LINTER_INCORRECT_CHECK_DIGIT" => Gs1ErrorKind.InvalidCheckDigit,
+                "GS1_LINTER_INCORRECT_CHECK_PAIR" => Gs1ErrorKind.InvalidCheckCharacterPair,
+                "GS1_LINTER_TOO_SHORT_FOR_CHECK_DIGIT" or "GS1_LINTER_TOO_SHORT_FOR_CHECK_PAIR" => Gs1ErrorKind.ValueTooShort,
+                "GS1_LINTER_NON_DIGIT_CHARACTER" or "GS1_LINTER_INVALID_CSET82_CHARACTER" => Gs1ErrorKind.InvalidCharacter,
+                _ => throw new InvalidOperationException($"A reference error with no kind here: {vector.Error}"),
+            };
+            await Assert.That(Gs1Linters.Check(linter, vector.Value, Year, out _, out _)).IsEqualTo(expected).Because($"{Escape(vector.Value)}: {vector.Error}");
+            seen.Add(expected);
+        }
+        await Assert.That(seen.Count).IsEqualTo(3);
+    }
+
+    /// <summary>The pair has a weight for each of 97 data characters, so 99 characters are the most it checks.</summary>
+    [Test]
+    [Arguments(99, Gs1ErrorKind.InvalidCheckCharacterPair)]
+    [Arguments(100, Gs1ErrorKind.ValueTooLong)]
+    public async Task Csumalpha_ValuePastItsWeights_IsTooLong(int length, Gs1ErrorKind expected)
+    {
+        await Assert.That(Gs1Linters.Check(Gs1Linter.Csumalpha, new string('1', length), Year, out _, out _)).IsEqualTo(expected);
+    }
+
+    /// <summary>A failing linter names the kind its failure maps to: check digits, check character pairs, dates and times, or a value rule.</summary>
     [Test]
     [Arguments("Csum", "12345678901232", Gs1ErrorKind.InvalidCheckDigit)]
-    [Arguments("Csumalpha", "1987654Ad4X4bL5ttr2310c2X", Gs1ErrorKind.InvalidCheckDigit)]
+    [Arguments("Csumalpha", "1987654Ad4X4bL5ttr2310c2X", Gs1ErrorKind.InvalidCheckCharacterPair)]
     [Arguments("Yymmd0", "251331", Gs1ErrorKind.InvalidDate)]
     [Arguments("Yymmdd", "251200", Gs1ErrorKind.InvalidDate)]
     [Arguments("Yyyymmdd", "20250229", Gs1ErrorKind.InvalidDate)]

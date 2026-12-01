@@ -27,7 +27,7 @@ public class Gs1ElementStringValidateTest
         ("Multiple instances of AI", [Gs1ErrorKind.RepeatedAi]),
         ("Unrecognised AI", [Gs1ErrorKind.UnknownAi]),
         ("No known AI is a prefix of", [Gs1ErrorKind.UnknownAi, Gs1ErrorKind.UnexpectedSeparator, Gs1ErrorKind.EmptyValue]),
-        ("AI (", [Gs1ErrorKind.ValueTooShort, Gs1ErrorKind.ValueTooLong, Gs1ErrorKind.EmptyValue, Gs1ErrorKind.InvalidCharacter, Gs1ErrorKind.InvalidCheckDigit, Gs1ErrorKind.InvalidDate, Gs1ErrorKind.InvalidValue]),
+        ("AI (", [Gs1ErrorKind.ValueTooShort, Gs1ErrorKind.ValueTooLong, Gs1ErrorKind.EmptyValue, Gs1ErrorKind.InvalidCharacter, Gs1ErrorKind.InvalidCheckDigit, Gs1ErrorKind.InvalidCheckCharacterPair, Gs1ErrorKind.InvalidDate, Gs1ErrorKind.InvalidValue]),
     ];
 
     /// <summary>
@@ -109,7 +109,7 @@ public class Gs1ElementStringValidateTest
         var expected = new[]
         {
             Gs1ErrorKind.UnexpectedSeparator, Gs1ErrorKind.UnknownAi, Gs1ErrorKind.EmptyValue, Gs1ErrorKind.ValueTooShort, Gs1ErrorKind.ValueTooLong,
-            Gs1ErrorKind.InvalidCharacter, Gs1ErrorKind.InvalidCheckDigit, Gs1ErrorKind.InvalidDate, Gs1ErrorKind.InvalidValue,
+            Gs1ErrorKind.InvalidCharacter, Gs1ErrorKind.InvalidCheckDigit, Gs1ErrorKind.InvalidCheckCharacterPair, Gs1ErrorKind.InvalidDate, Gs1ErrorKind.InvalidValue,
             Gs1ErrorKind.MissingRequiredAi, Gs1ErrorKind.ExcludedAiPair, Gs1ErrorKind.RepeatedAi,
         };
         await Assert.That(expected.Where(k => !seen.Contains(k))).IsEmpty();
@@ -132,6 +132,14 @@ public class Gs1ElementStringValidateTest
     [Arguments("01095201234567", false, Gs1ErrorKind.ValueTooShort)]
     [Arguments("010952012345678A", false, Gs1ErrorKind.InvalidCharacter)]
     [Arguments("0109520123456789", false, Gs1ErrorKind.InvalidCheckDigit)]
+    [Arguments("80131234AG2", true, Gs1ErrorKind.None)]
+    [Arguments("80131234AG3", false, Gs1ErrorKind.InvalidCheckCharacterPair)]
+    [Arguments("80131234AH2", false, Gs1ErrorKind.InvalidCheckCharacterPair)]
+    // The pair of no data is 22, so a value of two characters is long enough to check.
+    [Arguments("8013AB", false, Gs1ErrorKind.InvalidCheckCharacterPair)]
+    [Arguments("8013A", false, Gs1ErrorKind.ValueTooShort)]
+    // A right pair whose value is no key: 3U is the pair of A, which is no company prefix.
+    [Arguments("8013A3U", false, Gs1ErrorKind.InvalidValue)]
     [Arguments("0109520123456788" + "17251331", false, Gs1ErrorKind.InvalidDate)]
     [Arguments("0109520123456788" + "10ABCDEFGHIJKLMNOPQRSTU", false, Gs1ErrorKind.ValueTooLong)]
     [Arguments("10ABC", false, Gs1ErrorKind.MissingRequiredAi)]
@@ -192,6 +200,12 @@ public class Gs1ElementStringValidateTest
 
         Gs1Validator.TryValidate("0109520123456789", Year, out var check);
         await Assert.That((check.Kind, check.Offset, check.Length)).IsEqualTo((Gs1ErrorKind.InvalidCheckDigit, 15, 1));
+
+        Gs1Validator.TryValidate("0109520123456788" + "80131234AG3", Year, out var pair);
+        await Assert.That((pair.Kind, pair.Offset, pair.Length)).IsEqualTo((Gs1ErrorKind.InvalidCheckCharacterPair, 25, 2));
+
+        Gs1Validator.TryValidate("0109520123456788" + "8013A", Year, out var noPair);
+        await Assert.That((noPair.Kind, noPair.Offset, noPair.Length)).IsEqualTo((Gs1ErrorKind.ValueTooShort, 20, 1));
 
         Gs1Validator.TryValidate("01" + "0952012345678\u001D" + "10ABC", Year, out var cut);
         await Assert.That((cut.Kind, cut.Offset, cut.Length)).IsEqualTo((Gs1ErrorKind.ValueTooShort, 2, 13));

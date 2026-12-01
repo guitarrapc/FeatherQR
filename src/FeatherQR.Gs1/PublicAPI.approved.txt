@@ -73,6 +73,7 @@ namespace FeatherQR.Gs1
         MissingRequiredAi = 18,
         ExcludedAiPair = 19,
         RepeatedAi = 20,
+        InvalidCheckCharacterPair = 21,
     }
 
     public sealed class Gs1FormatException : FormatException
