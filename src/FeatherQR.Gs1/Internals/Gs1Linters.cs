@@ -1,11 +1,9 @@
 namespace FeatherQR.Gs1.Internals;
 
 /// <summary>
-/// The linters the Syntax Dictionary names, as rules of the GS1 General Specifications and the standards it
-/// cites, implemented here from those rules. Each takes one component's value and returns
-/// <see cref="Gs1ErrorKind.None"/> or the kind its failure maps to (a check digit, a check character pair,
-/// a date or time, or another value rule), with the place in the value. The reference linters' unit tests, imported with the
-/// dictionary, are the oracle in <c>Gs1LinterTest</c>.
+/// Checks the rules that the GS1 Syntax Dictionary names for individual components. Each check returns
+/// <see cref="Gs1ErrorKind.None"/> or the error kind and its range within the component value.
+/// <c>Gs1LinterTest</c> checks these rules against fixtures imported with the dictionary.
 /// </summary>
 internal static partial class Gs1Linters
 {

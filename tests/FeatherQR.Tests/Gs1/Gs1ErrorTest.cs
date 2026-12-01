@@ -35,11 +35,12 @@ public class Gs1ErrorTest
         await Assert.That(new Gs1Error(kind, offset, length).ToString()).IsEqualTo(message);
     }
 
-    // One character at fault is a digit or a value too short for a pair, and a pair is two characters or an escaped four. A message chosen by that length gets some of these wrong.
+    // A bad digit and a value too short for a pair can both cover one character. Escapes can extend a bad pair's range to three or four characters.
     [Test]
     [Arguments("(01)00000000000124", "4", "InvalidCheckDigit at 17 (1 character): the check digit is wrong.")]
     [Arguments("(01)00000000000123(8013)ABC", "BC", "InvalidCheckCharacterPair at 25 (2 characters): the check character pair is wrong.")]
     [Arguments("(8013)1987654Ad4X4bL5ttr2310c2L", "2L", "InvalidCheckCharacterPair at 29 (2 characters): the check character pair is wrong.")]
+    [Arguments(@"(8013)1234A\(X", @"\(X", "InvalidCheckCharacterPair at 11 (3 characters): the check character pair is wrong.")]
     [Arguments(@"(8013)1234A\(\(", @"\(\(", "InvalidCheckCharacterPair at 11 (4 characters): the check character pair is wrong.")]
     [Arguments("(01)00000000000123(8014)1234AXX", "XX", "InvalidCheckCharacterPair at 29 (2 characters): the check character pair is wrong.")]
     [Arguments("(8013)A", "A", "ValueTooShort at 6 (1 character): the value is shorter than its AI requires.")]
