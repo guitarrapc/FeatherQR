@@ -3,8 +3,8 @@ namespace FeatherQR.Gs1.Internals;
 /// <summary>
 /// The linters the Syntax Dictionary names, as rules of the GS1 General Specifications and the standards it
 /// cites, implemented here from those rules. Each takes one component's value and returns
-/// <see cref="Gs1ErrorKind.None"/> or the kind its failure maps to (a check digit, a date or time, or
-/// another value rule), with the place in the value. The reference linters' unit tests, imported with the
+/// <see cref="Gs1ErrorKind.None"/> or the kind its failure maps to (a check digit, a check character pair,
+/// a date or time, or another value rule), with the place in the value. The reference linters' unit tests, imported with the
 /// dictionary, are the oracle in <c>Gs1LinterTest</c>.
 /// </summary>
 internal static partial class Gs1Linters
@@ -66,7 +66,7 @@ internal static partial class Gs1Linters
             return Gs1ErrorKind.InvalidCharacter;
         }
         if (value.Length < 2)
-            return Gs1ErrorKind.InvalidCheckDigit;
+            return Gs1ErrorKind.ValueTooShort;
         var sum = 0;
         var weight = 3;
         for (var i = value.Length - 2; i >= 0; i--)
@@ -85,9 +85,11 @@ internal static partial class Gs1Linters
     /// <summary>The check character pair (General Specifications 7.9.5): CSET 82 reference values weighted by primes from the right, mod 1021, written as two characters of a 32-character set.</summary>
     private static Gs1ErrorKind Csumalpha(ReadOnlySpan<char> value, ref int offset, ref int length)
     {
-        if (value.Length < 2 || value.Length - 2 > Primes.Length)
-            return Gs1ErrorKind.InvalidCheckDigit;
+        if (value.Length < 2)
+            return Gs1ErrorKind.ValueTooShort;
         var data = value.Length - 2;
+        if (data > Primes.Length)
+            return Gs1ErrorKind.ValueTooLong;
         var sum = 0;
         for (var i = 0; i < data; i++)
         {
@@ -106,7 +108,7 @@ internal static partial class Gs1Linters
             return Gs1ErrorKind.None;
         offset = data;
         length = 2;
-        return Gs1ErrorKind.InvalidCheckDigit;
+        return Gs1ErrorKind.InvalidCheckCharacterPair;
     }
 
     /// <summary>The first 97 primes: the weights of the check character pair, the rightmost data character taking 2.</summary>

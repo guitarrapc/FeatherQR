@@ -720,7 +720,7 @@ public class Gs1SymbolTest
         var exception = new Gs1FormatException(error);
 
         await Assert.That(exception.Error).IsEqualTo(error);
-        await Assert.That(exception.Message).IsEqualTo("InvalidCheckDigit at 17 (1 character): the check digit or check character pair is wrong.");
+        await Assert.That(exception.Message).IsEqualTo("InvalidCheckDigit at 17 (1 character): the check digit is wrong.");
         await Assert.That(exception).IsAssignableTo<FormatException>();
         await Assert.That(typeof(Gs1FormatException).IsSealed).IsTrue();
     }

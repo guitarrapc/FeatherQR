@@ -30,7 +30,7 @@ public readonly record struct Gs1Error
     /// <summary>How many characters of the input it covers. 0 when the kind names no place or a missing thing.</summary>
     public int Length { get; }
 
-    /// <summary>The kind, the place and a sentence, such as <c>InvalidCheckDigit at 15 (1 character): the check digit or check character pair is wrong.</c></summary>
+    /// <summary>The kind, the place and a sentence, such as <c>InvalidCheckDigit at 15 (1 character): the check digit is wrong.</c></summary>
     public override string ToString()
     {
         if (Kind == Gs1ErrorKind.None)
@@ -57,12 +57,13 @@ public readonly record struct Gs1Error
         Gs1ErrorKind.ValueTooShort => "the value is shorter than its AI requires",
         Gs1ErrorKind.ValueTooLong => "the value is longer than its AI allows",
         Gs1ErrorKind.InvalidCharacter => "a character outside the component's character set",
-        Gs1ErrorKind.InvalidCheckDigit => "the check digit or check character pair is wrong",
+        Gs1ErrorKind.InvalidCheckDigit => "the check digit is wrong",
         Gs1ErrorKind.InvalidDate => "the date or time does not exist",
         Gs1ErrorKind.InvalidValue => "the value fails a rule of its AI",
         Gs1ErrorKind.MissingRequiredAi => "a required AI is missing",
         Gs1ErrorKind.ExcludedAiPair => "two AIs that cannot appear together",
         Gs1ErrorKind.RepeatedAi => "the same AI twice, with different values in an element string or at all in a Digital Link URI",
+        Gs1ErrorKind.InvalidCheckCharacterPair => "the check character pair is wrong",
         _ => "an error",
     };
 }
