@@ -61,10 +61,14 @@ internal static partial class TextAnalyzer
             return new TextAnalysisResult(EncodingMode.Kanji, EciMode.Default, text.Length);
 
         var dataLength = encoding == EncodingMode.Alphanumeric
-            ? text.Length + percents
+            ? Fnc1AlphanumericUnits(text.Length, percents)
             : CalculateLength(text, encoding, eciMode, hasNonIso88591);
         return new TextAnalysisResult(encoding, eciMode, dataLength);
     }
+
+    /// <summary>The Alphanumeric units of a text under FNC1, its characters plus its literal percents, or <see cref="int.MaxValue"/> past it.</summary>
+    /// <remarks>A wrapped sum would be negative and fit every version, and the rMQR writer has no check of its own.</remarks>
+    internal static int Fnc1AlphanumericUnits(int length, int percents) => (int)Math.Min((long)length + percents, int.MaxValue);
 
     private static bool IsAllKanjiCells(ReadOnlySpan<char> text)
     {

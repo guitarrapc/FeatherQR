@@ -19,7 +19,7 @@ internal static partial class QRImageDecoder
     /// </remarks>
     internal static void SampleGridPiecewiseAvx2(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, ReadOnlySpan<float> gridCoords, ReadOnlySpan<float> nodeXs, ReadOnlySpan<float> nodeYs, int meshSize, int dimension, Span<byte> modules)
     {
-        if (!Avx2.IsSupported || width > MaxExactFloatSide || height > MaxExactFloatSide
+        if (!Avx2.IsSupported || width > VectorCast.MaxExactFloatSide || height > VectorCast.MaxExactFloatSide
             || !CheckPiecewiseArguments(luminance, width, height, gridCoords, nodeXs, nodeYs, meshSize, dimension, modules))
         {
             SampleGridPiecewiseColumnTable(luminance, width, height, threshold, gridCoords, nodeXs, nodeYs, meshSize, dimension, modules);

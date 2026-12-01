@@ -47,9 +47,13 @@ internal static class CharacterSets
     /// <summary>
     /// The length of the UTF-8 of <paramref name="text"/>, counted as <see cref="Encoding.UTF8"/> counts it, a lone surrogate as the three bytes
     /// of U+FFFD. Allocates nothing once this thread has counted a lone surrogate.
+    /// A text whose count could pass <see cref="int.MaxValue"/> counts as that many, which no symbol holds.
     /// </summary>
     internal static int GetUtf8ByteCount(ReadOnlySpan<char> text)
     {
+        // Three bytes a char at most. The loop below would wrap past it, and the runtime's count throws, where a sizing call must answer false.
+        if (text.Length > int.MaxValue / 3)
+            return int.MaxValue;
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
         // Encoding.UTF8 allocates a fallback buffer in each call that meets a lone surrogate. This one keeps the thread's.
         return ThreadBufferFallback.Utf8.GetByteCount(text);

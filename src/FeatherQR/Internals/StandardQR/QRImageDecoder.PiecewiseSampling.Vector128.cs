@@ -25,7 +25,7 @@ internal static partial class QRImageDecoder
         //   modules   d0  d1   d2   d3    d4  ... d7        LessThan(word, threshold) & 1, one ulong store
         //
         // A step that touches three runs of columns, or a mesh past the stack tables, goes to the column-table tier.
-        if (!Vector128.IsHardwareAccelerated || width > MaxExactFloatSide || height > MaxExactFloatSide
+        if (!Vector128.IsHardwareAccelerated || width > VectorCast.MaxExactFloatSide || height > VectorCast.MaxExactFloatSide
             || !CheckPiecewiseArguments(luminance, width, height, gridCoords, nodeXs, nodeYs, meshSize, dimension, modules))
         {
             SampleGridPiecewiseColumnTable(luminance, width, height, threshold, gridCoords, nodeXs, nodeYs, meshSize, dimension, modules);

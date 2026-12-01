@@ -806,10 +806,10 @@ internal static partial class MicroQRImageDecoder
     /// The grid searches sample hundreds of grids a finder, so the vector path takes four module centres a step with the scalar op sequence (no FMA), lane for lane the same pixels.
     /// Every caller has checked the corners against the image first, so no centre is outside the int range, where a vector conversion and a scalar cast could part.
     /// </remarks>
-    private static void SampleGrid(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float originX, float originY, float uX, float uY, float vX, float vY, int size, Span<byte> modules)
+    internal static void SampleGrid(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float originX, float originY, float uX, float uY, float vX, float vY, int size, Span<byte> modules)
     {
 #if NET8_0_OR_GREATER
-        if (Vector128.IsHardwareAccelerated)
+        if (Vector128.IsHardwareAccelerated && width <= VectorCast.MaxExactFloatSide && height <= VectorCast.MaxExactFloatSide)
         {
             SampleGridVector128(luminance, width, height, threshold, originX, originY, uX, uY, vX, vY, size, modules);
             return;

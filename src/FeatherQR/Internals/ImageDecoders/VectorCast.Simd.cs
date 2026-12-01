@@ -17,8 +17,14 @@ namespace FeatherQR.Internals.ImageDecoders;
 internal static class VectorCast
 {
     /// <summary>
+    /// The longest image side whose every column is exact as a float, which a float clamp to the last one relies on. Past it the last column
+    /// can round up to the side, outside the image, so a longer side takes a scalar tier.
+    /// </summary>
+    internal const int MaxExactFloatSide = 1 << 24;
+
+    /// <summary>
     /// The pixel each lane falls in, as <see cref="PixelIndex.Clamp(float, int)"/> finds it: truncated and clamped to [0, <paramref name="last"/>],
-    /// NaN at 0. <paramref name="last"/> is the last column (or row), a whole number.
+    /// NaN at 0. <paramref name="last"/> is the last column (or row) of a side up to <see cref="MaxExactFloatSide"/>, a whole number.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<int> ToPixel(Vector128<float> coordinate, Vector128<float> last)

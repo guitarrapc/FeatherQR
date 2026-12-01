@@ -6,12 +6,17 @@ namespace FeatherQR.Internals.ImageDecoders;
 internal static class ImageDimensions
 {
     /// <summary>
-    /// Calculates <paramref name="width"/> × <paramref name="height"/> without allowing the result to overflow the <see cref="int"/>-sized buffers used by spans and <see cref="System.Buffers.ArrayPool{T}"/>.
+    /// The most pixels an image decode takes. The scans step an <see cref="int"/> offset by up to 64 past the last pixel, which must not wrap.
+    /// </summary>
+    internal const int MaxPixels = int.MaxValue - 64;
+
+    /// <summary>
+    /// Calculates <paramref name="width"/> × <paramref name="height"/>, or <c>false</c> when a side is not positive or the result is over <see cref="MaxPixels"/>.
     /// </summary>
     internal static bool TryGetPixelCount(int width, int height, out int pixelCount)
     {
         var count = (long)width * height;
-        if (width < 1 || height < 1 || count > int.MaxValue)
+        if (width < 1 || height < 1 || count > MaxPixels)
         {
             pixelCount = 0;
             return false;

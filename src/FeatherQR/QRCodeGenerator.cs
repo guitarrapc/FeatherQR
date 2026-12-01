@@ -1290,14 +1290,15 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Content that fits no version when no option narrowed the versions. No argument is wrong, so the error names no parameter.
     /// </summary>
-    private static ArgumentException ContentTooLong(int length, EncodingMode encoding, QREccLevel eccLevel, EciMode eciMode, bool utf8BOM, int fnc1HeaderBits = 0)
+    internal static ArgumentException ContentTooLong(int length, EncodingMode encoding, QREccLevel eccLevel, EciMode eciMode, bool utf8BOM, int fnc1HeaderBits = 0)
     {
         // Failure path only: the longest content version 40 holds, by bisection over the fit the encode used. The fit is monotone in the length.
         var max = 0;
         var high = length;
         while (max < high)
         {
-            var mid = max + (high - max + 1) / 2;
+            // Rounded up without adding to the difference, which is int.MaxValue for a saturated length
+            var mid = max + 1 + (high - max - 1) / 2;
             if (TryGetVersionInRangeFnc1(mid, encoding, eccLevel, eciMode, utf8BOM, fnc1HeaderBits, QRVersionRange.MaxVersion, QRVersionRange.MaxVersion, out _))
                 max = mid;
             else

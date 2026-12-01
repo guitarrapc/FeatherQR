@@ -94,6 +94,52 @@ public class CapacityOverflowGuardTest
         await Assert.That(QRCodeGenerator.TryGetVersion(int.MaxValue, EncodingMode.Numeric, QREccLevel.L, EciMode.Default, utf8BOM: false, out _)).IsFalse();
     }
 
+    /// <summary>
+    /// A percent sign is two units under FNC1, so 2^30 of them are 2^31 units. A count that wrapped would be negative and fit every version.
+    /// The longest string has 1,073,741,791 characters, so only a char array or a native span wraps.
+    /// </summary>
+    [Test]
+    [Arguments(10, 3, 13)]
+    [Arguments(1_073_741_791, 1_073_741_791, 2_147_483_582)]
+    [Arguments(1_073_741_824, 1_073_741_823, int.MaxValue)]
+    [Arguments(1_073_741_824, 1_073_741_824, int.MaxValue)]
+    [Arguments(0x7FFFFFC7, 57, int.MaxValue)]
+    [Arguments(0x7FFFFFC7, 0x7FFFFFC7, int.MaxValue)]
+    [Arguments(int.MaxValue, int.MaxValue, int.MaxValue)]
+    public async Task Fnc1AlphanumericUnits_DoNotWrap(int length, int percents, int expected)
+    {
+        await Assert.That(TextAnalyzer.Fnc1AlphanumericUnits(length, percents)).IsEqualTo(expected);
+    }
+
+    /// <summary>The length a saturated count hands the FNC1 fits: no version takes it, pinned or automatic.</summary>
+    [Test]
+    [Arguments("Numeric")]
+    [Arguments("Alphanumeric")]
+    [Arguments("Byte")]
+    [Arguments("Kanji")]
+    public async Task Fnc1Fits_RejectASaturatedLength(string modeName)
+    {
+        var mode = Enum.Parse<EncodingMode>(modeName);
+
+        await Assert.That(RmQRVersionSelector.TrySelectFnc1(mode, int.MaxValue, EciMode.Default, RmQREccLevel.M, RmQRVersion.R17x139, RmQRFitStrategy.MinimizeArea, null, fnc1HeaderBits: 3, out _)).IsFalse();
+        await Assert.That(RmQRVersionSelector.TrySelectFnc1(mode, int.MaxValue, EciMode.Default, RmQREccLevel.M, null, RmQRFitStrategy.MinimizeArea, null, fnc1HeaderBits: 3, out _)).IsFalse();
+        await Assert.That(QRCodeGenerator.TryGetVersionInRangeFnc1(int.MaxValue, mode, QREccLevel.L, EciMode.Default, utf8BOM: false, fnc1HeaderBits: 4, 1, 40, out _)).IsFalse();
+    }
+
+    /// <summary>The refusal searches for the longest content that fits. It runs on another thread so that a search that does not end fails the test.</summary>
+    [Test]
+    [Arguments("Numeric", 7089)]
+    [Arguments("Alphanumeric", 4296)]
+    [Arguments("Byte", 2953)]
+    public async Task ContentTooLong_SaturatedLength_NamesTheLongestThatFits(string modeName, int longest)
+    {
+        var mode = Enum.Parse<EncodingMode>(modeName);
+
+        var refusal = await Task.Run(() => QRCodeGenerator.ContentTooLong(int.MaxValue, mode, QREccLevel.L, EciMode.Default, utf8BOM: false)).WaitAsync(TimeSpan.FromSeconds(30));
+
+        await Assert.That(refusal.Message).Contains($"fits at most {longest} (version 40)");
+    }
+
     [Test]
     public async Task LargestFittingLengths_StillFit()
     {

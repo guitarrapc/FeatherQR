@@ -25,15 +25,18 @@ internal static partial class PerspectiveGridSampler
     internal static void Sample(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int dimension, Span<byte> modules)
     {
 #if NET8_0_OR_GREATER
-        if (Vector256.IsHardwareAccelerated && dimension >= 8)
+        if (width <= VectorCast.MaxExactFloatSide && height <= VectorCast.MaxExactFloatSide)
         {
-            SampleVector256(luminance, width, height, threshold, transform, dimension, modules);
-            return;
-        }
-        if (Vector128.IsHardwareAccelerated && dimension >= 4)
-        {
-            SampleVector128(luminance, width, height, threshold, transform, dimension, modules);
-            return;
+            if (Vector256.IsHardwareAccelerated && dimension >= 8)
+            {
+                SampleVector256(luminance, width, height, threshold, transform, dimension, modules);
+                return;
+            }
+            if (Vector128.IsHardwareAccelerated && dimension >= 4)
+            {
+                SampleVector128(luminance, width, height, threshold, transform, dimension, modules);
+                return;
+            }
         }
 #endif
         SampleScalar(luminance, width, height, threshold, transform, dimension, modules);

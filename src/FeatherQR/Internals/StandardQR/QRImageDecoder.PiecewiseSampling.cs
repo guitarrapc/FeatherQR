@@ -13,9 +13,6 @@ internal static partial class QRImageDecoder
     // The column tables live on the stack, sized for version 40.
     private const int MaxPiecewiseDimension = 177;
 
-    // Image sides up to here are exact as floats, which the vector tier's float clamp relies on.
-    private const int MaxExactFloatSide = 1 << 24;
-
     /// <summary>
     /// Samples every module center through the mesh, each coordinate interpolated through three nodes of its lattice line: the two of the cell it falls in and the one beyond the nearer of them, and the first or the last three for a module past them.
     /// </summary>

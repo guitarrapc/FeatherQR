@@ -93,6 +93,40 @@ public class SymbolRendererColorParameterTest
             .Because($"{symbology}: the solid path paints the named code colour");
     }
 
+    /// <summary>
+    /// The border of an icon is painted in the background color, with the icon inside the area and with a border or a caption that has the icon clipped to it.
+    /// </summary>
+    /// <remarks>
+    /// The background is not white, because a border in a fixed white looks right on white.
+    /// </remarks>
+    [Test]
+    [Arguments("image", 4)]
+    [Arguments("image", 500)]
+    [Arguments("caption", 4)]
+    public async Task Render_Icon_PaintsItsBorderInTheBackgroundColor(string shape, int borderPixels)
+    {
+        using var image = new SKBitmap(1, 1);
+        image.Erase(SKColors.Magenta);
+        using var font = new SKFont(SKTypeface.Default, 8);
+        IconShape iconShape = shape == "caption"
+            ? new ImageTextIconShape(image, "Caption", SKColors.Blue, font)
+            : new ImageIconShape(image);
+        var icon = new IconData(iconShape, IconSize.Percent(20, borderPixels));
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(StandardQr(), Area, icon);
+
+        using var withIcon = Canvas(c => SymbolRenderer.Render(c, Area, StandardQr(), SKColors.Black, SKColors.Gold, icon));
+        using var withoutIcon = Canvas(c => SymbolRenderer.Render(c, Area, StandardQr(), SKColors.Black, SKColors.Gold));
+
+        await Assert.That(Area.Contains(borderRect)).IsEqualTo(borderPixels == 4);
+        await Assert.That(BesideTheIcon(withIcon).All(static pixel => pixel == SKColors.Gold)).IsTrue();
+        await Assert.That(BesideTheIcon(withoutIcon).Contains(SKColors.Black)).IsTrue()
+            .Because("the border covers dark modules, so the background alone does not give the same pixels");
+
+        // The second pixel column to the left of the icon, inside the border.
+        SKColor[] BesideTheIcon(SKBitmap bitmap)
+            => [.. Enumerable.Range((int)iconRect.Top, (int)iconRect.Height).Select(y => bitmap.GetPixel((int)iconRect.Left - 2, y))];
+    }
+
     private static QRCodeData StandardQr() => QRCodeGenerator.Create(Content, QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
     private static MicroQRCodeData MicroQr() => MicroQRCodeGenerator.Create("micro", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 });
     private static RmQRCodeData RmQr() => RmQRCodeGenerator.Create(Content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 });

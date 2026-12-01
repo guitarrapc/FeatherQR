@@ -85,11 +85,12 @@ internal static partial class RmQRImageDecoder
     /// <para>
     /// The clamp is what makes the unchecked gather safe: px and py are pinned to [0, width-1] and [0, height-1].
     /// That relies on the caller having sliced <paramref name="luminance"/> to exactly width * height, as DecodeLuminance does. This method skips the bounds checks the scalar loop keeps, so a short span reads out of bounds here where it would throw there.
+    /// It also relies on width-1 and height-1 being exact as floats, so a side past <see cref="VectorCast.MaxExactFloatSide"/> goes to the scalar loop.
     /// </para>
     /// </remarks>
     internal static void SampleGridSimd128(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
-        if (!Vector128.IsHardwareAccelerated || columns < Simd128MinColumns)
+        if (!Vector128.IsHardwareAccelerated || columns < Simd128MinColumns || width > VectorCast.MaxExactFloatSide || height > VectorCast.MaxExactFloatSide)
         {
             SampleGridScalar(luminance, width, height, threshold, transform, columns, rows, modules);
             return;

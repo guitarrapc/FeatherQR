@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using FeatherQR.Internals.ImageDecoders;
 
 namespace FeatherQR;
 
@@ -179,7 +178,7 @@ public static partial class LuminanceConverter
         if (rowBytes < 0)
             throw new ArgumentOutOfRangeException(nameof(rowBytes), rowBytes, "Row stride must not be negative.");
 
-        if (!ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
+        if (luminance.Length < (long)width * height)
             throw new ArgumentException($"Luminance buffer too small: required {(long)width * height} bytes ({width}x{height}), got {luminance.Length}.", nameof(luminance));
         var requiredPixels = (long)(height - 1) * rowBytes + (long)width * bytesPerPixel;
         if (pixels.Length < requiredPixels)

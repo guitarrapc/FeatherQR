@@ -121,6 +121,92 @@ public class PixelCoordinateEdgeTest
         }
     }
 
+    /// <summary>
+    /// Sides from 2^24 on, where a float stops holding every column. The last column of 16,777,218 rounds down to another column, and that
+    /// of 16,777,220 rounds up to the width itself.
+    /// </summary>
+    public static IEnumerable<(int Side, bool Tall)> SidesPastExactFloats() =>
+    [
+        (1 << 24, false),
+        ((1 << 24) + 2, false),
+        ((1 << 24) + 4, false),
+        (1 << 24, true),
+        ((1 << 24) + 2, true),
+        ((1 << 24) + 4, true),
+    ];
+
+    // Past every side above, so each sampler must clamp it to the last pixel
+    private const float PastTheSide = 1 << 25;
+
+    /// <summary>
+    /// One pixel thick and light but for its last pixel. The array goes on past the image, light too, so a read past the image is a light
+    /// module and stays inside the array.
+    /// </summary>
+    private static byte[] DarkLastPixel(int side)
+    {
+        var pixels = new byte[side + 64];
+        pixels.AsSpan().Fill(255);
+        pixels[side - 1] = 0;
+        return pixels;
+    }
+
+    [Test]
+    [MethodDataSource(nameof(SidesPastExactFloats))]
+    public async Task StandardQRSampler_SidePastExactFloats_ReadsTheLastPixel(int side, bool tall)
+    {
+        var pixels = DarkLastPixel(side);
+        var (width, height) = tall ? (1, side) : (side, 1);
+        var transform = PerspectiveTransform.FromCoefficients(0f, 0f, PastTheSide, 0f, 0f, PastTheSide, 0f, 0f, 1f);
+        const int Dimension = 21;
+
+        var modules = new byte[Dimension * Dimension];
+        PerspectiveGridSampler.Sample(pixels.AsSpan(0, side), width, height, 128, transform, Dimension, modules);
+        await Assert.That(modules.All(m => m == 1)).IsTrue().Because($"{width} x {height}");
+    }
+
+    [Test]
+    [MethodDataSource(nameof(SidesPastExactFloats))]
+    public async Task MicroQRSampler_SidePastExactFloats_ReadsTheLastPixel(int side, bool tall)
+    {
+        var pixels = DarkLastPixel(side);
+        var (width, height) = tall ? (1, side) : (side, 1);
+        const int Size = 11;
+
+        var modules = new byte[Size * Size];
+        MicroQRImageDecoder.SampleGrid(pixels.AsSpan(0, side), width, height, 128, PastTheSide, PastTheSide, 0f, 0f, 0f, 0f, Size, modules);
+        await Assert.That(modules.All(m => m == 1)).IsTrue().Because($"{width} x {height}");
+    }
+
+    [Test]
+    [MethodDataSource(nameof(SidesPastExactFloats))]
+    public async Task RmQRSampler_SidePastExactFloats_ReadsTheLastPixel(int side, bool tall)
+    {
+        var pixels = DarkLastPixel(side);
+        var (width, height) = tall ? (1, side) : (side, 1);
+        const int Columns = 27;
+        const int Rows = 7;
+
+        // Affine and projective (a33 other than 1): the 128-bit sampler has a variant for each, and neither checks its reads
+        foreach (var transform in new[]
+        {
+            PerspectiveTransform.FromCoefficients(0f, 0f, PastTheSide, 0f, 0f, PastTheSide, 0f, 0f, 1f),
+            PerspectiveTransform.FromCoefficients(0f, 0f, PastTheSide * 2f, 0f, 0f, PastTheSide * 2f, 0f, 0f, 2f),
+        })
+        {
+            var modules = new byte[Columns * Rows];
+            RmQRImageDecoder.SampleGrid(pixels.AsSpan(0, side), width, height, 128, transform, Columns, Rows, modules);
+            await Assert.That(modules.All(m => m == 1)).IsTrue().Because($"{width} x {height}, a33 = {transform.a33}");
+#if NET8_0_OR_GREATER
+            if (System.Runtime.Intrinsics.Vector128.IsHardwareAccelerated)
+            {
+                modules.AsSpan().Clear();
+                RmQRImageDecoder.SampleGridSimd128(pixels.AsSpan(0, side), width, height, 128, transform, Columns, Rows, modules);
+                await Assert.That(modules.All(m => m == 1)).IsTrue().Because($"128-bit, {width} x {height}, a33 = {transform.a33}");
+            }
+#endif
+        }
+    }
+
     /// <summary>The Standard QR timing check reads one point at a time and takes the same pixel as the grid.</summary>
     [Test]
     [MethodDataSource(nameof(Coordinates))]
