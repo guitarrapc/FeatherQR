@@ -64,7 +64,7 @@ public static partial class MicroQRCodeGenerator
     /// <summary>
     /// The default path: nothing narrows the version, so the smallest version that holds the content is picked from the one analysis.
     /// </summary>
-    private static MicroQRCodeData CreateAutomatic(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, bool allowKanji, int quietZoneSize, int maskPattern)
+    private static MicroQRCodeData CreateAutomatic(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         // Micro QR generation process:
         // ------------------------------------------------
@@ -92,21 +92,21 @@ public static partial class MicroQRCodeGenerator
         // 6. Return MicroQRCodeData (quiet zone handled by MicroQRCodeData class)
 
         ValidateQuietZone(quietZoneSize);
-        var config = PrepareConfiguration(textSpan, eccLevel, allowKanji);
-        return CreateCore(textSpan, in config, quietZoneSize, maskPattern);
+        var config = PrepareConfiguration(text, eccLevel, allowKanji);
+        return CreateCore(text, in config, quietZoneSize, maskPattern);
     }
 
     /// <summary>
     /// Writes the symbol a prepared configuration describes. The quiet zone was validated by whoever prepared it.
     /// </summary>
-    private static MicroQRCodeData CreateCore(ReadOnlySpan<char> textSpan, in MicroQRConfiguration config, int quietZoneSize, int maskPattern)
+    private static MicroQRCodeData CreateCore(ReadOnlySpan<char> text, in MicroQRConfiguration config, int quietZoneSize, int maskPattern)
     {
         var size = MicroQRConstants.SizeFromVersion(config.Version);
 
         // The placer writes every module, so the core needs no clear.
         Span<byte> core = stackalloc byte[MaxCoreSize * MaxCoreSize];
         core = core.Slice(0, size * size);
-        WriteCoreModules(textSpan, config, core, size, size, maskPattern);
+        WriteCoreModules(text, config, core, size, size, maskPattern);
 
         var result = new MicroQRCodeData(config.Version, quietZoneSize);
         result.SetCoreData(core);
@@ -114,17 +114,17 @@ public static partial class MicroQRCodeGenerator
     }
 
     /// <summary>The default path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, MicroQREccLevel, bool, int, int)"/>.</summary>
-    private static int CreateAutomatic(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, Span<byte> destination, bool allowKanji, int quietZoneSize, int maskPattern)
+    private static int CreateAutomatic(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         ValidateQuietZone(quietZoneSize);
-        var config = PrepareConfiguration(textSpan, eccLevel, allowKanji);
-        return CreateCore(textSpan, in config, destination, quietZoneSize, maskPattern);
+        var config = PrepareConfiguration(text, eccLevel, allowKanji);
+        return CreateCore(text, in config, destination, quietZoneSize, maskPattern);
     }
 
     /// <summary>
     /// Writes the symbol a prepared configuration describes into <paramref name="destination"/>. The quiet zone was validated by whoever prepared it.
     /// </summary>
-    private static int CreateCore(ReadOnlySpan<char> textSpan, in MicroQRConfiguration config, Span<byte> destination, int quietZoneSize, int maskPattern)
+    private static int CreateCore(ReadOnlySpan<char> text, in MicroQRConfiguration config, Span<byte> destination, int quietZoneSize, int maskPattern)
     {
         var size = MicroQRConstants.SizeFromVersion(config.Version);
         var totalSize = size + quietZoneSize * 2;
@@ -138,7 +138,7 @@ public static partial class MicroQRCodeGenerator
         var first = quietZoneSize * totalSize + quietZoneSize;
         if (quietZoneSize > 0)
             QuietZoneWindow.ClearMargins(target, size, size, quietZoneSize);
-        WriteCoreModules(textSpan, config, target.Slice(first), size, totalSize, maskPattern);
+        WriteCoreModules(text, config, target.Slice(first), size, totalSize, maskPattern);
 
         return requiredSize;
     }
@@ -165,24 +165,24 @@ public static partial class MicroQRCodeGenerator
     /// <summary>
     /// Encodes text into a Micro QR code.
     /// </summary>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the Micro QR code can survive. M1 accepts <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, and Q is available on M4 alone.</param>
     /// <param name="options">Version, quiet zone and segmentation settings. Omit for the defaults.</param>
     /// <returns>The module matrix.</returns>
     /// <exception cref="ArgumentException">Thrown when the content does not fit, or when the version, level and mode cannot be combined.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined option value.</exception>
-    public static MicroQRCodeData Create(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options = default)
+    public static MicroQRCodeData Create(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options = default)
     {
         // One compare: the default (Optimal) takes the planning route, and Single keeps its
         // one-pass route with nothing else read on the way in. Validation of the value itself
         // lives in the planning method.
         if (options.Segmentation != MicroQRSegmentation.Single)
-            return CreateOptimal(textSpan, eccLevel, in options);
+            return CreateOptimal(text, eccLevel, in options);
 
         if (options.Version.IsAny)
-            return CreateAutomatic(textSpan, eccLevel, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateAutomatic(text, eccLevel, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
-        return CreateResolved(textSpan, eccLevel, in options);
+        return CreateResolved(text, eccLevel, in options);
     }
 
     /// <summary>
@@ -191,22 +191,22 @@ public static partial class MicroQRCodeGenerator
     /// <remarks>
     /// One byte per module, 0 light and 1 dark, row-major with the quiet zone included, so the module at (row, col) is <c>destination[row * size + col]</c>.
     /// </remarks>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the Micro QR code should survive. M1 takes <see cref="MicroQREccLevel.ErrorDetectionOnly"/> alone, and Q needs M4.</param>
     /// <param name="destination">Where to write the matrix. Needs <see cref="MicroQRCodeCalculatedSize.BufferSize"/> bytes, as reported by <see cref="TryGetRequiredBufferSize(ReadOnlySpan{char}, MicroQREccLevel, out MicroQRCodeCalculatedSize, in MicroQRCodeGeneratorOptions)"/>.</param>
     /// <param name="options">Version, quiet zone and segmentation settings. Size <paramref name="destination"/> with the same options.</param>
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when the content does not fit, or when the version, level and mode cannot be combined.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined option value.</exception>
-    public static int Create(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options = default)
+    public static int Create(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options = default)
     {
         if (options.Segmentation != MicroQRSegmentation.Single)
-            return CreateOptimalTo(textSpan, eccLevel, destination, in options);
+            return CreateOptimalTo(text, eccLevel, destination, in options);
 
         if (options.Version.IsAny)
-            return CreateAutomatic(textSpan, eccLevel, destination, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateAutomatic(text, eccLevel, destination, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
-        return CreateResolvedTo(textSpan, eccLevel, destination, in options);
+        return CreateResolvedTo(text, eccLevel, destination, in options);
     }
 
     /// <summary>
@@ -246,11 +246,11 @@ public static partial class MicroQRCodeGenerator
     /// <summary>
     /// Analyzes the text, selects the smallest version that holds it, and returns the encode configuration.
     /// </summary>
-    private static MicroQRConfiguration PrepareConfiguration(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, bool allowKanji)
+    private static MicroQRConfiguration PrepareConfiguration(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, bool allowKanji)
     {
         // Micro QR has no ECI, so analysis runs with the default charset rules, Kanji mode included when the caller asked for it.
         // For Byte mode the analyzer's DataLength is already the encoded byte count (ISO-8859-1 char count or UTF-8 byte count), for Kanji mode the character count.
-        var analysis = Analyze(textSpan, allowKanji);
+        var analysis = Analyze(text, allowKanji);
         if (TrySelectVersion(in analysis, eccLevel, out var version))
             return PrepareConfiguration(in analysis, eccLevel, version);
 
@@ -385,28 +385,28 @@ public static partial class MicroQRCodeGenerator
     /// Kept off the entry point, like <see cref="CreateOptimal"/>, so the default path keeps its frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static MicroQRCodeData CreateResolved(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
+    private static MicroQRCodeData CreateResolved(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
     {
-        var config = ResolveConfiguration(textSpan, eccLevel, in options);
-        return CreateCore(textSpan, in config, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfiguration(text, eccLevel, in options);
+        return CreateCore(text, in config, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
     /// <summary><see cref="CreateResolved"/> into <paramref name="destination"/>.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int CreateResolvedTo(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options)
+    private static int CreateResolvedTo(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options)
     {
-        var config = ResolveConfiguration(textSpan, eccLevel, in options);
-        return CreateCore(textSpan, in config, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfiguration(text, eccLevel, in options);
+        return CreateCore(text, in config, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
     /// <summary>
     /// A narrowed version range: validates the quiet zone, analyzes the text once, and returns the configuration of the smallest version in the range that holds it, written from that same analysis.
     /// </summary>
-    private static MicroQRConfiguration ResolveConfiguration(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
+    private static MicroQRConfiguration ResolveConfiguration(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
     {
         ValidateQuietZone(options.QuietZoneSize);
 
-        var analysis = Analyze(textSpan, allowKanji: options.AllowKanji);
+        var analysis = Analyze(text, allowKanji: options.AllowKanji);
         if (!TrySelectVersionInRange(in analysis, eccLevel, options.Version, out var version))
             throw NotFittingError(analysis.EncodingMode, analysis.DataLength, eccLevel, options.Version);
 
@@ -555,34 +555,34 @@ public static partial class MicroQRCodeGenerator
     // Micro QR content never exceeds 35 characters, so the plan buffer is always a small stackalloc and nothing here rents.
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static MicroQRCodeData CreateOptimal(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
+    private static MicroQRCodeData CreateOptimal(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
     {
         // Quiet zone first, then segmentation: the same precedence as the other symbologies, so every surface reports the same error first.
         ValidateQuietZone(options.QuietZoneSize);
         ValidateOptimalEntry(options.Segmentation);
 
-        var analysis = Analyze(textSpan, allowKanji: options.AllowKanji, planKanji: true);
+        var analysis = Analyze(text, allowKanji: options.AllowKanji, planKanji: true);
         // The Kanji plan's table, kept by the scan for the build. A text with no Kanji plan takes none.
         Span<byte> kanjiTable = analysis.KanjiPlannable ? stackalloc byte[MicroQRSegmentPlanner.MaxPlannableChars * ModeSegmenter.ParentBytesPerChar] : default;
-        if (!MicroQRSegmentPlanner.TrySelectVersion(textSpan, in analysis, eccLevel, options.Version, kanjiTable, out var version, out var useSegments, out var kanjiPlan, out var kanjiFinalState, out var kanjiPlannedBits))
+        if (!MicroQRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, options.Version, kanjiTable, out var version, out var useSegments, out var kanjiPlan, out var kanjiFinalState, out var kanjiPlannedBits))
             throw NotFittingError(analysis.EncodingMode, analysis.DataLength, eccLevel, options.Version);
         if (!useSegments)
-            return CreateCore(textSpan, PrepareConfiguration(in analysis, eccLevel, version), options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateCore(text, PrepareConfiguration(in analysis, eccLevel, version), options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         Span<ModeSegment> plan = stackalloc ModeSegment[MicroQRSegmentPlanner.MaxPlannableChars];
-        if (!TryBuildPlan(textSpan, in analysis, kanjiPlan, kanjiTable, kanjiFinalState, kanjiPlannedBits, version, eccLevel, plan, out var segmentCount))
+        if (!TryBuildPlan(text, in analysis, kanjiPlan, kanjiTable, kanjiFinalState, kanjiPlannedBits, version, eccLevel, plan, out var segmentCount))
         {
             // The plan that justified this version could not be rebuilt, so fall back to the single-mode fit, which owns the error when there is none.
             if (!TrySelectVersionInRange(in analysis, eccLevel, options.Version, out version))
                 throw NotFittingError(analysis.EncodingMode, analysis.DataLength, eccLevel, options.Version);
-            return CreateCore(textSpan, PrepareConfiguration(in analysis, eccLevel, version), options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateCore(text, PrepareConfiguration(in analysis, eccLevel, version), options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         var size = MicroQRConstants.SizeFromVersion(version);
         // The placer writes every module, so the core needs no clear.
         Span<byte> core = stackalloc byte[MaxCoreSize * MaxCoreSize];
         core = core.Slice(0, size * size);
-        WriteCoreModulesPlanned(textSpan, version, eccLevel, kanjiPlan ? EciMode.Default : analysis.EciMode, plan.Slice(0, segmentCount), core, size, size, options.MaskPattern ?? AutomaticMask);
+        WriteCoreModulesPlanned(text, version, eccLevel, kanjiPlan ? EciMode.Default : analysis.EciMode, plan.Slice(0, segmentCount), core, size, size, options.MaskPattern ?? AutomaticMask);
 
         var result = new MicroQRCodeData(version, options.QuietZoneSize);
         result.SetCoreData(core);
@@ -590,25 +590,25 @@ public static partial class MicroQRCodeGenerator
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int CreateOptimalTo(ReadOnlySpan<char> textSpan, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options)
+    private static int CreateOptimalTo(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options)
     {
         ValidateQuietZone(options.QuietZoneSize);
         ValidateOptimalEntry(options.Segmentation);
 
-        var analysis = Analyze(textSpan, allowKanji: options.AllowKanji, planKanji: true);
+        var analysis = Analyze(text, allowKanji: options.AllowKanji, planKanji: true);
         // The Kanji plan's table, kept by the scan for the build. A text with no Kanji plan takes none.
         Span<byte> kanjiTable = analysis.KanjiPlannable ? stackalloc byte[MicroQRSegmentPlanner.MaxPlannableChars * ModeSegmenter.ParentBytesPerChar] : default;
-        if (!MicroQRSegmentPlanner.TrySelectVersion(textSpan, in analysis, eccLevel, options.Version, kanjiTable, out var version, out var useSegments, out var kanjiPlan, out var kanjiFinalState, out var kanjiPlannedBits))
+        if (!MicroQRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, options.Version, kanjiTable, out var version, out var useSegments, out var kanjiPlan, out var kanjiFinalState, out var kanjiPlannedBits))
             throw NotFittingError(analysis.EncodingMode, analysis.DataLength, eccLevel, options.Version);
         if (!useSegments)
-            return CreateCore(textSpan, PrepareConfiguration(in analysis, eccLevel, version), destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateCore(text, PrepareConfiguration(in analysis, eccLevel, version), destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         Span<ModeSegment> plan = stackalloc ModeSegment[MicroQRSegmentPlanner.MaxPlannableChars];
-        if (!TryBuildPlan(textSpan, in analysis, kanjiPlan, kanjiTable, kanjiFinalState, kanjiPlannedBits, version, eccLevel, plan, out var segmentCount))
+        if (!TryBuildPlan(text, in analysis, kanjiPlan, kanjiTable, kanjiFinalState, kanjiPlannedBits, version, eccLevel, plan, out var segmentCount))
         {
             if (!TrySelectVersionInRange(in analysis, eccLevel, options.Version, out version))
                 throw NotFittingError(analysis.EncodingMode, analysis.DataLength, eccLevel, options.Version);
-            return CreateCore(textSpan, PrepareConfiguration(in analysis, eccLevel, version), destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateCore(text, PrepareConfiguration(in analysis, eccLevel, version), destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         var quietZoneSize = options.QuietZoneSize;
@@ -624,7 +624,7 @@ public static partial class MicroQRCodeGenerator
         var segments = plan.Slice(0, segmentCount);
         if (quietZoneSize > 0)
             QuietZoneWindow.ClearMargins(target, size, size, quietZoneSize);
-        WriteCoreModulesPlanned(textSpan, version, eccLevel, kanjiPlan ? EciMode.Default : analysis.EciMode, segments, target.Slice(first), size, totalSize, options.MaskPattern ?? AutomaticMask);
+        WriteCoreModulesPlanned(text, version, eccLevel, kanjiPlan ? EciMode.Default : analysis.EciMode, segments, target.Slice(first), size, totalSize, options.MaskPattern ?? AutomaticMask);
 
         return requiredSize;
     }
@@ -682,13 +682,13 @@ public static partial class MicroQRCodeGenerator
     /// <summary>
     /// <see cref="WriteCoreModules"/> for a planned mixed-mode split: identical pipeline, with the segmented data stream in place of the single-mode one.
     /// </summary>
-    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> textSpan, MicroQRVersion version, MicroQREccLevel eccLevel, EciMode charset, ReadOnlySpan<ModeSegment> segments, Span<byte> core, int size, int stride, int maskPattern)
+    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> text, MicroQRVersion version, MicroQREccLevel eccLevel, EciMode charset, ReadOnlySpan<ModeSegment> segments, Span<byte> core, int size, int stride, int maskPattern)
     {
         var eccCount = MicroQRConstants.GetEccCodewordCount(version, eccLevel);
         var dataBitCount = MicroQRConstants.GetDataBitCapacity(version, eccLevel);
 
         Span<byte> dataCodewords = stackalloc byte[16]; // max data codewords (M4-L)
-        var dataCount = MicroQRBinaryEncoder.EncodeDataCodewordsSegmented(textSpan, version, eccLevel, charset, segments, dataCodewords);
+        var dataCount = MicroQRBinaryEncoder.EncodeDataCodewordsSegmented(text, version, eccLevel, charset, segments, dataCodewords);
 
         Span<byte> eccCodewords = stackalloc byte[14]; // max ECC codewords (M4-Q)
         EccBinaryEncoder.CalculateECC(dataCodewords.Slice(0, dataCount), eccCodewords, eccCount);
@@ -706,7 +706,7 @@ public static partial class MicroQRCodeGenerator
 #if NET8_0_OR_GREATER
     [MethodImpl(MethodImplOptions.NoInlining)]
 #endif
-    private static void WriteCoreModules(ReadOnlySpan<char> textSpan, in MicroQRConfiguration config, Span<byte> core, int size, int stride, int maskPattern)
+    private static void WriteCoreModules(ReadOnlySpan<char> text, in MicroQRConfiguration config, Span<byte> core, int size, int stride, int maskPattern)
     {
         var eccCount = MicroQRConstants.GetEccCodewordCount(config.Version, config.EccLevel);
         var dataBitCount = MicroQRConstants.GetDataBitCapacity(config.Version, config.EccLevel);
@@ -714,8 +714,8 @@ public static partial class MicroQRCodeGenerator
         Span<byte> dataCodewords = stackalloc byte[16]; // max data codewords (M4-L)
         // The Byte writer narrows any text ISO-8859-1 holds, so text the analysis put in UTF-8 goes to the UTF-8 writer by name
         var dataCount = config.Utf8
-            ? MicroQRBinaryEncoder.EncodeUtf8DataCodewords(textSpan, config.Version, config.EccLevel, dataCodewords)
-            : MicroQRBinaryEncoder.EncodeDataCodewords(textSpan, config.Version, config.EccLevel, config.Mode, dataCodewords);
+            ? MicroQRBinaryEncoder.EncodeUtf8DataCodewords(text, config.Version, config.EccLevel, dataCodewords)
+            : MicroQRBinaryEncoder.EncodeDataCodewords(text, config.Version, config.EccLevel, config.Mode, dataCodewords);
 
         // Reed-Solomon over the data codeword bytes as-is. A final half codeword
         // (M1/M3) participates as its high-nibble byte value.

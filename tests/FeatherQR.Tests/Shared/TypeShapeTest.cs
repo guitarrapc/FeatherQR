@@ -906,7 +906,7 @@ public class TypeShapeTest
     /// to be settable.
     /// </para>
     /// <para>
-    /// IDE0251 refuses, at build time in the two shipping projects, a member that could be
+    /// IDE0251 refuses, at build time in the library projects, a member that could be
     /// <c>readonly</c> and is not. This rule also refuses a member that writes state, such
     /// as a private helper a setter calls, which the analyzer accepts: code inside the
     /// struct can call such a member through <c>in</c>, and the write then lands on a copy.
@@ -930,5 +930,21 @@ public class TypeShapeTest
 
         await Assert.That(offenders).IsEmpty()
             .Because("the compiler copies the struct before it calls a member that is not readonly through `in`");
+    }
+
+    /// <summary>
+    /// Every public generator method that takes text calls it <c>text</c>, so one named argument works in the encode call and in the sizing call beside it.
+    /// </summary>
+    [Test]
+    public async Task Generators_CallTheirTextTheSameName()
+    {
+        Type[] generators = [typeof(QRCodeGenerator), typeof(MicroQRCodeGenerator), typeof(RmQRCodeGenerator), typeof(FeatherQR.Gs1.Gs1QRCodeGenerator), typeof(FeatherQR.Gs1.Gs1RmQRCodeGenerator)];
+        var texts = generators
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .SelectMany(m => m.GetParameters().Where(p => p.ParameterType == typeof(ReadOnlySpan<char>)).Select(p => (Method: m, p.Name)))
+            .ToArray();
+
+        await Assert.That(texts.Select(x => x.Method.DeclaringType).Distinct().Count()).IsEqualTo(generators.Length);
+        await Assert.That(texts.Where(x => x.Name != "text").Select(x => $"{x.Method.DeclaringType!.Name}.{x.Method.Name}({x.Name})")).IsEmpty();
     }
 }

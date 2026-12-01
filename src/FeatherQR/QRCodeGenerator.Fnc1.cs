@@ -11,22 +11,22 @@ namespace FeatherQR;
 public static partial class QRCodeGenerator
 {
     /// <summary><see cref="QRSegmentation.Single"/> with an FNC1 mode: the resolved route's steps with the indicator's bits.</summary>
-    private static QRCodeData CreateFnc1(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+    private static QRCodeData CreateFnc1(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
-        var config = ResolveConfigurationFnc1(textSpan, eccLevel, in options);
-        return CreateCoreFnc1(textSpan, in config, options.Fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfigurationFnc1(text, eccLevel, in options);
+        return CreateCoreFnc1(text, in config, options.Fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
-    private static int CreateFnc1To(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
+    private static int CreateFnc1To(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
     {
-        var config = ResolveConfigurationFnc1(textSpan, eccLevel, in options);
-        return CreateCoreFnc1(textSpan, in config, options.Fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfigurationFnc1(text, eccLevel, in options);
+        return CreateCoreFnc1(text, in config, options.Fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
     /// <summary>The analysis under the FNC1 rule and the version and level it resolves to, the options already validated by the planning entry.</summary>
-    private static QRConfiguration ResolveConfigurationFnc1(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+    private static QRConfiguration ResolveConfigurationFnc1(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
-        var analysis = TextAnalyzer.AnalyzeFnc1(textSpan, options.EciMode, AllowsKanji(in options));
+        var analysis = TextAnalyzer.AnalyzeFnc1(text, options.EciMode, AllowsKanji(in options));
         var (version, resolvedEcc) = ResolveVersionAndEccFnc1(in analysis, eccLevel, in options, options.Fnc1.StandardQrHeaderBits);
         return PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version);
     }
@@ -98,19 +98,19 @@ public static partial class QRCodeGenerator
     /// the FNC1 writer applies the <c>%</c> rule to an Alphanumeric stream, so it would write a literal <c>%</c> twice
     /// under a count that holds it once.
     /// </summary>
-    private static QRCodeData CreateSingleModeCore(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, int quietZoneSize, int maskPattern)
+    private static QRCodeData CreateSingleModeCore(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, int quietZoneSize, int maskPattern)
         => fnc1.IsActive
-            ? CreateCoreFnc1(textSpan, in config, fnc1, quietZoneSize, maskPattern)
-            : CreateCore(textSpan, in config, quietZoneSize, maskPattern);
+            ? CreateCoreFnc1(text, in config, fnc1, quietZoneSize, maskPattern)
+            : CreateCore(text, in config, quietZoneSize, maskPattern);
 
     /// <inheritdoc cref="CreateSingleModeCore(ReadOnlySpan{char}, in QRConfiguration, Fnc1Mode, int, int)"/>
-    private static int CreateSingleModeCore(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> destination, int quietZoneSize, int maskPattern)
+    private static int CreateSingleModeCore(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> destination, int quietZoneSize, int maskPattern)
         => fnc1.IsActive
-            ? CreateCoreFnc1(textSpan, in config, fnc1, destination, quietZoneSize, maskPattern)
-            : CreateCore(textSpan, in config, destination, quietZoneSize, maskPattern);
+            ? CreateCoreFnc1(text, in config, fnc1, destination, quietZoneSize, maskPattern)
+            : CreateCore(text, in config, destination, quietZoneSize, maskPattern);
 
     /// <summary><see cref="CreateCore(ReadOnlySpan{char}, in QRConfiguration, int, int)"/> with the FNC1 headers in the stream.</summary>
-    private static QRCodeData CreateCoreFnc1(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, int quietZoneSize, int maskPattern)
+    private static QRCodeData CreateCoreFnc1(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, int quietZoneSize, int maskPattern)
     {
         var result = new QRCodeData(config.Version, quietZoneSize);
         var coreSize = result.GetCoreSize();
@@ -121,7 +121,7 @@ public static partial class QRCodeGenerator
         {
             rentedWorkBuffer = ArrayPool<byte>.Shared.Rent(dataLength);
             var workBuffer = rentedWorkBuffer.AsSpan(0, dataLength);
-            WriteCoreModulesFnc1(textSpan, config, fnc1, workBuffer, coreSize, maskPattern);
+            WriteCoreModulesFnc1(text, config, fnc1, workBuffer, coreSize, maskPattern);
             result.SetCoreData(workBuffer);
             return result;
         }
@@ -133,7 +133,7 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary><see cref="CreateCore(ReadOnlySpan{char}, in QRConfiguration, Span{byte}, int, int)"/> with the FNC1 headers in the stream.</summary>
-    private static int CreateCoreFnc1(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> destination, int quietZoneSize, int maskPattern)
+    private static int CreateCoreFnc1(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> destination, int quietZoneSize, int maskPattern)
     {
         var coreSize = QRCodeData.SizeFromVersion(config.Version);
         var (totalSize, requiredSize) = CalculateMatrixSize(coreSize, quietZoneSize);
@@ -143,12 +143,12 @@ public static partial class QRCodeGenerator
         var target = destination.Slice(0, requiredSize);
         if (quietZoneSize == 0)
         {
-            WriteCoreModulesFnc1(textSpan, config, fnc1, target, coreSize, maskPattern);
+            WriteCoreModulesFnc1(text, config, fnc1, target, coreSize, maskPattern);
         }
         else
         {
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
-            WriteCoreModulesFnc1(textSpan, config, fnc1, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
+            WriteCoreModulesFnc1(text, config, fnc1, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
             QuietZoneWindow.CenterCore(target, coreSize, coreSize, quietZoneSize);
 #else
             target.Clear();
@@ -156,7 +156,7 @@ public static partial class QRCodeGenerator
             try
             {
                 var core = rented.AsSpan(0, coreSize * coreSize);
-                WriteCoreModulesFnc1(textSpan, config, fnc1, core, coreSize, maskPattern);
+                WriteCoreModulesFnc1(text, config, fnc1, core, coreSize, maskPattern);
                 CopyIntoWindow(core, target, coreSize, quietZoneSize);
             }
             finally
@@ -170,7 +170,7 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary><see cref="WriteCoreModules"/> with the FNC1 headers in the stream: the same pipeline after the data.</summary>
-    private static void WriteCoreModulesFnc1(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> coreBuffer, int coreSize, int maskPattern)
+    private static void WriteCoreModulesFnc1(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> coreBuffer, int coreSize, int maskPattern)
     {
         var dataCapacity = CalculateMaxBitStringLength(config.Version, config.EccLevel, config.Encoding);
         var dataBufferSize = (dataCapacity + 7) / 8;
@@ -182,7 +182,7 @@ public static partial class QRCodeGenerator
         Span<byte> eccBuffer = stackalloc byte[eccBufferSize];
         Span<byte> interleavedBuffer = stackalloc byte[interleavedSize];
 
-        var encodedLength = EncodeDataFnc1(textSpan, config, fnc1, dataBuffer);
+        var encodedLength = EncodeDataFnc1(text, config, fnc1, dataBuffer);
         var encodedData = dataBuffer.Slice(0, encodedLength);
 
         CalculateErrorCorrection(encodedData, config.EccInfo, eccBuffer);
@@ -191,14 +191,14 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary><see cref="EncodeData"/> under FNC1: ECI, the FNC1 indicator, the mode, the count, the data under the <c>%</c> rule, the padding. No Structured Append header: a set refuses FNC1.</summary>
-    private static int EncodeDataFnc1(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> buffer)
+    private static int EncodeDataFnc1(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, Span<byte> buffer)
     {
         Debug.Assert(config.StructuredAppend.IsEmpty, "a Structured Append set refuses FNC1");
         Debug.Assert(fnc1.IsActive, "without an FNC1 mode the % rule must not reach an Alphanumeric stream");
         var encoder = new QRBinaryEncoder(buffer);
         encoder.WriteModeFnc1(config.Encoding, config.EciMode, fnc1);
         encoder.WriteCharacterCount(config.DataLength, config.Encoding.GetCountIndicatorLength(config.Version));
-        encoder.WriteDataFnc1(textSpan, config.Encoding, config.EciMode, config.Utf8Bom);
+        encoder.WriteDataFnc1(text, config.Encoding, config.EciMode, config.Utf8Bom);
         encoder.WritePadding(config.EccInfo.TotalDataCodewords * 8);
         return encoder.ByteCount;
     }

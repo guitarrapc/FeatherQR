@@ -12,6 +12,7 @@
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>FeatherQR.SkiaSharp</PackageId>
+    <PackageTags>skia;skiasharp;$(PackageTags)</PackageTags>
     <Description>SkiaSharp rendering and bitmap decoding for FeatherQR: QR Code, Micro QR and rMQR images (PNG, JPEG, WebP, SVG), canvas rendering, custom shapes, gradients and icons. No GDI, no System.Drawing.</Description>
 
     <!-- API compatibility. Ensures that the package is compatible with the last released version. -->

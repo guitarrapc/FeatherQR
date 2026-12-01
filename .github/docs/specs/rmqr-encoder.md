@@ -48,7 +48,7 @@ public enum RmQREccLevel { M = 0, H = 1 }            // own domain like MicroQRE
 public enum RmQRVersion  { R7x43 = 1, R7x59, R7x77, R7x99, R7x139, R9x43, …, R17x139 = 32 }   // height-major, value = version index + 1 = libzint version number
 public enum RmQRFitStrategy { MinimizeArea = 0, MinimizeWidth = 1, MinimizeHeight = 2 }
 public enum RmQRHeight { H7 = 7, H9 = 9, H11 = 11, H13 = 13, H15 = 15, H17 = 17 }
-public enum RmQRSegmentation { Single = 0, Optimal = 1 }   // one segment in one mode, or the mixed-mode split with the fewest bits
+public enum RmQRSegmentation { Optimal = 0, Single = 1 }   // the mixed-mode split with the fewest bits, or one segment in one mode
 ```
 
 Generator (`public static class RmQRCodeGenerator`):
@@ -62,12 +62,13 @@ public record struct RmQRCodeGeneratorOptions
     RmQRFitStrategy FitStrategy { get; set; }               // MinimizeArea
     RmQRHeight? Height { get; set; }                        // null = every height
     int QuietZoneSize { get; set; }                         // 2 (ISO/IEC 23941)
-    RmQRSegmentation Segmentation { get; set; }             // Single
+    RmQRSegmentation Segmentation { get; set; }             // Optimal
+    Fnc1Mode Fnc1 { get; set; }                             // None
     bool AllowKanji { get; set; }                           // false
 }
 
-RmQRCodeData Create(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in RmQRCodeGeneratorOptions options = default);
-int Create(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, Span<byte> destination, in RmQRCodeGeneratorOptions options = default);   // byte per module, row-major, quiet zone included, returns bytes written
+RmQRCodeData Create(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in RmQRCodeGeneratorOptions options = default);
+int Create(ReadOnlySpan<char> text, RmQREccLevel eccLevel, Span<byte> destination, in RmQRCodeGeneratorOptions options = default);   // byte per module, row-major, quiet zone included, returns bytes written
 bool TryGetRequiredBufferSize(ReadOnlySpan<char> text, RmQREccLevel eccLevel, out RmQRCodeCalculatedSize size, in RmQRCodeGeneratorOptions options = default);
 public readonly record struct RmQRCodeCalculatedSize { int BufferSize; int Width; int Height; RmQRVersion Version; }   // Width/Height include the quiet zone
 
@@ -120,7 +121,7 @@ bool TryDecode(ReadOnlySpan<byte> modules, int width, int height, Span<char> des
 bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out RmQRCodeDecodeInfo info);
 bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info);
 int GetMaxDecodedLength(RmQRVersion version);
-public readonly record struct RmQRCodeDecodeInfo { DecodeStatus Status; RmQRVersion Version; RmQREccLevel EccLevel; int ErrorsCorrected; }   // no MaskPattern: rMQR has one mask
+public readonly record struct RmQRCodeDecodeInfo { DecodeStatus Status; RmQRVersion Version; RmQREccLevel EccLevel; int ErrorsCorrected; SymbolCorners Corners; Fnc1Mode Fnc1; int? EciAssignment; }   // no MaskPattern: rMQR has one mask
 ```
 
 The `SKBitmap` overloads are not in this list: `RmQRCodeDecoder` lives in the dependency-free core. Bitmap decoding is `RmQRCodeDecoderExtensions` in the rendering package, callable as `RmQRCodeDecoder.TryDecode(bitmap, …)` only through C# 14 extension members.
@@ -130,7 +131,7 @@ Rendering:
 ```csharp
 public sealed class RmQRCodeImageBuilder : SymbolImageBuilderBase<RmQRCodeImageBuilder>
   RmQRCodeImageBuilder(string content, RmQREccLevel eccLevel = RmQREccLevel.M, in RmQRCodeGeneratorOptions options = default);  RmQRCodeImageBuilder(RmQRCodeData data);
-  RmQRCodeImageBuilder WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio, background over the whole image)
+  RmQRCodeImageBuilder WithWidth(int width);   // rMQR-only, listed in the parity test's allowed differences (WithWidth: image width in pixels, height from the aspect ratio)
   // static helpers as MicroQRCodeImageBuilder: GetPngBytes and GetSvgString, from a string with RmQREccLevel eccLevel = RmQREccLevel.M.
   // Their `int size = 512` is the image WIDTH, height follows the symbol aspect ratio
 SymbolRenderer.Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1.0f, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
@@ -140,7 +141,7 @@ Every rendering entry draws the symbol, quiet zone included, at a uniform module
 
 - `WithModulePixelSize` yields exactly `Width × Height` modules × pixels.
 - `WithSize(w, h)` letterboxes the symbol into `w × h`, padded with the clear colour when one is set and the background otherwise.
-- `WithWidth(w)` makes the image `w` wide, with the height from the aspect ratio rounded to whole pixels, and the background fills the image. The static helpers' `size` (default 512) is this width.
+- `WithWidth(w)` makes the image `w` wide, with the height from the aspect ratio rounded up to whole pixels, and the symbol is laid out in that canvas as `WithSize` lays it out. The static helpers' `size` (default 512) is this width.
 
 The square symbologies follow the same rule, their builders since 2026-09-10 and their renderer entries since 2026-09-11. The fill they inherited from the 2019 renderer produced non-square modules, which readers find or miss depending on aspect ratio, payload, styling, orientation and reader ([qrcode-symbologies.md](qrcode-symbologies.md) has the measurements).
 
@@ -396,11 +397,11 @@ The single mask is applied to the data modules during placement. Both format cop
 
 `RmQRCodeImageBuilder` derives from `SymbolImageBuilderBase<TSelf>` and takes the level and `RmQRCodeGeneratorOptions` in its text constructor, the arguments `RmQRCodeGenerator.Create` takes, so the version, fit strategy, height and quiet zone are the generator's. It has no icon overlay, because there is no ECC headroom for one. The finder shape option applies to rMQR's single finder.
 
-The canvas layout is rectangular. With a module pixel size, the content is `width × height` modules at that size. With only an explicit canvas size, the symbol is fitted at a uniform module scale and centered on whole pixels (letterbox), never stretched non-uniformly. Standard and Micro QR have shared this layout since 2026-09-10.
+The canvas layout is rectangular. With a module pixel size, the content is `width × height` modules at that size. With only an explicit canvas size, every module is the largest whole number of pixels that fits and the symbol is centered (letterbox), or with `WithFillCanvas` the symbol is fitted at a uniform scale. It is never stretched non-uniformly. Standard and Micro QR have shared this layout since 2026-09-10.
 
 It shipped this way on 2026-08-15, with two additions:
 
-- `WithWidth(int)`, public since the 2026-08-16 review, makes the image that wide, the height following the symbol's aspect ratio rounded to whole pixels. The background fills the image, with the symbol drawn inside at a uniform module scale and no clear-colour padding, so an opaque background gives an opaque image. The review found that letterboxing this aspect-derived canvas again left 1-3 transparent columns on 12 of the 32 versions. The static helpers use it with their `size`, default 512 when no size option is given.
+- `WithWidth(int)`, public since the 2026-08-16 review, makes the image that wide, the height following the symbol's aspect ratio rounded up to whole pixels, and the symbol is laid out in that canvas as `WithSize` lays it out. The leftover takes the clear colour when one is set and the background otherwise. The review found that letterboxing this aspect-derived canvas again left 1-3 transparent columns on 12 of the 32 versions. The static helpers use it with their `size`, default 512 when no size option is given.
 - The low-level `SymbolRenderer.Render(canvas, area, RmQRCodeData, …)` overload letterboxes into the given area, with the background filling the area.
 
 ---

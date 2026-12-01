@@ -90,7 +90,7 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 
 | 1.x | 2.0.0 |
 |---|---|
-| `CreateQrCode(plainText: text, ...)` | `Create(textSpan: text, ...)` |
+| `CreateQrCode(plainText: text, ...)`, `CreateQrCode(textSpan: text, ...)` | `Create(text: text, ...)` |
 | `CreateQrCode(text, ecc, requestedVersion: 5)` | [Generator options](#generator-options) |
 | `new QRCodeImageBuilder(text).WithErrorCorrection(ecc)` | [Builder options](#builder-options) |
 | `SavePng`, `SaveSvg`, `WritePng`, `WriteSvg`, `WriteImage`, `GetImageBytes`, `GetSvgBytes` | [Static helpers](#static-helpers) |
@@ -577,6 +577,7 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 | In previews up to | Preview | 2.0.0 |
 |---|---|---|
+| 9 | `QRCodeGenerator.Create(textSpan: text, ...)` | `QRCodeGenerator.Create(text: text, ...)` |
 | 9 | `QRCodeImageBuilder.SavePngAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToAsync(stream, token)` |
 | 9 | `QRCodeImageBuilder.SaveSvgAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToSvgAsync(stream, token)` |
 | 9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 0.8f)` |

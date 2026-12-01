@@ -51,7 +51,7 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// The default path: nothing narrows the version and nothing boosts the level, so the smallest version that holds the content is picked from the one analysis.
     /// </summary>
-    private static QRCodeData CreateAutomatic(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
+    private static QRCodeData CreateAutomatic(ReadOnlySpan<char> text, QREccLevel eccLevel, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         // QR code generation process:
         // ------------------------------------------------
@@ -81,17 +81,17 @@ public static partial class QRCodeGenerator
         // 8. Return QRCodeData (quiet zone handled by QRCodeData class)
 
         ValidateQuietZoneSize(quietZoneSize);
-        ValidateEciMode(textSpan, eciMode);
+        ValidateEciMode(text, eciMode);
         ValidateEccLevel(eccLevel);
 
-        var config = PrepareConfiguration(textSpan, eccLevel, utf8BOM, eciMode, allowKanji);
-        return CreateCore(textSpan, in config, quietZoneSize, maskPattern);
+        var config = PrepareConfiguration(text, eccLevel, utf8BOM, eciMode, allowKanji);
+        return CreateCore(text, in config, quietZoneSize, maskPattern);
     }
 
     /// <summary>
     /// Writes the symbol a prepared configuration describes. The arguments it came from were validated by whoever prepared it.
     /// </summary>
-    private static QRCodeData CreateCore(ReadOnlySpan<char> textSpan, in QRConfiguration config, int quietZoneSize, int maskPattern)
+    private static QRCodeData CreateCore(ReadOnlySpan<char> text, in QRConfiguration config, int quietZoneSize, int maskPattern)
     {
         var result = new QRCodeData(config.Version, quietZoneSize);
         var coreSize = result.GetCoreSize();
@@ -105,7 +105,7 @@ public static partial class QRCodeGenerator
             // No clear: the placement template covers every core module.
             var workBuffer = rentedWorkBuffer.AsSpan(0, dataLength);
 
-            WriteCoreModules(textSpan, config, workBuffer, coreSize, maskPattern);
+            WriteCoreModules(text, config, workBuffer, coreSize, maskPattern);
 
             result.SetCoreData(workBuffer);
 
@@ -119,20 +119,20 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>The default path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool, int, int)"/>.</summary>
-    private static int CreateAutomatic(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
+    private static int CreateAutomatic(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         ValidateQuietZoneSize(quietZoneSize);
-        ValidateEciMode(textSpan, eciMode);
+        ValidateEciMode(text, eciMode);
         ValidateEccLevel(eccLevel);
 
-        var config = PrepareConfiguration(textSpan, eccLevel, utf8BOM, eciMode, allowKanji);
-        return CreateCore(textSpan, in config, destination, quietZoneSize, maskPattern);
+        var config = PrepareConfiguration(text, eccLevel, utf8BOM, eciMode, allowKanji);
+        return CreateCore(text, in config, destination, quietZoneSize, maskPattern);
     }
 
     /// <summary>
     /// Writes the symbol a prepared configuration describes into <paramref name="destination"/>. The arguments it came from were validated by whoever prepared it.
     /// </summary>
-    private static int CreateCore(ReadOnlySpan<char> textSpan, in QRConfiguration config, Span<byte> destination, int quietZoneSize, int maskPattern)
+    private static int CreateCore(ReadOnlySpan<char> text, in QRConfiguration config, Span<byte> destination, int quietZoneSize, int maskPattern)
     {
         var coreSize = QRCodeData.SizeFromVersion(config.Version);
         var (totalSize, requiredSize) = CalculateMatrixSize(coreSize, quietZoneSize);
@@ -145,14 +145,14 @@ public static partial class QRCodeGenerator
 
         if (quietZoneSize == 0)
         {
-            WriteCoreModules(textSpan, config, target, coreSize, maskPattern);
+            WriteCoreModules(text, config, target, coreSize, maskPattern);
         }
         else
         {
             // The placement pipeline needs a contiguous coreSize-stride matrix.
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
             // It is built at the start of the destination and moved into the quiet zone's window there, with only the margins cleared.
-            WriteCoreModules(textSpan, config, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
+            WriteCoreModules(text, config, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
             QuietZoneWindow.CenterCore(target, coreSize, coreSize, quietZoneSize);
 #else
             target.Clear();
@@ -160,7 +160,7 @@ public static partial class QRCodeGenerator
             try
             {
                 var core = rented.AsSpan(0, coreSize * coreSize);
-                WriteCoreModules(textSpan, config, core, coreSize, maskPattern);
+                WriteCoreModules(text, config, core, coreSize, maskPattern);
                 CopyIntoWindow(core, target, coreSize, quietZoneSize);
             }
             finally
@@ -190,12 +190,12 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Runs the encode → ECC → interleave → module placement pipeline and writes the core module matrix (one byte per module, no quiet zone) into <paramref name="coreBuffer"/>.
     /// </summary>
-    /// <param name="textSpan">The text span to encode.</param>
+    /// <param name="text">The text to encode.</param>
     /// <param name="config">Prepared QR configuration.</param>
     /// <param name="coreBuffer">Output buffer of coreSize × coreSize bytes (every module is written, so no zeroing is required).</param>
     /// <param name="coreSize">Module count per side without quiet zone.</param>
     /// <param name="maskPattern">Pinned mask pattern (0-7), or <see cref="AutomaticMask"/> for penalty-scored selection.</param>
-    private static void WriteCoreModules(ReadOnlySpan<char> textSpan, in QRConfiguration config, Span<byte> coreBuffer, int coreSize, int maskPattern)
+    private static void WriteCoreModules(ReadOnlySpan<char> text, in QRConfiguration config, Span<byte> coreBuffer, int coreSize, int maskPattern)
     {
         var dataCapacity = CalculateMaxBitStringLength(config.Version, config.EccLevel, config.Encoding);
         var dataBufferSize = (dataCapacity + 7) / 8; // bits to bytes, rounded up
@@ -207,7 +207,7 @@ public static partial class QRCodeGenerator
         Span<byte> eccBuffer = stackalloc byte[eccBufferSize];
         Span<byte> interleavedBuffer = stackalloc byte[interleavedSize];
 
-        var encodedLength = EncodeData(textSpan, config, dataBuffer);
+        var encodedLength = EncodeData(text, config, dataBuffer);
         var encodedData = dataBuffer.Slice(0, encodedLength);
 
         CalculateErrorCorrection(encodedData, config.EccInfo, eccBuffer);
@@ -227,23 +227,23 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Encodes text into a QR code.
     /// </summary>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%.</param>
     /// <param name="options">Encoding, version, quiet zone and segmentation settings. Omit for the defaults.</param>
     /// <returns>The module matrix.</returns>
     /// <exception cref="ArgumentException">Thrown when the content does not fit any version <see cref="QRCodeGeneratorOptions.Version"/> allows, when the options contradict each other, or when <see cref="EciMode.Iso8859_1"/> is declared over content that is not Latin-1.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or option value, or a quiet zone outside 0 to 10,000.</exception>
-    public static QRCodeData Create(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
+    public static QRCodeData Create(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
     {
         // One compare on the field that packs the segmentation and the FNC1 mode, so Single
         // without FNC1 reads no other option on its way in. The planning method validates the values.
         if (!options.TakesSingleRoute)
-            return CreateOptimal(textSpan, eccLevel, in options);
+            return CreateOptimal(text, eccLevel, in options);
 
         if (options.Version.IsAny && !options.BoostEccLevel)
-            return CreateAutomatic(textSpan, eccLevel, options.Utf8Bom, options.EciMode, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateAutomatic(text, eccLevel, options.Utf8Bom, options.EciMode, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
-        return CreateResolved(textSpan, eccLevel, in options);
+        return CreateResolved(text, eccLevel, in options);
     }
 
     /// <summary>
@@ -261,22 +261,22 @@ public static partial class QRCodeGenerator
     /// ArrayPool&lt;byte&gt;.Shared.Return(buffer);
     /// </code>
     /// </remarks>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%.</param>
     /// <param name="destination">Where to write the matrix. Needs <see cref="QRCodeCalculatedSize.BufferSize"/> bytes, as reported by <see cref="TryGetRequiredBufferSize(ReadOnlySpan{char}, QREccLevel, out QRCodeCalculatedSize, in QRCodeGeneratorOptions)"/>.</param>
     /// <param name="options">Encoding, version, quiet zone and segmentation settings. Size <paramref name="destination"/> with the same options.</param>
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when the content does not fit any version <see cref="QRCodeGeneratorOptions.Version"/> allows, when the options contradict each other, or when <see cref="EciMode.Iso8859_1"/> is declared over content that is not Latin-1.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or option value, or a quiet zone outside 0 to 10,000.</exception>
-    public static int Create(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options = default)
+    public static int Create(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options = default)
     {
         if (!options.TakesSingleRoute)
-            return CreateOptimalTo(textSpan, eccLevel, destination, in options);
+            return CreateOptimalTo(text, eccLevel, destination, in options);
 
         if (options.Version.IsAny && !options.BoostEccLevel)
-            return CreateAutomatic(textSpan, eccLevel, destination, options.Utf8Bom, options.EciMode, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateAutomatic(text, eccLevel, destination, options.Utf8Bom, options.EciMode, options.AllowKanji, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
-        return CreateResolvedTo(textSpan, eccLevel, destination, in options);
+        return CreateResolvedTo(text, eccLevel, destination, in options);
     }
 
     /// <summary>
@@ -365,24 +365,24 @@ public static partial class QRCodeGenerator
     /// Reassembly is described on <see cref="QRStructuredAppend"/>. Each symbol decodes to its own part of the text.
     /// </para>
     /// </remarks>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage each QR code should survive, the same level for every symbol of the set.</param>
     /// <param name="options">Encoding, version, quiet zone and segmentation settings. The version range bounds the size of every symbol.</param>
     /// <returns>The symbols in set order: one when the text fits a single symbol, otherwise two to sixteen.</returns>
     /// <exception cref="ArgumentException">Thrown when the text does not fit sixteen symbols of the largest version in the range, which includes a run of U+FEFF that no symbol holds together with the character ahead of it (no symbol after the first may begin with that character), when the options contradict each other, when they carry an FNC1 mode, or when they declare <see cref="EciMode.Iso8859_1"/> over content that is not Latin-1.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or option value, or a quiet zone outside 0 to 10,000.</exception>
-    public static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
-        => CreateStructuredAppend(textSpan, eccLevel, in options, planTogether: true);
+    public static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
+        => CreateStructuredAppend(text, eccLevel, in options, planTogether: true);
 
     /// <summary>
     /// <see cref="CreateStructuredAppend(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> with the choice of planning the symbols of the set together left to the caller. The set is the same either way, which is what <c>StructuredAppendWriterPlanTest</c> holds it to.
     /// </summary>
-    internal static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options, bool planTogether)
+    internal static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options, bool planTogether)
     {
         ValidateQuietZoneSize(options.QuietZoneSize);
         if (options.Segmentation != QRSegmentation.Single)
             ValidateOptimalEntry(options.Segmentation);
-        ValidateEciMode(textSpan, options.EciMode);
+        ValidateEciMode(text, options.EciMode);
         ValidateEccLevel(eccLevel);
         if (options.Fnc1.IsActive)
             throw new ArgumentException("A Structured Append set cannot carry FNC1: no reader is known to read FNC1 across a set. Write the content as one symbol, or without FNC1.", nameof(options));
@@ -391,25 +391,25 @@ public static partial class QRCodeGenerator
         // name one byte sequence, and every symbol then declares it. The analysis is Create's, so a
         // Kanji-eligible text can be a Kanji set: no ECI header in any symbol, and the parity of the
         // text's Shift_JIS bytes (standardqr-encoder.md, "A Kanji-eligible text can be a Kanji set").
-        var wholeText = TextAnalyzer.Analyze(textSpan, options.EciMode, allowKanji: AllowsKanji(in options), planKanji: options.Segmentation != QRSegmentation.Single);
-        return CreateStructuredAppend(textSpan, eccLevel, in wholeText, in options, planTogether, bytes: false);
+        var wholeText = TextAnalyzer.Analyze(text, options.EciMode, allowKanji: AllowsKanji(in options), planKanji: options.Segmentation != QRSegmentation.Single);
+        return CreateStructuredAppend(text, eccLevel, in wholeText, in options, planTogether, bytes: false);
     }
 
     /// <summary>
     /// The rest of <see cref="CreateStructuredAppend(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions, bool)"/> from the whole content's analysis.
     /// With <paramref name="bytes"/> the content is bytes widened one to a char, and every chunk is analyzed the way the whole was, under its charset.
     /// </summary>
-    private static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult wholeText, in QRCodeGeneratorOptions options, bool planTogether, bool bytes)
+    private static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult wholeText, in QRCodeGeneratorOptions options, bool planTogether, bool bytes)
     {
         Span<int> chunkEnds = stackalloc int[StructuredAppendPlanner.MaxSymbols];
-        if (!TryPlanSetOrSymbol(textSpan, eccLevel, in wholeText, in options, chunkEnds, out var count, out var version, out var oneRunPlans, out var kanjiSet))
-            throw new ArgumentException(DoesNotFitSetMessage(textSpan, in wholeText, eccLevel, in options), nameof(options));
+        if (!TryPlanSetOrSymbol(text, eccLevel, in wholeText, in options, chunkEnds, out var count, out var version, out var oneRunPlans, out var kanjiSet))
+            throw new ArgumentException(DoesNotFitSetMessage(text, in wholeText, eccLevel, in options), nameof(options));
 
         if (count == 1)
-            return [bytes ? CreateFromBytesAnalysis(textSpan, eccLevel, in wholeText, in options) : Create(textSpan, eccLevel, options)];
+            return [bytes ? CreateFromBytesAnalysis(text, eccLevel, in wholeText, in options) : Create(text, eccLevel, options)];
 
         if (kanjiSet)
-            return CreateKanjiSet(textSpan, eccLevel, in options, chunkEnds.Slice(0, count), version);
+            return CreateKanjiSet(text, eccLevel, in options, chunkEnds.Slice(0, count), version);
 
         var charset = wholeText.EciMode;
 
@@ -419,7 +419,7 @@ public static partial class QRCodeGenerator
         var level = eccLevel;
         if (options.BoostEccLevel && level < QREccLevel.H)
         {
-            var fullest = FullestChunkBits(textSpan, chunkEnds.Slice(0, count), charset, version, options.Segmentation, options.Utf8Bom);
+            var fullest = FullestChunkBits(text, chunkEnds.Slice(0, count), charset, version, options.Segmentation, options.Utf8Bom);
             while (level < QREccLevel.H && fullest <= StructuredAppendPlanner.Capacity(version, level + 1))
                 level += 1;
         }
@@ -429,12 +429,12 @@ public static partial class QRCodeGenerator
         Span<TextAnalysisResult> analyses = stackalloc TextAnalysisResult[StructuredAppendPlanner.MaxSymbols];
         for (int i = 0, from = 0; i < count; from = chunkEnds[i], i++)
         {
-            var chunk = textSpan.Slice(from, chunkEnds[i] - from);
+            var chunk = text.Slice(from, chunkEnds[i] - from);
             analyses[i] = bytes ? TextAnalyzer.AnalyzeBytes(chunk, charset) : TextAnalyzer.Analyze(chunk, charset);
         }
 
         var bomWritten = options.Utf8Bom && charset == EciMode.Utf8 && analyses[0].EncodingMode == EncodingMode.Byte;
-        var parity = StructuredAppendPlanner.Parity(textSpan, charset, bomWritten);
+        var parity = StructuredAppendPlanner.Parity(text, charset, bomWritten);
 
         // Every symbol shares the version, so they share the size of the matrix they are
         // written through and the room a plan for the longest of them needs: both are taken
@@ -490,7 +490,7 @@ public static partial class QRCodeGenerator
                     if (lanes >= QRSegmentPlanner.MinLaneChunks)
                     {
                         rentedLaneTable ??= ArrayPool<byte>.Shared.Rent(longestChunk * ModeSegmenter.LaneTableBytesPerChar);
-                        QRSegmentPlanner.PlanChunks(textSpan, laneStarts.Slice(0, lanes), laneLengths.Slice(0, lanes), charset, version, rentedLaneTable, laneBits, laneStates);
+                        QRSegmentPlanner.PlanChunks(text, laneStarts.Slice(0, lanes), laneLengths.Slice(0, lanes), charset, version, rentedLaneTable, laneBits, laneStates);
                         lanesToWrite = lanes;
                     }
                     else
@@ -505,7 +505,7 @@ public static partial class QRCodeGenerator
                 if (lane >= 0)
                     lanesToWrite--;
                 ReadOnlySpan<byte> laneTable = lane >= 0 ? rentedLaneTable : default;
-                var chunk = textSpan.Slice(start, chunkEnds[i] - start);
+                var chunk = text.Slice(start, chunkEnds[i] - start);
                 symbols[i] = CreateSymbol(chunk, in analyses[i], level, i == 0 && options.Utf8Bom, charset, version, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask, options.Segmentation, oneRunPlans, new QRStructuredAppend(i, count, parity), workBuffer, plan, laneTable, lane, lane >= 0 ? laneBits[lane] : 0, lane >= 0 ? laneStates[lane] : 0);
                 start = chunkEnds[i];
             }
@@ -642,7 +642,7 @@ public static partial class QRCodeGenerator
     /// A chunk is one Kanji segment under <see cref="QRSegmentation.Single"/> (every character has a cell) and its Kanji plan under <see cref="QRSegmentation.Optimal"/>, with no UTF-8 fallback, since the set carries one charset.
     /// </summary>
     /// <remarks>The chunks' plans run one by one: Kanji sets take the scalar program, not the lanes (standardqr-encoder.md, "The lanes").</remarks>
-    private static QRCodeData[] CreateKanjiSet(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options, ReadOnlySpan<int> chunkEnds, int version)
+    private static QRCodeData[] CreateKanjiSet(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options, ReadOnlySpan<int> chunkEnds, int version)
     {
         var count = chunkEnds.Length;
         var segmentation = options.Segmentation;
@@ -653,12 +653,12 @@ public static partial class QRCodeGenerator
         {
             var fullest = 0;
             for (int i = 0, from = 0; i < count; from = chunkEnds[i], i++)
-                fullest = Math.Max(fullest, StructuredAppendPlanner.ChunkBitsKanji(textSpan.Slice(from, chunkEnds[i] - from), version, segmentation));
+                fullest = Math.Max(fullest, StructuredAppendPlanner.ChunkBitsKanji(text.Slice(from, chunkEnds[i] - from), version, segmentation));
             while (level < QREccLevel.H && fullest <= StructuredAppendPlanner.Capacity(version, level + 1))
                 level += 1;
         }
 
-        var parity = StructuredAppendPlanner.ParityKanji(textSpan);
+        var parity = StructuredAppendPlanner.ParityKanji(text);
         var eccInfo = QRCodeConstants.GetEccInfo(version, level);
         var capacity = eccInfo.TotalDataCodewords * 8;
         var maskPattern = options.MaskPattern ?? AutomaticMask;
@@ -680,7 +680,7 @@ public static partial class QRCodeGenerator
             var start = 0;
             for (var i = 0; i < count; i++)
             {
-                var chunk = textSpan.Slice(start, chunkEnds[i] - start);
+                var chunk = text.Slice(start, chunkEnds[i] - start);
                 var header = new QRStructuredAppend(i, count, parity);
                 if (segmentation == QRSegmentation.Optimal)
                 {
@@ -893,18 +893,18 @@ public static partial class QRCodeGenerator
     /// Kept off the entry point, like <see cref="CreateOptimal(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/>, so the default path keeps its frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static QRCodeData CreateResolved(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+    private static QRCodeData CreateResolved(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
-        var config = ResolveConfiguration(textSpan, eccLevel, in options);
-        return CreateCore(textSpan, in config, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfiguration(text, eccLevel, in options);
+        return CreateCore(text, in config, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
     /// <summary><see cref="CreateResolved"/> into <paramref name="destination"/>.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int CreateResolvedTo(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
+    private static int CreateResolvedTo(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
     {
-        var config = ResolveConfiguration(textSpan, eccLevel, in options);
-        return CreateCore(textSpan, in config, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var config = ResolveConfiguration(text, eccLevel, in options);
+        return CreateCore(text, in config, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
     }
 
     /// <summary>
@@ -913,13 +913,13 @@ public static partial class QRCodeGenerator
     /// <remarks>
     /// The analysis is the one the default path makes in <see cref="PrepareConfiguration(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool)"/>: Kanji only where no byte order mark asks for UTF-8 (<see cref="AllowsKanji"/>), and no Kanji planning.
     /// </remarks>
-    private static QRConfiguration ResolveConfiguration(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+    private static QRConfiguration ResolveConfiguration(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
         ValidateQuietZoneSize(options.QuietZoneSize);
-        ValidateEciMode(textSpan, options.EciMode);
+        ValidateEciMode(text, options.EciMode);
         ValidateEccLevel(eccLevel);
 
-        var analysisResult = TextAnalyzer.Analyze(textSpan, options.EciMode, allowKanji: AllowsKanji(in options));
+        var analysisResult = TextAnalyzer.Analyze(text, options.EciMode, allowKanji: AllowsKanji(in options));
         var (version, resolvedEcc) = ResolveVersionAndEcc(in analysisResult, eccLevel, in options);
         return PrepareConfiguration(in analysisResult, resolvedEcc, options.Utf8Bom, version);
     }
@@ -985,16 +985,16 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Prepares QR configuration by determining encoding, ECI mode, and version.
     /// </summary>
-    /// <param name="textSpan">The text to encode.</param>
+    /// <param name="text">The text to encode.</param>
     /// <param name="eccLevel">How much damage the QR code can survive.</param>
     /// <param name="utf8BOM">Whether a UTF-8 byte order mark precedes the content. It costs three bytes of capacity, and only in Byte mode with UTF-8 ECI.</param>
     /// <param name="eciMode">The character encoding to declare, or <see cref="EciMode.Default"/> to choose one from the text.</param>
     /// <param name="allowKanji">Whether the caller asked for Kanji mode (<see cref="QRCodeGeneratorOptions.AllowKanji"/>). A byte order mark overrides it.</param>
     /// <returns>The smallest version that holds the text, and the encoding mode, ECI mode and error correction layout to encode with.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static QRConfiguration PrepareConfiguration(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, bool utf8BOM, EciMode eciMode, bool allowKanji)
+    private static QRConfiguration PrepareConfiguration(ReadOnlySpan<char> text, QREccLevel eccLevel, bool utf8BOM, EciMode eciMode, bool allowKanji)
     {
-        var analysisResult = TextAnalyzer.Analyze(textSpan, eciMode, allowKanji: allowKanji && !utf8BOM);
+        var analysisResult = TextAnalyzer.Analyze(text, eciMode, allowKanji: allowKanji && !utf8BOM);
         var version = GetVersion(analysisResult.DataLength, analysisResult.EncodingMode, eccLevel, analysisResult.EciMode, utf8BOM);
         return PrepareConfiguration(in analysisResult, eccLevel, utf8BOM, version);
     }
@@ -1030,12 +1030,12 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Encodes the input text into a binary format and writes it to the provided buffer.
     /// </summary>
-    /// <param name="textSpan"></param>
+    /// <param name="text"></param>
     /// <param name="config"></param>
     /// <param name="buffer">Output buffer for encoded data.</param>
     /// <returns>Number of bytes written to the buffer.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int EncodeData(ReadOnlySpan<char> textSpan, in QRConfiguration config, Span<byte> buffer)
+    private static int EncodeData(ReadOnlySpan<char> text, in QRConfiguration config, Span<byte> buffer)
     {
         var encoder = new QRBinaryEncoder(buffer);
 
@@ -1043,7 +1043,7 @@ public static partial class QRCodeGenerator
             encoder.WriteStructuredAppend(config.StructuredAppend);
         encoder.WriteMode(config.Encoding, config.EciMode);
         encoder.WriteCharacterCount(config.DataLength, config.Encoding.GetCountIndicatorLength(config.Version));
-        encoder.WriteData(textSpan, config.Encoding, config.EciMode, config.Utf8Bom);
+        encoder.WriteData(text, config.Encoding, config.EciMode, config.Utf8Bom);
         encoder.WritePadding(config.EccInfo.TotalDataCodewords * 8);
 
         return encoder.ByteCount;
@@ -1416,7 +1416,7 @@ public static partial class QRCodeGenerator
     // for long. A plan never holds more runs than the content has characters, so a text-length buffer suffices.
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static QRCodeData CreateOptimal(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+    private static QRCodeData CreateOptimal(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
         // The planning route: Optimal segmentation, an FNC1 mode, or both. Quiet zone,
         // segmentation, ECI, then level: the same precedence as TryGetRequiredBufferSize
@@ -1424,17 +1424,17 @@ public static partial class QRCodeGenerator
         // error first for the same broken arguments.
         ValidateQuietZoneSize(options.QuietZoneSize);
         ValidateOptimalEntry(options.Segmentation);
-        ValidateEciMode(textSpan, options.EciMode);
+        ValidateEciMode(text, options.EciMode);
         ValidateEccLevel(eccLevel);
         if (options.Segmentation == QRSegmentation.Single)
-            return CreateFnc1(textSpan, eccLevel, in options);
+            return CreateFnc1(text, eccLevel, in options);
 
-        var analysis = AnalyzeForPlan(textSpan, in options);
-        return CreateOptimal(textSpan, eccLevel, in analysis, in options);
+        var analysis = AnalyzeForPlan(text, in options);
+        return CreateOptimal(text, eccLevel, in analysis, in options);
     }
 
     /// <summary>The rest of <see cref="CreateOptimal(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/> from the analysis, which bytes input makes its own way.</summary>
-    private static QRCodeData CreateOptimal(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options)
+    private static QRCodeData CreateOptimal(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options)
     {
         var fnc1 = options.Fnc1;
 
@@ -1446,17 +1446,17 @@ public static partial class QRCodeGenerator
         if (options.Utf8Bom && analysis.EciMode == EciMode.Utf8 && analysis.EncodingMode == EncodingMode.Byte)
         {
             var (bomVersion, bomEcc) = ResolveVersionAndEccFnc1(in analysis, eccLevel, in options, fnc1.StandardQrHeaderBits);
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, bomEcc, options.Utf8Bom, bomVersion), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, bomEcc, options.Utf8Bom, bomVersion), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         byte[]? rentedTable = null;
-        var tableLength = PlanTableLength(textSpan, in analysis, fnc1);
+        var tableLength = PlanTableLength(text, in analysis, fnc1);
 
         // Content whose scan keeps no table and plans no Kanji ends at the single-mode fit anyway. Writing it here spares the planned route's two frames and the scan call.
         if (tableLength == 0 && !analysis.KanjiPlannable)
         {
             var single = SelectSingleVersion(eccLevel, in analysis, in options, fnc1);
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, single, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, single), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, single, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, single), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         Span<byte> table = tableLength == 0
@@ -1468,7 +1468,7 @@ public static partial class QRCodeGenerator
                     : (rentedTable = ArrayPool<byte>.Shared.Rent(tableLength));
         try
         {
-            return CreateOptimalPlanned(textSpan, eccLevel, in analysis, in options, table);
+            return CreateOptimalPlanned(text, eccLevel, in analysis, in options, table);
         }
         finally
         {
@@ -1478,24 +1478,24 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>The rest of <see cref="CreateOptimal(ReadOnlySpan{char}, QREccLevel, in TextAnalysisResult, in QRCodeGeneratorOptions)"/>, with the plan's table held (empty for a text whose scan keeps none).</summary>
-    private static QRCodeData CreateOptimalPlanned(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table)
+    private static QRCodeData CreateOptimalPlanned(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table)
     {
         var fnc1 = options.Fnc1;
-        var version = SelectOptimalVersion(textSpan, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
+        var version = SelectOptimalVersion(text, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
         if (!useSegments)
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         // The plan buffer is acquired only once a split is known to pay: content no
         // split can help (all-Numeric included) never rents it.
         ModeSegment[]? rentedPlan = null;
-        Span<ModeSegment> plan = textSpan.Length <= QRSegmentPlanner.MaxStackSegments
+        Span<ModeSegment> plan = text.Length <= QRSegmentPlanner.MaxStackSegments
             ? stackalloc ModeSegment[QRSegmentPlanner.MaxStackSegments]
-            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(textSpan.Length));
+            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(text.Length));
         try
         {
-            var resolvedEcc = BuildPlanOrFallback(textSpan, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
+            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
             if (segmentCount == 0)
-                return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+                return CreateSingleModeCore(text, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
             var config = new QRConfiguration(version, resolvedEcc, analysis.EncodingMode, PlanCharset(in analysis, kanjiPlan), false, QRCodeConstants.GetEccInfo(version, resolvedEcc), analysis.DataLength);
             var result = new QRCodeData(version, options.QuietZoneSize);
@@ -1506,7 +1506,7 @@ public static partial class QRCodeGenerator
             {
                 rentedWorkBuffer = ArrayPool<byte>.Shared.Rent(dataLength);
                 var workBuffer = rentedWorkBuffer.AsSpan(0, dataLength);
-                WriteCoreModulesPlanned(textSpan, in config, fnc1, plan.Slice(0, segmentCount), workBuffer, coreSize, options.MaskPattern ?? AutomaticMask);
+                WriteCoreModulesPlanned(text, in config, fnc1, plan.Slice(0, segmentCount), workBuffer, coreSize, options.MaskPattern ?? AutomaticMask);
                 result.SetCoreData(workBuffer);
                 return result;
             }
@@ -1524,38 +1524,38 @@ public static partial class QRCodeGenerator
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int CreateOptimalTo(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
+    private static int CreateOptimalTo(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options)
     {
         ValidateQuietZoneSize(options.QuietZoneSize);
         ValidateOptimalEntry(options.Segmentation);
-        ValidateEciMode(textSpan, options.EciMode);
+        ValidateEciMode(text, options.EciMode);
         ValidateEccLevel(eccLevel);
         if (options.Segmentation == QRSegmentation.Single)
-            return CreateFnc1To(textSpan, eccLevel, destination, in options);
+            return CreateFnc1To(text, eccLevel, destination, in options);
 
-        var analysis = AnalyzeForPlan(textSpan, in options);
-        return CreateOptimalTo(textSpan, eccLevel, destination, in analysis, in options);
+        var analysis = AnalyzeForPlan(text, in options);
+        return CreateOptimalTo(text, eccLevel, destination, in analysis, in options);
     }
 
     /// <summary>The rest of <see cref="CreateOptimalTo(ReadOnlySpan{char}, QREccLevel, Span{byte}, in QRCodeGeneratorOptions)"/> from the analysis, which bytes input makes its own way.</summary>
-    private static int CreateOptimalTo(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options)
+    private static int CreateOptimalTo(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options)
     {
         var fnc1 = options.Fnc1;
 
         if (options.Utf8Bom && analysis.EciMode == EciMode.Utf8 && analysis.EncodingMode == EncodingMode.Byte)
         {
             var (bomVersion, bomEcc) = ResolveVersionAndEccFnc1(in analysis, eccLevel, in options, fnc1.StandardQrHeaderBits);
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, bomEcc, options.Utf8Bom, bomVersion), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, bomEcc, options.Utf8Bom, bomVersion), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         byte[]? rentedTable = null;
-        var tableLength = PlanTableLength(textSpan, in analysis, fnc1);
+        var tableLength = PlanTableLength(text, in analysis, fnc1);
 
         // Content whose scan keeps no table and plans no Kanji ends at the single-mode fit anyway. Writing it here spares the planned route's two frames and the scan call.
         if (tableLength == 0 && !analysis.KanjiPlannable)
         {
             var single = SelectSingleVersion(eccLevel, in analysis, in options, fnc1);
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, single, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, single), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, single, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, single), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
         }
 
         Span<byte> table = tableLength == 0
@@ -1567,7 +1567,7 @@ public static partial class QRCodeGenerator
                     : (rentedTable = ArrayPool<byte>.Shared.Rent(tableLength));
         try
         {
-            return CreateOptimalToPlanned(textSpan, eccLevel, destination, in analysis, in options, table);
+            return CreateOptimalToPlanned(text, eccLevel, destination, in analysis, in options, table);
         }
         finally
         {
@@ -1587,22 +1587,22 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>The rest of <see cref="CreateOptimalTo(ReadOnlySpan{char}, QREccLevel, Span{byte}, in TextAnalysisResult, in QRCodeGeneratorOptions)"/>, with the plan's table held (empty for a text whose scan keeps none).</summary>
-    private static int CreateOptimalToPlanned(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, Span<byte> destination, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table)
+    private static int CreateOptimalToPlanned(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table)
     {
         var fnc1 = options.Fnc1;
-        var version = SelectOptimalVersion(textSpan, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
+        var version = SelectOptimalVersion(text, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
         if (!useSegments)
-            return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         ModeSegment[]? rentedPlan = null;
-        Span<ModeSegment> plan = textSpan.Length <= QRSegmentPlanner.MaxStackSegments
+        Span<ModeSegment> plan = text.Length <= QRSegmentPlanner.MaxStackSegments
             ? stackalloc ModeSegment[QRSegmentPlanner.MaxStackSegments]
-            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(textSpan.Length));
+            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(text.Length));
         try
         {
-            var resolvedEcc = BuildPlanOrFallback(textSpan, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
+            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
             if (segmentCount == 0)
-                return CreateSingleModeCore(textSpan, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+                return CreateSingleModeCore(text, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
             var config = new QRConfiguration(version, resolvedEcc, analysis.EncodingMode, PlanCharset(in analysis, kanjiPlan), false, QRCodeConstants.GetEccInfo(version, resolvedEcc), analysis.DataLength);
             var segments = plan.Slice(0, segmentCount);
@@ -1617,12 +1617,12 @@ public static partial class QRCodeGenerator
             var target = destination.Slice(0, requiredSize);
             if (quietZoneSize == 0)
             {
-                WriteCoreModulesPlanned(textSpan, in config, fnc1, segments, target, coreSize, maskPattern);
+                WriteCoreModulesPlanned(text, in config, fnc1, segments, target, coreSize, maskPattern);
             }
             else
             {
 #if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
-                WriteCoreModulesPlanned(textSpan, in config, fnc1, segments, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
+                WriteCoreModulesPlanned(text, in config, fnc1, segments, target.Slice(0, coreSize * coreSize), coreSize, maskPattern);
                 QuietZoneWindow.CenterCore(target, coreSize, coreSize, quietZoneSize);
 #else
                 target.Clear();
@@ -1630,7 +1630,7 @@ public static partial class QRCodeGenerator
                 try
                 {
                     var core = rented.AsSpan(0, coreSize * coreSize);
-                    WriteCoreModulesPlanned(textSpan, in config, fnc1, segments, core, coreSize, maskPattern);
+                    WriteCoreModulesPlanned(text, in config, fnc1, segments, core, coreSize, maskPattern);
                     CopyIntoWindow(core, target, coreSize, quietZoneSize);
                 }
                 finally
@@ -1665,10 +1665,10 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>The analysis a plan starts from: under FNC1 the single-mode analysis of that rule (which plans no Kanji), otherwise the plannable one.</summary>
-    private static TextAnalysisResult AnalyzeForPlan(ReadOnlySpan<char> textSpan, in QRCodeGeneratorOptions options)
+    private static TextAnalysisResult AnalyzeForPlan(ReadOnlySpan<char> text, in QRCodeGeneratorOptions options)
         => options.Fnc1.IsActive
-            ? TextAnalyzer.AnalyzeFnc1(textSpan, options.EciMode, AllowsKanji(in options))
-            : TextAnalyzer.Analyze(textSpan, options.EciMode, allowKanji: AllowsKanji(in options), planKanji: true);
+            ? TextAnalyzer.AnalyzeFnc1(text, options.EciMode, AllowsKanji(in options))
+            : TextAnalyzer.Analyze(text, options.EciMode, allowKanji: AllowsKanji(in options), planKanji: true);
 
     /// <summary>
     /// Fits a version under mixed-mode segmentation.
@@ -1676,9 +1676,9 @@ public static partial class QRCodeGenerator
     /// When <paramref name="useSegments"/> is false the caller emits the single-mode stream without ever acquiring a plan buffer. When <paramref name="kanjiPlan"/> is true the plan is a Kanji-eligible text's Kanji plan, written under <see cref="PlanCharset"/>.
     /// </summary>
     /// <remarks><paramref name="table"/> receives the plan's table, which <see cref="BuildPlanOrFallback"/> builds from (<see cref="QRSegmentPlanner.TrySelectVersion(ReadOnlySpan{char}, in TextAnalysisResult, QREccLevel, int, int, Span{byte}, Fnc1Mode, out int, out bool, out bool, out int, out int)"/>).</remarks>
-    private static int SelectOptimalVersion(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table, out bool useSegments, out bool kanjiPlan, out int tableFinalState, out int tablePlannedBits)
+    private static int SelectOptimalVersion(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table, out bool useSegments, out bool kanjiPlan, out int tableFinalState, out int tablePlannedBits)
     {
-        if (!QRSegmentPlanner.TrySelectVersion(textSpan, in analysis, eccLevel, options.Version.Min, options.Version.Max, table, options.Fnc1, out var version, out useSegments, out kanjiPlan, out tableFinalState, out tablePlannedBits))
+        if (!QRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, options.Version.Min, options.Version.Max, table, options.Fnc1, out var version, out useSegments, out kanjiPlan, out tableFinalState, out tablePlannedBits))
             ThrowDoesNotFit(in analysis, eccLevel, in options);
         return version;
     }
@@ -1698,15 +1698,15 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// Builds the plan the version scan chose from the table it kept, or with a run of its own for the one plan whose run keeps none: a Kanji-eligible text's UTF-8 plan, priced in the Kanji scan without a table.
     /// </summary>
-    private static bool TryBuildPlanFromScan(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, Fnc1Mode fnc1, bool kanjiPlan, ReadOnlySpan<byte> table, int tableFinalState, int tablePlannedBits, int version, Span<ModeSegment> plan, out int segmentCount)
+    private static bool TryBuildPlanFromScan(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, Fnc1Mode fnc1, bool kanjiPlan, ReadOnlySpan<byte> table, int tableFinalState, int tablePlannedBits, int version, Span<ModeSegment> plan, out int segmentCount)
     {
         if (kanjiPlan)
-            return QRSegmentPlanner.TryBuildKanjiPlan(textSpan, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount);
+            return QRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount);
         if (table.IsEmpty || analysis.KanjiPlannable)
-            return QRSegmentPlanner.TryBuildPlan(textSpan, analysis.EciMode, version, eccLevel, plan, out segmentCount, out _, fnc1);
+            return QRSegmentPlanner.TryBuildPlan(text, analysis.EciMode, version, eccLevel, plan, out segmentCount, out _, fnc1);
         return fnc1.IsActive
-            ? QRSegmentPlanner.TryBuildPlanFnc1(textSpan, analysis.EciMode, version, eccLevel, fnc1, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
-            : QRSegmentPlanner.TryBuildPlan(textSpan, analysis.EciMode, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount);
+            ? QRSegmentPlanner.TryBuildPlanFnc1(text, analysis.EciMode, version, eccLevel, fnc1, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
+            : QRSegmentPlanner.TryBuildPlan(text, analysis.EciMode, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount);
     }
 
     /// <summary>The charset a plan is written under: none for a Kanji plan, whose Byte runs hold only ASCII, and the analysis's otherwise.</summary>
@@ -1727,10 +1727,10 @@ public static partial class QRCodeGenerator
     /// A zero segment count means the single-mode stream is what gets emitted.
     /// Throws the canonical "does not fit" errors when the fallback does not fit either.
     /// </summary>
-    private static QREccLevel BuildPlanOrFallback(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, bool kanjiPlan, ReadOnlySpan<byte> table, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, ref int version, out int segmentCount)
+    private static QREccLevel BuildPlanOrFallback(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, bool kanjiPlan, ReadOnlySpan<byte> table, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, ref int version, out int segmentCount)
     {
         var fnc1 = options.Fnc1;
-        var built = TryBuildPlanFromScan(textSpan, eccLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out segmentCount);
+        var built = TryBuildPlanFromScan(text, eccLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out segmentCount);
         if (!built)
         {
             // The plan that justified this version could not be rebuilt: it needs more runs than the buffer
@@ -1760,10 +1760,10 @@ public static partial class QRCodeGenerator
     /// <see cref="SelectOptimalVersion"/> and <see cref="BuildPlanOrFallback"/> without the boost and the throw: the version an Optimal encode would use, for buffer sizing.
     /// The two must agree, fallback included, or a buffer sized here can be too small for the encode.
     /// </summary>
-    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, out int version)
+    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, out int version)
     {
         byte[]? rentedTable = null;
-        var tableLength = PlanTableLength(textSpan, in analysis, options.Fnc1);
+        var tableLength = PlanTableLength(text, in analysis, options.Fnc1);
         Span<byte> table = tableLength == 0
             ? default
             : tableLength <= ModeSegmenter.MaxStackParents
@@ -1773,7 +1773,7 @@ public static partial class QRCodeGenerator
                     : (rentedTable = ArrayPool<byte>.Shared.Rent(tableLength));
         try
         {
-            return TryPlanOptimalVersion(textSpan, eccLevel, in analysis, in options, table, out version);
+            return TryPlanOptimalVersion(text, eccLevel, in analysis, in options, table, out version);
         }
         finally
         {
@@ -1783,21 +1783,21 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>The rest of <see cref="TryPlanOptimalVersion(ReadOnlySpan{char}, QREccLevel, in TextAnalysisResult, in QRCodeGeneratorOptions, out int)"/>, with the plan's table held.</summary>
-    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> textSpan, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table, out int version)
+    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, Span<byte> table, out int version)
     {
         var fnc1 = options.Fnc1;
-        if (!QRSegmentPlanner.TrySelectVersion(textSpan, in analysis, eccLevel, options.Version.Min, options.Version.Max, table, fnc1, out version, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits))
+        if (!QRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, options.Version.Min, options.Version.Max, table, fnc1, out version, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits))
             return false;
         if (!useSegments)
             return true;
 
         ModeSegment[]? rentedPlan = null;
-        Span<ModeSegment> plan = textSpan.Length <= QRSegmentPlanner.MaxStackSegments
+        Span<ModeSegment> plan = text.Length <= QRSegmentPlanner.MaxStackSegments
             ? stackalloc ModeSegment[QRSegmentPlanner.MaxStackSegments]
-            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(textSpan.Length));
+            : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(text.Length));
         try
         {
-            if (TryBuildPlanFromScan(textSpan, eccLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out _))
+            if (TryBuildPlanFromScan(text, eccLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out _))
                 return true;
         }
         finally
@@ -1828,7 +1828,7 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// <see cref="WriteCoreModules"/> for a planned mixed-mode split: identical pipeline, with the segmented data stream in place of the single-mode one.
     /// </summary>
-    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, ReadOnlySpan<ModeSegment> segments, Span<byte> coreBuffer, int coreSize, int maskPattern)
+    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, ReadOnlySpan<ModeSegment> segments, Span<byte> coreBuffer, int coreSize, int maskPattern)
     {
         var dataCapacity = CalculateMaxBitStringLength(config.Version, config.EccLevel, config.Encoding);
         var dataBufferSize = (dataCapacity + 7) / 8;
@@ -1840,7 +1840,7 @@ public static partial class QRCodeGenerator
         Span<byte> eccBuffer = stackalloc byte[eccBufferSize];
         Span<byte> interleavedBuffer = stackalloc byte[interleavedSize];
 
-        var encodedLength = EncodeDataSegmented(textSpan, in config, fnc1, segments, dataBuffer);
+        var encodedLength = EncodeDataSegmented(text, in config, fnc1, segments, dataBuffer);
         var encodedData = dataBuffer.Slice(0, encodedLength);
 
         CalculateErrorCorrection(encodedData, config.EccInfo, eccBuffer);
@@ -1851,15 +1851,15 @@ public static partial class QRCodeGenerator
     /// <summary>
     /// <see cref="EncodeData"/> for a planned mixed-mode split: ECI prefix (when any), the FNC1 indicator (when any), then per run mode indicator + count indicator + payload, then the shared terminator / padding tail.
     /// </summary>
-    private static int EncodeDataSegmented(ReadOnlySpan<char> textSpan, in QRConfiguration config, Fnc1Mode fnc1, ReadOnlySpan<ModeSegment> segments, Span<byte> buffer)
+    private static int EncodeDataSegmented(ReadOnlySpan<char> text, in QRConfiguration config, Fnc1Mode fnc1, ReadOnlySpan<ModeSegment> segments, Span<byte> buffer)
     {
         var encoder = new QRBinaryEncoder(buffer);
         if (!config.StructuredAppend.IsEmpty)
             encoder.WriteStructuredAppend(config.StructuredAppend);
         if (fnc1.IsActive)
-            encoder.WriteSegmentsFnc1(textSpan, segments, config.Version, config.EciMode, fnc1);
+            encoder.WriteSegmentsFnc1(text, segments, config.Version, config.EciMode, fnc1);
         else
-            encoder.WriteSegments(textSpan, segments, config.Version, config.EciMode);
+            encoder.WriteSegments(text, segments, config.Version, config.EciMode);
         encoder.WritePadding(config.EccInfo.TotalDataCodewords * 8);
         return encoder.ByteCount;
     }

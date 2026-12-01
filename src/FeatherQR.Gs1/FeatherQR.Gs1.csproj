@@ -10,6 +10,8 @@
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>FeatherQR.Gs1</PackageId>
+    <!-- No Micro QR: it has no FNC1 mode -->
+    <PackageTags>gs1;qrcode;rmqr</PackageTags>
     <Description>GS1 data for FeatherQR: the GS1 Application Identifier table generated from the GS1 Barcode Syntax Dictionary, element string checks, (AI) text and GS1 Digital Link URIs in both directions, and GS1 QR Code entry points on the FeatherQR generators. Apache-2.0 dictionary data, see THIRD-PARTY-NOTICES.md.</Description>
 
     <!-- API compatibility. Ensures that the package is compatible with the last released version. -->

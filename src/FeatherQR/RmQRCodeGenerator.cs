@@ -51,13 +51,13 @@ public static partial class RmQRCodeGenerator
     /// <summary>
     /// Encodes text into an rMQR code.
     /// </summary>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
     /// <param name="options">Version, fit, ECI, quiet zone and segmentation settings. Omit for the defaults.</param>
     /// <returns>The module matrix.</returns>
     /// <exception cref="ArgumentException">Thrown when the content does not fit, when the options contradict each other, or when <see cref="EciMode.Iso8859_1"/> is declared over content that is not Latin-1.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined option value.</exception>
-    public static RmQRCodeData Create(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in RmQRCodeGeneratorOptions options = default)
+    public static RmQRCodeData Create(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in RmQRCodeGeneratorOptions options = default)
     {
         // rMQR generation process:
         // ------------------------------------------------
@@ -91,9 +91,9 @@ public static partial class RmQRCodeGenerator
         // One compare on the field that packs the segmentation and the FNC1 mode, so Single
         // without FNC1 reads no other option on its way in. The planning method validates the values.
         if (!options.TakesSingleRoute)
-            return CreatePlanned(textSpan, eccLevel, in options);
+            return CreatePlanned(text, eccLevel, in options);
 
-        var config = PrepareConfiguration(textSpan, eccLevel, options.EciMode, options.AllowKanji, options.Version, options.FitStrategy, options.Height);
+        var config = PrepareConfiguration(text, eccLevel, options.EciMode, options.AllowKanji, options.Version, options.FitStrategy, options.Height);
         var result = new RmQRCodeData(config.Version, quietZoneSize);
         var coreWidth = result.GetCoreWidth();
         var coreHeight = result.GetCoreHeight();
@@ -105,7 +105,7 @@ public static partial class RmQRCodeGenerator
         try
         {
             var core = rented.AsSpan(0, coreLength);
-            WriteCoreModules(textSpan, in config, core, coreWidth);
+            WriteCoreModules(text, in config, core, coreWidth);
             result.SetCoreData(core);
             return result;
         }
@@ -121,20 +121,20 @@ public static partial class RmQRCodeGenerator
     /// <remarks>
     /// One byte per module, 0 light and 1 dark, row-major over the full width with the quiet zone included, so the module at (row, col) is <c>destination[row * width + col]</c>.
     /// </remarks>
-    /// <param name="textSpan">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
+    /// <param name="text">The text to encode. A <see cref="string"/> converts implicitly, except on the netstandard2.0 asset below C# 14, where <c>text.AsSpan()</c> is needed.</param>
     /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
     /// <param name="destination">Where to write the matrix. Needs <see cref="RmQRCodeCalculatedSize.BufferSize"/> bytes, as reported by <see cref="TryGetRequiredBufferSize(ReadOnlySpan{char}, RmQREccLevel, out RmQRCodeCalculatedSize, in RmQRCodeGeneratorOptions)"/>.</param>
     /// <param name="options">Version, fit, ECI, quiet zone and segmentation settings. Size <paramref name="destination"/> with the same options.</param>
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when the content does not fit, when the options contradict each other, or when <see cref="EciMode.Iso8859_1"/> is declared over content that is not Latin-1.</exception>
-    public static int Create(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, Span<byte> destination, in RmQRCodeGeneratorOptions options = default)
+    public static int Create(ReadOnlySpan<char> text, RmQREccLevel eccLevel, Span<byte> destination, in RmQRCodeGeneratorOptions options = default)
     {
         var quietZoneSize = options.QuietZoneSize;
         ValidateQuietZone(quietZoneSize);
         if (!options.TakesSingleRoute)
-            return CreatePlannedTo(textSpan, eccLevel, destination, in options);
+            return CreatePlannedTo(text, eccLevel, destination, in options);
 
-        var config = PrepareConfiguration(textSpan, eccLevel, options.EciMode, options.AllowKanji, options.Version, options.FitStrategy, options.Height);
+        var config = PrepareConfiguration(text, eccLevel, options.EciMode, options.AllowKanji, options.Version, options.FitStrategy, options.Height);
         var coreWidth = RmQRConstants.GetWidth(config.Version);
         var coreHeight = RmQRConstants.GetHeight(config.Version);
         var totalWidth = coreWidth + quietZoneSize * 2;
@@ -147,7 +147,7 @@ public static partial class RmQRCodeGenerator
         if (quietZoneSize == 0)
         {
             // The placer writes every core module, no clear needed.
-            WriteCoreModules(textSpan, in config, target, coreWidth);
+            WriteCoreModules(text, in config, target, coreWidth);
             return requiredSize;
         }
 
@@ -155,7 +155,7 @@ public static partial class RmQRCodeGenerator
         // placer writes the core straight into the strided window in between (no
         // intermediate core buffer, no row copies).
         QuietZoneWindow.ClearMargins(target, coreWidth, coreHeight, quietZoneSize);
-        WriteCoreModules(textSpan, in config, target.Slice(quietZoneSize * totalWidth + quietZoneSize), totalWidth);
+        WriteCoreModules(text, in config, target.Slice(quietZoneSize * totalWidth + quietZoneSize), totalWidth);
 
         return requiredSize;
     }
@@ -210,19 +210,19 @@ public static partial class RmQRCodeGenerator
     /// Mixed-mode fit without the "content is too long" throw.
     /// Mirrors <see cref="PrepareConfigurationOptimal"/>, fallback included, so the version reported here is the version an encode would use.
     /// </summary>
-    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, RmQRSegmentation segmentation, Fnc1Mode fnc1, out RmQRVersion version)
+    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, RmQRSegmentation segmentation, Fnc1Mode fnc1, out RmQRVersion version)
     {
-        ValidateOptimalEntry(textSpan, eciMode, segmentation);
+        ValidateOptimalEntry(text, eciMode, segmentation);
 
-        var analysis = AnalyzeForPlan(textSpan, eciMode, allowKanji, fnc1);
-        return TryPlanOptimalVersion(textSpan, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, out version);
+        var analysis = AnalyzeForPlan(text, eciMode, allowKanji, fnc1);
+        return TryPlanOptimalVersion(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, out version);
     }
 
     /// <summary>The rest of <see cref="TryPlanOptimalVersion(ReadOnlySpan{char}, RmQREccLevel, EciMode, bool, RmQRVersion?, RmQRFitStrategy, RmQRHeight?, RmQRSegmentation, Fnc1Mode, out RmQRVersion)"/> from the analysis, which bytes input makes its own way.</summary>
-    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, Fnc1Mode fnc1, out RmQRVersion version)
+    private static bool TryPlanOptimalVersion(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, Fnc1Mode fnc1, out RmQRVersion version)
     {
         byte[]? rentedTable = null;
-        var tableLength = fnc1.IsActive ? RmQRSegmentPlanner.Fnc1TableLength(textSpan, in analysis) : RmQRSegmentPlanner.TableLength(textSpan, in analysis);
+        var tableLength = fnc1.IsActive ? RmQRSegmentPlanner.Fnc1TableLength(text, in analysis) : RmQRSegmentPlanner.TableLength(text, in analysis);
         Span<byte> table = tableLength == 0
             ? default
             : tableLength <= ModeSegmenter.Fnc1MaxStackParents
@@ -233,15 +233,15 @@ public static partial class RmQRCodeGenerator
             bool useSegments, kanjiPlan = false, tableHoldsPlan;
             int tableFinalState, tablePlannedBits;
             if (fnc1.IsActive
-                ? !RmQRSegmentPlanner.TrySelectVersionFnc1(textSpan, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, table, out version, out useSegments, out tableHoldsPlan, out tableFinalState, out tablePlannedBits)
-                : !RmQRSegmentPlanner.TrySelectVersion(textSpan, in analysis, eccLevel, requestedVersion, fitStrategy, height, table, out version, out useSegments, out kanjiPlan, out tableHoldsPlan, out tableFinalState, out tablePlannedBits))
+                ? !RmQRSegmentPlanner.TrySelectVersionFnc1(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, table, out version, out useSegments, out tableHoldsPlan, out tableFinalState, out tablePlannedBits)
+                : !RmQRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, table, out version, out useSegments, out kanjiPlan, out tableHoldsPlan, out tableFinalState, out tablePlannedBits))
                 return false;
 
             if (!useSegments)
                 return true;
 
             Span<ModeSegment> plan = stackalloc ModeSegment[RmQRSegmentPlanner.MaxSegments];
-            if (TryBuildPlan(textSpan, in analysis, kanjiPlan, version, eccLevel, fnc1, table, tableHoldsPlan, tableFinalState, tablePlannedBits, plan, out _))
+            if (TryBuildPlan(text, in analysis, kanjiPlan, version, eccLevel, fnc1, table, tableHoldsPlan, tableFinalState, tablePlannedBits, plan, out _))
                 return true;
 
             return fnc1.IsActive
@@ -256,10 +256,10 @@ public static partial class RmQRCodeGenerator
     }
 
     /// <summary>The analysis a plan starts from: under FNC1 the FNC1 rule's (which plans no Kanji), otherwise the ordinary one with Kanji plans on.</summary>
-    private static TextAnalysisResult AnalyzeForPlan(ReadOnlySpan<char> textSpan, EciMode eciMode, bool allowKanji, Fnc1Mode fnc1)
+    private static TextAnalysisResult AnalyzeForPlan(ReadOnlySpan<char> text, EciMode eciMode, bool allowKanji, Fnc1Mode fnc1)
         => fnc1.IsActive
-            ? TextAnalyzer.AnalyzeFnc1(textSpan, eciMode, allowKanji)
-            : TextAnalyzer.Analyze(textSpan, eciMode, allowKanji: allowKanji, planKanji: true);
+            ? TextAnalyzer.AnalyzeFnc1(text, eciMode, allowKanji)
+            : TextAnalyzer.Analyze(text, eciMode, allowKanji: allowKanji, planKanji: true);
 
     private static void ValidateQuietZone(int quietZoneSize)
     {
@@ -272,10 +272,10 @@ public static partial class RmQRCodeGenerator
     /// <summary>
     /// Everything the mixed-mode entry points must reject, gathered off the default path so <see cref="RmQRSegmentation.Single"/> pays only one compare.
     /// </summary>
-    private static void ValidateOptimalEntry(ReadOnlySpan<char> textSpan, EciMode eciMode, RmQRSegmentation segmentation)
+    private static void ValidateOptimalEntry(ReadOnlySpan<char> text, EciMode eciMode, RmQRSegmentation segmentation)
     {
         ValidateOptimalSegmentation(segmentation);
-        ValidateEci(textSpan, eciMode);
+        ValidateEci(text, eciMode);
     }
 
     private static void ValidateOptimalSegmentation(RmQRSegmentation segmentation)
@@ -288,24 +288,24 @@ public static partial class RmQRCodeGenerator
         }
     }
 
-    private static void ValidateEci(ReadOnlySpan<char> textSpan, EciMode eciMode)
+    private static void ValidateEci(ReadOnlySpan<char> text, EciMode eciMode)
     {
         if (eciMode is not (EciMode.Default or EciMode.Iso8859_1 or EciMode.Utf8))
             throw new ArgumentOutOfRangeException(nameof(eciMode), $"Unsupported ECI mode for rMQR: {eciMode}");
-        if (eciMode == EciMode.Iso8859_1 && !CharacterSets.IsValidISO88591(textSpan))
+        if (eciMode == EciMode.Iso8859_1 && !CharacterSets.IsValidISO88591(text))
             throw new ArgumentException("The content contains characters that cannot be represented by ISO-8859-1. Use EciMode.Utf8 or EciMode.Default.", nameof(eciMode));
     }
 
     /// <summary>Analyzes the text under the requested ECI and selects / validates the version.</summary>
-    private static RmQRConfiguration PrepareConfiguration(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height)
+    private static RmQRConfiguration PrepareConfiguration(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height)
     {
-        ValidateEci(textSpan, eciMode);
+        ValidateEci(text, eciMode);
 
         // Default resolves to no ECI for ASCII, assignment 3 for Latin-1 beyond
         // ASCII, Kanji mode (no ECI) for text JIS X 0208 holds entirely, and
         // assignment 26 for other Unicode. DataLength is the encoded byte count, or
         // the character count in Kanji mode.
-        var analysis = TextAnalyzer.Analyze(textSpan, eciMode, allowKanji: allowKanji);
+        var analysis = TextAnalyzer.Analyze(text, eciMode, allowKanji: allowKanji);
         return PrepareConfiguration(in analysis, eccLevel, requestedVersion, fitStrategy, height);
     }
 
@@ -323,23 +323,23 @@ public static partial class RmQRCodeGenerator
     /// Runs encode → ECC + interleave → placement into a byte-per-module core window (width × height, rows <paramref name="stride"/> bytes apart, every core module written, and stride == width for a packed core).
     /// Allocation-free: fixed stack budgets.
     /// </summary>
-    private static void WriteCoreModules(ReadOnlySpan<char> textSpan, in RmQRConfiguration config, Span<byte> core, int stride)
+    private static void WriteCoreModules(ReadOnlySpan<char> text, in RmQRConfiguration config, Span<byte> core, int stride)
     {
         // Dispatch on the *resolved* ECI, not the requested one: an explicit
         // Iso8859_1 / Utf8 is carried through analysis verbatim and never collapses to
         // Default, so the no-ECI writer is reached only when no ECI is to be emitted.
         if (config.Analysis.EciMode == EciMode.Default)
-            WriteCoreModulesWithoutEci(textSpan, in config, core, stride);
+            WriteCoreModulesWithoutEci(text, in config, core, stride);
         else
-            WriteCoreModulesWithEci(textSpan, in config, core, stride);
+            WriteCoreModulesWithEci(text, in config, core, stride);
     }
 
-    private static void WriteCoreModulesWithoutEci(ReadOnlySpan<char> textSpan, in RmQRConfiguration config, Span<byte> core, int stride)
+    private static void WriteCoreModulesWithoutEci(ReadOnlySpan<char> text, in RmQRConfiguration config, Span<byte> core, int stride)
     {
         Span<byte> dataCodewords = stackalloc byte[MaxDataCodewords];
         var analysis = config.Analysis;
         Debug.Assert(analysis.EciMode == EciMode.Default);
-        var dataCount = RmQRBinaryEncoder.EncodeDataCodewordsWithoutEci(textSpan, config.Version, config.EccLevel, in analysis, dataCodewords);
+        var dataCount = RmQRBinaryEncoder.EncodeDataCodewordsWithoutEci(text, config.Version, config.EccLevel, in analysis, dataCodewords);
 
         Span<byte> finalMessage = stackalloc byte[MaxFinalMessageBytes];
         finalMessage = finalMessage.Slice(0, RmQRCodewordEncoder.GetFinalMessageSize(config.Version));
@@ -348,11 +348,11 @@ public static partial class RmQRCodeGenerator
         RmQRModulePlacer.PlaceSymbol(core, stride, config.Version, config.EccLevel, finalMessage);
     }
 
-    private static void WriteCoreModulesWithEci(ReadOnlySpan<char> textSpan, in RmQRConfiguration config, Span<byte> core, int stride)
+    private static void WriteCoreModulesWithEci(ReadOnlySpan<char> text, in RmQRConfiguration config, Span<byte> core, int stride)
     {
         Span<byte> dataCodewords = stackalloc byte[MaxDataCodewords];
         var analysis = config.Analysis;
-        var dataCount = RmQRBinaryEncoder.EncodeDataCodewords(textSpan, config.Version, config.EccLevel, in analysis, dataCodewords);
+        var dataCount = RmQRBinaryEncoder.EncodeDataCodewords(text, config.Version, config.EccLevel, in analysis, dataCodewords);
 
         Span<byte> finalMessage = stackalloc byte[MaxFinalMessageBytes];
         finalMessage = finalMessage.Slice(0, RmQRCodewordEncoder.GetFinalMessageSize(config.Version));
@@ -366,18 +366,18 @@ public static partial class RmQRCodeGenerator
     // not in the planner, because a plan is a caller-lent Span<ModeSegment> that never escapes.
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
+    private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
     {
-        ValidateOptimalEntry(textSpan, eciMode, segmentation);
-        var analysis = AnalyzeForPlan(textSpan, eciMode, allowKanji, fnc1);
-        return CreateOptimal(textSpan, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+        ValidateOptimalEntry(text, eciMode, segmentation);
+        var analysis = AnalyzeForPlan(text, eciMode, allowKanji, fnc1);
+        return CreateOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
     }
 
     /// <summary>The rest of <see cref="CreateOptimal(ReadOnlySpan{char}, RmQREccLevel, EciMode, bool, RmQRVersion?, RmQRFitStrategy, RmQRHeight?, int, RmQRSegmentation, Fnc1Mode)"/> from the analysis, which bytes input makes its own way.</summary>
-    private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+    private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
         Span<ModeSegment> plan = stackalloc ModeSegment[RmQRSegmentPlanner.MaxSegments];
-        var config = PrepareConfigurationOptimal(textSpan, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
+        var config = PrepareConfigurationOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
         var segments = plan.Slice(0, segmentCount);
 
         var result = new RmQRCodeData(config.Version, quietZoneSize);
@@ -387,7 +387,7 @@ public static partial class RmQRCodeGenerator
         try
         {
             var core = rented.AsSpan(0, coreLength);
-            WriteCoreModulesPlanned(textSpan, in config, planCharset, segments, fnc1, core, coreWidth);
+            WriteCoreModulesPlanned(text, in config, planCharset, segments, fnc1, core, coreWidth);
             result.SetCoreData(core);
             return result;
         }
@@ -398,18 +398,18 @@ public static partial class RmQRCodeGenerator
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int CreateOptimalTo(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
+    private static int CreateOptimalTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
     {
-        ValidateOptimalEntry(textSpan, eciMode, segmentation);
-        var analysis = AnalyzeForPlan(textSpan, eciMode, allowKanji, fnc1);
-        return CreateOptimalTo(textSpan, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+        ValidateOptimalEntry(text, eciMode, segmentation);
+        var analysis = AnalyzeForPlan(text, eciMode, allowKanji, fnc1);
+        return CreateOptimalTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
     }
 
     /// <summary>The rest of <see cref="CreateOptimalTo(ReadOnlySpan{char}, RmQREccLevel, EciMode, bool, Span{byte}, RmQRVersion?, RmQRFitStrategy, RmQRHeight?, int, RmQRSegmentation, Fnc1Mode)"/> from the analysis, which bytes input makes its own way.</summary>
-    private static int CreateOptimalTo(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+    private static int CreateOptimalTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
         Span<ModeSegment> plan = stackalloc ModeSegment[RmQRSegmentPlanner.MaxSegments];
-        var config = PrepareConfigurationOptimal(textSpan, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
+        var config = PrepareConfigurationOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
         var segments = plan.Slice(0, segmentCount);
 
         var coreWidth = RmQRConstants.GetWidth(config.Version);
@@ -423,12 +423,12 @@ public static partial class RmQRCodeGenerator
         var target = destination.Slice(0, requiredSize);
         if (quietZoneSize == 0)
         {
-            WriteCoreModulesPlanned(textSpan, in config, planCharset, segments, fnc1, target, coreWidth);
+            WriteCoreModulesPlanned(text, in config, planCharset, segments, fnc1, target, coreWidth);
             return requiredSize;
         }
 
         QuietZoneWindow.ClearMargins(target, coreWidth, coreHeight, quietZoneSize);
-        WriteCoreModulesPlanned(textSpan, in config, planCharset, segments, fnc1, target.Slice(quietZoneSize * totalWidth + quietZoneSize), totalWidth);
+        WriteCoreModulesPlanned(text, in config, planCharset, segments, fnc1, target.Slice(quietZoneSize * totalWidth + quietZoneSize), totalWidth);
         return requiredSize;
     }
 
@@ -437,10 +437,10 @@ public static partial class RmQRCodeGenerator
     /// A zero <paramref name="segmentCount"/> means the single-mode stream is what gets emitted, which is the case whenever mixing would not shrink the rMQR code.
     /// <paramref name="planCharset"/> is the charset the plan is written under: none for a Kanji-eligible text's Kanji plan, whose Byte runs hold only ASCII.
     /// </summary>
-    private static RmQRConfiguration PrepareConfigurationOptimal(ReadOnlySpan<char> textSpan, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, Fnc1Mode fnc1, Span<ModeSegment> plan, out int segmentCount, out EciMode planCharset)
+    private static RmQRConfiguration PrepareConfigurationOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, Fnc1Mode fnc1, Span<ModeSegment> plan, out int segmentCount, out EciMode planCharset)
     {
         byte[]? rentedTable = null;
-        var tableLength = fnc1.IsActive ? RmQRSegmentPlanner.Fnc1TableLength(textSpan, in analysis) : RmQRSegmentPlanner.TableLength(textSpan, in analysis);
+        var tableLength = fnc1.IsActive ? RmQRSegmentPlanner.Fnc1TableLength(text, in analysis) : RmQRSegmentPlanner.TableLength(text, in analysis);
         Span<byte> table = tableLength == 0
             ? default
             : tableLength <= ModeSegmenter.Fnc1MaxStackParents
@@ -451,12 +451,12 @@ public static partial class RmQRCodeGenerator
             bool useSegments, kanjiPlan = false, tableHoldsPlan;
             int tableFinalState, tablePlannedBits;
             var version = fnc1.IsActive
-                ? RmQRSegmentPlanner.SelectVersionFnc1(textSpan, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, table, out useSegments, out tableHoldsPlan, out tableFinalState, out tablePlannedBits)
-                : RmQRSegmentPlanner.SelectVersion(textSpan, in analysis, eccLevel, requestedVersion, fitStrategy, height, table, out useSegments, out kanjiPlan, out tableHoldsPlan, out tableFinalState, out tablePlannedBits);
+                ? RmQRSegmentPlanner.SelectVersionFnc1(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, table, out useSegments, out tableHoldsPlan, out tableFinalState, out tablePlannedBits)
+                : RmQRSegmentPlanner.SelectVersion(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, table, out useSegments, out kanjiPlan, out tableHoldsPlan, out tableFinalState, out tablePlannedBits);
             segmentCount = 0;
             planCharset = kanjiPlan ? EciMode.Default : analysis.EciMode;
 
-            if (useSegments && !TryBuildPlan(textSpan, in analysis, kanjiPlan, version, eccLevel, fnc1, table, tableHoldsPlan, tableFinalState, tablePlannedBits, plan, out segmentCount))
+            if (useSegments && !TryBuildPlan(text, in analysis, kanjiPlan, version, eccLevel, fnc1, table, tableHoldsPlan, tableFinalState, tablePlannedBits, plan, out segmentCount))
             {
                 // No plan could be built for this version: it needs more runs than the buffer holds, the
                 // decoder would misread it, or the exact re-cost disagrees with the dynamic program. The scan
@@ -481,34 +481,34 @@ public static partial class RmQRCodeGenerator
     /// Builds the plan the version scan chose: a Kanji-eligible text's Kanji plan, the FNC1 program's plan under FNC1, or the plan in the analysis's charset.
     /// The plan comes from the scan's <paramref name="table"/> where <paramref name="tableHoldsPlan"/> says the table is its, and from a run of its own otherwise.
     /// </summary>
-    private static bool TryBuildPlan(ReadOnlySpan<char> textSpan, in TextAnalysisResult analysis, bool kanjiPlan, RmQRVersion version, RmQREccLevel eccLevel, Fnc1Mode fnc1, ReadOnlySpan<byte> table, bool tableHoldsPlan, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, out int segmentCount)
+    private static bool TryBuildPlan(ReadOnlySpan<char> text, in TextAnalysisResult analysis, bool kanjiPlan, RmQRVersion version, RmQREccLevel eccLevel, Fnc1Mode fnc1, ReadOnlySpan<byte> table, bool tableHoldsPlan, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, out int segmentCount)
         => kanjiPlan
             ? tableHoldsPlan
-                ? RmQRSegmentPlanner.TryBuildKanjiPlan(textSpan, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
-                : RmQRSegmentPlanner.TryBuildKanjiPlan(textSpan, version, eccLevel, plan, out segmentCount)
+                ? RmQRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
+                : RmQRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, plan, out segmentCount)
             : fnc1.IsActive
                 ? tableHoldsPlan
-                    ? RmQRSegmentPlanner.TryBuildPlanFnc1(textSpan, analysis.EciMode, version, eccLevel, fnc1, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
-                    : RmQRSegmentPlanner.TryBuildPlanFnc1(textSpan, analysis.EciMode, version, eccLevel, fnc1, plan, out segmentCount)
+                    ? RmQRSegmentPlanner.TryBuildPlanFnc1(text, analysis.EciMode, version, eccLevel, fnc1, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
+                    : RmQRSegmentPlanner.TryBuildPlanFnc1(text, analysis.EciMode, version, eccLevel, fnc1, plan, out segmentCount)
                 : tableHoldsPlan
-                    ? RmQRSegmentPlanner.TryBuildPlan(textSpan, analysis.EciMode, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
-                    : RmQRSegmentPlanner.TryBuildPlan(textSpan, analysis.EciMode, version, eccLevel, plan, out segmentCount);
+                    ? RmQRSegmentPlanner.TryBuildPlan(text, analysis.EciMode, version, eccLevel, table, tableFinalState, tablePlannedBits, plan, out segmentCount)
+                    : RmQRSegmentPlanner.TryBuildPlan(text, analysis.EciMode, version, eccLevel, plan, out segmentCount);
 
-    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> textSpan, in RmQRConfiguration config, EciMode planCharset, ReadOnlySpan<ModeSegment> segments, Fnc1Mode fnc1, Span<byte> core, int stride)
+    private static void WriteCoreModulesPlanned(ReadOnlySpan<char> text, in RmQRConfiguration config, EciMode planCharset, ReadOnlySpan<ModeSegment> segments, Fnc1Mode fnc1, Span<byte> core, int stride)
     {
         if (segments.Length == 0)
         {
             if (fnc1.IsActive)
-                WriteCoreModulesFnc1(textSpan, in config, fnc1, core, stride);
+                WriteCoreModulesFnc1(text, in config, fnc1, core, stride);
             else
-                WriteCoreModules(textSpan, in config, core, stride);
+                WriteCoreModules(text, in config, core, stride);
             return;
         }
 
         Span<byte> dataCodewords = stackalloc byte[MaxDataCodewords];
         var dataCount = fnc1.IsActive
-            ? RmQRBinaryEncoder.EncodeDataCodewordsSegmentedFnc1(textSpan, config.Version, config.EccLevel, planCharset, fnc1, segments, dataCodewords)
-            : RmQRBinaryEncoder.EncodeDataCodewordsSegmented(textSpan, config.Version, config.EccLevel, planCharset, segments, dataCodewords);
+            ? RmQRBinaryEncoder.EncodeDataCodewordsSegmentedFnc1(text, config.Version, config.EccLevel, planCharset, fnc1, segments, dataCodewords)
+            : RmQRBinaryEncoder.EncodeDataCodewordsSegmented(text, config.Version, config.EccLevel, planCharset, segments, dataCodewords);
 
         Span<byte> finalMessage = stackalloc byte[MaxFinalMessageBytes];
         finalMessage = finalMessage.Slice(0, RmQRCodewordEncoder.GetFinalMessageSize(config.Version));

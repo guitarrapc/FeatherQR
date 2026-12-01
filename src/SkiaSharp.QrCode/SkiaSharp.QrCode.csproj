@@ -7,6 +7,7 @@
     <!-- NuGet -->
     <IsPackable>true</IsPackable>
     <PackageId>SkiaSharp.QrCode</PackageId>
+    <PackageTags>skia;skiasharp;$(PackageTags)</PackageTags>
     <!-- Its own README says what the package is; the root README describes the library. -->
     <PackRootReadme>false</PackRootReadme>
     <Description>Compatibility metapackage: depends on FeatherQR.SkiaSharp (QR Code, Micro QR and rMQR with SkiaSharp rendering). Reference FeatherQR.SkiaSharp directly in new projects.</Description>

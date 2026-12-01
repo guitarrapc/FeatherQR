@@ -663,7 +663,7 @@ string Shell(string outline, string content)
     <head>
       <meta charset="utf-8" />
       <title>FeatherQR API</title>
-      <meta name="description" content="Every public type in FeatherQR and FeatherQR.SkiaSharp {{version}}" />
+      <meta name="description" content="Every public type in FeatherQR, FeatherQR.SkiaSharp and FeatherQR.Gs1 {{version}}" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <meta name="color-scheme" id="meta-color-scheme" content="light dark" />
       <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
