@@ -418,53 +418,53 @@ public static class SymbolRenderer
     /// </para>
     /// </remarks>
     /// <param name="data">The QR code the finder patterns belong to.</param>
-    /// <param name="patternIndex">Which pattern: 0 top-left, 1 top-right, 2 bottom-left.</param>
-    /// <param name="renderArea">The area the QR code was drawn into.</param>
+    /// <param name="index">Which pattern: 0 top-left, 1 top-right, 2 bottom-left.</param>
+    /// <param name="area">The area the QR code was drawn into.</param>
     /// <returns>An SKRect representing the position and size of the specified finder pattern within the rendering area. An area no symbol fits in, where <c>Render</c> draws nothing, gives an empty rectangle at the fitted symbol's top left corner.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is <c>null</c>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="patternIndex"/> is not 0, 1 or 2.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="renderArea"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
-    public static SKRect GetFinderPatternRect(QRCodeData data, int patternIndex, SKRect renderArea)
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is not 0, 1 or 2.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
+    public static SKRect GetFinderPatternRect(QRCodeData data, int index, SKRect area)
     {
         if (data is null)
             throw new ArgumentNullException(nameof(data));
-        if (patternIndex is < 0 or > 2)
-            throw new ArgumentOutOfRangeException(nameof(patternIndex), "Pattern index must be 0 (top-left), 1 (top-right), or 2 (bottom-left).");
-        ValidateArea(renderArea, nameof(renderArea));
+        if (index is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(index), "Pattern index must be 0 (top-left), 1 (top-right), or 2 (bottom-left).");
+        ValidateArea(area, nameof(area));
 
-        renderArea = GetSquareArea(renderArea);
+        area = GetSquareArea(area);
 
         // No symbol was drawn, so no pattern was either. A cell of one side's size would give a rect with the other side's.
-        if (IsEmpty(renderArea))
-            return new SKRect(renderArea.Left, renderArea.Top, renderArea.Left, renderArea.Top);
+        if (IsEmpty(area))
+            return new SKRect(area.Left, area.Top, area.Left, area.Top);
 
         var size = data.Size;
         var coreSize = data.GetCoreSize();
-        var cellWidth = renderArea.Width / size;
-        var cellHeight = renderArea.Height / size;
+        var cellWidth = area.Width / size;
+        var cellHeight = area.Height / size;
         var finderWidth = cellWidth * 7;
         var finderHeight = cellHeight * 7;
 
         var quietZoneOffset = size - coreSize;
 
-        return patternIndex switch
+        return index switch
         {
             0 => SKRect.Create(
-                renderArea.Left + ((float)quietZoneOffset / 2) * cellWidth,
-                renderArea.Top + ((float)quietZoneOffset / 2) * cellHeight,
+                area.Left + ((float)quietZoneOffset / 2) * cellWidth,
+                area.Top + ((float)quietZoneOffset / 2) * cellHeight,
                 finderWidth,
                 finderHeight),
             1 => SKRect.Create(
-                renderArea.Left + (coreSize - 7 + (float)quietZoneOffset / 2) * cellWidth,
-                renderArea.Top + ((float)quietZoneOffset / 2) * cellHeight,
+                area.Left + (coreSize - 7 + (float)quietZoneOffset / 2) * cellWidth,
+                area.Top + ((float)quietZoneOffset / 2) * cellHeight,
                 finderWidth,
                 finderHeight),
             2 => SKRect.Create(
-                renderArea.Left + ((float)quietZoneOffset / 2) * cellWidth,
-                renderArea.Top + (coreSize - 7 + (float)quietZoneOffset / 2) * cellHeight,
+                area.Left + ((float)quietZoneOffset / 2) * cellWidth,
+                area.Top + (coreSize - 7 + (float)quietZoneOffset / 2) * cellHeight,
                 finderWidth,
                 finderHeight),
-            _ => throw new ArgumentOutOfRangeException(nameof(patternIndex), "Pattern index must be 0 (top-left), 1 (top-right), or 2 (bottom-left)."),
+            _ => throw new ArgumentOutOfRangeException(nameof(index), "Pattern index must be 0 (top-left), 1 (top-right), or 2 (bottom-left)."),
         };
     }
 

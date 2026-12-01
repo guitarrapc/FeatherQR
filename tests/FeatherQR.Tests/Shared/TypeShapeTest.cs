@@ -947,4 +947,36 @@ public class TypeShapeTest
         await Assert.That(texts.Select(x => x.Method.DeclaringType).Distinct().Count()).IsEqualTo(generators.Length);
         await Assert.That(texts.Where(x => x.Name != "text").Select(x => $"{x.Method.DeclaringType!.Name}.{x.Method.Name}({x.Name})")).IsEmpty();
     }
+
+    /// <summary>
+    /// The data types call their serialized bytes <c>rawData</c>, whether they come as an array or a span.
+    /// </summary>
+    [Test]
+    public async Task DataTypes_CallTheirSerializedBytesTheSameName()
+    {
+        Type[] dataTypes = [typeof(QRCodeData), typeof(MicroQRCodeData), typeof(RmQRCodeData)];
+        var bytes = dataTypes
+            .SelectMany(t => t.GetConstructors())
+            .SelectMany(c => c.GetParameters().Where(p => p.ParameterType == typeof(ReadOnlySpan<byte>) || p.ParameterType == typeof(byte[])).Select(p => (Constructor: c, p.Name)))
+            .ToArray();
+
+        await Assert.That(bytes.Length).IsEqualTo(dataTypes.Length * 2);
+        await Assert.That(bytes.Where(x => x.Name != "rawData").Select(x => $"{x.Constructor.DeclaringType!.Name}({x.Name})")).IsEmpty();
+    }
+
+    /// <summary>
+    /// The renderer calls the area <c>area</c> in every public method, and a finder pattern's number <c>index</c> as the QR code does.
+    /// </summary>
+    [Test]
+    public async Task SymbolRenderer_CallsItsAreaAndFinderIndexTheSameNames()
+    {
+        var methods = typeof(SymbolRenderer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
+        var areas = methods.SelectMany(m => m.GetParameters().Where(p => p.ParameterType == typeof(SKRect)).Select(p => (Method: m, p.Name))).ToArray();
+        var index = typeof(QRCodeData).GetMethod(nameof(QRCodeData.GetFinderPatternRectangle))!.GetParameters().Single();
+        var rendererIndex = typeof(SymbolRenderer).GetMethod(nameof(SymbolRenderer.GetFinderPatternRect))!.GetParameters().Single(p => p.ParameterType == typeof(int));
+
+        await Assert.That(areas.Select(x => x.Method).Distinct().Count()).IsEqualTo(methods.Length);
+        await Assert.That(areas.Where(x => x.Name != "area").Select(x => $"{x.Method.Name}({x.Name})")).IsEmpty();
+        await Assert.That(rendererIndex.Name).IsEqualTo(index.Name);
+    }
 }

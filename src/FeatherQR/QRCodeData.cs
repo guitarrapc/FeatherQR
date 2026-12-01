@@ -279,23 +279,23 @@ public sealed class QRCodeData
     /// The serialized form is a "QRR" header (3 bytes), the base size (1 byte), then the bit-packed modules.
     /// It holds the core modules only, so the quiet zone is chosen again here and need not match the one the code was serialized with.
     /// </remarks>
-    /// <param name="rawDataSpan">The serialized QR code.</param>
+    /// <param name="rawData">The serialized QR code.</param>
     /// <param name="quietZoneSize">Width of the light border in modules, 0 to 10,000. 4 is the standard width.</param>
     /// <exception cref="InvalidDataException">Thrown when the data is not a serialized QR code, or when its two copies of the format information are not the same word a generator writes.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the data ends before the matrix is filled.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the quiet zone size is out of range.</exception>
-    public QRCodeData(ReadOnlySpan<byte> rawDataSpan, int quietZoneSize)
+    public QRCodeData(ReadOnlySpan<byte> rawData, int quietZoneSize)
     {
         ValidateQuietZone(quietZoneSize);
 
-        if (rawDataSpan.Length < 4)
-            throw new InvalidDataException($"Invalid QR code data: too short ({rawDataSpan.Length} bytes).");
+        if (rawData.Length < 4)
+            throw new InvalidDataException($"Invalid QR code data: too short ({rawData.Length} bytes).");
 
         // "QRR"
-        if (rawDataSpan[0] != 0x51 || rawDataSpan[1] != 0x52 || rawDataSpan[2] != 0x52)
+        if (rawData[0] != 0x51 || rawData[1] != 0x52 || rawData[2] != 0x52)
             throw new InvalidDataException("Invalid QR code data: header mismatch.");
 
-        var baseSizeFromFile = (int)rawDataSpan[3];
+        var baseSizeFromFile = (int)rawData[3];
         if (baseSizeFromFile < 21 || baseSizeFromFile > 177 || (baseSizeFromFile - 21) % 4 != 0)
             throw new InvalidDataException($"Invalid QR code size: {baseSizeFromFile}.");
 
@@ -307,11 +307,11 @@ public sealed class QRCodeData
 
         // The payload IS the internal representation, copy it directly.
         var payloadBytes = PayloadBytes(_baseSize);
-        var available = rawDataSpan.Length - 4;
+        var available = rawData.Length - 4;
         if (available < payloadBytes)
             throw new InvalidOperationException($"Insufficient data: expected {coreTotalBits} bits, got {Math.Max(available, 0) * 8}.");
 
-        _bits = rawDataSpan.Slice(4, payloadBytes).ToArray();
+        _bits = rawData.Slice(4, payloadBytes).ToArray();
 
         // Mask the padding bits of the final byte to zero so instances are
         // canonical regardless of input tail garbage (the serializer always

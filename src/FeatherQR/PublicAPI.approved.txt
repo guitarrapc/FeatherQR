@@ -238,7 +238,7 @@ namespace FeatherQR
 
     public sealed class QRCodeData
     {
-        public QRCodeData(ReadOnlySpan<byte> rawDataSpan, int quietZoneSize);
+        public QRCodeData(ReadOnlySpan<byte> rawData, int quietZoneSize);
         public QRCodeData(byte[] rawData, int quietZoneSize);
         public QREccLevel EccLevel { get; }
         public bool this[int row, int col] { get; }

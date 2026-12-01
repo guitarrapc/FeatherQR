@@ -103,8 +103,10 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 | `gradient.Colors` as an `SKColor[]` | [GradientOptions](#gradientoptions) |
 | `FinderPatternShape.Draw(..., backgroundPaint)` | [Custom finder shapes](#custom-finder-shapes) |
 | `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | [Finder pattern positions](#finder-pattern-positions) |
+| `GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `GetFinderPatternRect(data, index: i, area: area)` |
 | `QRCodeDecoder.TryDecode(bitmap, ...)` on C# 13 or earlier | [Decoding an SKBitmap](#decoding-an-skbitmap) |
 | `new QRCodeData(version, quietZoneSize)`, also Micro QR and rMQR | Removed. Create the data with a generator. The side of a Standard QR symbol is `17 + 4 * version + 2 * quietZoneSize` |
+| `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
 | A class that derives from a data type, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open |
 | `Compression` | Removed. Compress the bytes from `GetRawData()` yourself |
 | `Vector2Slim` | Removed |
@@ -578,6 +580,8 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 | In previews up to | Preview | 2.0.0 |
 |---|---|---|
 | 9 | `QRCodeGenerator.Create(textSpan: text, ...)` | `QRCodeGenerator.Create(text: text, ...)` |
+| 9 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
+| 9 | `SymbolRenderer.GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `SymbolRenderer.GetFinderPatternRect(data, index: i, area: area)` |
 | 9 | `QRCodeImageBuilder.SavePngAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToAsync(stream, token)` |
 | 9 | `QRCodeImageBuilder.SaveSvgAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToSvgAsync(stream, token)` |
 | 9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 0.8f)` |

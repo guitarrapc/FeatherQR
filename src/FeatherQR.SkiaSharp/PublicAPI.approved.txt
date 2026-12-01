@@ -256,7 +256,7 @@ namespace FeatherQR.SkiaSharp
     public static class SymbolRenderer
     {
         public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData);
-        public static SKRect GetFinderPatternRect(QRCodeData data, int patternIndex, SKRect renderArea);
+        public static SKRect GetFinderPatternRect(QRCodeData data, int index, SKRect area);
         public static void Render(SKCanvas canvas, SKRect area, MicroQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
         public static void Render(SKCanvas canvas, SKRect area, QRCodeData data, SKColor codeColor, SKColor backgroundColor, IconData? iconData = null, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
         public static void Render(SKCanvas canvas, SKRect area, RmQRCodeData data, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape = null, float moduleSizePercent = 1, GradientOptions? gradientOptions = null, FinderPatternShape? finderPatternShape = null);
