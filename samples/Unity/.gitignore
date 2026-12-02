@@ -1,0 +1,21 @@
+# Unity generates these.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.slnx
+
+# The repository ignores .meta files and Packages folders, but a Unity project needs its asset GUIDs and package manifest.
+!*.meta
+!/Packages/manifest.json
+!/Packages/packages-lock.json
+!/ProjectSettings/Packages/*
+
+# NuGetForUnity restores the packages listed in Assets/packages.config.
+/Assets/Packages/
+/Assets/Packages.meta
