@@ -660,7 +660,7 @@ public class Fnc1RmQREncodeTest
         var text = Gtin + "10ABC123" + Gs + "17231120" + Gs + "21abc%def";
         var longText = string.Concat(Enumerable.Repeat(Gtin + "10AB%C" + Gs + "17231120" + Gs, 4));
         var buffer = new byte[4_000];
-        var single = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition };
+        var single = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition, Segmentation = RmQRSegmentation.Single };
         var optimal = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.SecondPosition(37), Segmentation = RmQRSegmentation.Optimal };
         // A plan is built only for a version better ranked than the single-mode fit. The FNC1 table comes from the pool only for a text past its stack buffer.
         var longSingle = RmQRCodeGenerator.Create(longText, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Fnc1 = optimal.Fnc1, Segmentation = RmQRSegmentation.Single });

@@ -36,7 +36,7 @@ public class Fnc1RoundTripSweepTest
             var level = (QREccLevel)random.Next(4);
             var allowKanji = random.Next(4) == 0;
             var eci = random.Next(6) == 0 ? EciMode.Utf8 : EciMode.Default;
-            var single = new QRCodeGeneratorOptions { Fnc1 = mode, AllowKanji = allowKanji, EciMode = eci, QuietZoneSize = 0 };
+            var single = new QRCodeGeneratorOptions { Fnc1 = mode, AllowKanji = allowKanji, EciMode = eci, QuietZoneSize = 0, Segmentation = QRSegmentation.Single };
             var optimal = single with { Segmentation = QRSegmentation.Optimal };
             var name = $"#{index} {level} kanji={allowKanji} eci={eci} \"{Escape(text)}\"";
 

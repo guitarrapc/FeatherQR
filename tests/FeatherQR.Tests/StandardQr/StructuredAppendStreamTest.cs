@@ -685,7 +685,7 @@ public class StructuredAppendStreamTest
         await Assert.That(Refused("\U0001F600" + new string(Mark, 4) + tail, one)).Contains(Reason);
         // A pair that opens its chunk is cleared whole too: at 4-Q the room is a byte short of the pair and thirteen marks but
         // not of its low half and them, so a cut stepping back one unit would split the pair and the set would read U+FFFD twice.
-        var fourQ = new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(4) };
+        var fourQ = new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(4), Segmentation = QRSegmentation.Single };
         var pairOpens = char.ConvertFromUtf32(0x1F600) + new string(Mark, 13) + new string('a', 40);
         await Assert.That(Refused(pairOpens, fourQ, QREccLevel.Q)).Contains(Reason);
         await Assert.That(Refused(pairOpens, fourQ with { Segmentation = QRSegmentation.Optimal }, QREccLevel.Q)).Contains(Reason);

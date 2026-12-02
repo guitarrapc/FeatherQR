@@ -397,14 +397,14 @@ public class ByteSegmentShiftJisTest
     [Arguments("ÄÖÜ 0123456789012345 ¼½¾")]
     public async Task OwnSymbols_Latin1TextThatLooksOtherwise_RoundTrips(string text)
     {
-        foreach (var options in new[] { default, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Optimal } })
+        foreach (var options in new[] { new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single }, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Optimal } })
         {
             var symbol = QRCodeGenerator.Create(text, QREccLevel.M, options);
 
             await Assert.That(QRCodeDecoder.TryDecode(symbol, out var decoded)).IsTrue();
             await Assert.That(decoded).IsEqualTo(text).Because($"Standard QR, {options.Segmentation}");
         }
-        foreach (var options in new[] { default, new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Optimal } })
+        foreach (var options in new[] { new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Single }, new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Optimal } })
         {
             var symbol = RmQRCodeGenerator.Create(text, RmQREccLevel.M, options);
 

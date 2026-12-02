@@ -68,12 +68,12 @@ public class KanjiEligibilityTest
     public async Task StandardQr_AllCellsByDefault_IsUtf8(string text)
     {
         Run[] utf8 = [new Run('E', "26"), new Run('U', text)];
-        await Assert.That(StandardCore(text, QREccLevel.M)).IsEquivalentTo(ExpectedStandard(utf8, QREccLevel.M), CollectionOrdering.Matching);
+        await Assert.That(StandardCore(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single })).IsEquivalentTo(ExpectedStandard(utf8, QREccLevel.M), CollectionOrdering.Matching);
         var optimal = new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Optimal };
         await Assert.That(StandardCore(text, QREccLevel.M, optimal)).IsEquivalentTo(StandardCore(text, QREccLevel.M, optimal with { EciMode = EciMode.Utf8 }), CollectionOrdering.Matching);
 
         // A version range or the boost takes the path that resolves version and level ahead of the encode. It is UTF-8 there too.
-        foreach (var options in new[] { new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(40) }, new QRCodeGeneratorOptions { BoostEccLevel = true } })
+        foreach (var options in new[] { new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(40), Segmentation = QRSegmentation.Single }, new QRCodeGeneratorOptions { BoostEccLevel = true, Segmentation = QRSegmentation.Single } })
             await Assert.That(StandardCore(text, QREccLevel.M, options)).IsEquivalentTo(StandardCore(text, QREccLevel.M, options with { EciMode = EciMode.Utf8 }), CollectionOrdering.Matching).Because($"{options.Version} boost {options.BoostEccLevel}");
     }
 
@@ -83,7 +83,7 @@ public class KanjiEligibilityTest
     {
         foreach (var ecc in new[] { QREccLevel.L, QREccLevel.H })
         {
-            await Assert.That(StandardCore(text, ecc, Kanji)).IsEquivalentTo(ExpectedStandard([new Run('K', text)], ecc), CollectionOrdering.Matching).Because($"{ecc}");
+            await Assert.That(StandardCore(text, ecc, Kanji with { Segmentation = QRSegmentation.Single })).IsEquivalentTo(ExpectedStandard([new Run('K', text)], ecc), CollectionOrdering.Matching).Because($"{ecc}");
             await Assert.That(StandardCore(text, ecc, Kanji with { Segmentation = QRSegmentation.Optimal }))
                 .IsEquivalentTo(ExpectedStandard([new Run('K', text)], ecc), CollectionOrdering.Matching).Because($"{ecc}, Optimal: one Kanji run is the optimum");
         }
@@ -97,7 +97,7 @@ public class KanjiEligibilityTest
         Run[] expected = [new Run('E', "26"), new Run('U', "﻿" + text)];
         foreach (var allowKanji in new[] { false, true })
         {
-            var bom = new QRCodeGeneratorOptions { Utf8Bom = true, AllowKanji = allowKanji };
+            var bom = new QRCodeGeneratorOptions { Utf8Bom = true, AllowKanji = allowKanji, Segmentation = QRSegmentation.Single };
             await Assert.That(StandardCore(text, QREccLevel.M, bom)).IsEquivalentTo(ExpectedStandard(expected, QREccLevel.M), CollectionOrdering.Matching).Because($"AllowKanji {allowKanji}");
             await Assert.That(StandardCore(text, QREccLevel.M, bom with { Segmentation = QRSegmentation.Optimal })).IsEquivalentTo(ExpectedStandard(expected, QREccLevel.M), CollectionOrdering.Matching).Because($"AllowKanji {allowKanji}, Optimal");
         }
@@ -158,7 +158,7 @@ public class KanjiEligibilityTest
     {
         foreach (var options in new[] { default, Kanji })
         {
-            await Assert.That(StandardCore(text, QREccLevel.M, options)).IsEquivalentTo(ExpectedStandard([new Run('E', "26"), new Run('U', text)], QREccLevel.M), CollectionOrdering.Matching).Because($"AllowKanji {options.AllowKanji}");
+            await Assert.That(StandardCore(text, QREccLevel.M, options with { Segmentation = QRSegmentation.Single })).IsEquivalentTo(ExpectedStandard([new Run('E', "26"), new Run('U', text)], QREccLevel.M), CollectionOrdering.Matching).Because($"AllowKanji {options.AllowKanji}");
             await Assert.That(StandardCore(text, QREccLevel.M, options with { Segmentation = QRSegmentation.Optimal }))
                 .IsEquivalentTo(StandardCore(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Optimal, EciMode = EciMode.Utf8 }), CollectionOrdering.Matching).Because($"AllowKanji {options.AllowKanji}, Optimal");
         }
@@ -317,7 +317,7 @@ public class KanjiEligibilityTest
     [MethodDataSource(nameof(MicroAllCells))]
     public async Task MicroQr_AllCellsWithAllowKanji_IsOneKanjiSegment(string text)
     {
-        await Assert.That(MicroCore(text, MicroQREccLevel.L, MicroKanji)).IsEquivalentTo(ExpectedMicro([new Run('K', text)], MicroQREccLevel.L), CollectionOrdering.Matching);
+        await Assert.That(MicroCore(text, MicroQREccLevel.L, MicroKanji with { Segmentation = MicroQRSegmentation.Single })).IsEquivalentTo(ExpectedMicro([new Run('K', text)], MicroQREccLevel.L), CollectionOrdering.Matching);
         await Assert.That(MicroCore(text, MicroQREccLevel.L, MicroKanji with { Segmentation = MicroQRSegmentation.Optimal }))
             .IsEquivalentTo(ExpectedMicro([new Run('K', text)], MicroQREccLevel.L), CollectionOrdering.Matching);
     }
@@ -457,7 +457,7 @@ public class KanjiEligibilityTest
     [MethodDataSource(nameof(AllCells))]
     public async Task RmQr_AllCellsWithAllowKanji_IsOneKanjiSegment(string text)
     {
-        await Assert.That(RmQrCore(text, RmKanji)).IsEquivalentTo(ExpectedRmQr([new Run('K', text)]), CollectionOrdering.Matching);
+        await Assert.That(RmQrCore(text, RmKanji with { Segmentation = RmQRSegmentation.Single })).IsEquivalentTo(ExpectedRmQr([new Run('K', text)]), CollectionOrdering.Matching);
         await Assert.That(RmQrCore(text, RmKanji with { Segmentation = RmQRSegmentation.Optimal })).IsEquivalentTo(ExpectedRmQr([new Run('K', text)]), CollectionOrdering.Matching);
         await Assert.That(RmQrCore(text, RmKanji with { EciMode = EciMode.Utf8 })).IsEquivalentTo(ExpectedRmQr([new Run('E', "26"), new Run('U', text)]), CollectionOrdering.Matching);
     }
@@ -471,7 +471,7 @@ public class KanjiEligibilityTest
     {
         foreach (var strategy in new[] { RmQRFitStrategy.MinimizeArea, RmQRFitStrategy.MinimizeWidth, RmQRFitStrategy.MinimizeHeight })
         {
-            var single = RmQRCodeGenerator.Create(text, RmQREccLevel.M, RmKanji with { FitStrategy = strategy });
+            var single = RmQRCodeGenerator.Create(text, RmQREccLevel.M, RmKanji with { FitStrategy = strategy, Segmentation = RmQRSegmentation.Single });
             var optimal = RmQRCodeGenerator.Create(text, RmQREccLevel.M, RmKanji with { FitStrategy = strategy, Segmentation = RmQRSegmentation.Optimal });
             await Assert.That(optimal.Version).IsEqualTo(single.Version).Because($"{strategy}");
             await Assert.That(optimal.GetRawData()).IsEquivalentTo(single.GetRawData(), CollectionOrdering.Matching).Because($"{strategy}");
@@ -485,7 +485,7 @@ public class KanjiEligibilityTest
     public async Task RmQr_EligibleWithAscii_SingleStaysUtf8(string text)
     {
         foreach (var options in new[] { default, RmKanji })
-            await Assert.That(RmQrCore(text, options)).IsEquivalentTo(ExpectedRmQr([new Run('E', "26"), new Run('U', text)]), CollectionOrdering.Matching).Because($"AllowKanji {options.AllowKanji}");
+            await Assert.That(RmQrCore(text, options with { Segmentation = RmQRSegmentation.Single })).IsEquivalentTo(ExpectedRmQr([new Run('E', "26"), new Run('U', text)]), CollectionOrdering.Matching).Because($"AllowKanji {options.AllowKanji}");
     }
 
     [Test]
