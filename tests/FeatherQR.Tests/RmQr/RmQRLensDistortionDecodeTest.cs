@@ -45,6 +45,41 @@ public class RmQRLensDistortionDecodeTest
         await Assert.That(success).IsFalse().Because(info.Status.ToString());
     }
 
+    /// <summary>
+    /// Through a lens, eight modules of a timing row scuffed off, more runs than a trace may miss: the row is looked for again where the near ends it met lead, and the shot reads.
+    /// The top row near its far end, the bottom row in its middle, and both rows at once, on a symbol whose bottom row the finder spans and on one it does not.
+    /// </summary>
+    [Test]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, false, true)]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, false, true, false)]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, true, false)]
+    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, false, true, false)]
+    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, true, true, true)]
+    public async Task SymbolThroughALens_TimingStretchLost_Reads(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, bool top, bool bottom, bool farEnd)
+    {
+        var (photograph, text) = RenderStretchLost(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, -0.15f, top, bottom, farEnd, destroyData: false);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(success).IsTrue().Because(info.Status.ToString());
+        await Assert.That(decoded).IsEqualTo(text);
+        await Assert.That(LargestCornerError(info.Corners, photograph, pixelsPerModule)).IsLessThan(1f);
+    }
+
+    /// <summary>The negative the trend must not admit: the same shots with their data destroyed read nothing.</summary>
+    [Test]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, false, true)]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, true, false)]
+    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, true, true, true)]
+    public async Task SymbolThroughALens_TimingStretchLostDestroyedData_ReadsNothing(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, bool top, bool bottom, bool farEnd)
+    {
+        var (photograph, _) = RenderStretchLost(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, -0.15f, top, bottom, farEnd, destroyData: true);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out _, out var info);
+
+        await Assert.That(success).IsFalse().Because(info.Status.ToString());
+    }
+
     /// <summary>The edges the trace meets on a shot through a lens lie off the plane it fits, by a quarter of a module or more somewhere.</summary>
     [Test]
     [Arguments(RmQRVersion.R17x139, 4.5f, 5f, 30f, 20f, -0.1f, 0f)]
@@ -92,6 +127,30 @@ public class RmQRLensDistortionDecodeTest
         vY = downY - upY;
         var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
         return RmQRImageDecoder.TryTracePerimeter(photograph.Luminance, photograph.Width, photograph.Height, grey.EdgeLevel(threshold), centerX, centerY, uX, uY, vX, vY, version, edges, out transform);
+    }
+
+    /// <summary>The modules of a row painted light in <see cref="RenderStretchLost"/>.</summary>
+    internal const int StretchLength = 8;
+
+    /// <summary>Where the stretch starts: 14 modules from the far end, or centred.</summary>
+    internal static int StretchStart(int width, bool farEnd) => farEnd ? width - 14 : width / 2 - StretchLength / 2;
+
+    /// <summary>A shot through a lens, as <see cref="Render"/> draws one, with <see cref="StretchLength"/> modules of the top row, the bottom row or both painted light.</summary>
+    internal static (CameraRenderer.Photograph Photograph, string Text) RenderStretchLost(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, float distortion, bool top, bool bottom, bool farEnd, bool destroyData)
+    {
+        // Short enough for the narrowest symbol
+        const string text = "31415";
+        var symbol = RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, QuietZoneSize = 0 });
+        var from = StretchStart(symbol.Width, farEnd);
+        var random = new Random(8642);
+        bool IsDark(int row, int column)
+        {
+            if ((top && row == 0 || bottom && row == symbol.Height - 1) && column >= from && column < from + StretchLength)
+                return false;
+            return destroyData && !RmQRModulePlacer.IsFunctionModule(version, row, column) ? random.Next(2) == 0 : symbol[row, column];
+        }
+        var shot = new CameraRenderer.Shot(pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, Distortion: distortion, BlurSigma: 0.5f, NoiseSigma: 3f, Seed: 11);
+        return (CameraRenderer.Render(IsDark, symbol.Width, symbol.Height, 2, shot), text);
     }
 
     internal static (CameraRenderer.Photograph Photograph, RmQRCodeData Symbol, string Text) Render(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, float distortion, float bowModules, bool destroyData)
