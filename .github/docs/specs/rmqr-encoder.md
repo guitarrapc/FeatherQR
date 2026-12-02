@@ -280,11 +280,11 @@ The shared `TextAnalyzer` analyzes the text (Numeric / Alphanumeric / Byte, sing
 
 With `AllowKanji`, when the library chooses the charset, a text whose every character has an encoder cell becomes one Kanji segment with no ECI header, and under `Optimal` a Kanji-eligible text that contains ASCII is also priced as a Kanji plan ([Mixed-mode segmentation](#mixed-mode-segmentation)).
 
-The analyzer chooses the charset for every path and the mode for the default single-segment path. `RmQRSegmentation.Optimal` chooses each run's mode instead but keeps the analyzer's charset, because the charset is a property of the content, not of the split. Bytes are analyzed the same way for their mode, widened one to a char, and their charset is the assignment the caller names, or none.
+The analyzer chooses the charset for every path and the mode of the single-segment stream, which `Single` always writes and the default `Optimal` writes when no plan shrinks the symbol. A plan chooses each run's mode instead but keeps the analyzer's charset, because the charset is a property of the content, not of the split. Bytes are analyzed the same way for their mode, widened one to a char, and their charset is the assignment the caller names, or none.
 
 ### Mixed-mode segmentation
 
-`RmQRSegmentation.Optimal` splits the content into the Numeric / Alphanumeric / Byte runs with the lowest total bit cost for a candidate version and fits the version against that cost. `RmQRSegmentation.Single`, the default, keeps one run in one mode.
+`RmQRSegmentation.Optimal`, the default, splits the content into the Numeric / Alphanumeric / Byte runs with the lowest total bit cost for a candidate version and fits the version against that cost. `RmQRSegmentation.Single` keeps one run in one mode.
 
 rMQR data capacities are small (5 Byte-mode characters at R7x43-M, 150 at R17x139-M), so the mode mix decides the symbol size far more often than in Standard QR. The common case is a URL followed by a numeric identifier: `https://example.com/p/1234567890123456` needs 313 bits as one Byte run (R11x77, 847 modules) but 249 as Byte + Numeric (R15x43, 645 modules).
 
@@ -372,7 +372,7 @@ Under `RmQRSegmentation.Optimal`, the required bits are the planned mixed-mode c
 The data codewords are written in this order:
 
 - An optional ECI mode `111` plus the assignment's designator, one codeword up to 127, two up to 16383, three up to 999999.
-- For each run, a 3-bit data-mode indicator, the count indicator and the payload bits. There is one run by default. Under `Optimal` the planned runs follow in order.
+- For each run, a 3-bit data-mode indicator, the count indicator and the payload bits. There is one run under `Single`, and under `Optimal` when no plan shrinks the symbol. Otherwise the planned runs follow in order.
 - The terminator `000`, shortened at capacity.
 - Zero bits up to a byte boundary.
 - Alternating 0xEC / 0x11 pads up to the data-codeword count.

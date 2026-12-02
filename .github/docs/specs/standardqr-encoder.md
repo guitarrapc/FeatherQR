@@ -87,7 +87,7 @@ The encoder overwrites every byte of the region it writes: the core is written w
 - Kanji mode for bytes. Shift_JIS bytes are written in Byte mode.
 - Micro QR and rMQR
 
-By default the encoder analyzes the input once and emits one data segment. `QRSegmentation.Optimal` selects the globally minimal mixed-mode split instead (see [Mixed-mode segmentation](#mixed-mode-segmentation)).
+By default (`QRSegmentation.Optimal`) the encoder emits the globally minimal mixed-mode split when it lowers the version, and otherwise one data segment (see [Mixed-mode segmentation](#mixed-mode-segmentation)). `QRSegmentation.Single` always emits one data segment.
 
 ### Structured Append
 
@@ -442,7 +442,7 @@ The scan does not assume the fit predicate is monotone in the version, although 
 
 #### Mixed-mode segmentation
 
-`QRSegmentation.Optimal` splits the content into the Numeric / Alphanumeric / Byte runs of minimal total bit cost for a candidate version and fits the version to that cost instead of the single-mode cost. `QRSegmentation.Single` (the default) keeps one run in one mode.
+`QRSegmentation.Optimal`, the default, splits the content into the Numeric / Alphanumeric / Byte runs of minimal total bit cost for a candidate version and fits the version to that cost instead of the single-mode cost. `QRSegmentation.Single` keeps one run in one mode.
 
 In a single segment, a mixed payload pays the content's mode for every character: a URL prefix followed by a long numeric identifier is all Byte, so the digits cost 8 bits each instead of 3⅓. Splitting the digits off routinely makes the symbol a version or more smaller (`https://example.com/item?id=` + 30 digits: version 4-M as one Byte run, version 3-M split).
 
