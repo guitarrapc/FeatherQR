@@ -88,45 +88,53 @@ The collector computes every statistic, so every row uses the same formula:
 
 ### Results
 
-The summary is one run of every CLI: [37392043344](https://github.com/guitarrapc/FeatherQR/actions/runs/37392043344) at b6db98b (2026-10-06), five rounds, on an AMD EPYC 7763 (Zen 3) and a Neoverse-N2. Each runner has four vCPUs, on x64 two cores of two threads. The EPYC 7763 has AVX2 and BMI2 but neither GFNI nor AVX-512, so FeatherQR ran its tiers without GFNI there. Each cell is the median over a shape's entries of the library's median over FeatherQR's on the JIT, so above 1 is slower. An empty cell is an operation the library does not offer or was not run.
+The summary is one run of every CLI: [46791783206](https://github.com/guitarrapc/FeatherQR/actions/runs/46791783206) at 702f2b08 (2026-12-02), five rounds, on an Intel Xeon 6975P-C (Granite Rapids) and a Neoverse-N2. Each runner has four vCPUs, on x64 two cores of two threads. The Xeon has AVX2, BMI2, GFNI and AVX-512, so FeatherQR's Reed-Solomon ran its GFNI tiers there. Each cell is the median over a shape's entries of the library's median over FeatherQR's on the JIT, so above 1 is slower. An empty cell is an operation the library does not offer or was not run.
 
-The run on linux-x64 (EPYC 7763) gave:
+The previous run's x64 runner was an AMD EPYC 7763, so the x64 table does not compare with that run's. The arm64 runner is the same model as then.
+
+The run on linux-x64 (Xeon 6975P-C) gave:
 
 | Library | QR encode | QR matrix | QR image | Micro QR encode | Micro QR matrix | Micro QR image | rMQR encode | rMQR matrix | rMQR image |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| zxing-cpp | 43 | 13 | 4.5 | 26 | 8.2 | 5.1 | 25 | 18 | 7.1 |
-| libzint | 20 | | | 9.4 | | | 11 | | |
-| ZXingCpp package | 39 | | 4.6 | 27 | | 5.4 | 26 | | 7.3 |
-| quirc | | 9.7 | 37 | | | | | | |
-| zbar | | | 53 | | | | | | |
-| libqrencode | 20 | | | 7.0 | | | | | |
-| rqrr | | 212 | 207 | | | | | | |
+| zxing-cpp | 87 | 13 | 4.7 | 29 | 7.9 | 16 | 26 | 19 | 20 |
+| libzint | 64 | | | 11 | | | 11 | | |
+| ZXingCpp package | 73 | | 3.6 | 31 | | 15 | 28 | | 18 |
+| quirc | | 9.6 | 44 | | | | | | |
+| zbar | | | 54 | | | | | | |
+| libqrencode | 29 | | | 7.6 | | | | | |
+| rqrr | | 290 | 235 | | | | | | |
 | fast_qr | 29 | | | | | | | | |
-| qrcode crate | 142 | | | 16 | | | | | |
-| BoofCV | | | 28 | | | 36 | | | |
-| ZXing | 43 | 12 | 9.1 | | | | | | |
-| gozxing | 112 | 18 | 12 | | | | | | |
-| go-qrcode | 131 | | | | | | | | |
+| qrcode crate | 148 | | | 16 | | | | | |
+| BoofCV | | | 32 | | | 36 | | | |
+| ZXing | 95 | 16 | 11 | | | | | | |
+| gozxing | 146 | 23 | 13 | | | | | | |
+| go-qrcode | 173 | | | | | | | | |
 
 The run on linux-arm64 (Neoverse-N2) gave:
 
 | Library | QR encode | QR matrix | QR image | Micro QR encode | Micro QR matrix | Micro QR image | rMQR encode | rMQR matrix | rMQR image |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| zxing-cpp | 26 | 11 | 3.0 | 17 | 7.0 | 3.5 | 21 | 13 | 5.1 |
-| libzint | 17 | | | 6.1 | | | 8.0 | | |
-| ZXingCpp package | 24 | | 3.1 | 17 | | 3.8 | 22 | | 5.2 |
-| quirc | | 8.7 | 27 | | | | | | |
-| zbar | | | 46 | | | | | | |
-| libqrencode | 9.8 | | | 5.0 | | | | | |
-| rqrr | | 147 | 115 | | | | | | |
-| fast_qr | 14 | | | | | | | | |
-| qrcode crate | 79 | | | 12 | | | | | |
-| BoofCV | | | 24 | | | 27 | | | |
-| ZXing | 31 | 12 | 8.7 | | | | | | |
-| gozxing | 57 | 15 | 11 | | | | | | |
-| go-qrcode | 76 | | | | | | | | |
+| zxing-cpp | 36 | 11 | 3.1 | 16 | 6.6 | 11 | 19 | 13 | 13 |
+| libzint | 23 | | | 6.0 | | | 7.1 | | |
+| ZXingCpp package | 34 | | 3.3 | 18 | | 12 | 20 | | 14 |
+| quirc | | 8.5 | 26 | | | | | | |
+| zbar | | | 43 | | | | | | |
+| libqrencode | 14 | | | 4.9 | | | | | |
+| rqrr | | 141 | 113 | | | | | | |
+| fast_qr | 19 | | | | | | | | |
+| qrcode crate | 109 | | | 11 | | | | | |
+| BoofCV | | | 23 | | | 26 | | | |
+| ZXing | 43 | 12 | 8.5 | | | | | | |
+| gozxing | 77 | 15 | 11 | | | | | | |
+| go-qrcode | 111 | | | | | | | | |
 
-FeatherQR on the JIT took, by shape, on x64 and then arm64: Standard QR encode 1.4 to 2.3 µs and 2.8 to 4.4 µs, matrix decode 0.54 to 1.1 µs and 0.45 to 0.93 µs, image decode 19 to 29 µs and 17 to 29 µs, Micro QR encode 0.28 to 0.33 µs and 0.29 to 0.39 µs, rMQR encode 0.30 to 1.8 µs and 0.28 to 1.5 µs.
+FeatherQR on the JIT took, by shape, on x64 and then arm64: Standard QR encode 0.98 to 1.6 µs and 1.7 to 3.2 µs, matrix decode 0.35 to 0.69 µs and 0.46 to 0.95 µs, image decode 13 to 21 µs and 18 to 30 µs, Micro QR encode 0.17 to 0.20 µs and 0.29 to 0.40 µs, rMQR encode 0.21 to 1.0 µs and 0.33 to 1.5 µs.
+
+Against the previous run ([37392043344](https://github.com/guitarrapc/FeatherQR/actions/runs/37392043344) at b6db98b, 2026-10-06) on the Neoverse-N2, libzint, libqrencode and BoofCV, whose code did not change, read within 2 % of their earlier times. So the changes are the libraries':
+
+- FeatherQR's Standard QR encode took 0.61 to 0.72 of its earlier time, so every Standard QR encode ratio rose by about 40 %. Its rMQR encode took 1.05 to 1.21 of its earlier time, for a reason not looked at. Its Micro QR encode and its decodes moved by 7 % or less.
+- zxing-cpp 3.2.0 decoded Micro QR images in 3.2 to 3.8 times 3.1.0's time, rMQR images in 2.3 to 3.2 times and the numeric Standard QR image in 1.6 times. Its other entries moved by 5 % or less. So its Micro QR and rMQR image cells rose from 3.5 and 5.1 to 11 and 13.
+- On the Xeon the ZXingCpp package's own `libZXing.so` decoded images in 0.72 to 0.94 of the time of the one built here (0.72 to 0.80 on Standard QR), and encoded within 5 % of it. So the package's Standard QR image cell on x64 is below zxing-cpp's. On the Neoverse-N2 the two ran within 1 % on every entry, as they did on both runners in the previous run.
 
 The tables read with these limits:
 
@@ -136,16 +144,16 @@ The tables read with these limits:
 - The qrcode crate's cells leave out two entries it encodes wrongly, and the ZXingCpp package's Standard QR encode leaves out the Unicode payload, which it cuts short. Verification kept all three out of the timing (Lessons learned).
 - ZXing's image decode may read up to 10 % slow: in a 30 s trace it dropped about 10 % around 11 s, past its 10 s warmup floor. A 20 s floor for ZXing would put its window past that drop, at about three more hours of outside check, and was not set.
 
-Runs on the development box (a Ryzen 9 7950X3D under Docker Desktop's WSL2 VM) found the following, unless a runner is named. Its ratios differ from the runners' as one CPU model's differ from another's: some came within a few percent of the EPYC 7763's, and gozxing's Standard QR encode read 83 there against 112.
+Runs on the development box (a Ryzen 9 7950X3D under Docker Desktop's WSL2 VM) found the following, unless a runner is named. Its ratios differ from the runners' as one CPU model's differ from another's: some came within a few percent of the previous run's EPYC 7763, and gozxing's Standard QR encode read 83 there against 112.
 
-- No reader measured decodes clean images near FeatherQR's speed. The fastest, zxing-cpp, takes 4.9 to 7.5 times its time by shape on the development box and 3.0 to 7.1 on the runners. rqrr, expected at the fast end, is the slowest. quirc decodes the images in 0.16 of rqrr's time and the matrices in 0.03 to 0.07 of it, so rqrr's speed is mostly the port's, but quirc itself takes 38 times FeatherQR's time on the development box and 27 to 37 on the runners.
+- No reader measured decodes clean images near FeatherQR's speed. The fastest, zxing-cpp, took 4.9 to 7.5 times its time by shape on the development box at version 3.1.0. On the runners version 3.2.0 takes 3.1 to 4.7 times on Standard QR and 11 to 20 on Micro QR and rMQR. rqrr, expected at the fast end, is the slowest. quirc decodes the images in 0.16 of rqrr's time and the matrices in 0.03 to 0.07 of it, so rqrr's speed is mostly the port's, but quirc itself takes 38 times FeatherQR's time on the development box and 26 to 44 on the runners.
 - fast_qr, the speed-focused writer, takes 29 to 32 times FeatherQR's time on x64. Its own README puts its version 3 encode at 82 µs (level H, on its machine), the same order as the 36 µs here, so the harness is not the cause.
-- libzint and libqrencode are the fast end of the native writers. On x64 they are level on Standard QR (libqrencode 0.98 of libzint's time) and libqrencode is faster on Micro QR (0.74). On arm64 libqrencode takes 0.59 of libzint's time on Standard QR.
+- libzint and libqrencode are the fast end of the native writers. On x64 they are level on Standard QR (libqrencode 0.98 of libzint's time) and libqrencode is faster on Micro QR (0.74). On arm64 libqrencode takes 0.59 of libzint's time on Standard QR, and on the Xeon runner 0.45.
 - zxing-cpp's writer takes 1.9 to 3.2 times libzint's time for the buffer, the copy and the `Barcode` it adds around libzint's encode. Its bundled libzint is compiled with `-Os`, but a libzint built with `-Os` timed within 3 % of the `-O3` one.
 - The ZXingCpp package's wrapper costs 1.02 to 1.09 times zxing-cpp's time on image decode (median 1.03, 0.7 to 4.8 µs a call) and nothing measurable on Micro QR and rMQR encode. On Standard QR encode the same native code ran 6 to 8 % faster inside the .NET process, for a reason not known. The package's own binary ran within 6 % of the one built here on every entry.
 - gozxing takes 1.28 times ZXing's time on image decode, 1.50 on matrix decode and 1.84 on encode, so the same code runs faster on the JVM than compiled ahead of time by Go.
 - `x86-64-v3` sped rqrr's image decode by 28 to 32 % and quirc's by 17 to 18 %, on every entry. zxing-cpp's matrix decodes moved by up to 17 %, and the other builds' medians by 8 % or less, which a rebuild alone also moves (Lessons learned).
-- The cold first call, from the same CI run on x64: the C, C++ and Rust CLIs start in 0.8 to 3.0 ms and the Go CLIs in 1.2 to 1.5 ms. Their first call takes 0.8 ms or less at the median, zbar's 1.7 ms, and rqrr's image decodes about one call's time (4 to 6 ms). NativeAOT starts FeatherQR in 2.8 to 3.4 ms with a first call of 0.4 ms at the median. The JIT starts it in 41 to 45 ms with a first call of 35 ms at the median (19 to 68 ms by entry). The ZXingCpp package starts with the .NET runtime in 38 to 42 ms, ZXing in 107 to 115 ms and BoofCV in 226 to 262 ms, with first calls of 4, 21 and 68 ms at the median. On the development box FeatherQR on the JIT started in 22 to 29 ms and made its first call in 11 to 38 ms, ZXing's JVM started in 60 to 64 ms and BoofCV's in 114 to 140 ms.
+- The cold first call, from the same CI run on x64: the C, C++ and Rust CLIs start in 0.4 to 1.6 ms and the Go CLIs in 0.8 to 1.0 ms. Their first call takes 0.4 ms or less at the median over a CLI's entries, zbar's 1.2 ms, and rqrr's image decodes about one call's time (3 to 5 ms). NativeAOT starts FeatherQR in 1.6 to 2.0 ms with a first call of 0.3 ms or less at the median. The JIT starts it in 26 to 31 ms with a first call of 26 ms at the median (13 to 50 ms by entry). The ZXingCpp package starts with the .NET runtime in 25 to 29 ms, ZXing in 67 to 72 ms and BoofCV in 130 to 154 ms, with first calls of 5, 9 and 31 ms at the median. On the development box FeatherQR on the JIT started in 22 to 29 ms and made its first call in 11 to 38 ms, ZXing's JVM started in 60 to 64 ms and BoofCV's in 114 to 140 ms.
 
 What NativeAOT's default target costs, and why, is under [NativeAOT's instruction-set target](qrcode-symbologies.md#nativeaots-instruction-set-target).
 
