@@ -364,9 +364,8 @@ public static partial class RmQRCodeGenerator
     // Mixed-mode segmentation (RmQRSegmentation.Optimal), in its own non-inlined methods so the
     // single-mode entry points above keep their frame and codegen. The plan buffer lives here and
     // not in the planner, because a plan is a caller-lent Span<ModeSegment> that never escapes.
-    // Content no plan can shrink never sets it up (TrySelectUnplanned). The buffer has a method of
-    // its own because a buffer allocated under a condition is a dynamic stack allocation, which
-    // slows the planned encode.
+    // Keep the buffer in a separate frame so TrySelectUnplanned can bypass it. A conditional
+    // stack allocation in the caller would make its frame dynamic.
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
@@ -381,7 +380,7 @@ public static partial class RmQRCodeGenerator
     private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
         => CreateOptimalFromAnalysis(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
 
-    /// <summary>Writes content no plan can shrink without a plan, and plans the rest in <see cref="CreateOptimalPlanned"/>. Inlined, so the text entry reaches the plan buffer in one call.</summary>
+    /// <summary>Inlined so the text entry can reach the planned path in one call.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static RmQRCodeData CreateOptimalFromAnalysis(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
@@ -434,7 +433,7 @@ public static partial class RmQRCodeGenerator
     private static int CreateOptimalTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
         => CreateOptimalFromAnalysisTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
 
-    /// <summary>Writes content no plan can shrink without a plan, and plans the rest in <see cref="CreateOptimalPlannedTo"/>. Inlined, so the text entry reaches the plan buffer in one call.</summary>
+    /// <summary>Inlined so the text entry can reach the planned path in one call.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int CreateOptimalFromAnalysisTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
@@ -478,7 +477,7 @@ public static partial class RmQRCodeGenerator
     }
 
     /// <summary>
-    /// The version of content no plan can shrink, settled before the plan buffer and the scan's table exist: content the scan never prices (all-Numeric, Kanji, empty or too long) at its single-mode fit, and a requested version the single-mode stream fits.
+    /// Settles the version before allocating the plan buffer when the planner skips its cost scan for the input or the single-mode stream fits the requested version.
     /// False leaves the choice to <see cref="PrepareConfigurationOptimal"/>. For the content it settles, it throws what that method throws, in the same order.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

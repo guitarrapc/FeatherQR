@@ -13,6 +13,54 @@ public class RmQRLensDistortionDecodeTest
     private static readonly ConcurrentDictionary<(RmQRVersion, float, float, float, float, float, float, bool), Lazy<(CameraRenderer.Photograph, RmQRCodeData, string)>> Shots = new();
 
     [Test]
+    [Arguments(0f)]
+    [Arguments(0.001f)]
+    public async Task BlurredPlanarSymbol_ReadsWithItsTimingRowsIntact(float rollOffset)
+    {
+        const string text = "-V1_E8/rMRRaW&Af1E";
+        var symbol = RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions
+        {
+            Version = RmQRVersion.R7x77,
+            QuietZoneSize = 0,
+        });
+        // Blur can hide individual transitions even though the planar shot preserves both timing rows.
+        var shot = new CameraRenderer.Shot(6.1811643f, 13.414887f, 287.2599f, 316.26288f + rollOffset, BlurSigma: 2.7068403f, NoiseSigma: 3f, Seed: 1414066466);
+        var photograph = CameraRenderer.Render((row, column) => symbol[row, column], symbol.Width, symbol.Height, 2, shot);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(success).IsTrue();
+        await Assert.That(decoded).IsEqualTo(text);
+        await Assert.That(info.Version).IsEqualTo(RmQRVersion.R7x77);
+        await Assert.That(LargestCornerError(info.Corners, photograph, shot.PixelsPerModule)).IsLessThan(2f);
+    }
+
+    [Test]
+    [Arguments(0f)]
+    [Arguments(0.001f)]
+    public async Task BarrelDistortedSymbol_ReadsWhenTheLocalStepBridgesATimingGap(float rollOffset)
+    {
+        const string text = "75735830553";
+        var symbol = RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions
+        {
+            Version = RmQRVersion.R7x43,
+            QuietZoneSize = 0,
+        });
+        bool IsDark(int row, int column)
+            => ((row != 0 && row != symbol.Height - 1) || column is < 15 or >= 21) && symbol[row, column];
+        var shot = new CameraRenderer.Shot(3.563812f, 11.251791f, 199.79979f, 97.08774f + rollOffset, Distortion: -0.12971754f, BlurSigma: 0.5f, NoiseSigma: 3f, Seed: 60484952);
+        var photograph = CameraRenderer.Render(IsDark, symbol.Width, symbol.Height, 2, shot);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(success).IsTrue();
+        await Assert.That(decoded).IsEqualTo(text);
+        await Assert.That(info.Version).IsEqualTo(RmQRVersion.R7x43);
+        // The retry fits a plane to a curved symbol, so its corners retain some lens error.
+        await Assert.That(LargestCornerError(info.Corners, photograph, shot.PixelsPerModule)).IsLessThan(4f);
+    }
+
+    [Test]
     [Arguments(RmQRVersion.R17x139, 4.5f, 5f, 30f, 20f, -0.1f, 0f)]
     [Arguments(RmQRVersion.R7x139, 4f, 10f, 200f, 110f, -0.15f, 0f)]
     [Arguments(RmQRVersion.R13x99, 5f, 8f, 60f, 300f, -0.12f, 0f)]

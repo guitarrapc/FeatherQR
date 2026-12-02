@@ -87,7 +87,7 @@ The encoder overwrites every byte of the region it writes: the core is written w
 - Kanji mode for bytes. Shift_JIS bytes are written in Byte mode.
 - Micro QR and rMQR
 
-By default (`QRSegmentation.Optimal`) the encoder emits the globally minimal mixed-mode split when it lowers the version, and otherwise one data segment (see [Mixed-mode segmentation](#mixed-mode-segmentation)). `QRSegmentation.Single` always emits one data segment.
+By default (`QRSegmentation.Optimal`) the encoder uses a mixed-mode plan when it fits a smaller version or makes the data fit the requested range. Otherwise it emits one data segment. At the same version it prefers a fitting Kanji plan over a UTF-8 plan (see [Mixed-mode segmentation](#mixed-mode-segmentation)). `QRSegmentation.Single` always emits one data segment.
 
 ### Structured Append
 

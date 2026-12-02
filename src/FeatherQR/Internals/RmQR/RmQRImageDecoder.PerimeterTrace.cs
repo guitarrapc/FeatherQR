@@ -5,7 +5,7 @@ namespace FeatherQR.Internals.RmQR;
 internal static partial class RmQRImageDecoder
 {
     /// <summary>
-    /// Consecutive runs a line may miss: a damaged module or two. A row that misses more is lost, and looked for again where its trend leads (<see cref="EdgeTrend"/>), up to <see cref="MaxLostModules"/> past the last run it met.
+    /// Consecutive runs a line may miss before the local step gives up.
     /// A column, too short for a trend, is given up.
     /// </summary>
     private const int MaxMissedRuns = 2;
@@ -28,16 +28,22 @@ internal static partial class RmQRImageDecoder
     /// Every edge of an rMQR symbol is a timing pattern, so each dark run along it has two ends at known columns and faces the quiet zone.
     /// A trace predicts the next run from the step the last ones measured, so it follows perspective however strong: over a wide symbol the step changes from one end to the other and the columns lean, which no frame measured at the finder extrapolates.
     /// The runs expected are the ones the encoder paints (<see cref="RmQRModulePlacer.GetFunctionTemplate"/>).
-    /// False when a column misses more than <see cref="MaxMissedRuns"/> runs in a row, a row is lost past <see cref="MaxLostModules"/> or at its end, a line reads no run, or the points do not determine a plane.
+    /// False when a line reads no run, a trend would look past <see cref="MaxLostModules"/>, a line ends with more than <see cref="MaxMissedRuns"/> consecutive misses, or the points do not determine a plane.
     /// </remarks>
     internal static bool TryTracePerimeter(ReadOnlySpan<byte> luminance, int width, int height, float level, float centerX, float centerY, float uX, float uY, float vX, float vY, RmQRVersion version, Span<float> edges, out PerspectiveTransform transform)
+    {
+        var usedTrend = false;
+        return TryTracePerimeterCore(luminance, width, height, level, centerX, centerY, uX, uY, vX, vY, version, edges, useTrend: true, ref usedTrend, out transform);
+    }
+
+    private static bool TryTracePerimeterCore(ReadOnlySpan<byte> luminance, int width, int height, float level, float centerX, float centerY, float uX, float uY, float vX, float vY, RmQRVersion version, Span<float> edges, bool useTrend, ref bool usedTrend, out PerspectiveTransform transform)
     {
         transform = default;
         var symbolWidth = RmQRConstants.GetWidth(version);
         var symbolHeight = RmQRConstants.GetHeight(version);
         var template = RmQRModulePlacer.GetFunctionTemplate(version);
-        var topEdge = edges.Slice(0, 2 * (symbolWidth + 1));
-        var bottomEdge = edges.Slice(BottomEdgeOffset, 2 * (symbolWidth + 1));
+        var topEdge = useTrend ? edges.Slice(0, 2 * (symbolWidth + 1)) : default;
+        var bottomEdge = useTrend ? edges.Slice(BottomEdgeOffset, 2 * (symbolWidth + 1)) : default;
         topEdge.Fill(float.NaN);
         bottomEdge.Fill(float.NaN);
 
@@ -52,7 +58,7 @@ internal static partial class RmQRImageDecoder
 
         // Top row, from the first column past the separator, with the quiet zone up
         var top = EdgeWalk.At(centerX, centerY, uX, uY, vX, vY, 8f, 0.5f, 8f, uX, uY, -vX, -vY);
-        if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: true, line: 0, outward: -1, first: 8, last: symbolWidth - 1, ref top, ref fit, topEdge))
+        if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: true, line: 0, outward: -1, first: 8, last: symbolWidth - 1, ref top, ref fit, topEdge, useTrend, ref usedTrend))
             return false;
 
         // The bottom row starts under the finder on a height-7 symbol, whose finder spans it, and otherwise at the corner the left column leads down to
@@ -61,7 +67,7 @@ internal static partial class RmQRImageDecoder
         if (symbolHeight > 7)
         {
             var left = EdgeWalk.At(centerX, centerY, uX, uY, vX, vY, 0.5f, 8f, 8f, vX, vY, -uX, -uY);
-            if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: false, line: 0, outward: -1, first: 8, last: symbolHeight - 1, ref left, ref fit, default))
+            if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: false, line: 0, outward: -1, first: 8, last: symbolHeight - 1, ref left, ref fit, default, useTrend: false, ref usedTrend))
                 return false;
             // Grid (0.5, symbolHeight), then half a module left and up to the bottom row's centre line at column 0
             var reach = symbolHeight - left.Index;
@@ -75,7 +81,7 @@ internal static partial class RmQRImageDecoder
             bottom = EdgeWalk.At(centerX, centerY, uX, uY, vX, vY, 8f, symbolHeight - 0.5f, 8f, uX, uY, vX, vY);
             bottomFirst = 8;
         }
-        if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: true, line: symbolHeight - 1, outward: 1, first: bottomFirst, last: symbolWidth - 1, ref bottom, ref fit, bottomEdge))
+        if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: true, line: symbolHeight - 1, outward: 1, first: bottomFirst, last: symbolWidth - 1, ref bottom, ref fit, bottomEdge, useTrend, ref usedTrend))
             return false;
 
         return fit.TrySolve(out transform);
@@ -115,9 +121,9 @@ internal static partial class RmQRImageDecoder
     /// Traces the dark runs of row or column <paramref name="line"/> from module <paramref name="first"/> to <paramref name="last"/>: each run's two ends, found near where the step puts them, and the symbol's outer edge beside it, found from the quiet zone inward.
     /// Both ends of every run go into <paramref name="fit"/>, and a row's outer edges too, since the corners are read off that boundary. The step is measured again from each run, and the line's centre put back half a module inside the outer edge.
     /// Along a row, each end also goes to <paramref name="points"/> at its column boundary, moved across the line as the run's outer edge puts the centre line.
-    /// From a run missed until one is met again, a row's runs are looked for where the near ends met before them lead (<see cref="EdgeTrend"/>), not where the step does.
+    /// When enabled, a row looks for missed runs on the trend fitted to its measured near ends (<see cref="EdgeTrend"/>).
     /// </summary>
-    private static bool TryTraceEdge(ReadOnlySpan<byte> luminance, int width, int height, float level, ReadOnlySpan<byte> template, int symbolWidth, bool alongRow, int line, int outward, int first, int last, ref EdgeWalk walk, ref ProjectiveFit fit, Span<float> points)
+    private static bool TryTraceEdge(ReadOnlySpan<byte> luminance, int width, int height, float level, ReadOnlySpan<byte> template, int symbolWidth, bool alongRow, int line, int outward, int first, int last, ref EdgeWalk walk, ref ProjectiveFit fit, Span<float> points, bool useTrend, ref bool usedTrend)
     {
         // The outward scan runs square to the line, at the module height across it the frame gives: along a sheared finder's column it would cross a run's side, not the symbol's edge
         var stepLength = (float)Math.Sqrt(walk.StepX * walk.StepX + walk.StepY * walk.StepY);
@@ -134,7 +140,7 @@ internal static partial class RmQRImageDecoder
         // The last run measured: its start, its near end and how far across its ends lie from the centre line
         var lastStart = -1;
         float lastNearX = 0f, lastNearY = 0f, lastAcrossX = 0f, lastAcrossY = 0f;
-        // Along a row from a run missed: the near ends' trend, and the boundary the last run met ends at
+        // The last measured boundary limits how far the trend can look for a run.
         var trend = default(EdgeTrend);
         var fromTrend = false;
         var lostFrom = 0;
@@ -158,6 +164,7 @@ internal static partial class RmQRImageDecoder
             {
                 if (start - lostFrom > MaxLostModules)
                     return false;
+                usedTrend = true;
                 trend.At(start, out predictedX, out predictedY, out stepX, out stepY);
             }
             else
@@ -180,7 +187,7 @@ internal static partial class RmQRImageDecoder
                     points[2 * end] = farX + lastAcrossX;
                     points[2 * end + 1] = farY + lastAcrossY;
                 }
-                if (++misses == 1 && !points.IsEmpty)
+                if (++misses == 1 && useTrend)
                 {
                     fromTrend = EdgeTrend.TryFit(points, template, symbolWidth, line, first, (int)walk.Index, walk.StepX, walk.StepY, out trend);
                     lostFrom = (int)walk.Index;
@@ -241,7 +248,7 @@ internal static partial class RmQRImageDecoder
                 points[2 * end + 1] = walk.Y;
             }
         }
-        // A row that ends lost leaves its far corner unmeasured, which through a lens the plane and the bent grid put modules off
+        // A longer gap at the end would leave the far corner to extrapolation.
         return measured > 0 && misses <= MaxMissedRuns;
     }
 
@@ -251,13 +258,13 @@ internal static partial class RmQRImageDecoder
     /// <remarks>
     /// A lens moves each point outward by the cube of its distance from the centre, so along a straight row its image moves by a cubic in the boundary, and across the row by a quadratic, the row's bow. Perspective bends either little further.
     /// The pitch peaks where the row passes nearest the centre. A cubic follows it through that turn, where a quadratic, like the step a trace carries, keeps on, and over eight modules that is a module off: the run beside the one expected is met.
-    /// On near ends spanning less than <see cref="CubicSpan"/> modules a cubic swings instead, and a quadratic takes them.
+    /// Below <see cref="CubicSpan"/> modules from the first measured near end to the last run's far end, a cubic swings. The fit uses at most a quadratic there.
     /// Across the row a point is placed by its run's outer edge, which scatters it by a few tenths of a pixel. A cubic through those drifts nearly half a module across within eight modules, onto the next row, so the fit across stays a degree below the fit along.
     /// Near ends only: a dark run measures long under blur, which moves its far end and leaves the pitch from one near end to the next.
     /// </remarks>
     private struct EdgeTrend
     {
-        /// <summary>Modules the near ends must span to carry a cubic.</summary>
+        /// <summary>Minimum span from the first measured near end to the last run's far end for a cubic fit.</summary>
         private const int CubicSpan = 20;
 
         /// <summary>Boundaries go into the sums in units of this many modules, which keeps the sixth powers near the first.</summary>

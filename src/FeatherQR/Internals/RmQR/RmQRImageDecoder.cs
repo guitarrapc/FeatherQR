@@ -25,6 +25,7 @@ namespace FeatherQR.Internals.RmQR;
 ///    c. Sub-finder near the corner that version predicts: the isotropic grid and the anisotropic grid
 ///    d. The perimeter traced from the frame, when its copy read an exact codeword, and once a candidate, when that
 ///       grid fails and the edges the trace met lie off its plane, the grid bent onto the top and bottom rows' edges
+///       If the trace used a timing-row trend and the frame still fails, the local step supplies a planar retry.
 ///    e. Once an anchored grid gets past its format information, the perspective search, each candidate gated by
 ///       the sub-finder-side format copy and the edge timing rows
 ///    f. The unrefined frame when no anchored grid got past its format information, and the scales stop once one did
@@ -182,7 +183,7 @@ internal static partial class RmQRImageDecoder
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var attemptsRemaining = MaxDecodeAttemptsPerCandidate;
-        // One grid bent onto traced edges a candidate: the traces from its other frames meet the same edges, and the first bent grid reads where any does
+        // Cap bending at one attempt per candidate to bound the cost of sampling similar grids.
         var bendTried = false;
 
         // Fast path: right-angle frames from the axis-aligned module sizes.
@@ -308,8 +309,8 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// The perimeter traced from a frame at the finder, sampled and decoded, and when that grid does not read and the edges bend off its plane, the grid bent onto them (<see cref="TryBentGrid"/>).
-    /// <see cref="DecodeStatus.NotDetected"/> when the budget is spent or the trace fails.
+    /// Decodes the traced perimeter as a planar grid and can retry on the bent edges (<see cref="TryBentGrid"/>).
+    /// If a timing-row trend was used and the frame did not read, retries a planar grid traced with the local step alone.
     /// </summary>
     private static DecodeStatus TryTracedFrame(
         in ImageView image,
@@ -333,21 +334,45 @@ internal static partial class RmQRImageDecoder
         if (attemptsRemaining <= 0)
             return DecodeStatus.NotDetected;
         Span<float> edges = stackalloc float[TracedEdgesLength];
-        if (!TryTracePerimeter(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, edges, out var transform))
+        var usedTrend = false;
+        var traced = TryTracePerimeterCore(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, edges, useTrend: true, ref usedTrend, out var transform);
+        if (!traced && !usedTrend)
             return DecodeStatus.NotDetected;
+
         var symbolWidth = RmQRConstants.GetWidth(version);
         var symbolHeight = RmQRConstants.GetHeight(version);
         var samplingSlack = Math.Max((float)Math.Sqrt(uX * uX + uY * uY), (float)Math.Sqrt(vX * vX + vY * vY));
-        var status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-        if (IsTerminal(status) || bendTried || !TryBendToEdges(transform, edges, symbolWidth, symbolHeight, centerX, centerY, uX, uY, vX, vY))
-            return status;
-        bendTried = true;
-        var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out var bentChars, out var bentInfo, ref best, ref attemptsRemaining);
-        if (!IsTerminal(bent))
-            return status;
-        charsWritten = bentChars;
-        info = bentInfo;
-        return bent;
+        var status = DecodeStatus.NotDetected;
+        if (traced)
+        {
+            status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+            if (IsTerminal(status))
+                return status;
+            if (!bendTried && TryBendToEdges(transform, edges, symbolWidth, symbolHeight, centerX, centerY, uX, uY, vX, vY))
+            {
+                bendTried = true;
+                var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out var bentChars, out var bentInfo, ref best, ref attemptsRemaining);
+                if (IsTerminal(bent))
+                {
+                    charsWritten = bentChars;
+                    info = bentInfo;
+                    return bent;
+                }
+            }
+        }
+
+        // Blur can hide isolated transitions. The local step may bridge them even when the trend drifts.
+        if (usedTrend && attemptsRemaining > 0 && TryTracePerimeterCore(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, default, useTrend: false, ref usedTrend, out var localTransform))
+        {
+            var local = Attempt(image, localTransform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out var localChars, out var localInfo, ref best, ref attemptsRemaining);
+            if (IsTerminal(local))
+            {
+                charsWritten = localChars;
+                info = localInfo;
+                return local;
+            }
+        }
+        return status;
     }
 
     /// <summary>
