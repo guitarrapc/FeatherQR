@@ -270,7 +270,7 @@ public static partial class RmQRCodeGenerator
     }
 
     /// <summary>
-    /// Everything the mixed-mode entry points must reject, gathered off the default path so <see cref="RmQRSegmentation.Single"/> pays only one compare.
+    /// Everything the mixed-mode entry points must reject, gathered off the single-mode route so <see cref="RmQRSegmentation.Single"/> pays only one compare.
     /// </summary>
     private static void ValidateOptimalEntry(ReadOnlySpan<char> text, EciMode eciMode, RmQRSegmentation segmentation)
     {

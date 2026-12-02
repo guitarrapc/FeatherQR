@@ -49,7 +49,7 @@ public static partial class QRCodeGenerator
     private static bool AllowsKanji(in QRCodeGeneratorOptions options) => options.AllowKanji && !options.Utf8Bom;
 
     /// <summary>
-    /// The default path: nothing narrows the version and nothing boosts the level, so the smallest version that holds the content is picked from the one analysis.
+    /// The single-mode path when nothing narrows the version and nothing boosts the level: the smallest version that holds the content is picked from the one analysis.
     /// </summary>
     private static QRCodeData CreateAutomatic(ReadOnlySpan<char> text, QREccLevel eccLevel, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
     {
@@ -118,7 +118,7 @@ public static partial class QRCodeGenerator
         }
     }
 
-    /// <summary>The default path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool, int, int)"/>.</summary>
+    /// <summary>The automatic single-mode path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool, int, int)"/>.</summary>
     private static int CreateAutomatic(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, bool utf8BOM, EciMode eciMode, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         ValidateQuietZoneSize(quietZoneSize);
@@ -890,7 +890,7 @@ public static partial class QRCodeGenerator
 
     /// <summary>
     /// A narrowed <see cref="QRCodeGeneratorOptions.Version"/> or a boost: the symbol is written from the analysis that resolved its version and level.
-    /// Kept off the entry point, like <see cref="CreateOptimal(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/>, so the default path keeps its frame.
+    /// Kept off the entry point, like <see cref="CreateOptimal(ReadOnlySpan{char}, QREccLevel, in QRCodeGeneratorOptions)"/>, so the automatic single-mode path keeps its frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static QRCodeData CreateResolved(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
@@ -911,7 +911,7 @@ public static partial class QRCodeGenerator
     /// Validates the arguments, analyzes the text once, and resolves the version and level from that analysis into the configuration the symbol is written from.
     /// </summary>
     /// <remarks>
-    /// The analysis is the one the default path makes in <see cref="PrepareConfiguration(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool)"/>: Kanji only where no byte order mark asks for UTF-8 (<see cref="AllowsKanji"/>), and no Kanji planning.
+    /// The analysis is the one the automatic single-mode path makes in <see cref="PrepareConfiguration(ReadOnlySpan{char}, QREccLevel, bool, EciMode, bool)"/>: Kanji only where no byte order mark asks for UTF-8 (<see cref="AllowsKanji"/>), and no Kanji planning.
     /// </remarks>
     private static QRConfiguration ResolveConfiguration(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
     {
@@ -926,7 +926,7 @@ public static partial class QRCodeGenerator
 
     /// <summary>
     /// The smallest version in the range that holds the analyzed content, and the error correction level after an optional boost.
-    /// Over an unconstrained range the scan is the automatic one, so the version and the overflow exception are the default path's.
+    /// Over an unconstrained range the scan is the automatic one, so the version and the overflow exception are the automatic path's.
     /// </summary>
     /// <remarks>
     /// The boost never changes the version: the version is chosen for the requested (minimum) level first, then the level is raised while the next one still fits that version.
