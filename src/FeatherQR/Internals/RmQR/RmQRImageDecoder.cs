@@ -23,7 +23,8 @@ namespace FeatherQR.Internals.RmQR;
 ///    b. Finder-side format copy at the measured scale, then, under 6 px per module, at scales a few percent off
 ///       (an exact codeword there), and a copy that reads names the version, so the width and height
 ///    c. Sub-finder near the corner that version predicts: the isotropic grid and the anisotropic grid
-///    d. The perimeter traced from the frame, when its copy read an exact codeword
+///    d. The perimeter traced from the frame, when its copy read an exact codeword, and once a candidate, when that
+///       grid fails and the edges the trace met lie off its plane, the grid bent onto the top and bottom rows' edges
 ///    e. Once an anchored grid gets past its format information, the perspective search, each candidate gated by
 ///       the sub-finder-side format copy and the edge timing rows
 ///    f. The unrefined frame when no anchored grid got past its format information, and the scales stop once one did
@@ -181,6 +182,8 @@ internal static partial class RmQRImageDecoder
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var attemptsRemaining = MaxDecodeAttemptsPerCandidate;
+        // One grid bent onto traced edges a candidate: the traces from its other frames meet the same edges, and the first bent grid reads where any does
+        var bendTried = false;
 
         // Fast path: right-angle frames from the axis-aligned module sizes.
         FinderAxisEstimator.RefineModuleSize(image.Luminance, image.Width, image.Height, image.Threshold, finder, out var horizontalModuleSize, out var verticalModuleSize);
@@ -191,7 +194,7 @@ internal static partial class RmQRImageDecoder
                 image, finder,
                 horizontalModuleSize, 0f, 0f, verticalModuleSize,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining);
+                ref best, ref attemptsRemaining, ref bendTried);
             if (IsTerminal(status))
                 return status;
         }
@@ -205,7 +208,7 @@ internal static partial class RmQRImageDecoder
         {
             if (outline.TryRefine(image.Luminance, image.Width, image.Height, image.EdgeLevel, out var refined))
                 outline = refined;
-            var status = TryOutlineFrames(image, outline, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+            var status = TryOutlineFrames(image, outline, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref bendTried);
             if (IsTerminal(status))
                 return status;
         }
@@ -220,7 +223,7 @@ internal static partial class RmQRImageDecoder
                 image, candidate,
                 frame.UX, frame.UY, frame.VX, frame.VY,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining);
+                ref best, ref attemptsRemaining, ref bendTried);
             if (IsTerminal(status))
                 return status;
         }
@@ -254,7 +257,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref bool bendTried)
     {
         charsWritten = 0;
         info = best.Info;
@@ -270,7 +274,7 @@ internal static partial class RmQRImageDecoder
                 if (!RmQRFormatInformationDecoder.TryDecodeCopy(raw, subFinderSide: false, out var version, out _, out _))
                     continue;
 
-                var status = TryTracedFrame(image, outline.CenterX, outline.CenterY, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                var status = TryTracedFrame(image, outline.CenterX, outline.CenterY, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref bendTried);
                 if (IsTerminal(status))
                     return status;
             }
@@ -304,7 +308,7 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// The perimeter traced from a frame at the finder, sampled and decoded.
+    /// The perimeter traced from a frame at the finder, sampled and decoded, and when that grid does not read and the edges bend off its plane, the grid bent onto them (<see cref="TryBentGrid"/>).
     /// <see cref="DecodeStatus.NotDetected"/> when the budget is spent or the trace fails.
     /// </summary>
     private static DecodeStatus TryTracedFrame(
@@ -321,16 +325,29 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref bool bendTried)
     {
         charsWritten = 0;
         info = best.Info;
         if (attemptsRemaining <= 0)
             return DecodeStatus.NotDetected;
-        if (!TryTracePerimeter(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, out var transform))
+        Span<float> edges = stackalloc float[TracedEdgesLength];
+        if (!TryTracePerimeter(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, edges, out var transform))
             return DecodeStatus.NotDetected;
+        var symbolWidth = RmQRConstants.GetWidth(version);
+        var symbolHeight = RmQRConstants.GetHeight(version);
         var samplingSlack = Math.Max((float)Math.Sqrt(uX * uX + uY * uY), (float)Math.Sqrt(vX * vX + vY * vY));
-        return Attempt(image, transform, RmQRConstants.GetWidth(version), RmQRConstants.GetHeight(version), samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+        var status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+        if (IsTerminal(status) || bendTried || !TryBendToEdges(transform, edges, symbolWidth, symbolHeight, centerX, centerY, uX, uY, vX, vY))
+            return status;
+        bendTried = true;
+        var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out var bentChars, out var bentInfo, ref best, ref attemptsRemaining);
+        if (!IsTerminal(bent))
+            return status;
+        charsWritten = bentChars;
+        info = bentInfo;
+        return bent;
     }
 
     /// <summary>
@@ -348,7 +365,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref bool bendTried)
     {
         for (var orientation = 0; orientation < 4; orientation++)
         {
@@ -362,7 +380,7 @@ internal static partial class RmQRImageDecoder
                     image, candidate,
                     colX, colY, rowX, rowY,
                     modules, destination, out charsWritten, out info,
-                    ref best, ref attemptsRemaining);
+                    ref best, ref attemptsRemaining, ref bendTried);
                 if (IsTerminal(status))
                     return status;
             }
@@ -388,7 +406,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref bool bendTried)
     {
         charsWritten = 0;
 
@@ -429,7 +448,7 @@ internal static partial class RmQRImageDecoder
                 image, candidate,
                 scale * uX, scale * uY, scale * vX, scale * vY, version, distance == 0, affine,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining, out var anchoredStatus);
+                ref best, ref attemptsRemaining, ref bendTried, out var anchoredStatus);
 
             // A copy can read exactly at a scale a few percent off, and a frame built on it fails where the next scale reads, so the search goes on while frames fail.
             // Once frames anchored on the sub-finder read format information, a failure is the data's: on a damaged symbol every later scale would only repeat them.
@@ -558,6 +577,7 @@ internal static partial class RmQRImageDecoder
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
         ref int attemptsRemaining,
+        ref bool bendTried,
         out DecodeStatus anchoredStatus)
     {
         charsWritten = 0;
@@ -624,7 +644,7 @@ internal static partial class RmQRImageDecoder
         // A traced grid that fails leaves the frame's status to the anchored ones: at low density it can get past the format information and would stop the scales before one whose anchored grid reads
         if (exactCopy)
         {
-            var status = TryTracedFrame(image, candidate.X, candidate.Y, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+            var status = TryTracedFrame(image, candidate.X, candidate.Y, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref bendTried);
             if (IsTerminal(status))
                 return status;
         }
