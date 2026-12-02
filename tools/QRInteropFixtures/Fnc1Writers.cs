@@ -95,7 +95,7 @@ public static class Fnc1Writers
     {
         var (luminance, width, height) = Render(matrix, quietZone, pixelsPerModule);
         var reader = new BarcodeReader { Formats = format, TryHarder = true, TextMode = TextMode.Plain };
-        return reader.From(new ImageView(luminance, width, height, ImageFormat.Lum));
+        return reader.Read(luminance, width, height, ImageFormat.Lum);
     }
 
     /// <summary>

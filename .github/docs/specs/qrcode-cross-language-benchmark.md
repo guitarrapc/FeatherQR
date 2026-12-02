@@ -20,19 +20,19 @@ The corpus is the payloads and symbols of the benchmark project's `Simple*` clas
 | Language | Library | Pinned | Builds | Measured |
 |---|---|---|---|---|
 | .NET | FeatherQR | this repository | JIT, JIT with `DOTNET_EnableAVX=0` (x64), NativeAOT default, NativeAOT `x86-64-v3` (x64) | Everything |
-| C++ | zxing-cpp | v3.1.0 (885baaf), the commit the ZXingCpp package 0.5.2 ships | Default, `x86-64-v3` | Encode, matrix and image decode, all three symbologies |
+| C++ | zxing-cpp | v3.2.0 (f66b8ab), the commit the ZXingCpp package 0.5.4 ships | Default, `x86-64-v3` | Encode, matrix and image decode, all three symbologies |
 | C | libzint | 2.16.0 (55541e1), the submodule zxing-cpp bundles as its writer | Default, `x86-64-v3` | Encode, all three symbologies |
-| .NET | ZXingCpp package | 0.5.2, held by a `VersionOverride` in the benchmark's two projects where the rest of the repository pins 0.5.3 | As shipped, and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build | Encode and image decode, all three symbologies |
+| .NET | ZXingCpp package | 0.5.4, the version the rest of the repository pins | As shipped, and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build | Encode and image decode, all three symbologies |
 | C | quirc | v1.2 (542848d), built from its four library sources | Default, `x86-64-v3` | Standard QR matrix and image decode |
 | C | zbar | 0.23.93, Ubuntu noble's package | As Ubuntu ships it | Standard QR image decode |
 | C | libqrencode | 4.1.1, Ubuntu noble's package | As Ubuntu ships it | Standard QR and Micro QR encode |
 | Rust | rqrr | 0.11.0 | Default, `x86-64-v3` | Standard QR matrix and image decode |
 | Rust | fast_qr | 0.14.0 | Default, `x86-64-v3` | Standard QR encode |
-| Rust | qrcode | 0.14.1 | Default, `x86-64-v3` | Standard QR and Micro QR encode |
-| Java | BoofCV | 1.5.0 | JRE 25, G1 with a 1 GiB heap | Standard QR and Micro QR image decode |
+| Rust | qrcode | 0.15.0 | Default, `x86-64-v3` | Standard QR and Micro QR encode |
+| Java | BoofCV | 1.6.0 | JRE 25, G1 with a 1 GiB heap | Standard QR and Micro QR image decode |
 | Java | ZXing | 3.5.4 | JRE 25, G1 with a 1 GiB heap | Standard QR encode, matrix and image decode |
-| Go | gozxing | 0.1.1 | Go 1.27.1 default, `GOAMD64=v3` | Standard QR encode, matrix and image decode |
-| Go | go-qrcode (skip2) | its last commit, da1b656 (2020) | Go 1.27.1 default, `GOAMD64=v3` | Standard QR encode |
+| Go | gozxing | 0.1.1 | Go 1.27.4 default, `GOAMD64=v3` | Standard QR encode, matrix and image decode |
+| Go | go-qrcode (skip2) | its last commit, da1b656 (2020) | Go 1.27.4 default, `GOAMD64=v3` | Standard QR encode |
 
 Native libraries are built twice on x64: at the toolchain's default target, which for C, C++, Rust and Go is baseline x86-64 as a user's release build gets it, and at `x86-64-v3`. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build.
 
