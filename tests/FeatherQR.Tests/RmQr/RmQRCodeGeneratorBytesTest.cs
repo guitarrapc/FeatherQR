@@ -305,6 +305,69 @@ public class RmQRCodeGeneratorBytesTest
         await Assert.That(Modules(fromBytes)).IsEquivalentTo(Modules(fromText), CollectionOrdering.Matching);
     }
 
+    /// <summary>
+    /// A requested version under Optimal, over every version. Where Single fits, both entries write Single's symbol.
+    /// Otherwise the plan encodes at the version and reads back, or the error is Single's.
+    /// Digits are content the planner never prices, letters and bytes are content it would.
+    /// </summary>
+    [Test]
+    [Arguments("0123456789012345", -1)]
+    [Arguments("HELLO WORLD 2024", -1)]
+    [Arguments("hello world 2024", -1)]
+    [Arguments("hello world 2024", 899)]
+    public async Task Optimal_RequestedVersion_WritesSinglesSymbolWhereItFits(string ascii, int assignment)
+    {
+        var payload = Encoding.ASCII.GetBytes(ascii);
+        int? eci = assignment < 0 ? null : assignment;
+        foreach (var version in Enum.GetValues<RmQRVersion>())
+        {
+            var because = $"{version}";
+            var optimal = Optimal with { Version = version };
+            var (single, singleError) = TryCreate(payload, Single with { Version = version }, eci);
+            var (planned, optimalError) = TryCreate(payload, optimal, eci);
+
+            if (single is not null)
+            {
+                await Assert.That(planned).IsNotNull().Because(because);
+                await Assert.That(Modules(planned!)).IsEquivalentTo(Modules(single), CollectionOrdering.Matching).Because(because);
+            }
+            else if (planned is not null)
+            {
+                await Assert.That(planned.Version).IsEqualTo(version).Because(because);
+                await Assert.That(RmQRCodeDecoder.TryDecodeBytes(planned, out var bytes, out _)).IsTrue().Because(because);
+                await Assert.That(bytes).IsEquivalentTo(payload, CollectionOrdering.Matching).Because(because);
+            }
+            else
+            {
+                await Assert.That(optimalError!.Message).IsEqualTo(singleError!.Message).Because(because);
+            }
+
+            var destination = new byte[17 * 139];
+            if (planned is not null)
+            {
+                var written = RmQRCodeGenerator.Create(payload, RmQREccLevel.M, destination, optimal, eci);
+                await Assert.That(destination.AsSpan(0, written).ToArray()).IsEquivalentTo(Modules(planned), CollectionOrdering.Matching).Because(because);
+            }
+            else
+            {
+                var writtenError = await Assert.That(() => RmQRCodeGenerator.Create(payload, RmQREccLevel.M, destination, optimal, eci)).Throws<ArgumentException>().Because(because);
+                await Assert.That(writtenError!.Message).IsEqualTo(optimalError!.Message).Because(because);
+            }
+        }
+
+        static (RmQRCodeData? Data, ArgumentException? Error) TryCreate(byte[] payload, RmQRCodeGeneratorOptions options, int? eci)
+        {
+            try
+            {
+                return (RmQRCodeGenerator.Create(payload, RmQREccLevel.M, options, eci), null);
+            }
+            catch (ArgumentException ex)
+            {
+                return (null, ex);
+            }
+        }
+    }
+
     [Test]
     [Arguments("hello")]
     [Arguments("héllo wörld")]

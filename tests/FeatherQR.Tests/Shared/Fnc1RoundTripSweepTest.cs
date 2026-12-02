@@ -74,7 +74,7 @@ public class Fnc1RoundTripSweepTest
             var level = (RmQREccLevel)random.Next(2);
             var allowKanji = random.Next(4) == 0;
             var eci = random.Next(6) == 0 ? EciMode.Utf8 : EciMode.Default;
-            var single = new RmQRCodeGeneratorOptions { Fnc1 = mode, AllowKanji = allowKanji, EciMode = eci, QuietZoneSize = 0 };
+            var single = new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Single, Fnc1 = mode, AllowKanji = allowKanji, EciMode = eci, QuietZoneSize = 0 };
             var optimal = single with { Segmentation = RmQRSegmentation.Optimal };
             var name = $"#{index} {level} kanji={allowKanji} eci={eci} \"{Escape(text)}\"";
 
