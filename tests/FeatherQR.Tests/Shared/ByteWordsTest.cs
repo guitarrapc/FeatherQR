@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using FeatherQR.Internals.ImageDecoders;
 
 namespace FeatherQR.Tests;
@@ -44,15 +45,17 @@ public class ByteWordsTest
                         {
                             var l = Byte(left, i);
                             var r = Byte(right, i);
-                            var label = $"a={a}, b={b}, lane {lane}, neighbour {neighbour}, byte {i}";
                             if (((lessThan >> (8 * i + 7)) & 1) != (l < r ? 1ul : 0ul))
-                                first ??= $"LessThan: {label}";
+                                first ??= DescribeFailure("LessThan");
                             if (((below >> (8 * i + 7)) & 1) != (l < b ? 1ul : 0ul))
-                                first ??= $"Below: {label}";
+                                first ??= DescribeFailure("Below");
                             if (Byte(min, i) != Math.Min(l, r))
-                                first ??= $"Min: {label}";
+                                first ??= DescribeFailure("Min");
                             if (Byte(max, i) != Math.Max(l, r))
-                                first ??= $"Max: {label}";
+                                first ??= DescribeFailure("Max");
+
+                            string DescribeFailure(string operation) =>
+                                $"{operation}: a={a}, b={b}, lane {lane}, neighbour {neighbour}, byte {i}";
                         }
                         if ((lessThan & ~ByteWords.High) != 0 || (below & ~ByteWords.High) != 0)
                             first ??= $"bits other than the top ones: a={a}, b={b}, lane {lane}";
@@ -76,7 +79,7 @@ public class ByteWordsTest
             random.NextBytes(bytes);
             if (trial < 256)
                 bytes.AsSpan().Fill((byte)trial);
-            var word = BitConverter.ToUInt64(bytes);
+            var word = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
             var topBits = word & ByteWords.High;
 
             var gathered = 0ul;

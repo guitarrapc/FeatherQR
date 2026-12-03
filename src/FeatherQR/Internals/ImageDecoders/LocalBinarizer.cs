@@ -323,8 +323,7 @@ internal static partial class LocalBinarizer
     /// </summary>
     private static void WriteRowsScalar(ReadOnlySpan<byte> luminance, Span<byte> binarized, int width, int top, int bottom, byte flip, byte globalThreshold, ReadOnlySpan<byte> thresholdRow, ref int light, ref bool differs)
     {
-        // Eight pixels a word: light where the threshold is below the pixel, written as 0xFF or 0, and differing where light and below the global threshold agree.
-        // Once a pixel differs the rest are not compared with the global threshold.
+        // Accumulate disagreements across a chunk so one test can skip global comparisons in later full-word chunks of this band.
         var lightCount = 0;
         var anyDiffers = false;
         var flips = flip * ByteWords.Ones;

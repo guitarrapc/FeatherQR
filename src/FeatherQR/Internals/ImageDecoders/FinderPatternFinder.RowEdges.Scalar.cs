@@ -25,7 +25,7 @@ internal static partial class FinderPatternFinder
     /// </remarks>
     internal static int ExtractRowEdgesScalar(ReadOnlySpan<byte> row, byte threshold, Span<short> starts, Span<short> ends)
     {
-        // The edges of a word are found as the vector kernel finds them (ExtractRowEdges): the word against itself one pixel later.
+        // Comparing the word to its one-pixel shift finds transitions across word boundaries too.
         //      previous = (word << 1) | carry      carry: the last pixel of the word before
         //      rising   = word & ~previous         a run starts here
         //      falling  = ~word & previous         a run ended just before here
@@ -109,7 +109,7 @@ internal static partial class FinderPatternFinder
             int q4 = Unsafe.Add(ref windowEnds, 2) - Unsafe.Add(ref windowStarts, 2);
             int end = Unsafe.Add(ref windowEnds, 2);
 
-            // Nearly every window fails all three checks, and a chain of early exits mispredicts on them. So one branch first asks whether any check can hold
+            // Reject failed windows together to avoid a separate early exit for each check.
             if (!MayBeFinderRuns(q0, q1, q2, q3, q4))
                 continue;
             if (IsFinderRatio(q0, q1, q2, q3, q4)
@@ -130,7 +130,7 @@ internal static partial class FinderPatternFinder
     /// Whether any of the walk's three checks can hold for these runs, none of which is 0: the strict ratio, the near miss or the small crisp runs.
     /// </summary>
     /// <remarks>
-    /// The three are the integer forms the vector kernel classifies with, each a run of conditions that all have to be negative, so the AND of the terms is negative exactly when one check holds:
+    /// Each check ANDs terms whose sign bit is set when its condition holds. The OR of the results is negative when any check holds.
     /// <code>
     /// strict   |total - 7 r| &lt; (total + 1) / 2 for the outer runs, |3 total - 7 r2| &lt; (3 total + 1) / 2, total &gt;= 7
     /// near     every one of those differences &lt;= <see cref="NearMissSevenths"/>, total &gt;= 7

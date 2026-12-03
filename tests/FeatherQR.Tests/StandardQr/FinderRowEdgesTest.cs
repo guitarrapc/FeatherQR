@@ -18,7 +18,7 @@ public class FinderRowEdgesTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
@@ -131,7 +131,7 @@ public class FinderRowEdgesTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
@@ -161,7 +161,7 @@ public class FinderRowEdgesTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
