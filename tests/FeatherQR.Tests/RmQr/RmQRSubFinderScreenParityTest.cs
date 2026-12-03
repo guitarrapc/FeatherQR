@@ -652,4 +652,91 @@ public class RmQRSubFinderScreenParityTest
             return new Scene(kind switch { 1 => "far out on a wide image", 4 => "framed off", _ => "turned symbol" }, lum, imageWidth, imageHeight, 128, result);
         }
     }
+
+    /// <summary>
+    /// The scalar lattice against a point-by-point transcription of the classification: certain light, certain dark, outside, or near an edge.
+    /// Most lattices here lie wholly inside the image, whose rows the scalar tier classifies without the border tests, and the rest cross a border.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Seeds))]
+    public async Task Lattice_Scalar_MatchesPointByPointClassification(int seed)
+    {
+        var random = new Random(seed);
+        var inside = 0;
+        for (var i = 0; i < 200; i++)
+        {
+            var width = random.Next(64, 900);
+            var height = random.Next(64, 700);
+            var luminance = new byte[width * height];
+            random.NextBytes(luminance);
+            var module = 0.5f + (float)random.NextDouble() * 4f;
+            var angle = (float)(random.NextDouble() * 2 * Math.PI);
+            var uX = module * MathF.Cos(angle);
+            var uY = module * MathF.Sin(angle);
+            var svX = -module * 1.1f * MathF.Sin(angle - 0.2f);
+            var svY = module * 1.1f * MathF.Cos(angle - 0.2f);
+            // Three of four predictions near the centre, the rest anywhere about the image
+            var spread = i % 4 == 3 ? 1.6 : 0.2;
+            var predictedX = (float)(0.5 + (random.NextDouble() - 0.5) * spread) * width;
+            var predictedY = (float)(0.5 + (random.NextDouble() - 0.5) * spread) * height;
+            var side = 2 * random.Next(0, 28) + 9;
+            // Margins as the screen forms them, and some wide enough to straddle a pixel edge often
+            var marginX = i % 5 == 0 ? 0.3f : (Math.Abs(predictedX) + 8f * module) / 262144f;
+            var marginY = i % 5 == 0 ? 0.3f : (Math.Abs(predictedY) + 8f * module) / 262144f;
+            var threshold = (byte)random.Next(1, 256);
+
+            var dark = new ulong[RmQRImageDecoder.MaxSubFinderScreenRows];
+            var light = new ulong[RmQRImageDecoder.MaxSubFinderScreenRows];
+            RmQRImageDecoder.ClassifySubFinderLatticeScalar(luminance, width, height, threshold, predictedX, predictedY, uX, uY, svX, svY, side, marginX, marginY, dark, light);
+
+            var first = -(side - 1) / 2;
+            var wholly = true;
+            var mismatch = "";
+            for (var row = 0; row < side; row++)
+            {
+                var halfV = (first + row) * 0.5f;
+                var rowX = predictedX + halfV * svX;
+                var rowY = predictedY + halfV * svY;
+                var expectedDark = 0UL;
+                var expectedLight = 0UL;
+                for (var column = 0; column < side; column++)
+                {
+                    var halfU = (first + column) * 0.5f;
+                    var x = rowX + halfU * uX;
+                    var y = rowY + halfU * uY;
+                    var bit = 1UL << column;
+                    if (x + marginX <= -1f || x - marginX >= width || y + marginY <= -1f || y - marginY >= height)
+                    {
+                        expectedDark |= bit;
+                        expectedLight |= bit;
+                        wholly = false;
+                        continue;
+                    }
+                    if (!(x - marginX > -1f && x + marginX < width && y - marginY > -1f && y + marginY < height))
+                    {
+                        wholly = false;
+                        continue;
+                    }
+                    var px = (int)(x - marginX);
+                    var py = (int)(y - marginY);
+                    if (px != (int)(x + marginX) || py != (int)(y + marginY))
+                        continue;
+                    if (luminance[py * width + px] < threshold)
+                        expectedLight |= bit;
+                    else
+                        expectedDark |= bit;
+                }
+
+                if (mismatch.Length == 0 && (dark[row] != expectedDark || light[row] != expectedLight))
+                    mismatch = $"case {i}, row {row}: {width}x{height}, side {side}, prediction ({predictedX}, {predictedY})";
+            }
+
+            await Assert.That(mismatch).IsEqualTo("");
+            if (wholly)
+                inside++;
+        }
+
+        // The premise: most lattices are classified on rows without the border tests
+        await Assert.That(inside).IsGreaterThan(100);
+    }
 }
