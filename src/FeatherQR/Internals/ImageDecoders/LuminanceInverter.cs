@@ -1,5 +1,6 @@
-#if NET8_0_OR_GREATER
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET8_0_OR_GREATER
 using System.Runtime.Intrinsics;
 #endif
 
@@ -12,6 +13,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// Shared by all three image decoders, and paid on every image that fails to decode in its first polarity, which makes it a fixed cost of the failure path rather than of the success path.
 /// <c>255 - x</c> on a byte is the ones' complement, so the vector form is a single NOT per lane.
 /// Two vector widths rather than one: 256-bit where it is accelerated, otherwise 128-bit, which keeps ARM64 (NEON is 128-bit, so <c>Vector256.IsHardwareAccelerated</c> is false there) off the scalar loop.
+/// Without vectors, eight bytes a step in one 64-bit word.
 /// </remarks>
 internal static class LuminanceInverter
 {
@@ -28,10 +30,9 @@ internal static class LuminanceInverter
             throw new ArgumentException("Source must be at least as long as destination.", nameof(source));
 
         var i = 0;
-#if NET8_0_OR_GREATER
         ref var src = ref MemoryMarshal.GetReference(source);
         ref var dst = ref MemoryMarshal.GetReference(destination);
-
+#if NET8_0_OR_GREATER
         // The tail is scalar rather than an overlapping final vector. An overlapping vector
         // re-reads bytes the loop has already written, which inverts them a second time
         // when the caller passes the same buffer for both spans.
@@ -51,7 +52,13 @@ internal static class LuminanceInverter
                 Vector128.OnesComplement(Vector128.LoadUnsafe(ref src, (nuint)i)).StoreUnsafe(ref dst, (nuint)i);
             }
         }
+        else
 #endif
+        {
+            // The complement of a word is the complement of each byte, whatever their order
+            for (; i <= destination.Length - sizeof(ulong); i += sizeof(ulong))
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, i), ~Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref src, i)));
+        }
         for (; i < destination.Length; i++)
         {
             destination[i] = (byte)(255 - source[i]);
