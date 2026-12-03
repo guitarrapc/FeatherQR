@@ -10,8 +10,9 @@
 *.sln
 *.slnx
 
-# The repository ignores .meta files and Packages folders, but a Unity project needs its asset GUIDs and package manifest.
+# The repository ignores .meta files, .tss files and Packages folders, but a Unity project needs its asset GUIDs, UI Toolkit themes and package manifest.
 !*.meta
+!*.tss
 !/Packages/manifest.json
 !/Packages/packages-lock.json
 !/ProjectSettings/Packages/*

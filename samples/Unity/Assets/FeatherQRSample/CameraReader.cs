@@ -173,10 +173,5 @@ namespace FeatherQRSample
             image.rectTransform.localEulerAngles = new Vector3(0, 0, -_camera.videoRotationAngle);
             image.uvRect = _camera.videoVerticallyMirrored ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1);
         }
-
-        private void OnGUI()
-        {
-            GUI.Label(new Rect(10, 10, 410, 200), $"Camera: {Status}\n{LastRead}");
-        }
     }
 }

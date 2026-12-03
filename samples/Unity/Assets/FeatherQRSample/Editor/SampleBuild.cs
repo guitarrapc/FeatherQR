@@ -5,6 +5,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
@@ -36,41 +37,62 @@ namespace FeatherQRSample.Editor
             var camera = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             camera.transform.position = new Vector3(0, 0, -10);
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.16f, 0.18f, 0.22f);
+            camera.backgroundColor = new Color32(0x14, 0x19, 0x25, 0xFF);
             camera.fieldOfView = 50;
 
             var light = new GameObject("Directional Light", typeof(Light)).GetComponent<Light>();
             light.type = LightType.Directional;
             light.transform.rotation = Quaternion.Euler(40, -30, 0);
 
-            // 2D: uGUI images in a screen-space canvas.
-            var canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler)).GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280, 720);
-            AddRawImage(canvas.transform, "QR Code (RawImage)", "2D: uGUI RawImage", QRCodeView.SymbolType.StandardQR, new Vector2(30, 30), new Vector2(220, 220));
-            AddRawImage(canvas.transform, "rMQR (RawImage)", "2D: rMQR in uGUI", QRCodeView.SymbolType.RmQR, new Vector2(290, 30), new Vector2(480, 90));
+            // The gallery's cards are uGUI, in a screen-space canvas with a raycaster for the buttons and the text field.
+            // Pixel perfect, so a symbol drawn one texel a module lands on whole pixels.
+            var canvas = AddCanvas("Canvas", sortingOrder: 0);
+            canvas.pixelPerfect = true;
+            canvas.gameObject.AddComponent<GraphicRaycaster>();
+            // The main camera only clears the screen: the world exhibits are filmed by cameras of their own.
+            camera.cullingMask = 0;
 
-            // 2D: a sprite in the world.
+            // The exhibits, in card order. The Gallery moves each into its card.
+            var first = AddRawImage(canvas.transform, "QR Code (RawImage)", "https://github.com/guitarrapc/FeatherQR", QRCodeView.SymbolType.StandardQR);
+            AddExhibit(first, 0, Exhibit.Stage.Canvas, "uGUI RawImage",
+                "The everyday square code: three finder patterns, 21 to 177 modules a side, up to 2,953 bytes.");
+
+            // 2D: a sprite in the world. Each world exhibit sits far from the others, so its camera sees only it.
             var sprite = new GameObject("Micro QR (SpriteRenderer)", typeof(SpriteRenderer), typeof(QRCodeView));
-            sprite.transform.position = new Vector3(-5.2f, 0.8f, 0);
-            Configure(sprite.GetComponent<QRCodeView>(), "2D sprite", QRCodeView.SymbolType.MicroQR, pixelsPerModule: 1, ModuleStyle.Square, ("spriteWidth", 3.2f));
+            sprite.transform.position = new Vector3(0, -100, 0);
+            Configure(sprite.GetComponent<QRCodeView>(), "SKU-0042-B", QRCodeView.SymbolType.MicroQR, pixelsPerModule: 1, ModuleStyle.Square, ("spriteWidth", 2f));
+            AddExhibit(sprite.gameObject, 1, Exhibit.Stage.World, "SpriteRenderer",
+                "One finder pattern, so it fits small parts. Holds up to 35 digits or 21 letters.", orthographic: true);
 
-            // 3D: a texture on a quad that faces away from the camera a little.
+            var rmqr = AddRawImage(canvas.transform, "rMQR (RawImage)", "LOT 2026-12 / CABLE A17", QRCodeView.SymbolType.RmQR);
+            AddExhibit(rmqr, 2, Exhibit.Stage.Canvas, "uGUI RawImage",
+                "Rectangular Micro QR (ISO/IEC 23941), for long, narrow spaces such as labels and cable tags.");
+
+            // Styled: circle modules in two brand colors. Circles need several pixels a module, so the texture is smoothed.
+            var styled = AddRawImage(canvas.transform, "QR Code (styled)", "WIFI:T:WPA;S:FeatherQR Gallery;P:feather-2026;;", QRCodeView.SymbolType.StandardQR);
+            Configure(styled, "WIFI:T:WPA;S:FeatherQR Gallery;P:feather-2026;;", QRCodeView.SymbolType.StandardQR, pixelsPerModule: 8, ModuleStyle.Circle,
+                darkColor: new Color32(0x1F, 0x3A, 0x8A, 0xFF), lightColor: new Color32(0xF3, 0xF6, 0xFC, 0xFF));
+            AddExhibit(styled, 3, Exhibit.Stage.Canvas, "Styled modules",
+                "Circle modules in your colors. Phones offer to join this Wi-Fi. Finder patterns stay square.");
+
+            // 3D: a texture on a quad that faces away from the camera a little, and swings further while Motion is on.
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             quad.name = "QR Code (Quad)";
             Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.GetComponent<MeshRenderer>().sharedMaterial = unlit;
-            quad.transform.SetPositionAndRotation(new Vector3(0, 0.8f, 0), Quaternion.Euler(0, 30, 0));
-            quad.transform.localScale = Vector3.one * 3.4f;
-            Configure(quad.AddComponent<QRCodeView>(), "3D: textured quad", QRCodeView.SymbolType.StandardQR, pixelsPerModule: 16, ModuleStyle.Circle);
+            quad.transform.SetPositionAndRotation(new Vector3(100, -100, 0), Quaternion.Euler(8, 28, 0));
+            quad.transform.localScale = Vector3.one * 3f;
+            Configure(quad.AddComponent<QRCodeView>(), "こんにちは、Unity！日本語も読めます", QRCodeView.SymbolType.StandardQR, pixelsPerModule: 8, ModuleStyle.Square);
+            AddSway(quad, period: 8f, new Vector3(4, 14, 0));
+            AddExhibit(quad, 4, Exhibit.Stage.World, "3D textured quad",
+                "Japanese text, on a quad in the 3D scene. It reads back at an angle.");
 
             // 3D: the module rectangles as blocks in front of a plate.
             // Turned toward the camera: seen far from the front, the block sides cover the light modules beside them.
             var symbol = new GameObject("QR Code (Blocks)", typeof(MeshFilter), typeof(MeshRenderer));
             symbol.GetComponent<MeshRenderer>().sharedMaterial = blocks;
-            symbol.transform.SetPositionAndRotation(new Vector3(5.2f, 0.8f, 0), Quaternion.Euler(10, 8, 0));
+            symbol.transform.SetPositionAndRotation(new Vector3(200, -100, 0), Quaternion.Euler(16, -20, 0));
+            AddSway(symbol, period: 9.5f, new Vector3(6, 12, 0));
             var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
             back.name = "Plate";
             Object.DestroyImmediate(back.GetComponent<Collider>());
@@ -78,29 +100,64 @@ namespace FeatherQRSample.Editor
             back.transform.SetParent(symbol.transform, false);
             var qrBlocks = symbol.AddComponent<QRCodeBlocks>();
             var serialized = new SerializedObject(qrBlocks);
-            serialized.FindProperty("text").stringValue = "3D: module blocks";
-            serialized.FindProperty("size").floatValue = 3.4f;
-            serialized.FindProperty("depthInModules").floatValue = 0.5f;
+            serialized.FindProperty("text").stringValue = "Every dark module is a block of one mesh";
+            serialized.FindProperty("size").floatValue = 3f;
+            serialized.FindProperty("depthInModules").floatValue = 0.6f;
             serialized.FindProperty("backPlate").objectReferenceValue = back.transform;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             qrBlocks.Refresh();
+            AddExhibit(symbol, 5, Exhibit.Stage.World, "3D block mesh",
+                "GetModuleRectangles() becomes one lit mesh, with depth, in front of a plate.");
 
-            // Decoding: a camera panel that stays off until someone turns it on, and the screen reader with an imported texture to read.
+            // UI Toolkit: an Image in a UIDocument, drawn above the cards and below the frames.
+            var toolkit = new GameObject("QR Code (UI Toolkit)", typeof(UnityEngine.UIElements.UIDocument), typeof(QRCodeView));
+            toolkit.GetComponent<UnityEngine.UIElements.UIDocument>().panelSettings = CreatePanelSettings("Gallery Panel", sortingOrder: 5);
+            Configure(toolkit.GetComponent<QRCodeView>(), "geo:35.681236,139.767125", QRCodeView.SymbolType.StandardQR, pixelsPerModule: 1, ModuleStyle.Square);
+            AddExhibit(toolkit, 6, Exhibit.Stage.Toolkit, "UI Toolkit Image",
+                "The same Texture2D, in a UI Toolkit Image. It holds a geo: location, here Tokyo Station.");
+
+            var editable = AddRawImage(canvas.transform, "QR Code (your text)", "Hello from FeatherQR", QRCodeView.SymbolType.StandardQR);
+            AddExhibit(editable, 7, Exhibit.Stage.Canvas, "Your text",
+                "Type, then press Enter or Make. The symbol is encoded on the spot.", editable: true);
+
+            // Decoding: a camera picture that stays off until someone turns it on. The Gallery puts it in a panel of its own.
             var cameraPanel = new GameObject("Camera (RawImage)", typeof(RectTransform), typeof(RawImage), typeof(CameraReader));
-            var cameraRect = (RectTransform)cameraPanel.transform;
-            cameraRect.SetParent(canvas.transform, false);
-            cameraRect.anchorMin = cameraRect.anchorMax = cameraRect.pivot = new Vector2(1, 0);
-            cameraRect.anchoredPosition = new Vector2(-30, 30);
-            cameraRect.sizeDelta = new Vector2(400, 225);
+            cameraPanel.transform.SetParent(canvas.transform, false);
             cameraPanel.SetActive(false);
 
+            // The frames around the symbols found, on a canvas of their own above the rest, which the reader turns off while it captures.
+            var overlayCanvas = AddCanvas("Overlay", sortingOrder: 10);
+            var frames = new GameObject("Frames", typeof(RectTransform), typeof(SymbolOverlay));
+            var framesRect = (RectTransform)frames.transform;
+            framesRect.SetParent(overlayCanvas.transform, false);
+            framesRect.anchorMin = Vector2.zero;
+            framesRect.anchorMax = Vector2.one;
+            framesRect.offsetMin = framesRect.offsetMax = Vector2.zero;
+
+            // The screen reader, with an imported texture to read.
             var reader = new GameObject("Screen Reader", typeof(ScreenReader)).GetComponent<ScreenReader>();
             var readerProperties = new SerializedObject(reader);
             var textures = readerProperties.FindProperty("textures");
             textures.arraySize = 1;
             textures.GetArrayElementAtIndex(0).objectReferenceValue = CreateTextureAsset("Imported texture");
             readerProperties.FindProperty("cameraReader").objectReferenceValue = cameraPanel.GetComponent<CameraReader>();
+            readerProperties.FindProperty("overlay").objectReferenceValue = frames.GetComponent<SymbolOverlay>();
             readerProperties.ApplyModifiedPropertiesWithoutUndo();
+
+            // The header and the cards, built when the scene starts.
+            var gallery = new GameObject("Gallery", typeof(Gallery)).GetComponent<Gallery>();
+            var galleryProperties = new SerializedObject(gallery);
+            galleryProperties.FindProperty("canvas").objectReferenceValue = canvas;
+            galleryProperties.FindProperty("reader").objectReferenceValue = reader;
+            galleryProperties.FindProperty("cameraReader").objectReferenceValue = cameraPanel.GetComponent<CameraReader>();
+            galleryProperties.ApplyModifiedPropertiesWithoutUndo();
+
+            // Clicks and typing reach uGUI through an event system, with the input module of the input handling the project uses.
+#if ENABLE_INPUT_SYSTEM
+            new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+#else
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+#endif
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -146,18 +203,54 @@ namespace FeatherQRSample.Editor
                 EditorApplication.Exit(1);
         }
 
-        private static void AddRawImage(Transform canvas, string name, string text, QRCodeView.SymbolType type, Vector2 position, Vector2 size)
+        private static Canvas AddCanvas(string name, int sortingOrder)
         {
-            var image = new GameObject(name, typeof(RectTransform), typeof(RawImage), typeof(QRCodeView));
-            var rect = (RectTransform)image.transform;
-            rect.SetParent(canvas, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            Configure(image.GetComponent<QRCodeView>(), text, type, pixelsPerModule: 1, ModuleStyle.Square);
+            var canvas = new GameObject(name, typeof(Canvas), typeof(CanvasScaler)).GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 0.5f;
+            return canvas;
         }
 
-        private static void Configure(QRCodeView view, string text, QRCodeView.SymbolType type, int pixelsPerModule, ModuleStyle style, (string Name, float Value)? extra = null)
+        // The Gallery sizes and places the image in its card.
+        private static QRCodeView AddRawImage(Transform canvas, string name, string text, QRCodeView.SymbolType type)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(RawImage), typeof(QRCodeView));
+            image.transform.SetParent(canvas, false);
+            image.GetComponent<RawImage>().raycastTarget = false;
+            var view = image.GetComponent<QRCodeView>();
+            Configure(view, text, type, pixelsPerModule: 1, ModuleStyle.Square);
+            return view;
+        }
+
+        private static void AddExhibit(Component target, int order, Exhibit.Stage stage, string technique, string description, bool orthographic = false, bool editable = false)
+            => AddExhibit(target.gameObject, order, stage, technique, description, orthographic, editable);
+
+        private static void AddExhibit(GameObject target, int order, Exhibit.Stage stage, string technique, string description, bool orthographic = false, bool editable = false)
+        {
+            var exhibit = new SerializedObject(target.AddComponent<Exhibit>());
+            exhibit.FindProperty("order").intValue = order;
+            exhibit.FindProperty("stage").enumValueIndex = (int)stage;
+            exhibit.FindProperty("technique").stringValue = technique;
+            exhibit.FindProperty("description").stringValue = description;
+            exhibit.FindProperty("orthographic").boolValue = orthographic;
+            exhibit.FindProperty("editable").boolValue = editable;
+            exhibit.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddSway(GameObject target, float period, Vector3 amplitude)
+        {
+            var sway = new SerializedObject(target.AddComponent<Sway>());
+            sway.FindProperty("period").floatValue = period;
+            sway.FindProperty("amplitude").vector3Value = amplitude;
+            sway.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Configure(QRCodeView view, string text, QRCodeView.SymbolType type, int pixelsPerModule, ModuleStyle style, (string Name, float Value)? extra = null,
+            Color32? darkColor = null, Color32? lightColor = null)
         {
             var serialized = new SerializedObject(view);
             serialized.FindProperty("text").stringValue = text;
@@ -166,8 +259,32 @@ namespace FeatherQRSample.Editor
             serialized.FindProperty("moduleStyle").enumValueIndex = (int)style;
             if (extra is { } property)
                 serialized.FindProperty(property.Name).floatValue = property.Value;
+            if (darkColor is { } dark)
+                serialized.FindProperty("darkColor").colorValue = dark;
+            if (lightColor is { } light)
+                serialized.FindProperty("lightColor").colorValue = light;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             view.Refresh();
+        }
+
+        // Scales with the screen as the uGUI canvas does, with Unity's default runtime theme.
+        private static UnityEngine.UIElements.PanelSettings CreatePanelSettings(string name, int sortingOrder)
+        {
+            var themePath = $"{Folder}/{name} Theme.tss";
+            File.WriteAllText(themePath, "@import url(\"unity-theme://default\");\n");
+            AssetDatabase.ImportAsset(themePath);
+
+            var settings = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+            settings.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>(themePath);
+            settings.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(1280, 720);
+            settings.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
+            settings.match = 0.5f;
+            settings.sortingOrder = sortingOrder;
+            var path = $"{Folder}/{name}.asset";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(settings, path);
+            return settings;
         }
 
         /// <summary>

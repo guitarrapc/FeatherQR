@@ -1,12 +1,15 @@
 using FeatherQR;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.UIElements;
+using ToolkitImage = UnityEngine.UIElements.Image;
 
 namespace FeatherQRSample
 {
     /// <summary>
-    /// Shows a symbol as a texture on the RawImage, SpriteRenderer, or Renderer of this GameObject.
-    /// A RawImage puts it in a uGUI canvas, a SpriteRenderer in a 2D scene, and a Renderer such as a Quad's on a 3D surface.
+    /// Shows a symbol as a texture on the RawImage, SpriteRenderer, Renderer, or UIDocument of this GameObject.
+    /// A RawImage puts it in a uGUI canvas, a SpriteRenderer in a 2D scene, a Renderer such as a Quad's on a 3D surface,
+    /// and a UIDocument in the first UI Toolkit Image of its tree, or in a new one when the tree has none.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -112,6 +115,29 @@ namespace FeatherQRSample
                 _sprite = Sprite.Create(_texture, rect, new Vector2(0.5f, 0.5f), _texture.width / spriteWidth, 0, SpriteMeshType.FullRect);
                 _sprite.hideFlags = HideFlags.DontSave;
                 spriteRenderer.sprite = _sprite;
+                return;
+            }
+
+            if (TryGetComponent<UIDocument>(out var document))
+            {
+                // The document builds its tree when it is enabled, which can come after this component.
+                var root = document.rootVisualElement;
+                if (root == null)
+                {
+                    _dirty = true;
+                    return;
+                }
+                var image = root.Q<ToolkitImage>();
+                if (image == null)
+                {
+                    image = new ToolkitImage { scaleMode = ScaleMode.ScaleToFit };
+                    image.style.position = Position.Absolute;
+                    image.style.left = image.style.top = image.style.right = image.style.bottom = 0;
+                    root.Add(image);
+                }
+                image.image = _texture;
+                // Repaint, since the texture object stays the same when only its pixels change.
+                image.MarkDirtyRepaint();
                 return;
             }
 

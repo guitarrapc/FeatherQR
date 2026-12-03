@@ -113,6 +113,13 @@ namespace FeatherQRSample
             ConvertBottomUp(MemoryMarshal.AsBytes(frame.AsSpan()), width, height, width * 4, PixelLayout.Rgba8888, luminance);
         }
 
+        /// <summary>
+        /// Converts pixels copied out of a texture, bottom row first as Unity keeps them, to luminance, top row first.
+        /// It touches no Unity object, so a worker thread can run it while the main thread draws the next frame.
+        /// </summary>
+        public static void ToLuminance(ReadOnlySpan<byte> pixels, int width, int height, PixelLayout layout, Span<byte> luminance)
+            => ConvertBottomUp(pixels, width, height, pixels.Length / height, layout, luminance);
+
         /// <summary>Reads every QR Code, Micro QR, and rMQR symbol in the texture.</summary>
         public static SymbolDecodeResult[] DecodeSymbols(this Texture2D texture)
             => SymbolDecoder.DecodeImageSymbols(texture.GetLuminance(), texture.width, texture.height);
