@@ -107,9 +107,6 @@ internal static partial class FinderPatternFinder
         return (int)endCount;
     }
 
-    /// <summary>The runs <see cref="ExtractRowEdges"/> may write to its starts and to its ends: (length + 1) / 2, the most a row holds, and the three positions past them a word's writes without a branch reach.</summary>
-    internal static int EdgeRunCapacity(int width) => (width + 1) / 2 + 3;
-
     /// <summary>Bit i set where pixel x + i is dark, for the 64 pixels at <paramref name="x"/>. Bits past the row stay 0.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong DarkWord(ref byte pixels, int x, int width, byte threshold)

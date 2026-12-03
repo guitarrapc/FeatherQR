@@ -4,9 +4,9 @@ namespace FeatherQR.Tests;
 
 /// <summary>
 /// Parity test for the row kernels of the finder search.
-/// The scalar walk judges the 1:1:3:1:1 window at the end of every dark run from the third on. The mask walk does the same from a dark bitmask. The edge-list kernel takes all edges of the row at once and classifies sixteen windows a step (eight with 128-bit vectors), handing only the flagged ones, in order, to the same follow-ups.
-/// All three have to leave the same candidate list behind: every centre, module size and count bit for bit, in the same order, because a candidate is a running average over its hits and the order of the hits is part of it.
-/// The scalar kernel also runs the reference cross-check walks, so this holds the whole search to its reference, row kernel and walks together.
+/// The scalar walk judges the 1:1:3:1:1 window at the end of every dark run from the third on. The mask walk does the same from a dark bitmask. Both edge-list kernels gather the row's edges before checking windows.
+/// All four kernels have to leave the same candidate list behind: every centre, module size and count bit for bit, in the same order, because a candidate is a running average over its hits and the order of the hits is part of it.
+/// The pixel walk also runs the reference cross-check walks, so this holds the whole search to its reference, row kernel and walks together.
 /// </summary>
 public class FinderRowKernelParityTest
 {
@@ -15,7 +15,7 @@ public class FinderRowKernelParityTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
@@ -28,9 +28,39 @@ public class FinderRowKernelParityTest
     }
 
     [Test]
+    public async Task ScalarEdgeListKernel_LeavesTheScalarKernelsCandidates()
+    {
+        // The kernel TryFind picks for rows of 32 to 4,095 pixels where 128-bit vectors are not accelerated, and on the netstandard builds
+        var (scenes, candidates, widthLimitScenes, fewestAtWidthLimit) = await CompareOnEveryScene(FinderRowKernel.ScalarEdgeList);
+        await Assert.That(scenes).IsGreaterThan(150);
+        await Assert.That(candidates).IsGreaterThan(1_000);
+        await Assert.That(widthLimitScenes).IsEqualTo(3);
+        await Assert.That(fewestAtWidthLimit).IsGreaterThanOrEqualTo(3);
+    }
+
+    [Test]
+    public async Task ScalarEdgeListKernel_KeepsFindersThatRequireGreyCoverage()
+    {
+        // At this offset the pixel walk needs grey coverage to find either pattern.
+        var (scene, width, height) = AntiAliasedRenderer.Render(TwoFinders, 26, 15, 2f, 0.5f, 0.5f);
+        var threshold = Binarizer.ComputeOtsuThreshold(scene, out var grey);
+        var reference = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var actual = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var withoutGrey = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, default, 1, FinderRowKernel.Scalar);
+        var expected = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, grey, 1, FinderRowKernel.Scalar);
+        var count = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, actual, grey, 1, FinderRowKernel.ScalarEdgeList);
+
+        await Assert.That(withoutGrey).IsEqualTo(0);
+        await Assert.That(expected).IsEqualTo(2);
+        await Assert.That(count).IsEqualTo(expected);
+        for (var i = 0; i < expected; i++)
+            await Assert.That(Same(actual[i], reference[i])).IsTrue();
+    }
+
+    [Test]
     public async Task MaskWalkKernel_LeavesTheScalarKernelsCandidates()
     {
-        // The kernel TryFind picks for rows of 16 to 31 pixels and of 4,096 and more. Narrower rows and targets without 128-bit acceleration take the scalar walk. The rows between reach it only through this test.
+        // Force the mask walk so widths normally assigned to the edge list exercise it too.
         var (scenes, candidates, widthLimitScenes, fewestAtWidthLimit) = await CompareOnEveryScene(FinderRowKernel.MaskWalk);
         await Assert.That(scenes).IsGreaterThan(150);
         await Assert.That(candidates).IsGreaterThan(1_000);
@@ -56,7 +86,7 @@ public class FinderRowKernelParityTest
                     var referenceFound = FinderPatternFinder.TryFindWith(scene, width, height, threshold, reference, grey, FinderRowKernel.Scalar);
                     if (referenceFound)
                         found++;
-                    foreach (var kernel in new[] { FinderRowKernel.Auto, FinderRowKernel.MaskWalk, FinderRowKernel.EdgeList })
+                    foreach (var kernel in new[] { FinderRowKernel.Auto, FinderRowKernel.MaskWalk, FinderRowKernel.EdgeList, FinderRowKernel.ScalarEdgeList })
                     {
                         var label = $"version={version}, pitch={pitch}, blurred={blurred}, kernel={kernel}";
                         await Assert.That(FinderPatternFinder.TryFindWith(scene, width, height, threshold, actual, grey, kernel)).IsEqualTo(referenceFound).Because(label);
@@ -204,7 +234,17 @@ public class FinderRowKernelParityTest
             }
         }
 
-        // Rows at the limit of the sixteen-bit positions: the last width the edge-list kernel takes, and the first ones it hands to the mask walk
+        foreach (var pitch in new[] { 2.0f, 2.1f, 2.2f })
+        {
+            foreach (var (offsetX, offsetY) in new[] { (0.5f, 0.5f), (0.25f, 0.75f), (0f, 0.5f) })
+            {
+                var (aliased, width, height) = AntiAliasedRenderer.Render(TwoFinders, 26, 15, pitch, offsetX, offsetY);
+                var threshold = Binarizer.ComputeOtsuThreshold(aliased, out var grey);
+                yield return ($"anti-aliased finders, pitch {pitch}, offset ({offsetX}, {offsetY})", aliased, width, height, threshold, grey, 1);
+            }
+        }
+
+        // Put real candidates on both sides of the width where dispatch leaves the edge list.
         foreach (var width in new[] { 4095, 4096, 4200 })
         {
             const int Height = 27;
@@ -226,6 +266,17 @@ public class FinderRowKernelParityTest
             WriteFinder(wide, width, 0, 3, 3);
             yield return ($"wide {width} px", wide, width, Height, 128, default, 1);
         }
+    }
+
+    /// <summary>Two finders side by side, at modules (4, 4) and (4, 15), with four light modules around each.</summary>
+    private static bool TwoFinders(int row, int column)
+    {
+        var r = row - 4;
+        var c = column < 15 ? column - 4 : column - 15;
+        if (r < 0 || c < 0 || r >= 7 || c >= 7)
+            return false;
+        var ring = Math.Min(Math.Min(r, c), Math.Min(6 - r, 6 - c));
+        return ring != 1;
     }
 
     /// <summary>A 7 x 7 finder at <paramref name="module"/> pixels a module with its light separator, top-left at (<paramref name="x0"/>, <paramref name="y0"/>).</summary>

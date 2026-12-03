@@ -11,15 +11,69 @@ public class FinderRowEdgesTest
     /// <summary>Slots after each array that have to keep their value: the kernel writes positions past its count without a check.</summary>
     private const int Guard = 16;
 
+    private delegate int EdgeExtraction(ReadOnlySpan<byte> row, byte threshold, Span<short> starts, Span<short> ends);
+
     [Test]
     public async Task ExtractRowEdges_MatchesAPixelByPixelScan()
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
+        await MatchesAPixelByPixelScan(FinderPatternFinder.ExtractRowEdges);
+    }
+
+    [Test]
+    public async Task ExtractRowEdgesScalar_MatchesAPixelByPixelScan()
+        => await MatchesAPixelByPixelScan(FinderPatternFinder.ExtractRowEdgesScalar);
+
+    [Test]
+    public async Task MayBeFinderRuns_IsTheUnionOfTheScalarChecks()
+    {
+        // Every run vector up to 14, and around 1:1:3:1:1 up to the width limit, each run pushed to and past its tolerance
+        string? first = null;
+        long held = 0, windows = 0;
+        void Check(int r0, int r1, int r2, int r3, int r4)
+        {
+            int[] runs = [r0, r1, r2, r3, r4];
+            var expected = FinderPatternFinder.IsFinderRatio(runs)
+                || FinderPatternFinder.IsNearFinderRatio(r0, r1, r2, r3, r4)
+                || FinderPatternFinder.IsSmallCrispFinderRuns(r0, r1, r2, r3, r4);
+            windows++;
+            if (expected)
+                held++;
+            if (FinderPatternFinder.MayBeFinderRuns(r0, r1, r2, r3, r4) != expected)
+                first ??= $"runs [{string.Join(",", runs)}]: expected {expected}";
+        }
+        for (var r0 = 1; r0 <= 14; r0++)
+            for (var r1 = 1; r1 <= 14; r1++)
+                for (var r2 = 1; r2 <= 14; r2++)
+                    for (var r3 = 1; r3 <= 14; r3++)
+                        for (var r4 = 1; r4 <= 14; r4++)
+                            Check(r0, r1, r2, r3, r4);
+        var random = new Random(20261203);
+        var vector = new int[5];
+        for (var trial = 0; trial < 1_000_000; trial++)
+        {
+            var module = trial % 3 == 0 ? random.Next(1, 8) : random.Next(1, 580);
+            for (var i = 0; i < 5; i++)
+            {
+                var nominal = i == 2 ? 3 * module : module;
+                var reach = nominal / 2 + 2;
+                vector[i] = Math.Max(1, nominal + random.Next(-reach, reach + 1));
+            }
+            Check(vector[0], vector[1], vector[2], vector[3], vector[4]);
+        }
+
+        await Assert.That(first).IsNull();
+        await Assert.That(held).IsGreaterThan(100_000);
+        await Assert.That(windows - held).IsGreaterThan(500_000);
+    }
+
+    private static async Task MatchesAPixelByPixelScan(EdgeExtraction extract)
+    {
         var rows = 0;
         var runsSeen = 0L;
         string? first = null;
@@ -37,7 +91,7 @@ public class FinderRowEdgesTest
                     var ends = new short[capacity + Guard];
                     Array.Fill(starts, (short)-1);
                     Array.Fill(ends, (short)-1);
-                    var count = FinderPatternFinder.ExtractRowEdges(row, threshold, starts.AsSpan(0, capacity), ends.AsSpan(0, capacity));
+                    var count = extract(row, threshold, starts.AsSpan(0, capacity), ends.AsSpan(0, capacity));
 
                     var expectedStarts = new List<int>();
                     var expectedEnds = new List<int>();
@@ -77,7 +131,7 @@ public class FinderRowEdgesTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
@@ -107,7 +161,7 @@ public class FinderRowEdgesTest
     {
         if (!FinderPatternFinder.IsEdgeListKernelSupported)
         {
-            Skip.Test("The edge-list kernel needs 128-bit vectors (net8.0+).");
+            Skip.Test("The vector edge list needs accelerated 128-bit vectors.");
             return;
         }
 
