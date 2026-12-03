@@ -12,6 +12,8 @@ dotnet run tools/public_api.cs -- --html -o src/FeatherQR.Playground/wwwroot/api
 
 Commit the page as generated. An editor that reformats it fails the Playground tests. `tools/bump_version.cs` does not compile (CS0106) and knows neither prerelease versions nor the second README.
 
+The Unity sample restores FeatherQR from nuget.org, so its version moves after the packages are published: in `samples/Unity/Assets/packages.config` and in the `packages.config` example of `samples/Unity/README.md`.
+
 ## Checks before a release
 
 The spot-checks run by hand. Compare each with its last result in the [oracle matrix](specs/qrcode-test-fixtures.md#oracle-capability-matrix), and explain a different result before the release. The Kanji and Structured Append results predate the reader update of 2026-10-26, so check a difference there against that update first.
@@ -40,6 +42,17 @@ Scan printed or displayed symbols with phones, above all Kanji mode and Structur
 | Standard QR, Kanji with no ECI | 「日本語」 |
 
 On 2026-10-01 (iOS 26.5 and Android 17) the iPhone apps read both of the last two rows and Android read only ECI 26 UTF-8, which is why Standard QR writes UTF-8 by default and Kanji only on request. Google ML Kit documents that it does not recognize QR codes in the ECI mode. If Android stops reading ECI 26 UTF-8, that is a finding about the default output.
+
+Run the [Unity sample](../../samples/Unity/README.md)'s player check with Unity 6 on Mono and on IL2CPP. They run the netstandard2.1 build, which no test host runs, and Mono's JIT once made every Standard QR read throw while the test suite passed ([lessons learned](specs/qrcode-symbologies.md#lessons-learned)). Open the sample once as its README says, so that NuGetForUnity restores the published version, copy the Release build of `src/FeatherQR` over `samples/Unity/Assets/Packages/FeatherQR.<version>/lib/netstandard2.1/FeatherQR.dll`, then build each player and run it. A passing check exits with code 0. Run these from a POSIX shell such as Git Bash, which waits for Unity and its players to exit, where PowerShell returns at once:
+
+```sh
+Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSample.Editor.SampleBuild.BuildMono
+samples/Unity/Builds/6000.7.0b11/Mono/FeatherQRSample.exe -featherqr-check check
+Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSample.Editor.SampleBuild.BuildIL2CPP
+samples/Unity/Builds/6000.7.0b11/IL2CPP/FeatherQRSample.exe -featherqr-check check
+```
+
+The player exits with code 1 when it reports a failed check or cannot write a report file.
 
 ## After 2.0.0 ships
 
