@@ -17,6 +17,18 @@ namespace FeatherQRSample
         private Quaternion _rest;
         private float _time;
 
+        /// <summary>The rotation the object swings about. <see cref="DragTurn"/> moves it.</summary>
+        public Quaternion Rest
+        {
+            get => _rest;
+            set
+            {
+                _rest = value;
+                if (!enabled)
+                    transform.localRotation = value;
+            }
+        }
+
         private void Awake() => _rest = transform.localRotation;
 
         private void OnDisable() => transform.localRotation = _rest;

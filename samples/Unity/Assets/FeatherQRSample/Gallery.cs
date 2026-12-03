@@ -66,7 +66,11 @@ namespace FeatherQRSample
         private void Awake()
         {
             _sways = FindObjectsByType<Sway>();
-            var root = (RectTransform)canvas.transform;
+            // The gallery is laid out on a 1280x720 stage in the middle of the screen. The canvas scaler makes the stage fit any aspect.
+            var root = new GameObject("Stage", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(canvas.transform, false);
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(1280, 720);
             BuildHeader(root);
             var exhibits = FindObjectsByType<Exhibit>().OrderBy(e => e.Order).ToArray();
             for (var i = 0; i < exhibits.Length; i++)
@@ -199,6 +203,14 @@ namespace FeatherQRSample
                     result.Film.rectTransform.offsetMin = new Vector2(6, 6);
                     result.Film.rectTransform.offsetMax = new Vector2(-6, -6);
                     result.Film.raycastTarget = false;
+                    if (!exhibit.Orthographic)
+                    {
+                        // A 3D object turns when its picture is dragged.
+                        result.Film.raycastTarget = true;
+                        result.Film.gameObject.AddComponent<DragTurn>();
+                        UiKit.Label("Hint", slot, "Drag to turn, double-click to reset", 11, UiKit.Muted, alignment: TextAnchor.LowerRight).rectTransform
+                            .Place(new Vector2(1, 0), new Vector2(-8, 6), new Vector2(240, 16));
+                    }
                     break;
             }
 
@@ -236,7 +248,12 @@ namespace FeatherQRSample
             picture.sizeDelta = new Vector2(560, 315);
             _cameraStatus = UiKit.Label("Status", panel, "", 12, UiKit.Foreground);
             _cameraStatus.rectTransform.Place(new Vector2(0, 1), new Vector2(20, -390), new Vector2(560, 34));
+            // A canvas of its own puts the panel over the UI Toolkit panel and the frames, which draw over the gallery's canvas.
             _cameraPanel = panel.gameObject;
+            var layer = _cameraPanel.AddComponent<Canvas>();
+            layer.overrideSorting = true;
+            layer.sortingOrder = 20;
+            _cameraPanel.AddComponent<GraphicRaycaster>();
             _cameraPanel.SetActive(false);
         }
 
@@ -303,6 +320,9 @@ namespace FeatherQRSample
             camera.targetTexture = texture;
             card.Film.texture = texture;
             card.FilmCamera = camera;
+            var turn = card.Film.GetComponent<DragTurn>();
+            if (turn != null)
+                turn.Attach(card.Exhibit.transform);
 
             // The object fills most of the height, or of the width when it is wider than the picture.
             var aspect = size.x / size.y;
@@ -332,7 +352,9 @@ namespace FeatherQRSample
                 var found = 0;
                 foreach (var card in _cards)
                     found += IsFound(card.Exhibit) ? 1 : 0;
-                var timing = reader.ReadCount == 0 ? "" : $"  ·  {found} of {_cards.Count} found in {reader.DecodeMilliseconds:F0} ms on a worker thread";
+                var timing = reader.ReadCount == 0 ? ""
+                    : reader.Error.Length > 0 ? $"  ·  {reader.Error}, see the Console"
+                    : $"  ·  {found} of {_cards.Count} found in {reader.DecodeMilliseconds:F0} ms on a worker thread";
                 var state = reader.Progress ?? (reader.IsReading ? "reading" : reader.AutoRead ? $"every {reader.Interval:0.#} s" : "auto read off");
                 _status.text = $"Screen read {reader.ReadCount}{timing}  ·  {state}";
                 _pulse.rectTransform.anchoredPosition = new Vector2(-Margin - _status.preferredWidth - 14, -16);
@@ -346,7 +368,7 @@ namespace FeatherQRSample
             {
                 card.Content.text = $"“{card.Exhibit.Text}”";
                 var read = IsFound(card.Exhibit);
-                card.Status.text = reader.ReadCount == 0 ? "○ Waiting" : read ? "● Read back" : "○ Not found";
+                card.Status.text = reader.ReadCount == 0 ? "○ Waiting" : read ? "● Read back" : reader.Error.Length > 0 ? "○ Read failed" : "○ Not found";
                 card.Status.color = read ? Found : reader.Error.Length > 0 ? UiKit.Warning : UiKit.Muted;
             }
         }
