@@ -52,6 +52,7 @@ namespace FeatherQRSample
         private bool _toldNoPicture;
 
         public ScanState State { get; private set; }
+        internal RectTransform PreviewBounds { private get; set; }
 
         /// <summary>A line about the scan: what it waits for, or why it stopped.</summary>
         public string Status { get; private set; } = "";
@@ -87,15 +88,23 @@ namespace FeatherQRSample
 
         private void OnEnable() => Scan();
 
-        private void OnDisable() => _scan?.Cancel();
+        private void OnDisable() => CancelScan();
 
         private void OnDestroy() => Release(Symbols);
 
         /// <summary>Starts a new scan, ending one under way.</summary>
         public void Scan()
         {
-            _scan?.Cancel();
+            CancelScan();
             ScanAsync();
+        }
+
+        private void CancelScan()
+        {
+            // A decoder can still be running when another scan opens the same device.
+            if (_camera != null && _camera.isPlaying)
+                _camera.Stop();
+            _scan?.Cancel();
         }
 
         /// <summary>Ends a collecting scan and keeps what it read.</summary>
@@ -113,6 +122,7 @@ namespace FeatherQRSample
             _scan = scan;
             _finishing = false;
             var token = scan.Token;
+            var scanTarget = Target;
             var image = GetComponent<RawImage>();
             WebCamTexture camera = null;
             Release(Symbols);
@@ -143,11 +153,11 @@ namespace FeatherQRSample
                 image.texture = camera;
                 camera.Play();
                 _startedAt = Time.unscaledTime;
-                Set(ScanState.Scanning, $"Looking for {NameOf(target)} in front of {device.name}...");
+                Set(ScanState.Scanning, $"Looking for {NameOf(scanTarget)} in front of {device.name}...");
 
                 if (!Collecting)
                 {
-                    Symbols = Picture(await ReadAsync(camera, target, null, token));
+                    Symbols = Picture(await ReadAsync(camera, scanTarget, null, token));
                     Seconds = Time.unscaledTime - _startedAt;
                     Set(ScanState.Found, $"Read in {Seconds:F1} s. The camera is off.");
                     return;
@@ -158,27 +168,27 @@ namespace FeatherQRSample
                 var read = new List<ScannedSymbol>();
                 while (true)
                 {
-                    read.AddRange(Picture(await ReadAsync(camera, target, seen, token)));
+                    read.AddRange(Picture(await ReadAsync(camera, scanTarget, seen, token)));
                     Symbols = read.ToArray();
                     Seconds = Time.unscaledTime - _startedAt;
                     Set(ScanState.Scanning, $"{Count(read.Count)} so far. Hold up the next one, or press Finish.");
                 }
             }
-            catch (OperationCanceledException) when (_finishing)
-            {
-                Set(Symbols.Length > 0 ? ScanState.Found : ScanState.Stopped, Symbols.Length > 0 ? $"{Count(Symbols.Length)} in {Seconds:F1} s. The camera is off." : "Finished before a read. The camera is off.");
-            }
             catch (OperationCanceledException)
             {
-                // The scan ended before a read: turned off, or started again.
+                // Only the current scan publishes its finished state.
             }
             catch (Exception e)
             {
-                Debug.LogException(e);
-                Set(ScanState.Failed, $"Reading threw {e.GetType().Name}. See the Console.");
+                if (_scan == scan && !token.IsCancellationRequested)
+                {
+                    Debug.LogException(e);
+                    Set(ScanState.Failed, $"Reading threw {e.GetType().Name}. See the Console.");
+                }
             }
             finally
             {
+                var finished = _scan == scan && _finishing;
                 if (_scan == scan)
                 {
                     _scan = null;
@@ -186,13 +196,21 @@ namespace FeatherQRSample
                 }
                 if (camera != null)
                 {
-                    camera.Stop();
+                    if (camera.isPlaying)
+                        camera.Stop();
                     if (_camera == camera)
                     {
                         _camera = null;
                         image.texture = null;
                     }
                     Destroy(camera);
+                }
+                if (finished)
+                {
+                    if (Symbols.Length > 0)
+                        Set(ScanState.Found, $"{Count(Symbols.Length)} in {Seconds:F1} s. The camera is off.");
+                    else
+                        Set(ScanState.Stopped, "Finished before a read. The camera is off.");
                 }
             }
         }
@@ -258,11 +276,10 @@ namespace FeatherQRSample
             image.enabled = _camera != null;
             if (_camera == null)
                 return;
-            ShowUpright(image);
-
             // A camera reports a 16x16 placeholder until its first frame arrives.
             if (_camera.width > 16)
             {
+                ShowUpright(image);
                 HasPicture = true;
                 return;
             }
@@ -277,7 +294,18 @@ namespace FeatherQRSample
         // Cameras can deliver frames rotated or upside down. The decoders read any orientation, so only the picture is turned.
         private void ShowUpright(RawImage image)
         {
-            image.rectTransform.localEulerAngles = new Vector3(0, 0, -_camera.videoRotationAngle);
+            var rect = image.rectTransform;
+            var angle = _camera.videoRotationAngle;
+            rect.localEulerAngles = new Vector3(0, 0, -angle);
+            if (PreviewBounds != null)
+            {
+                var size = new Vector2(_camera.width, _camera.height);
+                var turned = angle % 180 != 0 ? new Vector2(size.y, size.x) : size;
+                var room = PreviewBounds.rect.size;
+                var fit = Mathf.Min(room.x / turned.x, room.y / turned.y);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size.x * fit);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size.y * fit);
+            }
             image.uvRect = _camera.videoVerticallyMirrored ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1);
         }
     }

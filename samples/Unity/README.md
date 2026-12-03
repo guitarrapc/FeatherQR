@@ -164,7 +164,7 @@ public sealed class ShowQRCode : MonoBehaviour
 
 The texture has one texel a module and point filtering, so the edges stay sharp at any size.
 
-To show new text, write it into the same texture. `WriteTo` resizes the texture when the symbol size changes:
+To show new text, write it into the same readable texture. `WriteTo` resizes the texture when the symbol size changes and regenerates its mipmaps if it has them. If the size or format differs, Unity must be able to reinitialize the texture as RGBA32.
 
 ```csharp
 QRCodeGenerator.Create(text, QREccLevel.M).WriteTo(texture, FeatherQRUnity.OneTexelPerModule);
@@ -291,7 +291,7 @@ while (true)
 }
 ```
 
-`ReadSymbolsAsync` copies each frame on the main thread, where Unity objects work. It runs the decoder on a worker thread, so the frame rate holds, and returns on the main thread. Touch the `seen` set only in the delegate. The frame buffer is reused, so copy from it there too.
+`ReadSymbolsAsync` waits for a new camera frame, copies it on the main thread, decodes it on a worker thread, and returns on the main thread. Touch the `seen` set only in the delegate. The frame buffer is reused, so copy from it there too.
 
 The sample's readers add more:
 

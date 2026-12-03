@@ -68,6 +68,7 @@ namespace FeatherQRSample
 
         /// <summary>The symbols the last read found.</summary>
         public IReadOnlyList<SymbolDecodeResult> Symbols { get; private set; } = Array.Empty<SymbolDecodeResult>();
+        internal event Action<int> Captured;
 
         /// <summary>The worker's time for the last read: luminance and decoding.</summary>
         public double DecodeMilliseconds { get; private set; }
@@ -131,10 +132,20 @@ namespace FeatherQRSample
                 Destroy(_screen);
         }
 
+        private void OnDisable()
+        {
+            // Deactivating the GameObject stops the coroutine even if its decoder is still running.
+            if (gameObject.activeInHierarchy || !IsReading)
+                return;
+            if (overlay != null)
+                overlay.Hidden = false;
+            IsReading = false;
+        }
+
         /// <summary>Starts a read now, unless one is under way.</summary>
         public void ReadNow()
         {
-            if (!IsReading && !_checking)
+            if (isActiveAndEnabled && !IsReading && !_checking && _decoding?.IsCompleted != false)
                 StartCoroutine(Read());
         }
 
@@ -173,6 +184,7 @@ namespace FeatherQRSample
             _screen.GetPixelData<byte>(0).CopyTo(_pixels);
             if (overlay != null)
                 overlay.Hidden = false;
+            Captured?.Invoke(height);
 
             // The worker owns the buffers until it finishes, and no read starts before then.
             var pixels = _pixels;
@@ -211,7 +223,6 @@ namespace FeatherQRSample
 
         private IEnumerator Check(string reportDirectory)
         {
-            Directory.CreateDirectory(reportDirectory);
             var report = new StringBuilder();
             void Log(string line)
             {
@@ -229,6 +240,25 @@ namespace FeatherQRSample
                         exceptions.Add(message);
                 }
             }
+            bool Save(Action write)
+            {
+                try
+                {
+                    write();
+                    return true;
+                }
+                catch (Exception error)
+                {
+                    Application.logMessageReceivedThreaded -= Collect;
+                    Debug.LogError($"Could not write the check report in '{reportDirectory}': {error.Message}");
+                    Progress = "Check failed";
+                    Application.Quit(1);
+                    return false;
+                }
+            }
+
+            if (!Save(() => Directory.CreateDirectory(reportDirectory)))
+                yield break;
             Application.logMessageReceivedThreaded += Collect;
 
             Progress = "Checking";
@@ -252,7 +282,8 @@ namespace FeatherQRSample
 
             Progress = "Reading the screen";
             yield return Read();
-            File.WriteAllBytes(Path.Combine(reportDirectory, "screen.png"), _screen.EncodeToPNG());
+            if (!Save(() => File.WriteAllBytes(Path.Combine(reportDirectory, "screen.png"), _screen.EncodeToPNG())))
+                yield break;
 
             var expected = new List<string>();
             expected.AddRange(FindObjectsByType<QRCodeView>().Select(v => $"{ToSymbology(v.Symbology)}: {v.Text}"));
@@ -277,8 +308,10 @@ namespace FeatherQRSample
             yield return new WaitForSeconds(0.3f);
             yield return new WaitForEndOfFrame();
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(reportDirectory, "screen-framed.png"), shot.EncodeToPNG());
+            var saved = Save(() => File.WriteAllBytes(Path.Combine(reportDirectory, "screen-framed.png"), shot.EncodeToPNG()));
             Destroy(shot);
+            if (!saved)
+                yield break;
 
             // Each texture holds one symbol whose text is the texture's name.
             foreach (var texture in textures)
@@ -354,8 +387,8 @@ namespace FeatherQRSample
             }
             Log(failures == 0 ? "PASS" : $"FAIL ({failures})");
             Progress = failures == 0 ? "Check passed" : $"Check failed ({failures})";
-            File.WriteAllText(Path.Combine(reportDirectory, "report.txt"), report.ToString());
-            Application.Quit(failures == 0 ? 0 : 1);
+            if (Save(() => File.WriteAllText(Path.Combine(reportDirectory, "report.txt"), report.ToString())))
+                Application.Quit(failures == 0 ? 0 : 1);
         }
 
         internal static Symbology ToSymbology(QRCodeView.SymbolType type)

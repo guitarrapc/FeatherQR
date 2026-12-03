@@ -77,6 +77,7 @@ namespace FeatherQRSample
             ((RectTransform)collect.transform).Place(new Vector2(0, 1), new Vector2(236, -14), new Vector2(120, 26));
 
             var screen = UiKit.Box("Screen", rect, ScreenColor).rectTransform.Place(new Vector2(0, 1), new Vector2(20, -68), new Vector2(ScreenWidth, ScreenHeight));
+            reader.PreviewBounds = screen;
             var picture = (RectTransform)reader.transform;
             picture.SetParent(screen, false);
             picture.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(ScreenWidth, ScreenHeight));

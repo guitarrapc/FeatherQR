@@ -36,25 +36,28 @@ namespace FeatherQRSample
             return texture;
         }
 
-        /// <summary>Writes the symbol into <paramref name="texture"/>, resized to the image size, and uploads it.</summary>
+        /// <summary>Writes the symbol into a readable <paramref name="texture"/>, resizes it if needed, and uploads it with its mipmaps.</summary>
         public static void WriteTo(this QRCodeData symbol, Texture2D texture, in SymbolImageOptions options = default)
         {
             var pixels = Prepare(texture, SymbolImageWriter.GetImageSize(symbol, options));
-            SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options);
+            if (!SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options))
+                throw new InvalidOperationException("The texture does not have enough space for the symbol.");
             Upload(texture, pixels, height);
         }
 
         public static void WriteTo(this MicroQRCodeData symbol, Texture2D texture, in SymbolImageOptions options = default)
         {
             var pixels = Prepare(texture, SymbolImageWriter.GetImageSize(symbol, options));
-            SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options);
+            if (!SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options))
+                throw new InvalidOperationException("The texture does not have enough space for the symbol.");
             Upload(texture, pixels, height);
         }
 
         public static void WriteTo(this RmQRCodeData symbol, Texture2D texture, in SymbolImageOptions options = default)
         {
             var pixels = Prepare(texture, SymbolImageWriter.GetImageSize(symbol, options));
-            SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options);
+            if (!SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out var height, options))
+                throw new InvalidOperationException("The texture does not have enough space for the symbol.");
             Upload(texture, pixels, height);
         }
 
@@ -116,7 +119,7 @@ namespace FeatherQRSample
 
         /// <summary>
         /// Reads the camera's frames until one holds a symbol, and returns every symbol in that frame.
-        /// Each frame is copied on the main thread and decoded on a worker thread, so the frame rate holds.
+        /// Copies updated camera frames on the main thread and decodes them on a worker thread.
         /// Call it on the main thread. It returns, and throws, on the main thread.
         /// </summary>
         public static Awaitable<SymbolDecodeResult[]> ReadSymbolsAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
@@ -134,7 +137,7 @@ namespace FeatherQRSample
             {
                 await Awaitable.NextFrameAsync(cancellationToken);
                 // A camera reports 16x16 until its first frame.
-                if (!camera.isPlaying || camera.width <= 16)
+                if (!camera.isPlaying || !camera.didUpdateThisFrame || camera.width <= 16)
                     continue;
                 var width = camera.width;
                 var height = camera.height;
@@ -191,7 +194,10 @@ namespace FeatherQRSample
         private static Span<byte> Prepare(Texture2D texture, ImageSize size)
         {
             if (texture.width != size.Width || texture.height != size.Height || texture.format != TextureFormat.RGBA32)
-                texture.Reinitialize(size.Width, size.Height, TextureFormat.RGBA32, false);
+            {
+                if (!texture.Reinitialize(size.Width, size.Height, TextureFormat.RGBA32, texture.mipmapCount > 1))
+                    throw new InvalidOperationException($"Texture {texture.name} could not be resized to {size.Width}x{size.Height} RGBA32.");
+            }
             return texture.GetPixelData<byte>(0).AsSpan();
         }
 
@@ -207,7 +213,7 @@ namespace FeatherQRSample
                 lower.CopyTo(upper);
                 row.CopyTo(lower);
             }
-            texture.Apply(updateMipmaps: false);
+            texture.Apply(updateMipmaps: texture.mipmapCount > 1);
         }
 
         private static bool TryGetPixelLayout(TextureFormat format, out PixelLayout layout)

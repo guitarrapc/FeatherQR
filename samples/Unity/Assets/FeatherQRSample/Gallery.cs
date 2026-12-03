@@ -49,6 +49,7 @@ namespace FeatherQRSample
         private Exhibit _editable;
         private Sway[] _sways;
         private int _shownRead = -1;
+        private int _foundCount;
         private (int Count, bool Reading, bool Auto, string Progress) _shownStatus = (-1, false, false, null);
         private float _readAt = float.NegativeInfinity;
 
@@ -60,7 +61,7 @@ namespace FeatherQRSample
             public Text Status;
             public RawImage Film;
             public Camera FilmCamera;
-            public Vector2Int Fitted;
+            public Rect CapturedSlot;
         }
 
         private void Awake()
@@ -82,6 +83,7 @@ namespace FeatherQRSample
 
         private void Start()
         {
+            reader.Captured += CaptureSlots;
             // The cameras film the objects at rest, before anything sways.
             foreach (var card in _cards)
             {
@@ -92,6 +94,8 @@ namespace FeatherQRSample
 
         private void OnDestroy()
         {
+            if (reader != null)
+                reader.Captured -= CaptureSlots;
             foreach (var card in _cards)
             {
                 if (card.FilmCamera != null && card.FilmCamera.targetTexture != null)
@@ -266,10 +270,10 @@ namespace FeatherQRSample
 
             if (exhibit.Placement == Exhibit.Stage.Canvas)
             {
-                if (pixels == card.Fitted)
-                    return;
-                card.Fitted = pixels;
-                ((RectTransform)exhibit.transform).sizeDelta = (Vector2)pixels / scale;
+                var rect = (RectTransform)exhibit.transform;
+                var size = (Vector2)pixels / scale;
+                if (rect.sizeDelta != size)
+                    rect.sizeDelta = size;
                 return;
             }
 
@@ -331,42 +335,58 @@ namespace FeatherQRSample
             camera.farClipPlane = 40;
         }
 
-        private void ShowReads()
+        private void CaptureSlots(int height)
         {
-            _pulse.color = Color.Lerp(Found, UiKit.Field, (Time.unscaledTime - _readAt) / 0.8f);
-            var key = (reader.ReadCount, reader.IsReading, reader.AutoRead, reader.Progress);
-            if (key != _shownStatus)
-            {
-                _shownStatus = key;
-                var found = 0;
-                foreach (var card in _cards)
-                    found += IsFound(card.Exhibit) ? 1 : 0;
-                var timing = reader.ReadCount == 0 ? ""
-                    : reader.Error.Length > 0 ? $"  ·  {reader.Error}, see the Console"
-                    : $"  ·  {found} of {_cards.Count} found in {reader.DecodeMilliseconds:F0} ms on a worker thread";
-                var state = reader.Progress ?? (reader.IsReading ? "reading" : reader.AutoRead ? $"every {reader.Interval:0.#} s" : "auto read off");
-                _status.text = $"Screen read {reader.ReadCount}{timing}  ·  {state}";
-                _pulse.rectTransform.anchoredPosition = new Vector2(-Margin - _status.preferredWidth - 14, -16);
-            }
-            if (reader.ReadCount == _shownRead)
-                return;
-            _shownRead = reader.ReadCount;
-            _readAt = Time.unscaledTime;
-
+            // Match a result against the slot as drawn, even if the window resizes during decoding.
             foreach (var card in _cards)
             {
-                card.Content.text = $"“{card.Exhibit.Text}”";
-                var read = IsFound(card.Exhibit);
-                card.Status.text = reader.ReadCount == 0 ? "" : read ? "● Read back" : reader.Error.Length > 0 ? "○ Read failed" : "○ Not found";
-                card.Status.color = read ? Found : reader.Error.Length > 0 ? UiKit.Warning : UiKit.Muted;
+                var slot = card.Slot;
+                var bottomLeft = RectTransformUtility.WorldToScreenPoint(null, slot.TransformPoint(slot.rect.min));
+                var topRight = RectTransformUtility.WorldToScreenPoint(null, slot.TransformPoint(slot.rect.max));
+                card.CapturedSlot = Rect.MinMaxRect(bottomLeft.x, height - topRight.y, topRight.x, height - bottomLeft.y);
             }
         }
 
-        private bool IsFound(Exhibit exhibit)
+        private void ShowReads()
+        {
+            _pulse.color = Color.Lerp(Found, UiKit.Field, (Time.unscaledTime - _readAt) / 0.8f);
+            if (reader.ReadCount != _shownRead)
+            {
+                _shownRead = reader.ReadCount;
+                _readAt = Time.unscaledTime;
+                _foundCount = 0;
+                foreach (var card in _cards)
+                {
+                    card.Content.text = $"“{card.Exhibit.Text}”";
+                    var read = IsFound(card);
+                    _foundCount += read ? 1 : 0;
+                    card.Status.text = reader.ReadCount == 0 ? "" : read ? "● Read back" : reader.Error.Length > 0 ? "○ Read failed" : "○ Not found";
+                    card.Status.color = read ? Found : reader.Error.Length > 0 ? UiKit.Warning : UiKit.Muted;
+                }
+            }
+
+            var key = (reader.ReadCount, reader.IsReading, reader.AutoRead, reader.Progress);
+            if (key == _shownStatus)
+                return;
+            _shownStatus = key;
+            var timing = reader.ReadCount == 0 ? ""
+                : reader.Error.Length > 0 ? $"  ·  {reader.Error}, see the Console"
+                : $"  ·  {_foundCount} of {_cards.Count} found in {reader.DecodeMilliseconds:F0} ms on a worker thread";
+            var state = reader.Progress ?? (reader.IsReading ? "reading" : reader.AutoRead ? $"every {reader.Interval:0.#} s" : "auto read off");
+            _status.text = $"Screen read {reader.ReadCount}{timing}  ·  {state}";
+            _pulse.rectTransform.anchoredPosition = new Vector2(-Margin - _status.preferredWidth - 14, -16);
+        }
+
+        private bool IsFound(Card card)
         {
             foreach (var symbol in reader.Symbols)
             {
-                if (symbol.Symbology == exhibit.Symbology && symbol.Text == exhibit.Text)
+                var corners = symbol.Corners;
+                if (symbol.Symbology != card.Exhibit.Symbology || symbol.Text != card.Exhibit.Text || corners.IsEmpty)
+                    continue;
+                var x = (corners.TopLeft.X + corners.TopRight.X + corners.BottomLeft.X + corners.BottomRight.X) / 4f;
+                var y = (corners.TopLeft.Y + corners.TopRight.Y + corners.BottomLeft.Y + corners.BottomRight.Y) / 4f;
+                if (card.CapturedSlot.Contains(new Vector2(x, y)))
                     return true;
             }
             return false;

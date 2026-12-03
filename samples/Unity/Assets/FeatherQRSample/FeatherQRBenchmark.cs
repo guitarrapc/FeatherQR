@@ -26,7 +26,7 @@ namespace FeatherQRSample
             /// <summary>The median time of one call, in microseconds.</summary>
             public double Microseconds { get; }
 
-            /// <summary>Whether the result round-tripped to the input.</summary>
+            /// <summary>Whether the verification passed.</summary>
             public bool Verified { get; }
         }
 
@@ -103,7 +103,13 @@ namespace FeatherQRSample
 
             var luminance = new byte[1280 * 720];
             var screen = new byte[1280 * 720 * 4];
-            Add("Luminance RGBA 1280x720", () => true,() => LuminanceConverter.Convert(screen, 1280, 720, 1280 * 4, PixelLayout.Rgba8888, false, luminance));
+            bool VerifyLuminance()
+            {
+                luminance.AsSpan().Fill(127);
+                LuminanceConverter.Convert(screen, 1280, 720, 1280 * 4, PixelLayout.Rgba8888, false, luminance);
+                return Array.TrueForAll(luminance, value => value == 255);
+            }
+            Add("Luminance RGBA 1280x720", VerifyLuminance, () => LuminanceConverter.Convert(screen, 1280, 720, 1280 * 4, PixelLayout.Rgba8888, false, luminance));
 
             // Micro QR and rMQR.
             {
@@ -113,7 +119,9 @@ namespace FeatherQRSample
                 MicroQRCodeGenerator.Create(payload, MicroQREccLevel.M, modules);
                 bool Verify() => MicroQRCodeDecoder.TryDecode(modules, size.Size, out var read, out _) && read == payload;
                 Add($"Generate Micro QR {size.Version}", Verify, () => MicroQRCodeGenerator.Create(payload, MicroQREccLevel.M, modules));
-                Add($"Decode matrix Micro QR {size.Version}", Verify,() => MicroQRCodeDecoder.TryDecode(modules, size.Size, chars, out _, out _));
+                Add($"Decode matrix Micro QR {size.Version}",
+                    () => MicroQRCodeDecoder.TryDecode(modules, size.Size, chars, out var count, out _) && chars.AsSpan(0, count).SequenceEqual(payload.AsSpan()),
+                    () => MicroQRCodeDecoder.TryDecode(modules, size.Size, chars, out _, out _));
             }
 
             {
@@ -123,14 +131,34 @@ namespace FeatherQRSample
                 RmQRCodeGenerator.Create(Url, RmQREccLevel.M, modules, options);
                 bool Verify() => RmQRCodeDecoder.TryDecode(modules, size.Width, size.Height, out var read, out _) && read == Url;
                 Add($"Generate rMQR {size.Version}", Verify, () => RmQRCodeGenerator.Create(Url, RmQREccLevel.M, modules, options));
-                Add($"Decode matrix rMQR {size.Version}", Verify,() => RmQRCodeDecoder.TryDecode(modules, size.Width, size.Height, chars, out _, out _));
+                Add($"Decode matrix rMQR {size.Version}",
+                    () => RmQRCodeDecoder.TryDecode(modules, size.Width, size.Height, chars, out var count, out _) && chars.AsSpan(0, count).SequenceEqual(Url.AsSpan()),
+                    () => RmQRCodeDecoder.TryDecode(modules, size.Width, size.Height, chars, out _, out _));
             }
 
             // Every symbology in one image.
             {
                 var sheet = Sheet(out var width, out var height);
                 var destination = new SymbolDecodeResult[4];
-                Add($"SymbolDecoder 3 symbols {width}x{height}", () => SymbolDecoder.DecodeImageSymbols(sheet, width, height).Length == 3,() => SymbolDecoder.DecodeImageSymbols(sheet, width, height, destination));
+                int Decode() => SymbolDecoder.DecodeImageSymbols(sheet, width, height, destination);
+                bool Verify()
+                {
+                    var count = Decode();
+                    var found = 0;
+                    for (var i = 0; i < count; i++)
+                    {
+                        var symbol = destination[i];
+                        found |= (symbol.Symbology, symbol.Text) switch
+                        {
+                            (Symbology.StandardQR, "QR Code") => 1,
+                            (Symbology.MicroQR, "Micro QR") => 2,
+                            (Symbology.RmQR, "rMQR") => 4,
+                            _ => 0,
+                        };
+                    }
+                    return count == 3 && found == 7;
+                }
+                Add($"SymbolDecoder 3 symbols {width}x{height}", Verify, () => Decode());
             }
 
             return results;

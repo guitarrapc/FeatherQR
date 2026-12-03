@@ -52,6 +52,8 @@ Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSa
 samples/Unity/Builds/6000.7.0b11/IL2CPP/FeatherQRSample.exe -featherqr-check check
 ```
 
+The player exits with code 1 when it reports a failed check or cannot write a report file.
+
 ## After 2.0.0 ships
 
 Set `PackageValidationBaselineVersion` to `2.0.0` in `FeatherQR`, `FeatherQR.SkiaSharp` and `FeatherQR.Gs1`. The `SkiaSharp.QrCode` metapackage runs no package validation.
