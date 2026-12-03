@@ -191,7 +191,8 @@ internal static partial class ModulePlacer
                 if (op.Start + 2 * rows > streamBits) rows = (streamBits - op.Start) / 2; // run cut by the stream end
                 var k = (nuint)op.Start;
                 ref var d = ref Unsafe.Add(ref dest, op.Core);
-                var stride = op.RowStep;
+                // nint, as in QRMatrixDecoder.ExtractCodewords. Mono handles this plain int, but not a computed one.
+                nint stride = op.RowStep;
                 for (var r = 0; r < rows; r++)
                 {
                     // walk order: right module (bit k) then left (bit k + 1), but memory order is left, right
