@@ -54,7 +54,9 @@ internal static partial class QRMatrixDecoder
                 if (op.Start + 2 * rows > totalBits)
                     rows = (totalBits - op.Start + 1) / 2;
 
-                var step = op.RowStep;
+                // nint, because Mono's Unsafe.Add computes a wrong address for a negative int offset that comes from arithmetic, such as 2 * step.
+                // An upward run's offsets are negative.
+                nint step = op.RowStep;
                 var up = step < 0;
                 var y = op.Core / size;
                 var x = op.Core - y * size + 1; // Core is the left module, but phases follow the right one
