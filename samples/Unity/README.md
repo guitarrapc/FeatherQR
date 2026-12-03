@@ -30,6 +30,7 @@ FeatherQR knows nothing of Unity. It writes pixels into a byte span and reads lu
 | `GetLuminance` | Reads a `Texture2D` or `WebCamTexture` as luminance | `LuminanceConverter.Convert` |
 | `ToLuminance` | Converts copied pixels, on any thread | `LuminanceConverter.Convert` |
 | `DecodeSymbols` | Reads every symbol in a `Texture2D` | `SymbolDecoder.DecodeImageSymbols` |
+| `ReadSymbolsAsync` | Reads a `WebCamTexture` until a frame holds a symbol, on a worker thread, with every decoder or one | `SymbolDecoder.DecodeImageSymbols`, or one symbology's decoder |
 
 ## Show a QR Code
 
@@ -104,70 +105,94 @@ foreach (var symbol in texture.DecodeSymbols())
 
 `SymbolDecoder` finds every QR Code, Micro QR and rMQR symbol in the image. `Corners` gives each symbol's four corners, with rows counted from the top.
 
-### From a camera, on a worker thread
+### From a camera
 
-Decoding a camera frame can take longer than one frame, most of all on Mono and IL2CPP. Copy the luminance on the main thread, because Unity objects work only there. Then decode on a worker thread, so the frame rate holds.
+A game usually reads a QR Code in a scan mode:
+
+1. The player enters scan mode, and the camera starts.
+2. The game reads frame after frame until one holds a symbol.
+3. The game leaves scan mode and frees the camera.
+4. The game uses the text.
+
+The component below is that scan mode. Turn its GameObject on to start a scan. When it reads a symbol, it turns itself off and calls `onScanned` with the text. Turning it off, or destroying it, ends the scan at any time and frees the camera.
 
 ```csharp
-using System.Threading.Tasks;
-using FeatherQR;
+using System;
+using System.Threading;
 using FeatherQRSample;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
 
-public sealed class ReadCamera : MonoBehaviour
+public sealed class QRScanMode : MonoBehaviour
 {
-    private WebCamTexture _camera;
-    private Color32[] _frame;
-    private byte[] _luminance;
-    private Task<SymbolDecodeResult[]> _decoding;
+    [SerializeField] private RawImage preview;
+    [SerializeField] private UnityEvent<string> onScanned;
 
-    private void Start()
-    {
-        _camera = new WebCamTexture();
-        _camera.Play();
-    }
+    private CancellationTokenSource _scan;
 
-    private void Update()
+    private async void OnEnable()
     {
-        if (_decoding != null)
+        using var scan = new CancellationTokenSource();
+        _scan = scan;
+        var camera = new WebCamTexture();
+        preview.texture = camera;
+        camera.Play();
+        try
         {
-            if (!_decoding.IsCompleted)
-                return;
-            if (_decoding.IsFaulted)
-                Debug.LogException(_decoding.Exception.InnerException);
-            else
-                foreach (var symbol in _decoding.Result)
-                    Debug.Log($"{symbol.Symbology}: {symbol.Text}");
-            _decoding = null;
+            var symbols = await camera.ReadSymbolsAsync(scan.Token);
+            gameObject.SetActive(false);
+            onScanned.Invoke(symbols[0].Text);
         }
-        if (!_camera.didUpdateThisFrame)
-            return;
-
-        var width = _camera.width;
-        var height = _camera.height;
-        if (_luminance == null || _luminance.Length != width * height)
-            _luminance = new byte[width * height];
-        _camera.GetLuminance(ref _frame, _luminance);
-
-        // The worker owns the buffer until it finishes. Update reads no frame before then.
-        var luminance = _luminance;
-        _decoding = Task.Run(() => SymbolDecoder.DecodeImageSymbols(luminance, width, height));
+        catch (OperationCanceledException)
+        {
+            // Scan mode ended before a read.
+        }
+        finally
+        {
+            if (_scan == scan)
+                _scan = null;
+            camera.Stop();
+            Destroy(camera);
+        }
     }
 
-    private void OnDestroy() => _camera.Stop();
+    private void OnDisable() => _scan?.Cancel();
 }
 ```
 
+To look for one symbology only, pass its decoder. It runs faster than `SymbolDecoder`, and finds no other kind:
+
+```csharp
+var codes = await camera.ReadSymbolsAsync(
+    (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token), scan.Token);
+```
+
+To keep reading and collect each symbol once, drop the ones you have in the decoder delegate, and call `ReadSymbolsAsync` in a loop. Each call returns when a frame holds a new symbol:
+
+```csharp
+var seen = new HashSet<string>();
+while (true)
+{
+    var added = await camera.ReadSymbolsAsync(
+        (luminance, width, height, token) => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token)
+            .Where(s => seen.Add(s.Text)).ToArray(), scan.Token);
+    // Show the new symbols here.
+}
+```
+
+`ReadSymbolsAsync` copies each frame on the main thread, because Unity objects work only there. It decodes the frame on a worker thread, so the frame rate holds, and returns on the main thread. The buffers stay inside the method, so no two threads use them at once. The delegate runs on the worker. Touch the `seen` set only there.
+
 The sample's readers add more:
 
-- [CameraReader.cs](Assets/FeatherQRSample/CameraReader.cs) turns the picture upright and reports a camera that sends nothing.
+- [CameraReader.cs](Assets/FeatherQRSample/CameraReader.cs) is the same scan mode with more: it asks for camera permission, picks a camera by name, turns the picture upright, and reports a camera that sends nothing. It also collects. For each symbol, it copies the part of the frame inside the symbol's `Corners`, in the delegate, because the helper reuses its frame buffer. [ScannedSymbol.cs](Assets/FeatherQRSample/ScannedSymbol.cs) keeps that picture with the version and the pixels per module. [ScanPanel.cs](Assets/FeatherQRSample/ScanPanel.cs) shows them.
 - [ScreenReader.cs](Assets/FeatherQRSample/ScreenReader.cs) reads the screen. It copies the pixels with `ReadPixels` on the main thread, and runs `ToLuminance` and the decoder on a worker.
 
 ### Things to know
 
 - Unity stores texture rows bottom first. FeatherQR writes and reads them top first. The helpers flip the rows. If you skip the flip, the decoders still read the mirrored symbol.
 - Unity decodes compressed textures, such as DXT1, on the CPU through `GetPixels32`.
-- Anything drawn over a symbol's quiet zone can stop the read. `ScreenReader` hides its frames for the captured frame.
+- Anything drawn over a symbol's quiet zone can stop the read. `ScreenReader` hides its frames for the captured frame, and shows them only when **Frames** is on.
 - A camera can send no picture and report no error. On Windows, check Settings > Privacy & security > Camera. `CameraReader` reports this after five seconds.
 
 ## Speed and backends
@@ -202,13 +227,15 @@ Eight cards, each with one symbol, its symbology, the text it holds, and the res
 | UI Toolkit Image | QR Code | A `Texture2D` in a UI Toolkit `Image` |
 | Your text | QR Code | A `RawImage` that encodes what you type |
 
-The screen reader reads the whole screen once a second and marks each symbol it finds with a frame. The controls:
+The screen reader reads the whole screen once a second. Each card shows whether the last read found its symbol. The controls:
 
 - **Read now** reads the screen at once. **Auto read** turns the read every second on or off.
+- **Frames** marks each symbol the last read found with a frame in its symbology's color. It is off at first. The reads go on either way.
 - **Motion** swings the quad and the blocks.
 - Drag the quad or the blocks to turn them, up to 60 degrees left or right and 45 degrees up or down. Double-click to turn them back. At a steep angle the symbol stops reading, and its card shows it.
 - Type into the last card and press **Make** to encode new text.
-- **Camera** opens a panel that reads from a camera.
+- **Camera** enters scan mode. Pick **All**, **QR Code**, **Micro QR** or **rMQR** to choose what it looks for. When the camera reads a symbol, it stops, and the panel shows the text with **Copy**, **Scan again** and **Done**. Beside the text, it shows the part of the frame the decoder read, in grey, with the symbol's corners, version and pixels per module.
+- Turn on **Collect** to keep reading. Each new symbol is added, and repeats are skipped. **Finish** stops the camera and lists what it read.
 
 `QRCodeView` and `QRCodeBlocks` regenerate the symbol when you change a field in the Inspector. **FeatherQR > Create Demo Scene** rebuilds the scene and its assets.
 

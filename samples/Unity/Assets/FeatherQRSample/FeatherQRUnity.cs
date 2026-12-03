@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using FeatherQR;
 using UnityEngine;
 
@@ -111,6 +112,53 @@ namespace FeatherQRSample
                 frame = new Color32[width * height];
             camera.GetPixels32(frame);
             ConvertBottomUp(MemoryMarshal.AsBytes(frame.AsSpan()), width, height, width * 4, PixelLayout.Rgba8888, luminance);
+        }
+
+        /// <summary>
+        /// Reads the camera's frames until one holds a symbol, and returns every symbol in that frame.
+        /// Each frame is copied on the main thread and decoded on a worker thread, so the frame rate holds.
+        /// Call it on the main thread. It returns, and throws, on the main thread.
+        /// </summary>
+        public static Awaitable<SymbolDecodeResult[]> ReadSymbolsAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
+            => camera.ReadSymbolsAsync((luminance, width, height, token) => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token), cancellationToken);
+
+        /// <summary>
+        /// Reads the camera with <paramref name="decode"/>, such as one symbology's decoder, until a frame gives a result.
+        /// A decoder for one symbology runs faster than <see cref="SymbolDecoder"/>, and finds no other kind.
+        /// </summary>
+        public static async Awaitable<T[]> ReadSymbolsAsync<T>(this WebCamTexture camera, Func<byte[], int, int, CancellationToken, T[]> decode, CancellationToken cancellationToken = default)
+        {
+            Color32[] frame = null;
+            byte[] luminance = null;
+            while (true)
+            {
+                await Awaitable.NextFrameAsync(cancellationToken);
+                // A camera reports 16x16 until its first frame.
+                if (!camera.isPlaying || camera.width <= 16)
+                    continue;
+                var width = camera.width;
+                var height = camera.height;
+                if (luminance == null || luminance.Length != width * height)
+                    luminance = new byte[width * height];
+                camera.GetLuminance(ref frame, luminance);
+
+                // The buffers are locals, and this method waits for the worker, so no two threads use them at once.
+                T[] found;
+                await Awaitable.BackgroundThreadAsync();
+                try
+                {
+                    found = decode(luminance, width, height, cancellationToken);
+                }
+                finally
+                {
+                    // Back on the main thread also when the decoder throws, so the caller can use Unity objects.
+                    await Awaitable.MainThreadAsync();
+                }
+                // A cancel that comes while the worker decodes still wins over the result.
+                cancellationToken.ThrowIfCancellationRequested();
+                if (found.Length > 0)
+                    return found;
+            }
         }
 
         /// <summary>

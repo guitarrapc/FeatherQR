@@ -1,8 +1,7 @@
 using System;
-using System.Collections;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
+using System.Threading;
 using FeatherQR;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,166 +9,274 @@ using UnityEngine.UI;
 namespace FeatherQRSample
 {
     /// <summary>
-    /// Shows a camera on the RawImage of this GameObject and reads the symbols in front of it.
-    /// Decoding runs on a worker thread, so the frame rate holds while a frame is read.
+    /// A scan mode: while this GameObject is on, it shows a camera on its RawImage and reads frame after frame until one holds a symbol.
+    /// Then it stops the camera and keeps the symbols until <see cref="Scan"/> starts again. Turning the GameObject off ends the scan and frees the camera.
+    /// With <see cref="Collect"/> on, it keeps reading, adds each symbol it has not read yet, and stops at <see cref="Finish"/>.
     /// </summary>
     [RequireComponent(typeof(RawImage))]
     public sealed class CameraReader : MonoBehaviour
     {
+        public enum ScanState
+        {
+            Starting,
+            Scanning,
+            Found,
+            Stopped,
+            Unavailable,
+            Failed,
+        }
+
+        /// <summary>Which symbols a scan looks for.</summary>
+        public enum ScanTarget
+        {
+            /// <summary>QR Code, Micro QR and rMQR, with <see cref="SymbolDecoder"/>.</summary>
+            All,
+            StandardQR,
+            MicroQR,
+            RmQR,
+        }
+
         [Tooltip("Part of the camera's name. Empty takes the first camera.")]
         [SerializeField] private string deviceName = "";
         [SerializeField] private int requestedWidth = 1280;
         [SerializeField] private int requestedHeight = 720;
-        [Tooltip("Seconds between reads.")]
-        [SerializeField] private float interval = 0.2f;
+        [Tooltip("Which symbols a scan looks for. A decoder for one symbology runs faster, and finds no other kind.")]
+        [SerializeField] private ScanTarget target = ScanTarget.All;
+        [Tooltip("Keep reading after the first symbol, and add each symbol not read yet.")]
+        [SerializeField] private bool collect;
 
+        private CancellationTokenSource _scan;
+        private bool _finishing;
         private WebCamTexture _camera;
-        private string _cameraName;
         private float _startedAt;
-        private Color32[] _frame;
-        private byte[] _luminance;
-        private Task<SymbolDecodeResult[]> _decoding;
-        private float _nextRead;
-        private long _luminanceTicks;
-        private Stopwatch _decodeTime;
+        private bool _toldNoPicture;
 
-        /// <summary>What the last read found, or why there is nothing to read.</summary>
-        public string Status { get; private set; } = "Starting the camera...";
+        public ScanState State { get; private set; }
 
-        /// <summary>The number of frames read so far.</summary>
-        public int FramesRead { get; private set; }
+        /// <summary>A line about the scan: what it waits for, or why it stopped.</summary>
+        public string Status { get; private set; } = "";
 
-        /// <summary>Whether the camera cannot start: no permission, or no camera.</summary>
-        public bool Unavailable { get; private set; }
+        /// <summary>The symbols the scan read, in the order it read them. Their pictures last until the next scan.</summary>
+        public ScannedSymbol[] Symbols { get; private set; } = Array.Empty<ScannedSymbol>();
 
-        /// <summary>Whether the camera has sent a picture yet.</summary>
+        /// <summary>Which symbols the next scan looks for. Setting it does not change a scan under way.</summary>
+        public ScanTarget Target
+        {
+            get => target;
+            set => target = value;
+        }
+
+        /// <summary>Whether the next scan keeps reading after the first symbol. Setting it does not change a scan under way.</summary>
+        public bool Collect
+        {
+            get => collect;
+            set => collect = value;
+        }
+
+        /// <summary>Whether the scan under way collects.</summary>
+        public bool Collecting { get; private set; }
+
+        /// <summary>Seconds from the camera's start to the last read.</summary>
+        public float Seconds { get; private set; }
+
+        /// <summary>Whether the camera has sent a picture in this scan.</summary>
         public bool HasPicture { get; private set; }
 
-        /// <summary>Whether a read threw instead of returning symbols.</summary>
-        public bool Faulted { get; private set; }
+        /// <summary>Goes up on every change of <see cref="State"/>, <see cref="Status"/> or <see cref="Symbols"/>, so a view redraws only then.</summary>
+        public int Version { get; private set; }
 
-        /// <summary>The symbols of the last frame that had any, as "Symbology: text" lines.</summary>
-        public string LastFound { get; private set; } = "";
+        private void OnEnable() => Scan();
 
-        /// <summary>The size, the timings, and the symbols of the last frame read.</summary>
-        public string LastRead { get; private set; } = "";
+        private void OnDisable() => _scan?.Cancel();
 
-        private IEnumerator Start()
+        private void OnDestroy() => Release(Symbols);
+
+        /// <summary>Starts a new scan, ending one under way.</summary>
+        public void Scan()
         {
-            // Phones ask the user first. Desktop players are allowed already.
-            yield return Application.RequestUserAuthorization(UserAuthorization.WebCam);
-            if (!Application.HasUserAuthorization(UserAuthorization.WebCam))
+            _scan?.Cancel();
+            ScanAsync();
+        }
+
+        /// <summary>Ends a collecting scan and keeps what it read.</summary>
+        public void Finish()
+        {
+            if (!Collecting || _scan == null)
+                return;
+            _finishing = true;
+            _scan.Cancel();
+        }
+
+        private async void ScanAsync()
+        {
+            using var scan = new CancellationTokenSource();
+            _scan = scan;
+            _finishing = false;
+            var token = scan.Token;
+            var image = GetComponent<RawImage>();
+            WebCamTexture camera = null;
+            Release(Symbols);
+            Symbols = Array.Empty<ScannedSymbol>();
+            Collecting = collect;
+            HasPicture = false;
+            _toldNoPicture = false;
+            Set(ScanState.Starting, "Starting the camera...");
+            try
             {
-                Status = "No permission to use the camera";
-                Unavailable = true;
-                yield break;
-            }
+                // Phones ask the user first. Desktop players are allowed already.
+                await Awaitable.FromAsyncOperation(Application.RequestUserAuthorization(UserAuthorization.WebCam), token);
+                if (!Application.HasUserAuthorization(UserAuthorization.WebCam))
+                {
+                    Set(ScanState.Unavailable, "No permission to use the camera.");
+                    return;
+                }
+                var devices = WebCamTexture.devices;
+                var device = devices.FirstOrDefault(d => d.name.IndexOf(deviceName, StringComparison.OrdinalIgnoreCase) >= 0);
+                if (devices.Length == 0 || device.name == null)
+                {
+                    Set(ScanState.Unavailable, devices.Length == 0 ? "No camera." : $"No camera named {deviceName}.");
+                    return;
+                }
 
-            var devices = WebCamTexture.devices;
-            var device = devices.FirstOrDefault(d => d.name.IndexOf(deviceName, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (devices.Length == 0 || device.name == null)
+                camera = new WebCamTexture(device.name, requestedWidth, requestedHeight);
+                _camera = camera;
+                image.texture = camera;
+                camera.Play();
+                _startedAt = Time.unscaledTime;
+                Set(ScanState.Scanning, $"Looking for {NameOf(target)} in front of {device.name}...");
+
+                if (!Collecting)
+                {
+                    Symbols = Picture(await ReadAsync(camera, target, null, token));
+                    Seconds = Time.unscaledTime - _startedAt;
+                    Set(ScanState.Found, $"Read in {Seconds:F1} s. The camera is off.");
+                    return;
+                }
+
+                // Only the worker touches the set, and never while the main thread reads the list.
+                var seen = new HashSet<(Symbology, string)>();
+                var read = new List<ScannedSymbol>();
+                while (true)
+                {
+                    read.AddRange(Picture(await ReadAsync(camera, target, seen, token)));
+                    Symbols = read.ToArray();
+                    Seconds = Time.unscaledTime - _startedAt;
+                    Set(ScanState.Scanning, $"{Count(read.Count)} so far. Hold up the next one, or press Finish.");
+                }
+            }
+            catch (OperationCanceledException) when (_finishing)
             {
-                Status = devices.Length == 0 ? "No camera" : $"No camera named {deviceName}";
-                Unavailable = true;
-                yield break;
+                Set(Symbols.Length > 0 ? ScanState.Found : ScanState.Stopped, Symbols.Length > 0 ? $"{Count(Symbols.Length)} in {Seconds:F1} s. The camera is off." : "Finished before a read. The camera is off.");
             }
-
-            _camera = new WebCamTexture(device.name, requestedWidth, requestedHeight);
-            _camera.Play();
-            _cameraName = device.name;
-            _startedAt = Time.unscaledTime;
-            GetComponent<RawImage>().texture = _camera;
-            Status = $"Waiting for {device.name}";
+            catch (OperationCanceledException)
+            {
+                // The scan ended before a read: turned off, or started again.
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Set(ScanState.Failed, $"Reading threw {e.GetType().Name}. See the Console.");
+            }
+            finally
+            {
+                if (_scan == scan)
+                {
+                    _scan = null;
+                    Collecting = false;
+                }
+                if (camera != null)
+                {
+                    camera.Stop();
+                    if (_camera == camera)
+                    {
+                        _camera = null;
+                        image.texture = null;
+                    }
+                    Destroy(camera);
+                }
+            }
         }
 
-        private void OnDisable()
+        private static string Count(int count) => count == 1 ? "1 symbol" : $"{count} symbols";
+
+        // The decoder runs on a worker thread. Each decoder for one symbology has a result type of its own.
+        // With a seen set, the read goes on until a frame holds a symbol that is not in the set yet.
+        private static Awaitable<ScannedSymbol[]> ReadAsync(WebCamTexture camera, ScanTarget target, HashSet<(Symbology, string)> seen, CancellationToken token)
+            => camera.ReadSymbolsAsync((luminance, width, height, t) =>
+            {
+                var found = Decode(target, luminance, width, height, t);
+                if (seen != null)
+                    found = found.Where(s => seen.Add((s.Symbology, s.Text))).ToArray();
+                // The helper reuses its frame buffer, so each symbol copies its part now.
+                foreach (var symbol in found)
+                    symbol.CopyCrop(luminance, width, height);
+                return found;
+            }, token);
+
+        private static ScannedSymbol[] Decode(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
+            => target switch
+            {
+                ScanTarget.StandardQR => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
+                ScanTarget.MicroQR => MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
+                ScanTarget.RmQR => RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
+                _ => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
+            };
+
+        // Textures can only be made on the main thread.
+        private static ScannedSymbol[] Picture(ScannedSymbol[] symbols)
         {
-            if (_camera != null)
-                _camera.Stop();
+            foreach (var symbol in symbols)
+                symbol.MakePicture();
+            return symbols;
         }
 
-        private void OnEnable()
+        private static void Release(ScannedSymbol[] symbols)
         {
-            if (_camera != null)
-                _camera.Play();
+            foreach (var symbol in symbols)
+                symbol.Release();
         }
 
-        private void OnDestroy()
+        public static string NameOf(ScanTarget target)
+            => target switch
+            {
+                ScanTarget.StandardQR => "a QR Code",
+                ScanTarget.MicroQR => "a Micro QR",
+                ScanTarget.RmQR => "an rMQR",
+                _ => "a QR Code, Micro QR or rMQR",
+            };
+
+        private void Set(ScanState state, string status)
         {
-            if (_camera != null)
-                Destroy(_camera);
+            State = state;
+            Status = status;
+            Version++;
         }
 
         private void Update()
         {
+            var image = GetComponent<RawImage>();
+            image.enabled = _camera != null;
             if (_camera == null)
                 return;
-            // Unity reports no error when the camera sends nothing, as while Windows keeps desktop apps from the camera.
-            if (!HasPicture && _cameraName != null && Time.unscaledTime - _startedAt > 5f)
-            {
-                Status = $"No picture from {_cameraName}. Check that no other app holds it, and that Windows lets desktop apps use the camera (Settings > Privacy & security > Camera).";
-                _cameraName = null;
-            }
-            if (!_camera.isPlaying)
-                return;
-            ShowUpright();
-
-            if (_decoding != null)
-            {
-                if (!_decoding.IsCompleted)
-                    return;
-                Finish();
-            }
+            ShowUpright(image);
 
             // A camera reports a 16x16 placeholder until its first frame arrives.
-            if (!_camera.didUpdateThisFrame || _camera.width <= 16)
-                return;
-            HasPicture = true;
-            if (Time.unscaledTime < _nextRead)
-                return;
-            _nextRead = Time.unscaledTime + interval;
-
-            var width = _camera.width;
-            var height = _camera.height;
-            if (_luminance == null || _luminance.Length != width * height)
-                _luminance = new byte[width * height];
-            var luminanceTime = Stopwatch.StartNew();
-            _camera.GetLuminance(ref _frame, _luminance);
-            _luminanceTicks = luminanceTime.ElapsedTicks;
-
-            // The worker owns the luminance until it finishes, and no new frame is read before then.
-            var luminance = _luminance;
-            _decodeTime = Stopwatch.StartNew();
-            _decoding = Task.Run(() => SymbolDecoder.DecodeImageSymbols(luminance, width, height));
-        }
-
-        private void Finish()
-        {
-            var decodeMilliseconds = _decodeTime.Elapsed.TotalMilliseconds;
-            var luminanceMilliseconds = _luminanceTicks * 1000.0 / Stopwatch.Frequency;
-            if (_decoding.IsFaulted)
+            if (_camera.width > 16)
             {
-                var error = _decoding.Exception.InnerException;
-                Status = $"Decoding threw {error.GetType().Name}";
-                Faulted = true;
-                UnityEngine.Debug.LogException(error);
+                HasPicture = true;
+                return;
             }
-            else
+            // Unity reports no error when the camera sends nothing, as while Windows keeps desktop apps from the camera.
+            if (!_toldNoPicture && Time.unscaledTime - _startedAt > 5f)
             {
-                var found = _decoding.Result;
-                FramesRead++;
-                Status = found.Length == 0 ? "No symbol in front of the camera" : string.Join("\n", found.Select(s => $"{s.Symbology}: {s.Text}"));
-                if (found.Length > 0)
-                    LastFound = Status;
-                LastRead = $"{_camera.width}x{_camera.height}, luminance {luminanceMilliseconds:F1} ms, decode {decodeMilliseconds:F1} ms, {found.Length} symbols";
+                _toldNoPicture = true;
+                Set(State, $"No picture from {_camera.deviceName}. Check that no other app holds it, and that Windows lets desktop apps use the camera (Settings > Privacy & security > Camera).");
             }
-            _decoding = null;
         }
 
         // Cameras can deliver frames rotated or upside down. The decoders read any orientation, so only the picture is turned.
-        private void ShowUpright()
+        private void ShowUpright(RawImage image)
         {
-            var image = GetComponent<RawImage>();
             image.rectTransform.localEulerAngles = new Vector3(0, 0, -_camera.videoRotationAngle);
             image.uvRect = _camera.videoVerticallyMirrored ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1);
         }

@@ -48,6 +48,17 @@ namespace FeatherQRSample
             set => autoRead = value;
         }
 
+        /// <summary>Whether the frames around found symbols show. The reads go on either way.</summary>
+        public bool ShowFrames
+        {
+            get => overlay != null && overlay.Visible;
+            set
+            {
+                if (overlay != null)
+                    overlay.Visible = value;
+            }
+        }
+
         public float Interval => interval;
 
         /// <summary>Whether a read is between its capture and its result.</summary>
@@ -299,12 +310,13 @@ namespace FeatherQRSample
                 Progress = "Reading the camera";
                 cameraReader.gameObject.SetActive(true);
                 var stopwatch = Stopwatch.StartNew();
-                while ((cameraReader.FramesRead < 5 || cameraReader.LastFound.Length == 0) && !cameraReader.Unavailable && !cameraReader.Faulted
+                while ((cameraReader.State == CameraReader.ScanState.Starting || cameraReader.State == CameraReader.ScanState.Scanning)
                     && (cameraReader.HasPicture || stopwatch.Elapsed.TotalSeconds < 10) && stopwatch.Elapsed.TotalSeconds < cameraSeconds)
                     yield return null;
-                Log($"Camera: {cameraReader.FramesRead} frames read in {stopwatch.Elapsed.TotalSeconds:F0} s; last frame {cameraReader.LastRead}");
-                Log($"Camera found: {(cameraReader.LastFound.Length > 0 ? cameraReader.LastFound.Replace('\n', ' ') : cameraReader.Status)}");
-                failures += cameraReader.Faulted ? 1 : 0;
+                Log($"Camera: {cameraReader.State} after {stopwatch.Elapsed.TotalSeconds:F1} s. {cameraReader.Status}");
+                foreach (var symbol in cameraReader.Symbols)
+                    Log($"Camera found {symbol.Symbology} {symbol.Version}, {symbol.Width:F0} px wide, {symbol.PixelsPerModule:F1} px per module: {symbol.Text}");
+                failures += cameraReader.State == CameraReader.ScanState.Failed ? 1 : 0;
                 cameraReader.gameObject.SetActive(false);
             }
 

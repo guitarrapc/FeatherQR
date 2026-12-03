@@ -17,6 +17,8 @@ namespace FeatherQRSample
         [SerializeField] private float margin = 10f;
         [SerializeField] private float fadeSeconds = 1.5f;
         [SerializeField, Range(0, 1)] private float restingAlpha = 0.35f;
+        [Tooltip("Whether the frames show. The reads go on either way.")]
+        [SerializeField] private bool visible;
 
         private readonly List<Vector2[]> _corners = new List<Vector2[]>();
         private readonly List<Color32> _colors = new List<Color32>();
@@ -43,6 +45,13 @@ namespace FeatherQRSample
                 case Symbology.RmQR: return "rMQR";
                 default: return "QR Code";
             }
+        }
+
+        /// <summary>Whether the frames show. Unlike <see cref="Hidden"/>, this is the viewer's choice, and lasts.</summary>
+        public bool Visible
+        {
+            get => visible;
+            set => visible = value;
         }
 
         /// <summary>Whether the overlay's canvas draws. A change shows in the frame being drawn.</summary>
@@ -85,7 +94,7 @@ namespace FeatherQRSample
         {
             if (!Application.isPlaying)
                 return;
-            _group.alpha = Mathf.Lerp(1f, restingAlpha, (Time.unscaledTime - _shownAt) / fadeSeconds);
+            _group.alpha = visible ? Mathf.Lerp(1f, restingAlpha, (Time.unscaledTime - _shownAt) / fadeSeconds) : 0;
         }
 
         // Brackets at each corner, like a viewfinder, joined by a thin line.
@@ -110,7 +119,7 @@ namespace FeatherQRSample
             }
         }
 
-        private void AddLine(VertexHelper vh, Vector2 from, Vector2 to, float width, Color32 color)
+        internal static void AddLine(VertexHelper vh, Vector2 from, Vector2 to, float width, Color32 color)
         {
             var direction = (to - from).normalized;
             var side = new Vector2(-direction.y, direction.x) * (width / 2);

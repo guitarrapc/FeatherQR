@@ -40,10 +40,10 @@ namespace FeatherQRSample
         private Text _status;
         private Image _pulse;
         private Toggle _auto;
+        private Toggle _frames;
         private Toggle _motion;
         private Toggle _camera;
         private GameObject _cameraPanel;
-        private Text _cameraStatus;
         private InputField _input;
         private Text _madeIn;
         private Exhibit _editable;
@@ -76,7 +76,7 @@ namespace FeatherQRSample
             for (var i = 0; i < exhibits.Length; i++)
                 _cards.Add(BuildCard(root, exhibits[i], i));
             BuildCameraPanel(root);
-            UiKit.Label("Footer", root, $"Unity {Application.unityVersion}  ·  {ScreenReader.Backend}  ·  FeatherQR {ScreenReader.Library}  ·  Each frame marks a symbol that SymbolDecoder found in the last screen read", 11, UiKit.Muted).rectTransform
+            UiKit.Label("Footer", root, $"Unity {Application.unityVersion}  ·  {ScreenReader.Backend}  ·  FeatherQR {ScreenReader.Library}  ·  With Frames on, a frame marks each symbol that SymbolDecoder found in the last screen read", 11, UiKit.Muted).rectTransform
                 .Place(Vector2.zero, new Vector2(Margin + 1, 3), new Vector2(1200, 16));
         }
 
@@ -108,6 +108,7 @@ namespace FeatherQRSample
 
             // The switches follow the state they control, which the check also changes.
             Follow(_auto, reader.AutoRead);
+            Follow(_frames, reader.ShowFrames);
             Follow(_motion, AnySway());
             if (cameraReader != null)
                 Follow(_camera, cameraReader.gameObject.activeSelf);
@@ -150,15 +151,17 @@ namespace FeatherQRSample
             _pulse = UiKit.Box("Pulse", root, UiKit.Accent);
             _pulse.rectTransform.Place(new Vector2(1, 1), new Vector2(-Margin - 200, -16), new Vector2(8, 8));
 
-            // From the right: Camera, Motion, Auto, then Read now.
+            // From the right: Camera, Motion, Auto, Frames, then Read now.
             _camera = UiKit.Switch(root, "Camera", false, SetCamera);
             ((RectTransform)_camera.transform).Place(new Vector2(1, 1), new Vector2(-Margin, -40), new Vector2(102, 22));
             _motion = UiKit.Switch(root, "Motion", AnySway(), SetSway);
             ((RectTransform)_motion.transform).Place(new Vector2(1, 1), new Vector2(-Margin - 114, -40), new Vector2(98, 22));
             _auto = UiKit.Switch(root, "Auto read", reader.AutoRead, on => reader.AutoRead = on);
             ((RectTransform)_auto.transform).Place(new Vector2(1, 1), new Vector2(-Margin - 224, -40), new Vector2(118, 22));
+            _frames = UiKit.Switch(root, "Frames", reader.ShowFrames, on => reader.ShowFrames = on);
+            ((RectTransform)_frames.transform).Place(new Vector2(1, 1), new Vector2(-Margin - 354, -40), new Vector2(100, 22));
             UiKit.Button(root, "Read now", reader.ReadNow).GetComponent<RectTransform>()
-                .Place(new Vector2(1, 1), new Vector2(-Margin - 356, -36), new Vector2(96, 30));
+                .Place(new Vector2(1, 1), new Vector2(-Margin - 470, -36), new Vector2(96, 30));
         }
 
         private Card BuildCard(RectTransform root, Exhibit exhibit, int index)
@@ -233,21 +236,7 @@ namespace FeatherQRSample
         {
             if (cameraReader == null)
                 return;
-            var panel = UiKit.Box("Camera panel", root, new Color32(0x1E, 0x25, 0x34, 0xFF)).rectTransform
-                .Place(new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(600, 430));
-            UiKit.Label("Heading", panel, "Camera", 18, UiKit.Foreground, FontStyle.Bold).rectTransform
-                .Place(new Vector2(0, 1), new Vector2(20, -16), new Vector2(300, 26));
-            UiKit.Label("Hint", panel, "Hold a symbol up to the camera. Frames are read on a worker thread.", 12, UiKit.Muted).rectTransform
-                .Place(new Vector2(0, 1), new Vector2(20, -42), new Vector2(560, 18));
-            var screen = UiKit.Box("Screen", panel, SlotColor).rectTransform
-                .Place(new Vector2(0, 1), new Vector2(20, -68), new Vector2(560, 315));
-            var picture = (RectTransform)cameraReader.transform;
-            picture.SetParent(screen, false);
-            picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0.5f, 0.5f);
-            picture.anchoredPosition = Vector2.zero;
-            picture.sizeDelta = new Vector2(560, 315);
-            _cameraStatus = UiKit.Label("Status", panel, "", 12, UiKit.Foreground);
-            _cameraStatus.rectTransform.Place(new Vector2(0, 1), new Vector2(20, -390), new Vector2(560, 34));
+            var panel = ScanPanel.Build(root, cameraReader, () => SetCamera(false));
             // A canvas of its own puts the panel over the UI Toolkit panel and the frames, which draw over the gallery's canvas.
             _cameraPanel = panel.gameObject;
             var layer = _cameraPanel.AddComponent<Canvas>();
@@ -368,7 +357,7 @@ namespace FeatherQRSample
             {
                 card.Content.text = $"“{card.Exhibit.Text}”";
                 var read = IsFound(card.Exhibit);
-                card.Status.text = reader.ReadCount == 0 ? "○ Waiting" : read ? "● Read back" : reader.Error.Length > 0 ? "○ Read failed" : "○ Not found";
+                card.Status.text = reader.ReadCount == 0 ? "" : read ? "● Read back" : reader.Error.Length > 0 ? "○ Read failed" : "○ Not found";
                 card.Status.color = read ? Found : reader.Error.Length > 0 ? UiKit.Warning : UiKit.Muted;
             }
         }
@@ -390,10 +379,6 @@ namespace FeatherQRSample
             var on = cameraReader.gameObject.activeSelf;
             if (_cameraPanel.activeSelf != on)
                 _cameraPanel.SetActive(on);
-            if (!on)
-                return;
-            _cameraStatus.text = cameraReader.LastRead.Length > 0 ? $"{FirstLine(cameraReader.Status)}\n{cameraReader.LastRead}" : cameraReader.Status;
-            _cameraStatus.color = cameraReader.Unavailable || cameraReader.Faulted ? UiKit.Warning : UiKit.Foreground;
         }
 
         private void SetCamera(bool on)
@@ -423,12 +408,6 @@ namespace FeatherQRSample
         {
             if (toggle.isOn != on)
                 toggle.isOn = on;
-        }
-
-        private static string FirstLine(string text)
-        {
-            var end = text.IndexOf('\n');
-            return end < 0 ? text : text.Substring(0, end);
         }
     }
 }
