@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PC_RPAsset
   m_EditorClassIdentifier: 
   k_AssetVersion: 15
-  k_AssetPreviousVersion: 14
+  k_AssetPreviousVersion: 15
   m_RendererType: 1
   m_RendererData: {fileID: 0}
   m_RendererDataList:
