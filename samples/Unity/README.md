@@ -314,8 +314,6 @@ The sample's readers add more:
 
 Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. On them, generating and decoding run several times slower, and converting a camera frame to luminance runs tens of times slower. Generating a symbol still takes a small part of a frame.
 
-On Mono, FeatherQR 2.0.0-rc.1 throws `NullReferenceException` when it reads a QR Code. `SymbolDecoder` then throws for any image that holds one. Generating works, and so do the Micro QR and rMQR decoders. The next release fixes this.
-
 ## The sample project
 
 Open `Assets/FeatherQRSample/Demo.unity` and press Play.
