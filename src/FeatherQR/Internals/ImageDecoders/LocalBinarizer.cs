@@ -201,19 +201,36 @@ internal static partial class LocalBinarizer
 
     private static int MeasureBlockScalar(ReadOnlySpan<byte> luminance, int width, int top, int left)
     {
-        int sum = 0, min = 255, max = 0;
-        for (var y = 0; y < BlockSize; y++)
+        // A block row is one word, and the minima and maxima are kept a byte a column.
+        // Each pair of rows is ordered with one compare, which gives the pair's minima and maxima together.
+        // Across the word the minima and the complemented maxima share a word, so that one minimum takes both from four bytes to one:
+        //
+        //   after the halves   min0 min1 min2 min3 | ~max0 ~max1 ~max2 ~max3      byte 0 first
+        //   then by 16 bits    byte 0 = min(min0, min2), byte 4 = min(~max0, ~max2), and so on
+        //   then by 8 bits     byte 0 = the block's minimum, byte 4 = the complement of its maximum
+        if ((long)(top + BlockSize - 1) * width + left + BlockSize > luminance.Length || left < 0 || top < 0)
+            throw new ArgumentOutOfRangeException(nameof(top));
+        ref var origin = ref Unsafe.Add(ref MemoryMarshal.GetReference(luminance), top * width + left);
+        ulong min = 0, max = 0, sums = 0;
+        for (var y = 0; y < BlockSize; y += 2)
         {
-            var row = luminance.Slice((top + y) * width + left, BlockSize);
-            for (var x = 0; x < row.Length; x++)
-            {
-                int pixel = row[x];
-                sum += pixel;
-                min = Math.Min(min, pixel);
-                max = Math.Max(max, pixel);
-            }
+            var upper = ByteWords.Read(ref Unsafe.Add(ref origin, y * width));
+            var lower = ByteWords.Read(ref Unsafe.Add(ref origin, (y + 1) * width));
+            var upperLess = ByteWords.Spread(ByteWords.LessThan(upper, lower));
+            var pairMin = (upper & upperLess) | (lower & ~upperLess);
+            var pairMax = (lower & upperLess) | (upper & ~upperLess);
+            min = y == 0 ? pairMin : ByteWords.Min(min, pairMin);
+            max = y == 0 ? pairMax : ByteWords.Max(max, pairMax);
+            sums += ByteWords.PairSums(upper) + ByteWords.PairSums(lower);
         }
-        return sum | min << MinShift | max << MaxShift;
+
+        min = ByteWords.Min(min, min >> 32);
+        max = ByteWords.Max(max, max >> 32);
+        var both = (min & 0xFFFFFFFFul) | (~max << 32);
+        both = ByteWords.Min(both, both >> 16);
+        both = ByteWords.Min(both, both >> 8);
+        var sum = (int)((sums * 0x0001000100010001ul) >> 48);
+        return sum | (int)(both & 0xFF) << MinShift | (int)(~(both >> 32) & 0xFF) << MaxShift;
     }
 
     /// <summary>
@@ -306,13 +323,53 @@ internal static partial class LocalBinarizer
     /// </summary>
     private static void WriteRowsScalar(ReadOnlySpan<byte> luminance, Span<byte> binarized, int width, int top, int bottom, byte flip, byte globalThreshold, ReadOnlySpan<byte> thresholdRow, ref int light, ref bool differs)
     {
+        // Eight pixels a word: light where the threshold is below the pixel, written as 0xFF or 0, and differing where light and below the global threshold agree.
+        // Once a pixel differs the rest are not compared with the global threshold.
         var lightCount = 0;
         var anyDiffers = false;
+        var flips = flip * ByteWords.Ones;
+        var globalAddend = ByteWords.BelowAddend(globalThreshold);
+        var globalUpperHalf = globalThreshold >= 128;
+        var words = thresholdRow.Length & ~7;
+        ref var thresholdOrigin = ref MemoryMarshal.GetReference(thresholdRow);
         for (var y = top; y < bottom; y++)
         {
             var source = luminance.Slice(y * width, thresholdRow.Length);
             var target = binarized.Slice(y * width, thresholdRow.Length);
-            for (var x = 0; x < thresholdRow.Length; x++)
+            ref var sourceOrigin = ref MemoryMarshal.GetReference(source);
+            ref var targetOrigin = ref MemoryMarshal.GetReference(target);
+            var x = 0;
+            while (x < words)
+            {
+                // Light pixels are counted a byte lane each, and the lanes are added up before any can pass 255
+                var chunkEnd = Math.Min(words, x + 8 * 255);
+                var lanes = 0ul;
+                if (anyDiffers)
+                {
+                    for (; x < chunkEnd; x += 8)
+                    {
+                        var pixels = ByteWords.Read(ref Unsafe.Add(ref sourceOrigin, x)) ^ flips;
+                        var isLight = ByteWords.LessThan(ByteWords.Read(ref Unsafe.Add(ref thresholdOrigin, x)), pixels);
+                        ByteWords.Write(ref Unsafe.Add(ref targetOrigin, x), ByteWords.Spread(isLight));
+                        lanes += isLight >> 7;
+                    }
+                }
+                else
+                {
+                    var differing = 0ul;
+                    for (; x < chunkEnd; x += 8)
+                    {
+                        var pixels = ByteWords.Read(ref Unsafe.Add(ref sourceOrigin, x)) ^ flips;
+                        var isLight = ByteWords.LessThan(ByteWords.Read(ref Unsafe.Add(ref thresholdOrigin, x)), pixels);
+                        ByteWords.Write(ref Unsafe.Add(ref targetOrigin, x), ByteWords.Spread(isLight));
+                        lanes += isLight >> 7;
+                        differing |= ~(isLight ^ ByteWords.Below(pixels, globalAddend, globalUpperHalf));
+                    }
+                    anyDiffers = (differing & ByteWords.High) != 0;
+                }
+                lightCount += ByteWords.SumBytes(lanes);
+            }
+            for (x = words; x < thresholdRow.Length; x++)
             {
                 var pixel = source[x] ^ flip;
                 var isLight = pixel > thresholdRow[x];

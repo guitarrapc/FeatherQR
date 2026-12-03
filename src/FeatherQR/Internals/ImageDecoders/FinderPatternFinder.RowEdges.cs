@@ -1,12 +1,12 @@
-#if NET8_0_OR_GREATER
 using System.Buffers;
+#if NET8_0_OR_GREATER
 using System.Runtime.Intrinsics;
 #endif
 
 namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
-/// The edge-list row kernel of the finder search, for 128-bit vectors or wider. The netstandard builds do not have it.
+/// The edge-list row kernel of the finder search, for 128-bit vectors or wider. Without them, the netstandard builds included, rows take its scalar form (FinderPatternFinder.RowEdges.Scalar.cs).
 /// </summary>
 /// <remarks>
 /// The mask walk goes through a row run by run and judges a window at the end of every dark run with up to fifteen compares that may each leave early. On a large symbol that is ten thousand windows a search and on an image without a symbol forty-five thousand, nearly all of them refused, and the branches are what it costs.
@@ -40,28 +40,35 @@ internal static partial class FinderPatternFinder
 #endif
 
     /// <summary>The edge buffer for a search over rows of this width, or null when the search runs another kernel.</summary>
+    /// <remarks>Without the vector kernel, <see cref="FinderRowKernel.Auto"/> takes the scalar edge list.</remarks>
     private static short[]? RentEdgeBuffer(FinderRowKernel kernel, int width)
     {
-#if NET8_0_OR_GREATER
-        if ((kernel == FinderRowKernel.Auto || kernel == FinderRowKernel.EdgeList) && IsEdgeListKernelSupported && width >= EdgeListMinWidth && width < EdgeListWidthLimit)
-            return ArrayPool<short>.Shared.Rent(2 * EdgeHalfLength(width));
-#endif
-        return null;
+        if (width < EdgeListMinWidth || width >= EdgeListWidthLimit)
+            return null;
+        var takesEdges = kernel switch
+        {
+            FinderRowKernel.Auto or FinderRowKernel.ScalarEdgeList => true,
+            FinderRowKernel.EdgeList => IsEdgeListKernelSupported,
+            _ => false,
+        };
+        return takesEdges ? ArrayPool<short>.Shared.Rent(2 * EdgeHalfLength(width)) : null;
     }
 
     private static void ReturnEdgeBuffer(short[]? rented)
     {
-#if NET8_0_OR_GREATER
         if (rented is not null)
             ArrayPool<short>.Shared.Return(rented);
-#endif
     }
 
-#if NET8_0_OR_GREATER
+    /// <summary>Whether a row given an edge buffer goes to the vector kernel rather than the scalar edge list.</summary>
+    private static bool TakesVectorEdges(FinderRowKernel kernel) => kernel != FinderRowKernel.ScalarEdgeList && IsEdgeListKernelSupported;
+
     /// <summary>Slots past the last edge that a sixteen-lane load starting at any window may read. They also take the positions the extraction writes past the count (<see cref="EdgeRunCapacity"/>).</summary>
     private const int EdgeLoadSlack = 32;
 
     /// <summary>Half of the edge buffer, one half for the starts and one for the ends: a row of w pixels has at most (w + 1) / 2 dark runs.</summary>
     private static int EdgeHalfLength(int width) => (width + 1) / 2 + 1 + EdgeLoadSlack;
-#endif
+
+    /// <summary>The runs the edge extraction may write to its starts and to its ends: (length + 1) / 2, the most a row holds, and the three positions past them the vector extraction's writes without a branch reach.</summary>
+    internal static int EdgeRunCapacity(int width) => (width + 1) / 2 + 3;
 }

@@ -28,6 +28,17 @@ public class FinderRowKernelParityTest
     }
 
     [Test]
+    public async Task ScalarEdgeListKernel_LeavesTheScalarKernelsCandidates()
+    {
+        // The kernel TryFind picks for rows of 32 to 4,095 pixels where 128-bit vectors are not accelerated, and on the netstandard builds
+        var (scenes, candidates, widthLimitScenes, fewestAtWidthLimit) = await CompareOnEveryScene(FinderRowKernel.ScalarEdgeList);
+        await Assert.That(scenes).IsGreaterThan(150);
+        await Assert.That(candidates).IsGreaterThan(1_000);
+        await Assert.That(widthLimitScenes).IsEqualTo(3);
+        await Assert.That(fewestAtWidthLimit).IsGreaterThanOrEqualTo(3);
+    }
+
+    [Test]
     public async Task MaskWalkKernel_LeavesTheScalarKernelsCandidates()
     {
         // The kernel TryFind picks for rows of 16 to 31 pixels and of 4,096 and more. Narrower rows and targets without 128-bit acceleration take the scalar walk. The rows between reach it only through this test.
@@ -56,7 +67,7 @@ public class FinderRowKernelParityTest
                     var referenceFound = FinderPatternFinder.TryFindWith(scene, width, height, threshold, reference, grey, FinderRowKernel.Scalar);
                     if (referenceFound)
                         found++;
-                    foreach (var kernel in new[] { FinderRowKernel.Auto, FinderRowKernel.MaskWalk, FinderRowKernel.EdgeList })
+                    foreach (var kernel in new[] { FinderRowKernel.Auto, FinderRowKernel.MaskWalk, FinderRowKernel.EdgeList, FinderRowKernel.ScalarEdgeList })
                     {
                         var label = $"version={version}, pitch={pitch}, blurred={blurred}, kernel={kernel}";
                         await Assert.That(FinderPatternFinder.TryFindWith(scene, width, height, threshold, actual, grey, kernel)).IsEqualTo(referenceFound).Because(label);
@@ -204,6 +215,17 @@ public class FinderRowKernelParityTest
             }
         }
 
+        // Anti-aliased finders near 2 px/module, which only the grey second look finds: a near miss the kernel drops would leave them out
+        foreach (var pitch in new[] { 2.0f, 2.1f, 2.2f })
+        {
+            foreach (var (offsetX, offsetY) in new[] { (0.5f, 0.5f), (0.25f, 0.75f), (0f, 0.5f) })
+            {
+                var (aliased, width, height) = AntiAliasedRenderer.Render(TwoFinders, 26, 15, pitch, offsetX, offsetY);
+                var threshold = Binarizer.ComputeOtsuThreshold(aliased, out var grey);
+                yield return ($"anti-aliased finders, pitch {pitch}, offset ({offsetX}, {offsetY})", aliased, width, height, threshold, grey, 1);
+            }
+        }
+
         // Rows at the limit of the sixteen-bit positions: the last width the edge-list kernel takes, and the first ones it hands to the mask walk
         foreach (var width in new[] { 4095, 4096, 4200 })
         {
@@ -226,6 +248,17 @@ public class FinderRowKernelParityTest
             WriteFinder(wide, width, 0, 3, 3);
             yield return ($"wide {width} px", wide, width, Height, 128, default, 1);
         }
+    }
+
+    /// <summary>Two finders side by side, at modules (4, 4) and (4, 15), with four light modules around each.</summary>
+    private static bool TwoFinders(int row, int column)
+    {
+        var r = row - 4;
+        var c = column < 15 ? column - 4 : column - 15;
+        if (r < 0 || c < 0 || r >= 7 || c >= 7)
+            return false;
+        var ring = Math.Min(Math.Min(r, c), Math.Min(6 - r, 6 - c));
+        return ring != 1;
     }
 
     /// <summary>A 7 x 7 finder at <paramref name="module"/> pixels a module with its light separator, top-left at (<paramref name="x0"/>, <paramref name="y0"/>).</summary>
