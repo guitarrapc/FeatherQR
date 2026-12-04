@@ -106,6 +106,7 @@ namespace FeatherQRSample
         /// <summary>
         /// The camera's current frame as luminance, top row first.
         /// <paramref name="frame"/> keeps the frame's pixels between calls, so reading every frame allocates nothing once the size settles.
+        /// It copies and converts on the calling thread. <c>ReadQRCodeAsync</c> and <c>ReadSymbolsAsync</c> convert on a worker thread instead.
         /// </summary>
         public static void GetLuminance(this WebCamTexture camera, ref Color32[] frame, Span<byte> luminance)
         {
@@ -118,16 +119,29 @@ namespace FeatherQRSample
         }
 
         /// <summary>
-        /// Reads the camera's frames until one holds a symbol, and returns every symbol in that frame.
-        /// Copies updated camera frames on the main thread and decodes them on a worker thread.
+        /// Reads the camera's frames until one holds a QR Code, and returns its text.
+        /// It looks for QR Code only and stops at the first one, so no other read does less work a frame.
+        /// Copies updated camera frames on the main thread, and converts and decodes them on a worker thread.
         /// Call it on the main thread. It returns, and throws, on the main thread.
+        /// </summary>
+        public static async Awaitable<string> ReadQRCodeAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
+        {
+            var texts = await camera.ReadSymbolsAsync(
+                (luminance, width, height, token) => QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _) ? new[] { text } : Array.Empty<string>(),
+                cancellationToken);
+            return texts[0];
+        }
+
+        /// <summary>
+        /// Reads the camera's frames until one holds a QR Code, Micro QR or rMQR symbol, and returns every symbol in that frame.
+        /// A frame without a symbol takes two to three times as long as with <see cref="ReadQRCodeAsync"/>.
         /// </summary>
         public static Awaitable<SymbolDecodeResult[]> ReadSymbolsAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
             => camera.ReadSymbolsAsync((luminance, width, height, token) => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token), cancellationToken);
 
         /// <summary>
-        /// Reads the camera with <paramref name="decode"/>, such as one symbology's decoder, until a frame gives a result.
-        /// A decoder for one symbology runs faster than <see cref="SymbolDecoder"/>, and finds no other kind.
+        /// Reads the camera with <paramref name="decode"/> until a frame gives a result.
+        /// <see cref="QRCodeDecoder"/> alone takes less than half as long a frame as <see cref="SymbolDecoder"/>, and finds no other kind.
         /// </summary>
         public static async Awaitable<T[]> ReadSymbolsAsync<T>(this WebCamTexture camera, Func<byte[], int, int, CancellationToken, T[]> decode, CancellationToken cancellationToken = default)
         {
@@ -142,14 +156,19 @@ namespace FeatherQRSample
                 var width = camera.width;
                 var height = camera.height;
                 if (luminance == null || luminance.Length != width * height)
+                {
+                    frame = new Color32[width * height];
                     luminance = new byte[width * height];
-                camera.GetLuminance(ref frame, luminance);
+                }
+                // Only the copy needs the main thread. The worker converts the copy to luminance.
+                camera.GetPixels32(frame);
 
                 // The buffers are locals, and this method waits for the worker, so no two threads use them at once.
                 T[] found;
                 await Awaitable.BackgroundThreadAsync();
                 try
                 {
+                    ToLuminance(MemoryMarshal.AsBytes(frame.AsSpan()), width, height, PixelLayout.Rgba8888, luminance);
                     found = decode(luminance, width, height, cancellationToken);
                 }
                 finally
