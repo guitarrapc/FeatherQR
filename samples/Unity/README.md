@@ -4,6 +4,10 @@ FeatherQR generates and reads QR Code, Micro QR and rMQR symbols in Unity with n
 
 It works in Unity 6.7 (6000.7.0b11) and Unity 7 (7000.0.0a23), on Mono, IL2CPP and CoreCLR.
 
+![Build output](image-top.png)
+
+![Decode sample](image-decode.png)
+
 ## Install
 
 1. Add [NuGetForUnity](https://github.com/GlitchEnzo/NuGetForUnity) to `Packages/manifest.json`:
@@ -29,9 +33,7 @@ On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetF
 Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSample.Editor.SampleBuild.BuildIL2CPP
 ```
 
-`BuildMono` builds with Mono, on Unity 6 only. `BuildCoreCLR` builds with CoreCLR, on Unity 7 only.
-
-A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after a rebuild. Delete `Library/BurstCache` and build again.
+A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after change editor version and a rebuild. Delete `Library/BurstCache` and build again.
 
 ## How FeatherQR connects to Unity
 
