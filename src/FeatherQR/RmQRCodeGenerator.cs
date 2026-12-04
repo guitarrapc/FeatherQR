@@ -270,7 +270,7 @@ public static partial class RmQRCodeGenerator
     }
 
     /// <summary>
-    /// Everything the mixed-mode entry points must reject, gathered off the default path so <see cref="RmQRSegmentation.Single"/> pays only one compare.
+    /// Everything the mixed-mode entry points must reject, gathered off the single-mode route so <see cref="RmQRSegmentation.Single"/> pays only one compare.
     /// </summary>
     private static void ValidateOptimalEntry(ReadOnlySpan<char> text, EciMode eciMode, RmQRSegmentation segmentation)
     {
@@ -364,22 +364,45 @@ public static partial class RmQRCodeGenerator
     // Mixed-mode segmentation (RmQRSegmentation.Optimal), in its own non-inlined methods so the
     // single-mode entry points above keep their frame and codegen. The plan buffer lives here and
     // not in the planner, because a plan is a caller-lent Span<ModeSegment> that never escapes.
+    // Keep the buffer in a separate frame so TrySelectUnplanned can bypass it. A conditional
+    // stack allocation in the caller would make its frame dynamic.
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, EciMode eciMode, bool allowKanji, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, RmQRSegmentation segmentation, Fnc1Mode fnc1)
     {
         ValidateOptimalEntry(text, eciMode, segmentation);
         var analysis = AnalyzeForPlan(text, eciMode, allowKanji, fnc1);
-        return CreateOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+        return CreateOptimalFromAnalysis(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
     }
 
     /// <summary>The rest of <see cref="CreateOptimal(ReadOnlySpan{char}, RmQREccLevel, EciMode, bool, RmQRVersion?, RmQRFitStrategy, RmQRHeight?, int, RmQRSegmentation, Fnc1Mode)"/> from the analysis, which bytes input makes its own way.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static RmQRCodeData CreateOptimal(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+        => CreateOptimalFromAnalysis(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+
+    /// <summary>Inlined so the text entry can reach the planned path in one call.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static RmQRCodeData CreateOptimalFromAnalysis(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+    {
+        if (TrySelectUnplanned(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, out var version))
+            return CreateFromConfiguration(text, new RmQRConfiguration(version, eccLevel, analysis), analysis.EciMode, segments: default, quietZoneSize, fnc1);
+
+        return CreateOptimalPlanned(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+    }
+
+    /// <summary>The plan buffer's frame.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static RmQRCodeData CreateOptimalPlanned(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
         Span<ModeSegment> plan = stackalloc ModeSegment[RmQRSegmentPlanner.MaxSegments];
         var config = PrepareConfigurationOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
-        var segments = plan.Slice(0, segmentCount);
+        return CreateFromConfiguration(text, in config, planCharset, plan.Slice(0, segmentCount), quietZoneSize, fnc1);
+    }
 
+    /// <summary>Writes the symbol <paramref name="config"/> fits: the planned runs, or the single-mode stream when there are none.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static RmQRCodeData CreateFromConfiguration(ReadOnlySpan<char> text, in RmQRConfiguration config, EciMode planCharset, ReadOnlySpan<ModeSegment> segments, int quietZoneSize, Fnc1Mode fnc1)
+    {
         var result = new RmQRCodeData(config.Version, quietZoneSize);
         var coreWidth = result.GetCoreWidth();
         var coreLength = coreWidth * result.GetCoreHeight();
@@ -402,16 +425,37 @@ public static partial class RmQRCodeGenerator
     {
         ValidateOptimalEntry(text, eciMode, segmentation);
         var analysis = AnalyzeForPlan(text, eciMode, allowKanji, fnc1);
-        return CreateOptimalTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+        return CreateOptimalFromAnalysisTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
     }
 
     /// <summary>The rest of <see cref="CreateOptimalTo(ReadOnlySpan{char}, RmQREccLevel, EciMode, bool, Span{byte}, RmQRVersion?, RmQRFitStrategy, RmQRHeight?, int, RmQRSegmentation, Fnc1Mode)"/> from the analysis, which bytes input makes its own way.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int CreateOptimalTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+        => CreateOptimalFromAnalysisTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+
+    /// <summary>Inlined so the text entry can reach the planned path in one call.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CreateOptimalFromAnalysisTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
+    {
+        if (TrySelectUnplanned(text, in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1, out var version))
+            return CreateFromConfigurationTo(text, new RmQRConfiguration(version, eccLevel, analysis), analysis.EciMode, segments: default, destination, quietZoneSize, fnc1);
+
+        return CreateOptimalPlannedTo(text, eccLevel, in analysis, destination, requestedVersion, fitStrategy, height, quietZoneSize, fnc1);
+    }
+
+    /// <summary>The plan buffer's frame.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int CreateOptimalPlannedTo(ReadOnlySpan<char> text, RmQREccLevel eccLevel, in TextAnalysisResult analysis, Span<byte> destination, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, int quietZoneSize, Fnc1Mode fnc1)
     {
         Span<ModeSegment> plan = stackalloc ModeSegment[RmQRSegmentPlanner.MaxSegments];
         var config = PrepareConfigurationOptimal(text, eccLevel, in analysis, requestedVersion, fitStrategy, height, fnc1, plan, out var segmentCount, out var planCharset);
-        var segments = plan.Slice(0, segmentCount);
+        return CreateFromConfigurationTo(text, in config, planCharset, plan.Slice(0, segmentCount), destination, quietZoneSize, fnc1);
+    }
 
+    /// <summary>Writes the symbol <paramref name="config"/> fits into <paramref name="destination"/>: the planned runs, or the single-mode stream when there are none.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CreateFromConfigurationTo(ReadOnlySpan<char> text, in RmQRConfiguration config, EciMode planCharset, ReadOnlySpan<ModeSegment> segments, Span<byte> destination, int quietZoneSize, Fnc1Mode fnc1)
+    {
         var coreWidth = RmQRConstants.GetWidth(config.Version);
         var coreHeight = RmQRConstants.GetHeight(config.Version);
         var totalWidth = coreWidth + quietZoneSize * 2;
@@ -430,6 +474,33 @@ public static partial class RmQRCodeGenerator
         QuietZoneWindow.ClearMargins(target, coreWidth, coreHeight, quietZoneSize);
         WriteCoreModulesPlanned(text, in config, planCharset, segments, fnc1, target.Slice(quietZoneSize * totalWidth + quietZoneSize), totalWidth);
         return requiredSize;
+    }
+
+    /// <summary>
+    /// Settles the version before allocating the plan buffer when the planner skips its cost scan for the input or the single-mode stream fits the requested version.
+    /// False leaves the choice to <see cref="PrepareConfigurationOptimal"/>. For the content it settles, it throws what that method throws, in the same order.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TrySelectUnplanned(ReadOnlySpan<char> text, in TextAnalysisResult analysis, RmQREccLevel eccLevel, RmQRVersion? requestedVersion, RmQRFitStrategy fitStrategy, RmQRHeight? height, Fnc1Mode fnc1, out RmQRVersion version)
+    {
+        var tableLength = fnc1.IsActive ? RmQRSegmentPlanner.Fnc1TableLength(text, in analysis) : RmQRSegmentPlanner.TableLength(text, in analysis);
+        if (tableLength == 0)
+        {
+            version = fnc1.IsActive
+                ? RmQRSegmentPlanner.SelectSingleFnc1(in analysis, eccLevel, requestedVersion, fitStrategy, height, fnc1)
+                : RmQRSegmentPlanner.SelectSingle(in analysis, eccLevel, requestedVersion, fitStrategy, height);
+            return true;
+        }
+
+        version = default;
+        if (requestedVersion is not { } requested)
+            return false;
+
+        RmQRVersionSelector.ValidateFitArguments(eccLevel, fitStrategy, height, requestedVersion, analysis.EciMode);
+        version = requested;
+        return fnc1.IsActive
+            ? RmQRVersionSelector.FitsFnc1(requested, eccLevel, analysis.EncodingMode, analysis.DataLength, analysis.EciMode, fnc1.RmQrHeaderBits)
+            : RmQRVersionSelector.Fits(requested, eccLevel, analysis.EncodingMode, analysis.DataLength, analysis.EciMode);
     }
 
     /// <summary>

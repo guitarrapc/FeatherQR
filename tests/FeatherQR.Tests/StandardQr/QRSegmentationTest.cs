@@ -333,7 +333,7 @@ public class QRSegmentationTest
         // The BOM is a stream-level prefix. A split would relocate it into the middle
         // of the decoded text, so the combination falls back to the single-mode stream.
         var content = "日本語1234567890123456789012345678901234567890";
-        var single = QRCodeGenerator.Create(content, QREccLevel.M, new QRCodeGeneratorOptions { Utf8Bom = true });
+        var single = QRCodeGenerator.Create(content, QREccLevel.M, new QRCodeGeneratorOptions { Utf8Bom = true, Segmentation = QRSegmentation.Single });
         var optimal = QRCodeGenerator.Create(content, QREccLevel.M, new QRCodeGeneratorOptions { Utf8Bom = true, Segmentation = QRSegmentation.Optimal });
 
         await Assert.That(optimal.Version).IsEqualTo(single.Version);

@@ -280,17 +280,17 @@ The shared `TextAnalyzer` analyzes the text (Numeric / Alphanumeric / Byte, sing
 
 With `AllowKanji`, when the library chooses the charset, a text whose every character has an encoder cell becomes one Kanji segment with no ECI header, and under `Optimal` a Kanji-eligible text that contains ASCII is also priced as a Kanji plan ([Mixed-mode segmentation](#mixed-mode-segmentation)).
 
-The analyzer chooses the charset for every path and the mode for the default single-segment path. `RmQRSegmentation.Optimal` chooses each run's mode instead but keeps the analyzer's charset, because the charset is a property of the content, not of the split. Bytes are analyzed the same way for their mode, widened one to a char, and their charset is the assignment the caller names, or none.
+The analyzer chooses the single-mode stream's charset and mode. `Single` always writes that stream. `Optimal` uses a plan when it finds a better-ranked automatic fit or needs a plan to fit the requested version. A plan usually uses the analyzed charset. When a Kanji plan wins, its Byte runs use Latin-1 with no ECI header. Bytes are analyzed the same way for their mode, widened one to a char, and their charset is the assignment the caller names, or none.
 
 ### Mixed-mode segmentation
 
-`RmQRSegmentation.Optimal` splits the content into the Numeric / Alphanumeric / Byte runs with the lowest total bit cost for a candidate version and fits the version against that cost. `RmQRSegmentation.Single`, the default, keeps one run in one mode.
+`RmQRSegmentation.Optimal`, the default, splits the content into the Numeric / Alphanumeric / Byte runs with the lowest total bit cost for a candidate version and fits the version against that cost. `RmQRSegmentation.Single` keeps one run in one mode.
 
 rMQR data capacities are small (5 Byte-mode characters at R7x43-M, 150 at R17x139-M), so the mode mix decides the symbol size far more often than in Standard QR. The common case is a URL followed by a numeric identifier: `https://example.com/p/1234567890123456` needs 313 bits as one Byte run (R11x77, 847 modules) but 249 as Byte + Numeric (R15x43, 645 modules).
 
-It was opt-in through the 2.0.0 previews, since changing the default changes the emitted bit stream, and so the rendered symbol, for existing callers. 2.0.0 made it the default once the scan's cost came down (the records below: 1.1 to 1.9 times the single-mode encode on the benchmark labels, on encodes of 0.4 to 0.8 µs), and `Single` keeps the earlier streams. A single-mode fit, when one exists, is the search's ceiling: only versions the strategy ranks strictly better are tried. So the mixed plan is emitted only when it shrinks the symbol. Otherwise the single-mode stream is emitted byte for byte, as the end-to-end tests assert for every content, ECC level and strategy.
+It was opt-in through the 2.0.0 previews, since changing the default changes the emitted bit stream, and so the rendered symbol, for existing callers. 2.0.0 made it the default once the scan's cost came down (the records below: 1.1 to 1.9 times the single-mode encode on the benchmark labels, on encodes of 0.4 to 0.8 µs), and `Single` keeps the earlier streams. For automatic fitting, a single-mode fit, when one exists, is the search's ceiling. The encoder emits a plan only if a better-ranked version fits it. When the version is requested, it emits a plan if the single-mode stream exceeds that version's capacity and the plan fits. Otherwise it preserves a fitting single-mode stream byte for byte.
 
-Shrinking means fewer core modules, which `RmQRFitStrategy` ranks by. The quiet zone adds four modules to each dimension, so minimising `height × width` does not minimise `(height + 4) × (width + 4)`, and a flatter, wider symbol can have fewer core modules but a larger rendered grid. In a measured case, 24 characters at ECC H go from R15x59 (885 core, 63×19 rendered) to R11x77 (847 core, 81×15 rendered), a wider image, and a `TryGetRequiredBufferSize` computed under `Single` is now too small.
+With the default `MinimizeArea` strategy, shrinking means fewer core modules. `MinimizeWidth` and `MinimizeHeight` rank their named dimension first. The quiet zone adds four modules to each dimension, so minimising `height × width` does not minimise `(height + 4) × (width + 4)`, and a flatter, wider symbol can have fewer core modules but a larger rendered grid. In a measured case, 24 characters at ECC H go from R15x59 (885 core, 63×19 rendered) to R11x77 (847 core, 81×15 rendered), a wider image, and a `TryGetRequiredBufferSize` computed under `Single` is now too small.
 
 The fit strategy causes this, not segmentation, but segmentation exposes callers to it, so it is documented on `RmQRSegmentation.Optimal`, in the README and in the migration notes, and `Optimal_FewerCoreModulesCanStillRenderLarger` checks it.
 
@@ -299,6 +299,8 @@ When no single mode fits, there is no ceiling and the scan runs to the end. Only
 `RmQRVersionSelector` reports the capacity error only when a mixed plan also fails, so a too-large payload reports the same error as today.
 
 All-Numeric content skips planning: digits are the cheapest characters in the cheapest mode, splitting a Numeric run never lowers its payload, and every extra run adds a header, so one run is provably optimal. Without this shortcut a 361-digit payload cost 11.9x a `Single` encode. With it, 1.05x.
+
+A requested version that the single-mode stream fits skips planning too: the version fixes the symbol, so no plan can shrink it. This content and the content the scan never prices (all-Numeric, all-Kanji, empty, or longer than any symbol holds) get the single-mode fit, or its error, before the 768-byte plan buffer exists. Until 2026-12-02 they took the planning route to learn this. On an x64 desktop (an in-process probe, 8 alternating runs), an encode at a pinned version then cost 37 to 54 ns over `Single` and now costs 16 to 24 ns, and 12 digits or 6 Kanji at the automatic fit encode 12 to 13 % faster. Planned encodes kept their ratio to `Single` within 1 %. The buffer has a method of its own: allocated only on the planning branch, it became a dynamic stack allocation and slowed a planned URL encode by 4 %.
 
 The scan is best-first (smallest version first), so for mixed content most early candidates cannot fit. Two filters, cheapest first, decide a candidate before it is priced. A costlier filter runs only when the cheaper one could not decide:
 
@@ -321,7 +323,7 @@ Against `Single` in the same run (medians of each side), `Optimal` read 1.07 on 
 
 Two smaller costs were tried on 2026-10-18 and reverted: the plan buffer sized to the text (a run holds at least one character, so at most as many runs as characters, against the 96 runs of 768 bytes zeroed for every encode) and the accepted plan's unit counts and measurement folded into one pass over its runs. Paired against the committed tree in the same way (5 rounds, the median of the per-round ratios), the merged pass alone read 1.03 on `retail` and `url-58` (slower in 5 and 4 of the 5 rounds), 1.01 on `mixed-20` and 0.98 to 1.01 on the longer labels. With the sized buffer as well, `mixed-20` read 0.97 but `url-58` 1.05 (slower in every round) and `retail` 1.01. A `stackalloc` whose size is not a constant gives the method a dynamic frame, which is the likely reason the smaller zeroing did not pay. Neither change showed a gain the method resolves on a 400 to 700 ns encode, so the library keeps the fixed buffer and the two passes.
 
-Planning therefore cannot be free: only planning shows whether a split helps, and all-Numeric is the one shape where "no gain" can be proven up front. A payload of known shape, such as a URL followed by a numeric identifier, wins predictably. Arbitrary user input trades a few microseconds per symbol for the chance of a smaller one.
+The encoder skips the plan buffer for inputs the planner does not consider and for a requested version that fits the single-mode stream. For other automatic fits, the lower bound can rule out a gain before the dynamic program runs. A payload of known shape, such as a URL followed by a numeric identifier, wins predictably. Arbitrary user input trades a few microseconds per symbol for the chance of a smaller one.
 
 The optimum is exact because the dynamic program keeps the group remainder in its state: Numeric packs 3 digits into 10 bits and Alphanumeric 2 characters into 11, so a per-character average would misprice the tail of every run.
 
@@ -372,7 +374,7 @@ Under `RmQRSegmentation.Optimal`, the required bits are the planned mixed-mode c
 The data codewords are written in this order:
 
 - An optional ECI mode `111` plus the assignment's designator, one codeword up to 127, two up to 16383, three up to 999999.
-- For each run, a 3-bit data-mode indicator, the count indicator and the payload bits. There is one run by default. Under `Optimal` the planned runs follow in order.
+- For each run, a 3-bit data-mode indicator, the count indicator and the payload bits. There is one run when the encoder writes the single-mode stream. Otherwise the planned runs follow in order.
 - The terminator `000`, shortened at capacity.
 - Zero bits up to a byte boundary.
 - Alternating 0xEC / 0x11 pads up to the data-codeword count.

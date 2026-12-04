@@ -520,7 +520,7 @@ public class KanjiOptimalTest
                 await Assert.That(RmQRCodeDecoder.TryDecode(actual, out var decoded)).IsTrue().Because(because);
                 await Assert.That(decoded).IsEqualTo(text).Because(because);
 
-                if (RmQRCodeGenerator.TryGetRequiredBufferSize(text, ecc, out var single, new RmQRCodeGeneratorOptions { AllowKanji = true, FitStrategy = strategy }))
+                if (RmQRCodeGenerator.TryGetRequiredBufferSize(text, ecc, out var single, new RmQRCodeGeneratorOptions { AllowKanji = true, FitStrategy = strategy, Segmentation = RmQRSegmentation.Single }))
                     await Assert.That(version == single.Version || RmQRVersionSelector.IsBetter(version, single.Version, strategy)).IsTrue().Because($"{because}: never larger than Single");
                 if (RmQRCodeGenerator.TryGetRequiredBufferSize(text, ecc, out var utf8Optimal, options with { EciMode = EciMode.Utf8 }))
                     await Assert.That(version == utf8Optimal.Version || RmQRVersionSelector.IsBetter(version, utf8Optimal.Version, strategy)).IsTrue().Because($"{because}: never larger than the UTF-8 plan");

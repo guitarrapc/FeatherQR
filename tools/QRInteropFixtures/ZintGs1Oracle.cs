@@ -79,7 +79,7 @@ public static class ZintGs1Oracle
     {
         var (luminance, width, height) = Fnc1Writers.Render(matrix, FixtureWriter.QuietZoneModules, 4);
         var reader = new BarcodeReader { Formats = ZXingCpp.BarcodeFormat.QRCode, TryHarder = true, TextMode = mode };
-        var results = reader.From(new ImageView(luminance, width, height, ImageFormat.Lum));
+        var results = reader.Read(luminance, width, height, ImageFormat.Lum);
         if (results.Length != 1 || !results[0].IsValid)
             return null;
         return (results[0].SymbologyIdentifier, results[0].Text);

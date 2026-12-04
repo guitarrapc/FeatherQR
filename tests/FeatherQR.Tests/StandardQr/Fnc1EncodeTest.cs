@@ -110,7 +110,7 @@ public class Fnc1EncodeTest
     [Arguments("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:")]
     public async Task WithoutFnc1_Optimal_AlphanumericWithPercent_IsSinglesSymbol(string text)
     {
-        var singleOptions = new QRCodeGeneratorOptions { QuietZoneSize = 0 };
+        var singleOptions = new QRCodeGeneratorOptions { QuietZoneSize = 0, Segmentation = QRSegmentation.Single };
         var optimalOptions = singleOptions with { Segmentation = QRSegmentation.Optimal };
         var single = QRCodeGenerator.Create(text, QREccLevel.M, singleOptions);
         var optimal = QRCodeGenerator.Create(text, QREccLevel.M, optimalOptions);
@@ -418,7 +418,7 @@ public class Fnc1EncodeTest
     public async Task Options_VersionRangeBoostAndMask_Apply()
     {
         var text = Gtin + "10ABC123" + Gs + "17231120";
-        var options = new QRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition, QuietZoneSize = 0, Version = QRVersionRange.Exactly(6), BoostEccLevel = true, MaskPattern = 3 };
+        var options = new QRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition, QuietZoneSize = 0, Version = QRVersionRange.Exactly(6), BoostEccLevel = true, MaskPattern = 3, Segmentation = QRSegmentation.Single };
         var data = QRCodeGenerator.Create(text, QREccLevel.L, options);
         var (decoded, info, _) = Read(data);
 
@@ -649,7 +649,7 @@ public class Fnc1EncodeTest
         var text = Gtin + "10ABC123" + Gs + "17231120" + Gs + "21abc%def";
         var longText = string.Concat(Enumerable.Repeat(Gtin + "10ab%c" + Gs + "17231120" + Gs, 9));
         var buffer = new byte[40_000];
-        var single = new QRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition };
+        var single = new QRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition, Segmentation = QRSegmentation.Single };
         var optimal = new QRCodeGeneratorOptions { Fnc1 = Fnc1Mode.SecondPosition(37), Segmentation = QRSegmentation.Optimal };
         // Here a plan is built only below the single-mode fit, and the FNC1 table leaves the stack only for a text longer than its stack buffer holds.
         var longSingle = QRCodeGenerator.Create(longText, QREccLevel.M, new QRCodeGeneratorOptions { Fnc1 = optimal.Fnc1, Segmentation = QRSegmentation.Single });

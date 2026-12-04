@@ -94,7 +94,7 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>
-    /// The single-mode symbol the mixed-mode route falls back to. Without an FNC1 mode it is the default route's writer:
+    /// The single-mode symbol the mixed-mode route falls back to. Without an FNC1 mode it is the single-mode route's writer:
     /// the FNC1 writer applies the <c>%</c> rule to an Alphanumeric stream, so it would write a literal <c>%</c> twice
     /// under a count that holds it once.
     /// </summary>

@@ -62,7 +62,7 @@ public static partial class MicroQRCodeGenerator
     private const int AutomaticMask = -1;
 
     /// <summary>
-    /// The default path: nothing narrows the version, so the smallest version that holds the content is picked from the one analysis.
+    /// The single-mode path when nothing narrows the version: the smallest version that holds the content is picked from the one analysis.
     /// </summary>
     private static MicroQRCodeData CreateAutomatic(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, bool allowKanji, int quietZoneSize, int maskPattern)
     {
@@ -113,7 +113,7 @@ public static partial class MicroQRCodeGenerator
         return result;
     }
 
-    /// <summary>The default path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, MicroQREccLevel, bool, int, int)"/>.</summary>
+    /// <summary>The automatic single-mode path into <paramref name="destination"/>. See <see cref="CreateAutomatic(ReadOnlySpan{char}, MicroQREccLevel, bool, int, int)"/>.</summary>
     private static int CreateAutomatic(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, bool allowKanji, int quietZoneSize, int maskPattern)
     {
         ValidateQuietZone(quietZoneSize);
@@ -382,7 +382,7 @@ public static partial class MicroQRCodeGenerator
 
     /// <summary>
     /// A narrowed version range: the symbol is written from the analysis that resolved its version.
-    /// Kept off the entry point, like <see cref="CreateOptimal"/>, so the default path keeps its frame.
+    /// Kept off the entry point, like <see cref="CreateOptimal"/>, so the automatic single-mode path keeps its frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static MicroQRCodeData CreateResolved(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options)
