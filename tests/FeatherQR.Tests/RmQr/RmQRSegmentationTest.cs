@@ -145,7 +145,7 @@ public class RmQRSegmentationTest
         {
             foreach (var strategy in Strategies())
             {
-                var single = RmQRCodeGenerator.Create(content, ecc, new RmQRCodeGeneratorOptions { FitStrategy = strategy });
+                var single = RmQRCodeGenerator.Create(content, ecc, RmSingle with { FitStrategy = strategy });
                 var optimal = RmQRCodeGenerator.Create(content, ecc, new RmQRCodeGeneratorOptions { FitStrategy = strategy, Segmentation = RmQRSegmentation.Optimal });
 
                 await Assert.That(Area(optimal)).IsLessThanOrEqualTo(Area(single));
@@ -170,7 +170,7 @@ public class RmQRSegmentationTest
         {
             foreach (var strategy in Strategies())
             {
-                var single = RmQRCodeGenerator.Create(content, ecc, new RmQRCodeGeneratorOptions { FitStrategy = strategy });
+                var single = RmQRCodeGenerator.Create(content, ecc, RmSingle with { FitStrategy = strategy });
                 var optimal = RmQRCodeGenerator.Create(content, ecc, new RmQRCodeGeneratorOptions { FitStrategy = strategy, Segmentation = RmQRSegmentation.Optimal });
                 if (optimal.Version != single.Version)
                     continue;
@@ -224,7 +224,7 @@ public class RmQRSegmentationTest
             await Assert.That(RmQRCodeDecoder.TryDecode(actual, out var decoded)).IsTrue();
             await Assert.That(decoded).IsEqualTo(content);
 
-            var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = strategy });
+            var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { FitStrategy = strategy });
             await Assert.That(Area(actual)).IsLessThanOrEqualTo(Area(single));
         }
     }
@@ -451,56 +451,129 @@ public class RmQRSegmentationTest
     }
 
     /// <summary>
-    /// The requested-version path commits to planning without pricing it first and lets
-    /// the plan build decide, so this pins the whole outcome space of that path over
-    /// every version: either it encodes and round-trips, or it throws exactly what the
-    /// single-mode path throws. It also pins the direction. Optimal must never throw
-    /// where Single succeeds.
+    /// The whole outcome space of a requested version, over every version, with and without Kanji.
+    /// Where the single-mode stream fits, Optimal writes that same symbol, since no plan can shrink a fixed version.
+    /// Otherwise the plan build decides: Optimal encodes at the version and round-trips, or throws exactly what Single throws.
+    /// The span entry takes its own route to the same decision, so it must write the same modules or throw the same error.
     /// </summary>
     [Test]
     [MethodDataSource(nameof(Corpus))]
     public async Task Optimal_RequestedVersion_EitherEncodesOrThrowsLikeSingle(string content)
     {
-        foreach (var version in Enum.GetValues<RmQRVersion>())
+        foreach (var allowKanji in new[] { false, true })
         {
-            string? singleError = null;
-            Type? singleType = null;
-            try
+            foreach (var version in Enum.GetValues<RmQRVersion>())
             {
-                RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version });
-            }
-            catch (ArgumentException ex)
-            {
-                singleError = ex.Message;
-                singleType = ex.GetType();
-            }
+                var singleOptions = RmSingle with { Version = version, AllowKanji = allowKanji };
+                var optimalOptions = singleOptions with { Segmentation = RmQRSegmentation.Optimal };
+                var because = $"{version} AllowKanji={allowKanji}";
+                var (single, singleError) = TryCreate(content, singleOptions);
+                var (optimal, optimalError) = TryCreate(content, optimalOptions);
+                var (written, writtenError) = TryCreateModules(content, optimalOptions);
 
-            RmQRCodeData? optimal = null;
-            string? optimalError = null;
-            Type? optimalType = null;
-            try
-            {
-                optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, Segmentation = RmQRSegmentation.Optimal });
-            }
-            catch (ArgumentException ex)
-            {
-                optimalError = ex.Message;
-                optimalType = ex.GetType();
-            }
+                if (single is not null)
+                {
+                    await Assert.That(optimal).IsNotNull().Because(because);
+                    await Assert.That(optimal!.GetRawData()).IsEquivalentTo(single.GetRawData(), CollectionOrdering.Matching).Because(because);
+                }
+                else if (optimal is not null)
+                {
+                    await Assert.That(optimal.Version).IsEqualTo(version).Because(because);
+                    await Assert.That(RmQRCodeDecoder.TryDecode(optimal, out var decoded)).IsTrue().Because(because);
+                    await Assert.That(decoded).IsEqualTo(content).Because(because);
+                }
+                else
+                {
+                    await Assert.That(optimalError!.Message).IsEqualTo(singleError!.Message).Because(because);
+                    await Assert.That(optimalError.GetType()).IsEqualTo(singleError.GetType()).Because(because);
+                }
 
-            if (optimal is not null)
-            {
-                await Assert.That(optimal.Version).IsEqualTo(version);
-                await Assert.That(RmQRCodeDecoder.TryDecode(optimal, out var decoded)).IsTrue();
-                await Assert.That(decoded).IsEqualTo(content);
-                continue;
+                if (optimal is not null)
+                {
+                    await Assert.That(written).IsEquivalentTo(Modules(optimal), CollectionOrdering.Matching).Because(because);
+                }
+                else
+                {
+                    await Assert.That(writtenError?.Message).IsEqualTo(optimalError!.Message).Because(because);
+                    await Assert.That(writtenError?.GetType()).IsEqualTo(optimalError.GetType()).Because(because);
+                }
             }
-
-            // Optimal failed, so Single must have failed too, with the same message.
-            await Assert.That(singleError).IsNotNull();
-            await Assert.That(optimalError).IsEqualTo(singleError);
-            await Assert.That(optimalType).IsEqualTo(singleType);
         }
+    }
+
+    /// <summary>
+    /// A requested version that holds the content in one mode is decided before the plan exists, so every argument error the plan's selector raises must still come first, in the same words.
+    /// The scan never prices Numeric content and would price Alphanumeric and Byte. Both entries reach the decision through their own method.
+    /// </summary>
+    [Test]
+    [Arguments("12345")]
+    [Arguments("ABC12")]
+    [Arguments("abc12")]
+    public async Task Optimal_RequestedVersion_InvalidArguments_ThrowLikeSingle(string content)
+    {
+        RmQRCodeGeneratorOptions[] cases =
+        [
+            RmSingle with { Version = RmQRVersion.R7x43, Height = RmQRHeight.H11 },
+            RmSingle with { Version = RmQRVersion.R7x43, Height = (RmQRHeight)8 },
+            RmSingle with { Version = RmQRVersion.R7x43, FitStrategy = (RmQRFitStrategy)9 },
+            RmSingle with { Version = (RmQRVersion)99 },
+        ];
+        foreach (var options in cases)
+        {
+            var because = $"Version={(int?)options.Version} Height={(int?)options.Height} FitStrategy={(int)options.FitStrategy}";
+            var (_, singleError) = TryCreate(content, options);
+            var (_, optimalError) = TryCreate(content, options with { Segmentation = RmQRSegmentation.Optimal });
+            var (_, writtenError) = TryCreateModules(content, options with { Segmentation = RmQRSegmentation.Optimal });
+
+            await Assert.That(singleError).IsNotNull().Because(because);
+            await Assert.That(optimalError?.GetType()).IsEqualTo(singleError!.GetType()).Because(because);
+            await Assert.That(optimalError!.Message).IsEqualTo(singleError.Message).Because(because);
+            await Assert.That(writtenError?.GetType()).IsEqualTo(singleError.GetType()).Because(because);
+            await Assert.That(writtenError!.Message).IsEqualTo(singleError.Message).Because(because);
+        }
+
+        var (_, singleLevelError) = TryCreate(content, RmSingle with { Version = RmQRVersion.R7x43 }, (RmQREccLevel)9);
+        var (_, optimalLevelError) = TryCreate(content, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43, Segmentation = RmQRSegmentation.Optimal }, (RmQREccLevel)9);
+        await Assert.That(optimalLevelError?.GetType()).IsEqualTo(singleLevelError!.GetType());
+        await Assert.That(optimalLevelError!.Message).IsEqualTo(singleLevelError.Message);
+    }
+
+    private static (RmQRCodeData? Data, ArgumentException? Error) TryCreate(string content, in RmQRCodeGeneratorOptions options, RmQREccLevel ecc = RmQREccLevel.M)
+    {
+        try
+        {
+            return (RmQRCodeGenerator.Create(content, ecc, options), null);
+        }
+        catch (ArgumentException ex)
+        {
+            return (null, ex);
+        }
+    }
+
+    // The span entry's modules, one byte each, over a buffer that fits R17x139 with the default quiet zone.
+    private static (byte[]? Modules, ArgumentException? Error) TryCreateModules(string content, in RmQRCodeGeneratorOptions options)
+    {
+        var buffer = new byte[4096];
+        try
+        {
+            var written = RmQRCodeGenerator.Create(content.AsSpan(), RmQREccLevel.M, buffer, options);
+            return (buffer.AsSpan(0, written).ToArray(), null);
+        }
+        catch (ArgumentException ex)
+        {
+            return (null, ex);
+        }
+    }
+
+    private static byte[] Modules(RmQRCodeData data)
+    {
+        var modules = new byte[data.Width * data.Height];
+        for (var row = 0; row < data.Height; row++)
+        {
+            for (var col = 0; col < data.Width; col++)
+                modules[row * data.Width + col] = data[row, col] ? (byte)1 : (byte)0;
+        }
+        return modules;
     }
 
     [Test]
@@ -509,7 +582,7 @@ public class RmQRSegmentationTest
         const string content = "https://example.com/p/1234567890123456";
         const RmQRVersion version = RmQRVersion.R17x139;
 
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { Version = version });
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, Segmentation = RmQRSegmentation.Optimal });
 
         await Assert.That(optimal.GetRawData()).IsEquivalentTo(single.GetRawData(), CollectionOrdering.Matching);
@@ -519,7 +592,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_RequestedVersion_TooLongEvenSegmented_ThrowsLikeSingle()
     {
         var content = new string('a', 60) + "1234567890";
-        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43 }));
+        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { Version = RmQRVersion.R7x43 }));
         var optimal = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43, Segmentation = RmQRSegmentation.Optimal }));
 
         await Assert.That(optimal!.Message).IsEqualTo(single!.Message);
@@ -529,7 +602,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_TooLongForEveryVersion_ThrowsLikeSingle()
     {
         var content = new string('a', 400);
-        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M));
+        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle));
         var optimal = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Optimal }));
 
         await Assert.That(optimal!.Message).IsEqualTo(single!.Message);
@@ -631,7 +704,7 @@ public class RmQRSegmentationTest
     {
         const string content = "https://example.com/p/1234567890123456";
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Height = height, Segmentation = RmQRSegmentation.Optimal });
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Height = height });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { Height = height });
 
         await Assert.That(optimal.Height - 4).IsEqualTo((int)height);
         await Assert.That(optimal.Width).IsLessThanOrEqualTo(single.Width);
@@ -701,7 +774,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_MinimizeWidth_PicksANarrowerSymbolThanSingle()
     {
         const string content = "https://example.com/p/1234567890123456";
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeWidth });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { FitStrategy = RmQRFitStrategy.MinimizeWidth });
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeWidth, Segmentation = RmQRSegmentation.Optimal });
 
         await Assert.That(optimal.Width).IsLessThanOrEqualTo(single.Width);
@@ -713,7 +786,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_MinimizeHeight_PicksAFlatterOrEqualSymbolThanSingle()
     {
         const string content = "https://example.com/p/1234567890123456";
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeHeight });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { FitStrategy = RmQRFitStrategy.MinimizeHeight });
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeHeight, Segmentation = RmQRSegmentation.Optimal });
 
         await Assert.That(optimal.Height).IsLessThanOrEqualTo(single.Height);
@@ -804,7 +877,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_Utf8_RoundTrips(string content)
     {
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Utf8, Segmentation = RmQRSegmentation.Optimal });
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Utf8 });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { EciMode = EciMode.Utf8 });
 
         await Assert.That(Area(optimal)).IsLessThanOrEqualTo(Area(single));
         await Assert.That(RmQRCodeDecoder.TryDecode(optimal, out var decoded)).IsTrue();
@@ -817,7 +890,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_Iso88591_RoundTrips(string content)
     {
         var optimal = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Iso8859_1, Segmentation = RmQRSegmentation.Optimal });
-        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Iso8859_1 });
+        var single = RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { EciMode = EciMode.Iso8859_1 });
 
         await Assert.That(Area(optimal)).IsLessThanOrEqualTo(Area(single));
         await Assert.That(RmQRCodeDecoder.TryDecode(optimal, out var decoded)).IsTrue();
@@ -838,7 +911,7 @@ public class RmQRSegmentationTest
     public async Task Optimal_Iso88591WithUnrepresentableContent_ThrowsLikeSingle()
     {
         const string content = "日本語";
-        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Iso8859_1 }));
+        var single = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, RmSingle with { EciMode = EciMode.Iso8859_1 }));
         var optimal = Assert.Throws<ArgumentException>(() => RmQRCodeGenerator.Create(content, RmQREccLevel.M, new RmQRCodeGeneratorOptions { EciMode = EciMode.Iso8859_1, Segmentation = RmQRSegmentation.Optimal }));
 
         await Assert.That(optimal!.Message).IsEqualTo(single!.Message);

@@ -126,6 +126,23 @@ internal static class Kinds
             var ppm = Range(r, 3f, 8f);
             return new CameraRenderer.Shot(ppm, Range(r, 0f, 35f), Range(r, 0f, 360f), Range(r, 0f, 360f), BowModules: (r.Next(2) * 2 - 1) * Range(r, 0f, 1.5f), Distortion: -Range(r, 0f, 0.1f), BlurSigma: ppm * Range(r, 0f, 0.3f), NoiseSigma: Range(r, 0f, 8f), SceneScale: Range(r, 1f, 2.5f), Seed: r.Next());
         }));
+        // rMQR alone: its top and bottom rows are timing patterns from end to end, which a lens bends most toward the ends.
+        // A scuffed or faintly printed stretch of the top row, the bottom row or both, 6 to 10 modules long, past the finder and short of the right-hand corner
+        if (symbology == Symbologies.RmQr)
+        {
+            list.Add(new Kind("20 camera, barrel 5-20 %, 6-10 edge modules lost 3.00-6.00", (s, d, e, r) =>
+            {
+                if (e.Name != "FeatherQR")
+                    return null;
+                var taken = new CameraRenderer.Shot(Range(r, 3f, 6f), Range(r, 0f, 15f), Range(r, 0f, 360f), Range(r, 0f, 360f), Distortion: -Range(r, 0.05f, 0.2f), BlurSigma: 0.5f, NoiseSigma: 3f, Seed: r.Next());
+                var length = 6 + r.Next(5);
+                var from = 8 + r.Next(s.Width - 6 - length - 8 + 1);
+                var rows = r.Next(3);
+                bool Lost(int row, int column) => column >= from && column < from + length && (row == 0 && rows != 1 || row == s.Height - 1 && rows != 0);
+                var photo = CameraRenderer.Render((row, column) => !Lost(row, column) && s[row, column], s.Width, s.Height, qz, taken);
+                return new Rendered(photo.Luminance, photo.Width, photo.Height, taken.PixelsPerModule);
+            }));
+        }
         return [.. list];
     }
 

@@ -616,7 +616,7 @@ public class StructuredAppendKanjiTest
     public async Task Refusal_WithoutAllowKanji_DoesNotAdviseAKanjiSet()
     {
         var text = Repeat("日本語のテキスト7", 18);
-        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(2) };
+        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(2), Segmentation = QRSegmentation.Single };
         var ex = await Assert.That(() => QRCodeGenerator.CreateStructuredAppend(text, QREccLevel.L, single)).Throws<ArgumentException>();
         await Assert.That(ex!.Message).DoesNotContain("use QRSegmentation.Optimal");
         await Assert.That(() => QRCodeGenerator.CreateStructuredAppend(text, QREccLevel.L, single with { Segmentation = QRSegmentation.Optimal })).Throws<ArgumentException>();

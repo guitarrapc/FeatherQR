@@ -219,7 +219,7 @@ public class StructuredAppendEncodeTest
     {
         // Runs of digits and letters: a mixed plan is cheaper than one Byte-mode stream.
         var text = Repeat("order 20260915 item 0000123456 qty 42 ", 600);
-        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6) };
+        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6), Segmentation = QRSegmentation.Single };
         var optimal = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6), Segmentation = QRSegmentation.Optimal };
 
         var singleSymbols = QRCodeGenerator.CreateStructuredAppend(text, QREccLevel.M, single);
@@ -239,7 +239,7 @@ public class StructuredAppendEncodeTest
         // build is the set the single mode builds. The planner may skip planning it, but
         // only while the two stay module for module identical.
         var text = Repeat("0123456789", length);
-        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(maxVersion) };
+        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(maxVersion), Segmentation = QRSegmentation.Single };
         var optimal = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(maxVersion), Segmentation = QRSegmentation.Optimal };
 
         var singleSymbols = QRCodeGenerator.CreateStructuredAppend(text, ecc, single);
@@ -256,7 +256,7 @@ public class StructuredAppendEncodeTest
         // The boost re-costs every chunk per level, which is the other place planning is
         // skipped for digits. The boosted set must still match the single-mode one.
         var text = Repeat("0123456789", 1201);
-        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6), BoostEccLevel = true };
+        var single = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6), BoostEccLevel = true, Segmentation = QRSegmentation.Single };
         var optimal = new QRCodeGeneratorOptions { Version = QRVersionRange.AtMost(6), BoostEccLevel = true, Segmentation = QRSegmentation.Optimal };
 
         var singleSymbols = QRCodeGenerator.CreateStructuredAppend(text, QREccLevel.M, single);

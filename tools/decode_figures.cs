@@ -1166,6 +1166,7 @@ string[] rmqrBoxes =
     "Isotropic grid",
     "Anisotropic grid",
     "Perimeter trace",
+    "Bent grid",
     "Perspective search",
     "Unrefined frame",
     "Coverage re-read",
@@ -1277,7 +1278,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-clean.svg"), rmqrBoxes,
         sb.Append(Dot(map.Map(rSub.U, rSub.V), 4));
         return ["det|found centre", "fmt|format copy", "detd|finder to sub-finder"];
     },
-    WideFit(rmqrClean).Height, [], "UUUCCSUUUCCCCSU", RmqrDashedFrom);
+    WideFit(rmqrClean).Height, [], "UUUCCSUUUCCCCCSU", RmqrDashedFrom);
 
 // Rotated or mirrored: in the mirror the finder is at the right end and the sub-finder at the left
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-rotated.svg"), rmqrBoxes,
@@ -1300,7 +1301,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-rotated.svg"), rmqrBoxes,
         sb.Append(Dot(c, 5));
         return ["det|found centre", "row|sweep direction", "detl|finder outline", "tick|run end traced"];
     },
-    WideFit(rmqrRotated).Height, [3, 10], "UUUUCSUUSSUCCCU", RmqrDashedFrom);
+    WideFit(rmqrRotated).Height, [3, 10], "UUUUCSUUSSUCCCCU", RmqrDashedFrom);
 
 // Keystone: the square frame the finder's run lengths give, against the outline of its light ring, and the run ends the trace meets on the three edges it follows
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-keystone.svg"), rmqrBoxes,
@@ -1316,7 +1317,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-keystone.svg"), rmqrBoxes,
         sb.Append(Dot(f, 5));
         return ["det|found centre", "estl|square frame", "detl|finder outline", "tick|run end traced"];
     },
-    WideFit(rmqrKeystone).Height, [3, 10], "UUUKCSUSSSKCCCU", RmqrDashedFrom);
+    WideFit(rmqrKeystone).Height, [3, 10], "UUUKCSUSSSKCCCCU", RmqrDashedFrom);
 
 // Non-square modules: a module size along each axis, six modules each
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-non-square.svg"), rmqrBoxes,
@@ -1329,7 +1330,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-non-square.svg"), rmqrBoxes,
         sb.Append(Dot(map.Map(rFinder.U, rFinder.V), 4));
         return ["det|found centre", "tick|six modules along each axis"];
     },
-    WideFit(rmqrNonSquare).Height, [2], "UUKCCSUUUCCCCSU", RmqrDashedFrom);
+    WideFit(rmqrNonSquare).Height, [2], "UUKCCSUUUCCCCCSU", RmqrDashedFrom);
 
 // Grey edges: each pixel at its own grey
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-grey-edges.svg"), rmqrBoxes,
@@ -1342,7 +1343,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-grey-edges.svg"), rmqrBoxes,
         sb.Append(Dot(map.Map(rSub.U, rSub.V), 3.5));
         return ["px|pixel, at its grey", "det|found centre", "detd|finder to sub-finder"];
     },
-    WideFit(rmqrGrey).Height, [7, 8, 13], "UUUCCUUKKCCCSKU", RmqrDashedFrom);
+    WideFit(rmqrGrey).Height, [7, 8, 14], "UUUCCUUKKCCCCSKU", RmqrDashedFrom);
 
 // Hidden sub-finder: painted to paper, so no grid can be anchored on it
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-hidden-sub-finder.svg"), rmqrBoxes,
@@ -1356,7 +1357,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-hidden-sub-finder.svg"), rmq
         sb.Append(Dot(map.Map(rFinder.U, rFinder.V), 5));
         return ["det|found centre", "fmt|format copy", "pred|sub-finder, painted out", "tick|run end traced"];
     },
-    WideFit(rmqrHidden).Height, [10, 12], "UUUCCSUUSSUSCSU", RmqrDashedFrom);
+    WideFit(rmqrHidden).Height, [10, 13], "UUUCCSUUSSUCSCSU", RmqrDashedFrom);
 
 // Snapped scale: modules one or two whole pixels wide, and the format copy they carry
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-snapped.svg"), rmqrBoxes,
@@ -1366,7 +1367,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-snapped.svg"), rmqrBoxes,
         sb.Append($"<g opacity=\".75\">{FormatCopy(WideMap(rmqrSnapped, x, y))}</g>");
         return ["fmt|format copy", "px|pixel"];
     },
-    WideFit(rmqrSnapped).Height, [6, 7], "UUUCCSKUUCCCCSU", RmqrDashedFrom);
+    WideFit(rmqrSnapped).Height, [6, 7], "UUUCCSKUUCCCCCSU", RmqrDashedFrom);
 
 // Low density: module boundaries read off the timing patterns, at whole pixels
 InputFigureWide(Path.Combine(rmqrDir, "decode-input-low-density.svg"), rmqrBoxes,
@@ -1394,7 +1395,7 @@ InputFigureWide(Path.Combine(rmqrDir, "decode-input-low-density.svg"), rmqrBoxes
         }
         return ["tick|module boundary", "twopx|two-pixel module", "px|pixel"];
     },
-    WideFit(rmqrLow).Height, [1, 5], "UKUCCKCCCCCCCSU", RmqrDashedFrom);
+    WideFit(rmqrLow).Height, [1, 5], "UKUCCKCCCCCCCCSU", RmqrDashedFrom);
 
 // Preview: every figure on a light and on a dark page
 if (preview)

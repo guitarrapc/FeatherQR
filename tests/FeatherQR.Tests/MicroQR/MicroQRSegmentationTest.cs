@@ -316,7 +316,7 @@ public class MicroQRSegmentationTest
         // the single-mode stream (M3) is emitted unchanged.
         var content = "A1234567";
         var range = MicroQRVersionRange.Between(MicroQRVersion.M3, MicroQRVersion.M4);
-        var single = MicroQRCodeGenerator.Create(content, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = range });
+        var single = MicroQRCodeGenerator.Create(content, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = range, Segmentation = MicroQRSegmentation.Single });
         var optimal = MicroQRCodeGenerator.Create(content, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = range, Segmentation = MicroQRSegmentation.Optimal });
 
         await Assert.That(optimal.Version).IsEqualTo(single.Version);

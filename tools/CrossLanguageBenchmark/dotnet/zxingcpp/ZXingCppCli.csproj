@@ -10,8 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Held at the package its native zxing-cpp CLI is built to match (v3.1.0, 885baaf). -->
-    <PackageReference Include="ZXingCpp" VersionOverride="0.5.2" />
+    <!-- The Dockerfile builds the native zxing-cpp CLI from the commit this package ships (v3.2.0, f66b8ab). Move both together. -->
+    <PackageReference Include="ZXingCpp" />
   </ItemGroup>
 
   <ItemGroup>

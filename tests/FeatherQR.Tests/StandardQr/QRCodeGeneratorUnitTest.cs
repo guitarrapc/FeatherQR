@@ -958,7 +958,7 @@ public class QRCodeGeneratorUnitTest
     private static int Enter(Route route, QREccLevel eccLevel, int quietZoneSize, EciMode eciMode = EciMode.Default)
     {
         const string Text = "HELLO WORLD";
-        var options = new QRCodeGeneratorOptions { QuietZoneSize = quietZoneSize, EciMode = eciMode };
+        var options = new QRCodeGeneratorOptions { QuietZoneSize = quietZoneSize, EciMode = eciMode, Segmentation = QRSegmentation.Single };
         var optimal = options with { Segmentation = QRSegmentation.Optimal };
         return route switch
         {

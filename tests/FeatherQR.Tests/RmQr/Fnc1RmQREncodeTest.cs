@@ -399,6 +399,44 @@ public class Fnc1RmQREncodeTest
         await Assert.That(size.Version).IsEqualTo(moved.Version);
     }
 
+    /// <summary>
+    /// Optimal settles content no plan can shrink before a plan exists: a requested version the single-mode stream fits, and all-Numeric content at any fit.
+    /// The indicator's bits must move that decision at the same edge as Single's, on both entries.
+    /// At R7x43-M, 12 digits fit only without first position's 3 bits, and seven letters fit only without second position's 11.
+    /// </summary>
+    [Test]
+    [Arguments("77777777777")]
+    [Arguments("777777777777")]
+    [Arguments("ABCDEFG")]
+    [Arguments("ABCDEF%")]
+    public async Task Capacity_OptimalMovesAtTheSameEdgeAsSingle(string text)
+    {
+        var buffer = new byte[4096];
+        var second = First with { Fnc1 = Fnc1Mode.SecondPosition(0) };
+        foreach (var single in new[] { First with { Version = RmQRVersion.R7x43 }, First, second with { Version = RmQRVersion.R7x43 }, second })
+        {
+            var optimal = single with { Segmentation = RmQRSegmentation.Optimal };
+            var because = $"Fnc1={single.Fnc1} Version={single.Version}";
+            RmQRCodeData expected;
+            try
+            {
+                expected = RmQRCodeGenerator.Create(text, RmQREccLevel.M, single);
+            }
+            catch (ArgumentException singleError)
+            {
+                var optimalError = await Assert.That(() => RmQRCodeGenerator.Create(text, RmQREccLevel.M, optimal)).Throws<ArgumentException>().Because(because);
+                await Assert.That(optimalError!.Message).IsEqualTo(singleError.Message).Because(because);
+                var writtenError = await Assert.That(() => RmQRCodeGenerator.Create(text.AsSpan(), RmQREccLevel.M, buffer, optimal)).Throws<ArgumentException>().Because(because);
+                await Assert.That(writtenError!.Message).IsEqualTo(singleError.Message).Because(because);
+                continue;
+            }
+
+            await Assert.That(RmQRCodeGenerator.Create(text, RmQREccLevel.M, optimal).GetRawData()).IsEquivalentTo(expected.GetRawData(), CollectionOrdering.Matching).Because(because);
+            var written = RmQRCodeGenerator.Create(text.AsSpan(), RmQREccLevel.M, buffer, optimal);
+            await Assert.That(buffer.AsSpan(0, written).ToArray()).IsEquivalentTo(Modules(expected), CollectionOrdering.Matching).Because(because);
+        }
+    }
+
     // Options under FNC1
 
     [Test]
@@ -622,7 +660,7 @@ public class Fnc1RmQREncodeTest
         var text = Gtin + "10ABC123" + Gs + "17231120" + Gs + "21abc%def";
         var longText = string.Concat(Enumerable.Repeat(Gtin + "10AB%C" + Gs + "17231120" + Gs, 4));
         var buffer = new byte[4_000];
-        var single = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition };
+        var single = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.FirstPosition, Segmentation = RmQRSegmentation.Single };
         var optimal = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.SecondPosition(37), Segmentation = RmQRSegmentation.Optimal };
         // A plan is built only for a version better ranked than the single-mode fit. The FNC1 table comes from the pool only for a text past its stack buffer.
         var longSingle = RmQRCodeGenerator.Create(longText, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Fnc1 = optimal.Fnc1, Segmentation = RmQRSegmentation.Single });

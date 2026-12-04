@@ -50,30 +50,18 @@ internal static class Readers
 
     /// <summary>
     /// zxing-cpp with <c>TryHarder</c> over a grayscale buffer, each symbol it reports through <paramref name="select"/>.
-    /// Its wrapper keeps a raw pointer to the pixels and frees each object's native half in a finalizer, so the buffer is pinned and every object is held until the results are taken.
-    /// Without that a collection during the call moves a small buffer or frees the options, and the reads vary from run to run.
+    /// The package pins the buffer for the length of the read and keeps its native objects in safe handles, which each call holds.
     /// </summary>
     public static T[] ZXingCpp<T>(global::ZXingCpp.BarcodeFormat format, byte[] luminance, int width, int height, Func<global::ZXingCpp.Barcode, T> select)
     {
-        var pin = System.Runtime.InteropServices.GCHandle.Alloc(luminance, System.Runtime.InteropServices.GCHandleType.Pinned);
         try
         {
-            var view = new global::ZXingCpp.ImageView(pin.AddrOfPinnedObject(), width, height, global::ZXingCpp.ImageFormat.Lum);
             var reader = new global::ZXingCpp.BarcodeReader { Formats = format, TryHarder = true };
-            var results = reader.From(view);
-            T[] selected = [.. results.Select(select)];
-            GC.KeepAlive(results);
-            GC.KeepAlive(reader);
-            GC.KeepAlive(view);
-            return selected;
+            return [.. reader.Read(luminance, width, height, global::ZXingCpp.ImageFormat.Lum).Select(select)];
         }
         catch
         {
             return [];
-        }
-        finally
-        {
-            pin.Free();
         }
     }
 

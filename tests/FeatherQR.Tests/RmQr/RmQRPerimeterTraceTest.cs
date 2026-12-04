@@ -32,32 +32,132 @@ public class RmQRPerimeterTraceTest
         var level = Level(luminance);
         Frame(drawn, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY);
 
-        var traced = RmQRImageDecoder.TryTracePerimeter(luminance, side, side, level, centerX, centerY, uX, uY, vX, vY, version, out var transform);
+        var traced = RmQRImageDecoder.TryTracePerimeter(luminance, side, side, level, centerX, centerY, uX, uY, vX, vY, version, new float[RmQRImageDecoder.TracedEdgesLength], out var transform);
 
         await Assert.That(traced).IsTrue();
         await Assert.That(LargestModuleError(drawn, transform, qr.Width, qr.Height, PixelsPerModule)).IsLessThan(0.3f);
     }
 
+    /// <summary>Every column boundary the trace met on the top and bottom rows within 0.3 of a module of where it was drawn, the last one of each row met, and none under the finder on the top row.</summary>
+    [Test]
+    [MethodDataSource(nameof(Symbols))]
+    public async Task TryTracePerimeter_StrongKeystone_EdgePointsOnTheDrawnBoundaries(RmQRVersion version, float tilt, float degrees)
+    {
+        const float PixelsPerModule = 4f;
+        var qr = Symbol(version);
+        var (luminance, side, _) = SupersampledRenderer.Render((row, column) => qr[row, column], qr.Width, qr.Height, PixelsPerModule, degrees, 0.2f, tilt);
+        var drawn = SupersampledGeometry.GridToPixel(qr.Width, qr.Height, PixelsPerModule, degrees, 0.2f, tilt);
+        Frame(drawn, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY);
+        var edges = new float[RmQRImageDecoder.TracedEdgesLength];
+
+        var traced = RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, version, edges, out _);
+
+        await Assert.That(traced).IsTrue();
+        await Assert.That(LargestEdgeError(edges, qr.Width, qr.Height, (u, v) => { drawn.Transform(u, v, out var x, out var y); return (x, y); }) / PixelsPerModule).IsLessThan(0.3f);
+        await Assert.That(float.IsNaN(edges[2 * qr.Width])).IsFalse().Because("the top row's last boundary");
+        await Assert.That(float.IsNaN(edges[EdgeIndex(bottom: true, qr.Width)])).IsFalse().Because("the bottom row's last boundary");
+        for (var boundary = 0; boundary < 8; boundary++)
+            await Assert.That(float.IsNaN(edges[2 * boundary])).IsTrue().Because($"top boundary {boundary}, under the finder");
+    }
+
     /// <summary>
-    /// Two dark runs of the top row painted light in a row are missed and the trace goes on. A third in a row ends it.
-    /// The runs are timing modules at columns 30, 32 and 34 of an R13x77, clear of its alignment pattern at 25.
+    /// Through a lens the pitch shrinks toward a wide symbol's ends, faster than the step a trace carries follows, and the sub-finder's bottom edge, the bottom row's last run, ends short of the window the step puts round it.
+    /// The trace looks again where the pitch between the last two near ends puts it, and meets the corner.
     /// </summary>
     [Test]
-    [Arguments(2, true)]
-    [Arguments(3, false)]
-    public async Task TryTracePerimeter_ConsecutiveRunsMissing_TracesUpToTwo(int missing, bool traces)
+    public async Task TryTracePerimeter_LensShrinksTheCornerRun_MeetsItsEnd()
+    {
+        var (photograph, qr, _) = RmQRLensDistortionDecodeTest.Render(RmQRVersion.R9x59, 3.5f, 12f, 120f, 250f, -0.15f, 0f, destroyData: false);
+        var edges = new float[RmQRImageDecoder.TracedEdgesLength];
+
+        var traced = RmQRLensDistortionDecodeTest.TraceFromTheDrawnFrame(photograph, RmQRVersion.R9x59, edges, out _, out _, out _, out _, out _, out _, out _);
+
+        await Assert.That(traced).IsTrue();
+        var (x, y) = photograph.ToPixel(qr.Width, qr.Height - 0.5);
+        var at = EdgeIndex(bottom: true, qr.Width);
+        await Assert.That(float.IsNaN(edges[at])).IsFalse().Because("the corner run met");
+        await Assert.That(MathF.Sqrt((edges[at] - x) * (edges[at] - x) + (edges[at + 1] - y) * (edges[at + 1] - y)) / 3.5f).IsLessThan(0.3f);
+        await Assert.That(LargestEdgeError(edges, qr.Width, qr.Height, (u, v) => { var (px, py) = photograph.ToPixel(u, v); return (px, py); }) / 3.5f).IsLessThan(0.3f);
+    }
+
+    /// <summary>
+    /// Dark runs of the top row painted light in a row, timing modules of an R13x77 from column <paramref name="from"/> on, clear of its alignment patterns.
+    /// Past two the row is lost, and looked for again where the near ends met before lead: met again within 16 modules of the last run met, the trace goes on, its points on the drawn boundaries and none where the paint is.
+    /// Lost for longer it ends, and so does a row lost to its end, its corner unmet, and a row with fewer than three near ends before the stretch to lead.
+    /// </summary>
+    [Test]
+    [Arguments(30, 2, true)]
+    [Arguments(30, 3, true)]
+    [Arguments(30, 7, true)]
+    [Arguments(30, 8, false)]
+    [Arguments(64, 7, false)]
+    [Arguments(14, 3, true)]
+    [Arguments(12, 3, false)]
+    public async Task TryTracePerimeter_TopRowStretchLost_LooksAgainWhereItsTrendLeads(int from, int missing, bool traces)
     {
         var qr = Symbol(RmQRVersion.R13x77);
-        bool IsDark(int row, int column) => qr[row, column] && !(row == 0 && column >= 30 && column < 30 + 2 * missing);
+        var past = from + 2 * missing;
+        bool IsDark(int row, int column) => qr[row, column] && !(row == 0 && column >= from && column < past);
         var (luminance, side, _) = SupersampledRenderer.Render(IsDark, qr.Width, qr.Height, 4f, 17f, 0.1f);
         var drawn = SupersampledGeometry.GridToPixel(qr.Width, qr.Height, 4f, 17f, 0.1f);
         Frame(drawn, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY);
+        var edges = new float[RmQRImageDecoder.TracedEdgesLength];
 
-        var traced = RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, RmQRVersion.R13x77, out var transform);
+        var traced = RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, RmQRVersion.R13x77, edges, out var transform);
 
         await Assert.That(traced).IsEqualTo(traces);
-        if (traced)
-            await Assert.That(LargestModuleError(drawn, transform, qr.Width, qr.Height, 4f)).IsLessThan(0.3f);
+        if (!traced)
+            return;
+        await Assert.That(LargestModuleError(drawn, transform, qr.Width, qr.Height, 4f)).IsLessThan(0.3f);
+        await Assert.That(LargestEdgeError(edges, qr.Width, qr.Height, (u, v) => { drawn.Transform(u, v, out var x, out var y); return (x, y); }) / 4f).IsLessThan(0.3f);
+        for (var boundary = from; boundary < past; boundary++)
+            await Assert.That(float.IsNaN(edges[2 * boundary])).IsTrue().Because($"top boundary {boundary}, painted");
+        await Assert.That(float.IsNaN(edges[2 * past])).IsFalse().Because("the run past the stretch");
+    }
+
+    /// <summary>
+    /// Through a lens, the top row's runs past eight modules scuffed off 14 from its far end.
+    /// The near ends before them span 20 modules or more, and their trend is a cubic: it follows the pitch through its turn at the symbol's centre, where a quadratic keeps on and meets the run beside each.
+    /// </summary>
+    [Test]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f)]
+    [Arguments(RmQRVersion.R7x43, 5f, 5f, 200f, 110f)]
+    public async Task TryTracePerimeter_LensAndTopRowFarEndLost_MeetsTheRunsPastIt(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+        => await TopRowRunsPastTheStretch(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, farEnd: true);
+
+    /// <summary>
+    /// The same eight modules through the middle of a narrow symbol: the near ends before them span less than 20 modules, on which a cubic swings off the row, and their trend is a quadratic.
+    /// </summary>
+    [Test]
+    [Arguments(RmQRVersion.R9x43, 4f, 5f, 90f, 20f)]
+    [Arguments(RmQRVersion.R7x59, 4f, 5f, 0f, 20f)]
+    public async Task TryTracePerimeter_LensAndNarrowTopRowMiddleLost_MeetsTheRunsPastIt(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+        => await TopRowRunsPastTheStretch(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, farEnd: false);
+
+    /// <summary>The trace from the drawn frame meets the top row's runs past the stretch on their drawn boundaries, up to its last, and none where the paint is.</summary>
+    private static async Task TopRowRunsPastTheStretch(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, bool farEnd)
+    {
+        var (photograph, _) = RmQRLensDistortionDecodeTest.RenderStretchLost(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, -0.15f, top: true, bottom: false, farEnd, destroyData: false);
+        var edges = new float[RmQRImageDecoder.TracedEdgesLength];
+
+        var traced = RmQRLensDistortionDecodeTest.TraceFromTheDrawnFrame(photograph, version, edges, out _, out _, out _, out _, out _, out _, out _);
+
+        await Assert.That(traced).IsTrue();
+        var width = RmQRConstants.GetWidth(version);
+        var from = RmQRLensDistortionDecodeTest.StretchStart(width, farEnd);
+        var past = from + RmQRLensDistortionDecodeTest.StretchLength;
+        for (var boundary = from + 1; boundary < past; boundary++)
+            await Assert.That(float.IsNaN(edges[2 * boundary])).IsTrue().Because($"top boundary {boundary}, painted");
+        await Assert.That(float.IsNaN(edges[2 * width])).IsFalse().Because("the top row's last boundary");
+        var worst = 0f;
+        for (var boundary = past; boundary <= width; boundary++)
+        {
+            if (float.IsNaN(edges[2 * boundary]))
+                continue;
+            var (x, y) = photograph.ToPixel(boundary, 0.5);
+            worst = Math.Max(worst, MathF.Sqrt((edges[2 * boundary] - (float)x) * (edges[2 * boundary] - (float)x) + (edges[2 * boundary + 1] - (float)y) * (edges[2 * boundary + 1] - (float)y)));
+        }
+        await Assert.That(worst / pixelsPerModule).IsLessThan(0.3f);
     }
 
     /// <summary>Traced as the next width up, the top row runs off the symbol into the quiet zone and the trace ends there.</summary>
@@ -70,9 +170,9 @@ public class RmQRPerimeterTraceTest
         var (luminance, side, _) = SupersampledRenderer.Render((row, column) => qr[row, column], qr.Width, qr.Height, 4f, 17f, 0.1f);
         var drawn = SupersampledGeometry.GridToPixel(qr.Width, qr.Height, 4f, 17f, 0.1f);
         Frame(drawn, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY);
-        await Assert.That(RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, drawnVersion, out _)).IsTrue().Because("its own version traces");
+        await Assert.That(RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, drawnVersion, new float[RmQRImageDecoder.TracedEdgesLength], out _)).IsTrue().Because("its own version traces");
 
-        await Assert.That(RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, tracedVersion, out _)).IsFalse();
+        await Assert.That(RmQRImageDecoder.TryTracePerimeter(luminance, side, side, Level(luminance), centerX, centerY, uX, uY, vX, vY, tracedVersion, new float[RmQRImageDecoder.TracedEdgesLength], out _)).IsFalse();
     }
 
     /// <summary>
@@ -114,6 +214,27 @@ public class RmQRPerimeterTraceTest
         drawn.Transform(3.5f, 3f, out x0, out y0);
         vX = x1 - x0;
         vY = y1 - y0;
+    }
+
+    /// <summary>Where boundary <paramref name="boundary"/> of the top or bottom row sits in a trace's edge points.</summary>
+    private static int EdgeIndex(bool bottom, int boundary) => (bottom ? RmQRImageDecoder.BottomEdgeOffset : 0) + 2 * boundary;
+
+    /// <summary>The largest distance, in pixels, between an edge point the trace met and its boundary on the row's centre line as <paramref name="toPixel"/> draws it.</summary>
+    private static float LargestEdgeError(float[] edges, int width, int height, Func<float, float, (float X, float Y)> toPixel)
+    {
+        var worst = 0f;
+        foreach (var bottom in new[] { false, true })
+        {
+            for (var boundary = 0; boundary <= width; boundary++)
+            {
+                var at = EdgeIndex(bottom, boundary);
+                if (float.IsNaN(edges[at]))
+                    continue;
+                var (x, y) = toPixel(boundary, bottom ? height - 0.5f : 0.5f);
+                worst = Math.Max(worst, MathF.Sqrt((edges[at] - x) * (edges[at] - x) + (edges[at + 1] - y) * (edges[at + 1] - y)));
+            }
+        }
+        return worst;
     }
 
     private static float LargestModuleError(in PerspectiveTransform drawn, in PerspectiveTransform traced, int width, int height, float pixelsPerModule)

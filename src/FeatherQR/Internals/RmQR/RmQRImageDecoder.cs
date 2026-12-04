@@ -23,7 +23,10 @@ namespace FeatherQR.Internals.RmQR;
 ///    b. Finder-side format copy at the measured scale, then, under 6 px per module, at scales a few percent off
 ///       (an exact codeword there), and a copy that reads names the version, so the width and height
 ///    c. Sub-finder near the corner that version predicts: the isotropic grid and the anisotropic grid
-///    d. The perimeter traced from the frame, when its copy read an exact codeword
+///    d. The perimeter traced from an exact copy. If the plane fails, sufficient row offset or column bow
+///       can trigger a bent grid. A timing-row trend can be retried with the local step for a planar grid.
+///       If the left walk turned and the frame still fails, it can retry once per candidate without turning.
+///       Each left-walk policy can try one bent grid per finder candidate.
 ///    e. Once an anchored grid gets past its format information, the perspective search, each candidate gated by
 ///       the sub-finder-side format copy and the edge timing rows
 ///    f. The unrefined frame when no anchored grid got past its format information, and the scales stop once one did
@@ -35,6 +38,14 @@ internal static partial class RmQRImageDecoder
 {
     /// <summary>Full-grid decode attempts per finder candidate (all frames together).</summary>
     private const int MaxDecodeAttemptsPerCandidate = 256;
+
+    [Flags]
+    private enum PerimeterAttempts
+    {
+        None = 0,
+        BentGrid = 1,
+        FixedLeftTrace = 2,
+    }
 
     /// <summary>Largest symbol: R17x139.</summary>
     internal const int MaxModules = 17 * 139;
@@ -181,6 +192,8 @@ internal static partial class RmQRImageDecoder
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var attemptsRemaining = MaxDecodeAttemptsPerCandidate;
+        // Similar frames share the allowance for bending and for retrying the left trace.
+        var perimeterAttempts = PerimeterAttempts.None;
 
         // Fast path: right-angle frames from the axis-aligned module sizes.
         FinderAxisEstimator.RefineModuleSize(image.Luminance, image.Width, image.Height, image.Threshold, finder, out var horizontalModuleSize, out var verticalModuleSize);
@@ -191,7 +204,7 @@ internal static partial class RmQRImageDecoder
                 image, finder,
                 horizontalModuleSize, 0f, 0f, verticalModuleSize,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining);
+                ref best, ref attemptsRemaining, ref perimeterAttempts);
             if (IsTerminal(status))
                 return status;
         }
@@ -205,7 +218,7 @@ internal static partial class RmQRImageDecoder
         {
             if (outline.TryRefine(image.Luminance, image.Width, image.Height, image.EdgeLevel, out var refined))
                 outline = refined;
-            var status = TryOutlineFrames(image, outline, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+            var status = TryOutlineFrames(image, outline, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
             if (IsTerminal(status))
                 return status;
         }
@@ -220,7 +233,7 @@ internal static partial class RmQRImageDecoder
                 image, candidate,
                 frame.UX, frame.UY, frame.VX, frame.VY,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining);
+                ref best, ref attemptsRemaining, ref perimeterAttempts);
             if (IsTerminal(status))
                 return status;
         }
@@ -254,7 +267,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref PerimeterAttempts perimeterAttempts)
     {
         charsWritten = 0;
         info = best.Info;
@@ -270,7 +284,7 @@ internal static partial class RmQRImageDecoder
                 if (!RmQRFormatInformationDecoder.TryDecodeCopy(raw, subFinderSide: false, out var version, out _, out _))
                     continue;
 
-                var status = TryTracedFrame(image, outline.CenterX, outline.CenterY, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                var status = TryTracedFrame(image, outline.CenterX, outline.CenterY, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
                 if (IsTerminal(status))
                     return status;
             }
@@ -304,8 +318,8 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// The perimeter traced from a frame at the finder, sampled and decoded.
-    /// <see cref="DecodeStatus.NotDetected"/> when the budget is spent or the trace fails.
+    /// Decodes the traced perimeter as a planar grid and can retry on the bent edges (<see cref="TryBentGrid"/>).
+    /// A failed frame can retry without a timing-row trend, then without turning the left walk once per finder candidate.
     /// </summary>
     private static DecodeStatus TryTracedFrame(
         in ImageView image,
@@ -321,16 +335,61 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref PerimeterAttempts perimeterAttempts)
     {
         charsWritten = 0;
         info = best.Info;
         if (attemptsRemaining <= 0)
             return DecodeStatus.NotDetected;
-        if (!TryTracePerimeter(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, out var transform))
-            return DecodeStatus.NotDetected;
+        Span<float> edges = stackalloc float[TracedEdgesLength];
+        var symbolWidth = RmQRConstants.GetWidth(version);
+        var symbolHeight = RmQRConstants.GetHeight(version);
         var samplingSlack = Math.Max((float)Math.Sqrt(uX * uX + uY * uY), (float)Math.Sqrt(vX * vX + vY * vY));
-        return Attempt(image, transform, RmQRConstants.GetWidth(version), RmQRConstants.GetHeight(version), samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+        var status = DecodeStatus.NotDetected;
+        var turnLeft = true;
+        do
+        {
+            var usedTrend = false;
+            var traced = TryTracePerimeterCore(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, edges, useTrend: true, turnLeft, ref usedTrend, out var turnedLeft, out var transform);
+            if (traced)
+            {
+                status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                if (IsTerminal(status))
+                    return status;
+                var canBend = !turnLeft || (perimeterAttempts & PerimeterAttempts.BentGrid) == 0;
+                if (canBend && attemptsRemaining > 0 && TryBendToEdges(image.Luminance, image.Width, image.Height, image.EdgeLevel, transform, edges, version, centerX, centerY, uX, uY, vX, vY))
+                {
+                    if (turnLeft)
+                        perimeterAttempts |= PerimeterAttempts.BentGrid;
+                    var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                    if (IsTerminal(bent))
+                        return bent;
+                }
+            }
+
+            // Blur can hide isolated transitions. The local step may bridge them even when the trend drifts.
+            if (usedTrend && attemptsRemaining > 0)
+            {
+                var localTraced = TryTracePerimeterCore(image.Luminance, image.Width, image.Height, image.EdgeLevel, centerX, centerY, uX, uY, vX, vY, version, default, useTrend: false, turnLeft, ref usedTrend, out var localTurnedLeft, out var localTransform);
+                turnedLeft |= localTurnedLeft;
+                if (localTraced)
+                {
+                    var local = Attempt(image, localTransform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                    if (IsTerminal(local))
+                        return local;
+                }
+            }
+
+            // Lens distortion can mislead the turn and send the bottom trace off its timing row.
+            if (!turnedLeft || (perimeterAttempts & PerimeterAttempts.FixedLeftTrace) != 0)
+                break;
+            perimeterAttempts |= PerimeterAttempts.FixedLeftTrace;
+            turnLeft = false;
+        }
+        while (attemptsRemaining > 0);
+
+        return status;
     }
 
     /// <summary>
@@ -348,7 +407,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref PerimeterAttempts perimeterAttempts)
     {
         for (var orientation = 0; orientation < 4; orientation++)
         {
@@ -362,7 +422,7 @@ internal static partial class RmQRImageDecoder
                     image, candidate,
                     colX, colY, rowX, rowY,
                     modules, destination, out charsWritten, out info,
-                    ref best, ref attemptsRemaining);
+                    ref best, ref attemptsRemaining, ref perimeterAttempts);
                 if (IsTerminal(status))
                     return status;
             }
@@ -388,7 +448,8 @@ internal static partial class RmQRImageDecoder
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
-        ref int attemptsRemaining)
+        ref int attemptsRemaining,
+        ref PerimeterAttempts perimeterAttempts)
     {
         charsWritten = 0;
 
@@ -429,7 +490,7 @@ internal static partial class RmQRImageDecoder
                 image, candidate,
                 scale * uX, scale * uY, scale * vX, scale * vY, version, distance == 0, affine,
                 modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining, out var anchoredStatus);
+                ref best, ref attemptsRemaining, ref perimeterAttempts, out var anchoredStatus);
 
             // A copy can read exactly at a scale a few percent off, and a frame built on it fails where the next scale reads, so the search goes on while frames fail.
             // Once frames anchored on the sub-finder read format information, a failure is the data's: on a damaged symbol every later scale would only repeat them.
@@ -558,6 +619,7 @@ internal static partial class RmQRImageDecoder
         out RmQRCodeDecodeInfo info,
         ref SearchResult<RmQRCodeDecodeInfo> best,
         ref int attemptsRemaining,
+        ref PerimeterAttempts perimeterAttempts,
         out DecodeStatus anchoredStatus)
     {
         charsWritten = 0;
@@ -624,7 +686,7 @@ internal static partial class RmQRImageDecoder
         // A traced grid that fails leaves the frame's status to the anchored ones: at low density it can get past the format information and would stop the scales before one whose anchored grid reads
         if (exactCopy)
         {
-            var status = TryTracedFrame(image, candidate.X, candidate.Y, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+            var status = TryTracedFrame(image, candidate.X, candidate.Y, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
             if (IsTerminal(status))
                 return status;
         }

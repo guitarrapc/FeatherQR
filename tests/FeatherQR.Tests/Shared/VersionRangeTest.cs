@@ -439,7 +439,7 @@ public class VersionRangeTest
     [MethodDataSource(nameof(MicroNarrowedRangeErrors))]
     public async Task MicroQr_NarrowedRangeThatDoesNotFit_NamesTheRangeOnEveryEntryPoint(string text, MicroQREccLevel ecc, MicroQRVersionRange range, bool allowKanji, string message)
     {
-        var single = new MicroQRCodeGeneratorOptions { Version = range, AllowKanji = allowKanji };
+        var single = new MicroQRCodeGeneratorOptions { Version = range, AllowKanji = allowKanji, Segmentation = MicroQRSegmentation.Single };
         var optimal = single with { Segmentation = MicroQRSegmentation.Optimal };
         // A narrowed range names the options that narrowed it. The whole range is the unconstrained one and names nothing.
         var paramName = range.IsAny ? null : "options";
