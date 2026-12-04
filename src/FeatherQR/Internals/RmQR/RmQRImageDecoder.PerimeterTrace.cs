@@ -13,16 +13,23 @@ internal static partial class RmQRImageDecoder
     /// <summary>How far past the last run it met, in modules, a row is looked for again: a scuffed stretch, not a row that is not there.</summary>
     private const int MaxLostModules = 16;
 
-    /// <summary>Floats a trace's edge points take: an image point for each column boundary of the widest symbol, on the top row and then on the bottom row.</summary>
-    internal const int TracedEdgesLength = 4 * MaxBoundaryColumns;
+    /// <summary>Floats a trace's edge points take: an image point for each column boundary of the widest symbol, on the top row and then on the bottom row, and for each row boundary of the tallest, on the left column and then on the right column.</summary>
+    internal const int TracedEdgesLength = RightEdgeOffset + 2 * MaxBoundaryRows;
 
     /// <summary>Where the bottom row's points start in a trace's edge points.</summary>
-    private const int BottomEdgeOffset = 2 * MaxBoundaryColumns;
+    internal const int BottomEdgeOffset = 2 * MaxBoundaryColumns;
+
+    /// <summary>Where the left column's points start in a trace's edge points.</summary>
+    internal const int LeftEdgeOffset = 4 * MaxBoundaryColumns;
+
+    /// <summary>Where the right column's points start in a trace's edge points.</summary>
+    internal const int RightEdgeOffset = LeftEdgeOffset + 2 * MaxBoundaryRows;
 
     /// <summary>
     /// The symbol's grid from its edges: the top row traced from the finder rightward, the left column downward and the bottom row rightward, module by module, and one homography fitted to every edge met.
     /// The trace starts from the finder centre (<paramref name="centerX"/>, <paramref name="centerY"/>), grid (3.5, 3.5), and one module toward increasing column (<paramref name="uX"/>, <paramref name="uY"/>) and row (<paramref name="vX"/>, <paramref name="vY"/>) there. Pixels at or above <paramref name="level"/> are light.
-    /// Where the trace meets column boundary b of the top row, on the row's centre line, goes to <paramref name="edges"/>[2b] and [2b + 1], and the bottom row's from <see cref="BottomEdgeOffset"/>. A boundary it did not meet is NaN.
+    /// Where the trace meets column boundary b of the top row, on the row's centre line, goes to <paramref name="edges"/>[2b] and [2b + 1], and the bottom row's from <see cref="BottomEdgeOffset"/>.
+    /// Where it meets row boundary r of the left column, on the column's centre line, goes to [<see cref="LeftEdgeOffset"/> + 2r] and the next. A boundary it did not meet is NaN, and so is every point of the right column, which only the bent grid traces (<see cref="TryBendToEdges"/>).
     /// </summary>
     /// <remarks>
     /// Every edge of an rMQR symbol is a timing pattern, so each dark run along it has two ends at known columns and faces the quiet zone.
@@ -44,8 +51,12 @@ internal static partial class RmQRImageDecoder
         var template = RmQRModulePlacer.GetFunctionTemplate(version);
         var topEdge = useTrend ? edges.Slice(0, 2 * (symbolWidth + 1)) : default;
         var bottomEdge = useTrend ? edges.Slice(BottomEdgeOffset, 2 * (symbolWidth + 1)) : default;
+        var leftEdge = useTrend ? edges.Slice(LeftEdgeOffset, 2 * (symbolHeight + 1)) : default;
+        var rightEdge = useTrend ? edges.Slice(RightEdgeOffset, 2 * (symbolHeight + 1)) : default;
         topEdge.Fill(float.NaN);
         bottomEdge.Fill(float.NaN);
+        leftEdge.Fill(float.NaN);
+        rightEdge.Fill(float.NaN);
 
         // The image side about where the finder frame puts the grid's centre, at the symbol's half width
         var halfWidth = symbolWidth * 0.5f;
@@ -67,7 +78,7 @@ internal static partial class RmQRImageDecoder
         if (symbolHeight > 7)
         {
             var left = EdgeWalk.At(centerX, centerY, uX, uY, vX, vY, 0.5f, 8f, 8f, vX, vY, -uX, -uY);
-            if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: false, line: 0, outward: -1, first: 8, last: symbolHeight - 1, ref left, ref fit, default, useTrend: false, ref usedTrend))
+            if (!TryTraceEdge(luminance, width, height, level, template, symbolWidth, alongRow: false, line: 0, outward: -1, first: 8, last: symbolHeight - 1, ref left, ref fit, leftEdge, useTrend: false, ref usedTrend))
                 return false;
             // Grid (0.5, symbolHeight), then half a module left and up to the bottom row's centre line at column 0
             var reach = symbolHeight - left.Index;
@@ -85,6 +96,44 @@ internal static partial class RmQRImageDecoder
             return false;
 
         return fit.TrySolve(out transform);
+    }
+
+    /// <summary>
+    /// Traces the right column of <paramref name="version"/> down from row boundary 0. Its top module's centre is about (<paramref name="x"/>, <paramref name="y"/>), a step (<paramref name="stepX"/>, <paramref name="stepY"/>) from the next one down, with a module outward (<paramref name="outX"/>, <paramref name="outY"/>).
+    /// Each row boundary it meets goes to <paramref name="points"/>[2r] and [2r + 1], on the column's centre line, and every other is NaN.
+    /// </summary>
+    /// <remarks>
+    /// The column's runs are the top-right corner pattern, the timing pattern and the sub-finder, so it measures nearly every row boundary down the symbol's right side.
+    /// A card bent about the symbol's long axis turns the column off the step given, and perspective turns the right column its own way, so the walk takes its direction from the symbol's outer edge beside the corner pattern's three dark modules.
+    /// None of the points goes into a fit: they place the grid only where the bent grid (<see cref="TryBendToEdges"/>) is tried.
+    /// A column lost partway keeps the boundaries met before.
+    /// The walk stops above the sub-finder, whose five dark modules end at the corner the bottom row measures: the pitch turns along them, and their far end was met a module off. On a symbol 7 modules tall the column is one run, the corner pattern's and the sub-finder's, and is not traced.
+    /// </remarks>
+    private static void TraceRightColumn(ReadOnlySpan<byte> luminance, int width, int height, float level, RmQRVersion version, float x, float y, float stepX, float stepY, float outX, float outY, Span<float> points)
+    {
+        var symbolWidth = RmQRConstants.GetWidth(version);
+        var symbolHeight = RmQRConstants.GetHeight(version);
+        points.Fill(float.NaN);
+        if (symbolHeight == 7)
+            return;
+        // The outer edge beside the top module and two modules down, found from the quiet zone inward
+        if (TryNearestCrossing(luminance, width, height, level, x + 0.5f * outX, y + 0.5f * outY, -outX, -outY, 0.75f, toDark: true, out var topEdgeX, out var topEdgeY)
+            && TryNearestCrossing(luminance, width, height, level, x + 2f * stepX + 0.5f * outX, y + 2f * stepY + 0.5f * outY, -outX, -outY, 0.75f, toDark: true, out var lowEdgeX, out var lowEdgeY))
+        {
+            var length = (float)Math.Sqrt(stepX * stepX + stepY * stepY);
+            var edgeX = lowEdgeX - topEdgeX;
+            var edgeY = lowEdgeY - topEdgeY;
+            var edgeLength = (float)Math.Sqrt(edgeX * edgeX + edgeY * edgeY);
+            if (edgeLength > length)
+            {
+                stepX = edgeX / edgeLength * length;
+                stepY = edgeY / edgeLength * length;
+            }
+        }
+        var walk = new EdgeWalk(x - 0.5f * stepX, y - 0.5f * stepY, 0f, stepX, stepY, outX, outY);
+        var unused = new ProjectiveFit(0d, 0d, 1d);
+        var usedTrend = false;
+        TryTraceEdge(luminance, width, height, level, RmQRModulePlacer.GetFunctionTemplate(version), symbolWidth, alongRow: false, line: symbolWidth - 1, outward: 1, first: 0, last: symbolHeight - 6, ref walk, ref unused, points, useTrend: false, ref usedTrend);
     }
 
     /// <summary>A trace along one edge line: where the line's centre is at boundary <see cref="Index"/>, a module along it, and a module outward, in pixels.</summary>
@@ -120,7 +169,7 @@ internal static partial class RmQRImageDecoder
     /// <summary>
     /// Traces the dark runs of row or column <paramref name="line"/> from module <paramref name="first"/> to <paramref name="last"/>: each run's two ends, found near where the step puts them, and the symbol's outer edge beside it, found from the quiet zone inward.
     /// Both ends of every run go into <paramref name="fit"/>, and a row's outer edges too, since the corners are read off that boundary. The step is measured again from each run, and the line's centre put back half a module inside the outer edge.
-    /// Along a row, each end also goes to <paramref name="points"/> at its column boundary, moved across the line as the run's outer edge puts the centre line.
+    /// Each end also goes to <paramref name="points"/> at its boundary, moved across the line as the run's outer edge puts the centre line.
     /// When enabled, a row looks for missed runs on the trend fitted to its measured near ends (<see cref="EdgeTrend"/>).
     /// </summary>
     private static bool TryTraceEdge(ReadOnlySpan<byte> luminance, int width, int height, float level, ReadOnlySpan<byte> template, int symbolWidth, bool alongRow, int line, int outward, int first, int last, ref EdgeWalk walk, ref ProjectiveFit fit, Span<float> points, bool useTrend, ref bool usedTrend)
@@ -140,6 +189,9 @@ internal static partial class RmQRImageDecoder
         // The last run measured: its start, its near end and how far across its ends lie from the centre line
         var lastStart = -1;
         float lastNearX = 0f, lastNearY = 0f, lastAcrossX = 0f, lastAcrossY = 0f;
+        // Where a column's last run put the walk once its outer edge was met
+        var lastPlaced = -1f;
+        float lastPlacedX = 0f, lastPlacedY = 0f;
         // The last measured boundary limits how far the trend can look for a run.
         var trend = default(EdgeTrend);
         var fromTrend = false;
@@ -217,6 +269,8 @@ internal static partial class RmQRImageDecoder
             }
 
             // The step moves halfway to this run's own, which spreads one edge's error over the runs after it
+            var previousStepX = walk.StepX;
+            var previousStepY = walk.StepY;
             walk.StepX = 0.5f * (walk.StepX + (farX - nearX) / modules);
             walk.StepY = 0.5f * (walk.StepY + (farY - nearY) / modules);
             var length = (float)Math.Sqrt(walk.StepX * walk.StepX + walk.StepY * walk.StepY);
@@ -234,6 +288,21 @@ internal static partial class RmQRImageDecoder
                 var along = (offX * walk.StepX + offY * walk.StepY) / (length * length);
                 walk.X += offX - along * walk.StepX;
                 walk.Y += offY - along * walk.StepY;
+                // A run's ends are looked for along the step, so they never turn it. A column bowed by a bend turns, and its outer edges place the walk on it run by run, so the step moves halfway to the line through the last two places instead
+                if (!alongRow)
+                {
+                    if (lastPlaced >= 0f)
+                    {
+                        walk.StepX = 0.5f * (previousStepX + (walk.X - lastPlacedX) / (end - lastPlaced));
+                        walk.StepY = 0.5f * (previousStepY + (walk.Y - lastPlacedY) / (end - lastPlaced));
+                        length = (float)Math.Sqrt(walk.StepX * walk.StepX + walk.StepY * walk.StepY);
+                        walk.OutX = -walk.StepY / length * outHeight * side;
+                        walk.OutY = walk.StepX / length * outHeight * side;
+                    }
+                    lastPlaced = end;
+                    lastPlacedX = walk.X;
+                    lastPlacedY = walk.Y;
+                }
             }
             if (!points.IsEmpty)
             {

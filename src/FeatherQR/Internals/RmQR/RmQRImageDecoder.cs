@@ -348,7 +348,7 @@ internal static partial class RmQRImageDecoder
             status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
             if (IsTerminal(status))
                 return status;
-            if (!bendTried && TryBendToEdges(transform, edges, symbolWidth, symbolHeight, centerX, centerY, uX, uY, vX, vY))
+            if (!bendTried && TryBendToEdges(image.Luminance, image.Width, image.Height, image.EdgeLevel, transform, edges, version, centerX, centerY, uX, uY, vX, vY))
             {
                 bendTried = true;
                 var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out var bentChars, out var bentInfo, ref best, ref attemptsRemaining);

@@ -217,7 +217,7 @@ public class RmQRPerimeterTraceTest
     }
 
     /// <summary>Where boundary <paramref name="boundary"/> of the top or bottom row sits in a trace's edge points.</summary>
-    private static int EdgeIndex(bool bottom, int boundary) => (bottom ? RmQRImageDecoder.TracedEdgesLength / 2 : 0) + 2 * boundary;
+    private static int EdgeIndex(bool bottom, int boundary) => (bottom ? RmQRImageDecoder.BottomEdgeOffset : 0) + 2 * boundary;
 
     /// <summary>The largest distance, in pixels, between an edge point the trace met and its boundary on the row's centre line as <paramref name="toPixel"/> draws it.</summary>
     private static float LargestEdgeError(float[] edges, int width, int height, Func<float, float, (float X, float Y)> toPixel)

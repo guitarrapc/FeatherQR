@@ -12,18 +12,27 @@ internal static partial class RmQRImageDecoder
     private const float BendThreshold = 0.25f;
 
     /// <summary>
-    /// Turns the edge points a trace met (<see cref="TryTracePerimeter"/>) into each column boundary's offset from the traced plane <paramref name="transform"/>, in place, on the top row and on the bottom row.
-    /// True when an edge point the trace met lies <see cref="BendThreshold"/> or more off the plane.
+    /// Turns the edge points a trace met (<see cref="TryTracePerimeter"/>) into offsets, in place: each column boundary's from the traced plane <paramref name="transform"/> on the top row and on the bottom row, then each row boundary's on the left and right columns from that plane moved onto the two rows.
+    /// The right column is traced here (<see cref="TraceRightColumn"/>), on <paramref name="luminance"/> at <paramref name="level"/>, from the top row's last module.
+    /// True when an edge point the trace met lies <see cref="BendThreshold"/> or more off the plane, or a column's off the plane moved onto the rows.
     /// </summary>
     /// <remarks>
-    /// A lens draws a wide symbol's module pitch shorter toward both ends, which no plane follows. The top and bottom rows are timing patterns across the whole width, so the trace has met nearly every column there, and between them the columns stay close to straight.
-    /// The trace starts past the finder, so the finder's own boundaries on the top row, and on the bottom row of a symbol the finder spans, are placed by the frame measured at the finder (<paramref name="centerX"/> to <paramref name="vY"/>, as for the trace).
-    /// A boundary the trace missed takes the offset interpolated between its measured neighbours, and one past the last measured holds that offset.
+    /// A lens draws a wide symbol's module pitch shorter toward both ends, which no plane follows. The top and bottom rows are timing patterns across the whole width, so the trace has met nearly every column there.
+    /// A card bent about the symbol's long axis bows its columns instead, and down a tall symbol a column strays from the straight line between its two ends. The left and right columns are timing patterns down the whole height, so their row boundaries measure how far, at each side.
+    /// The trace starts past the finder, so the finder's own boundaries on the top row, on the bottom row of a symbol the finder spans and on the left column are placed by the frame measured at the finder (<paramref name="centerX"/> to <paramref name="vY"/>, as for the trace).
+    /// A boundary the trace missed takes the offset interpolated between its measured neighbours. Past the last measured, a row holds that offset, and a column moves to none at an end it missed, where a row met the corner.
+    /// A column moves the grid only between two corners the rows met, and only by its bow: what is left of its offsets once the straight line through them at the two rows' centre lines is taken away.
+    /// A row that missed its corner holds its offset there from boundaries away, and a column that measures the corner right then disagrees with it, by up to 3.5 modules on barrel shots. Blended across the width, that disagreement moved the grid over half the symbol and lost renders the rows alone read.
     /// </remarks>
-    internal static bool TryBendToEdges(in PerspectiveTransform transform, Span<float> edges, int symbolWidth, int symbolHeight, float centerX, float centerY, float uX, float uY, float vX, float vY)
+    internal static bool TryBendToEdges(ReadOnlySpan<byte> luminance, int width, int height, float level, in PerspectiveTransform transform, Span<float> edges, RmQRVersion version, float centerX, float centerY, float uX, float uY, float vX, float vY)
     {
+        var symbolWidth = RmQRConstants.GetWidth(version);
+        var symbolHeight = RmQRConstants.GetHeight(version);
         var limit = BendThreshold * (float)Math.Sqrt(Math.Min(uX * uX + uY * uY, vX * vX + vY * vY));
         var bent = false;
+        // Whether the rows met each column's two corners: the finder places the top-left one, and spans the bottom-left one on a symbol 7 modules tall
+        var leftCornersMet = symbolHeight == 7 || !float.IsNaN(edges[BottomEdgeOffset]);
+        var rightCornersMet = !float.IsNaN(edges[2 * symbolWidth]) && !float.IsNaN(edges[BottomEdgeOffset + 2 * symbolWidth]);
         for (var line = 0; line < 2; line++)
         {
             var points = edges.Slice(line == 0 ? 0 : BottomEdgeOffset, 2 * (symbolWidth + 1));
@@ -34,39 +43,110 @@ internal static partial class RmQRImageDecoder
                 points[2 * boundary] = centerX + (boundary - FinderCenter) * uX + (v - FinderCenter) * vX;
                 points[2 * boundary + 1] = centerY + (boundary - FinderCenter) * uY + (v - FinderCenter) * vY;
             }
-
-            var previous = -1;
             for (var boundary = 0; boundary <= symbolWidth; boundary++)
             {
                 if (float.IsNaN(points[2 * boundary]))
                     continue;
                 transform.Transform(boundary, v, out var x, out var y);
-                var offsetX = points[2 * boundary] - x;
-                var offsetY = points[2 * boundary + 1] - y;
-                points[2 * boundary] = offsetX;
-                points[2 * boundary + 1] = offsetY;
-                if (boundary >= firstTraced && offsetX * offsetX + offsetY * offsetY >= limit * limit)
-                    bent = true;
-
-                // The boundaries missed since the last one met, or before the first, take their offsets from the two
-                var from = previous < 0 ? boundary : previous;
-                for (var missed = previous + 1; missed < boundary; missed++)
-                {
-                    var t = previous < 0 ? 0f : (float)(missed - previous) / (boundary - previous);
-                    points[2 * missed] = points[2 * from] + (offsetX - points[2 * from]) * t;
-                    points[2 * missed + 1] = points[2 * from + 1] + (offsetY - points[2 * from + 1]) * t;
-                }
-                previous = boundary;
+                points[2 * boundary] -= x;
+                points[2 * boundary + 1] -= y;
+                bent |= boundary >= firstTraced && IsPast(points, boundary, limit);
             }
-            if (previous < 0)
+            if (!TryFillMissed(points, symbolWidth))
                 return false;
-            for (var boundary = previous + 1; boundary <= symbolWidth; boundary++)
+        }
+
+        // The left column past the finder is traced on a symbol taller than it, and the frame places the rest
+        var leftTraced = symbolHeight > 7 ? 8 : symbolHeight + 1;
+        var left = edges.Slice(LeftEdgeOffset, 2 * (symbolHeight + 1));
+        for (var boundary = 0; boundary < leftTraced; boundary++)
+        {
+            left[2 * boundary] = centerX + (0.5f - FinderCenter) * uX + (boundary - FinderCenter) * vX;
+            left[2 * boundary + 1] = centerY + (0.5f - FinderCenter) * uY + (boundary - FinderCenter) * vY;
+        }
+        var right = edges.Slice(RightEdgeOffset, 2 * (symbolHeight + 1));
+        for (var side = 0; side < 2; side++)
+        {
+            var points = side == 0 ? left : right;
+            var u = side == 0 ? 0.5f : symbolWidth - 0.5f;
+            if (!(side == 0 ? leftCornersMet : rightCornersMet))
             {
-                points[2 * boundary] = points[2 * previous];
-                points[2 * boundary + 1] = points[2 * previous + 1];
+                points.Clear();
+                continue;
+            }
+            if (side == 1)
+            {
+                // From the top row's last module, down the column as straight to the bottom row's
+                RowBentPoint(transform, edges, symbolWidth, symbolHeight, u, 0.5f, out var x0, out var y0);
+                RowBentPoint(transform, edges, symbolWidth, symbolHeight, u, 1.5f, out var x1, out var y1);
+                RowBentPoint(transform, edges, symbolWidth, symbolHeight, u + 1f, 0.5f, out var outX, out var outY);
+                TraceRightColumn(luminance, width, height, level, version, x0, y0, x1 - x0, y1 - y0, outX - x0, outY - y0, right);
+            }
+            var firstTraced = side == 0 ? leftTraced : 0;
+            var met = 0;
+            for (var boundary = 0; boundary <= symbolHeight; boundary++)
+            {
+                if (float.IsNaN(points[2 * boundary]))
+                    continue;
+                RowBentPoint(transform, edges, symbolWidth, symbolHeight, u, boundary, out var x, out var y);
+                points[2 * boundary] -= x;
+                points[2 * boundary + 1] -= y;
+                if (boundary >= firstTraced)
+                    met |= 1 << boundary;
+            }
+            if (float.IsNaN(points[0]))
+                points.Slice(0, 2).Clear();
+            if (float.IsNaN(points[2 * symbolHeight]))
+                points.Slice(2 * symbolHeight, 2).Clear();
+            TryFillMissed(points, symbolHeight);
+
+            // The column's bow alone: an offset left on a row's centre line is the row and the column disagreeing at a corner
+            var topX = 0.5f * (points[0] + points[2]);
+            var topY = 0.5f * (points[1] + points[3]);
+            var bottomX = 0.5f * (points[2 * symbolHeight - 2] + points[2 * symbolHeight]);
+            var bottomY = 0.5f * (points[2 * symbolHeight - 1] + points[2 * symbolHeight + 1]);
+            for (var boundary = 0; boundary <= symbolHeight; boundary++)
+            {
+                var down = (boundary - 0.5f) / (symbolHeight - 1);
+                points[2 * boundary] -= topX + (bottomX - topX) * down;
+                points[2 * boundary + 1] -= topY + (bottomY - topY) * down;
+                bent |= (met >> boundary & 1) != 0 && IsPast(points, boundary, limit);
             }
         }
         return bent;
+
+        static bool IsPast(ReadOnlySpan<float> points, int boundary, float limit)
+            => points[2 * boundary] * points[2 * boundary] + points[2 * boundary + 1] * points[2 * boundary + 1] >= limit * limit;
+    }
+
+    /// <summary>
+    /// Fills each boundary from 0 to <paramref name="last"/> that is NaN in <paramref name="offsets"/> with the offset interpolated between its measured neighbours, or held from the nearest one past the first or last measured.
+    /// False when none is measured.
+    /// </summary>
+    private static bool TryFillMissed(Span<float> offsets, int last)
+    {
+        var previous = -1;
+        for (var boundary = 0; boundary <= last; boundary++)
+        {
+            if (float.IsNaN(offsets[2 * boundary]))
+                continue;
+            var from = previous < 0 ? boundary : previous;
+            for (var missed = previous + 1; missed < boundary; missed++)
+            {
+                var t = previous < 0 ? 0f : (float)(missed - previous) / (boundary - previous);
+                offsets[2 * missed] = offsets[2 * from] + (offsets[2 * boundary] - offsets[2 * from]) * t;
+                offsets[2 * missed + 1] = offsets[2 * from + 1] + (offsets[2 * boundary + 1] - offsets[2 * from + 1]) * t;
+            }
+            previous = boundary;
+        }
+        if (previous < 0)
+            return false;
+        for (var boundary = previous + 1; boundary <= last; boundary++)
+        {
+            offsets[2 * boundary] = offsets[2 * previous];
+            offsets[2 * boundary + 1] = offsets[2 * previous + 1];
+        }
+        return true;
     }
 
     /// <summary>
@@ -139,19 +219,25 @@ internal static partial class RmQRImageDecoder
     {
         var luminance = image.Luminance;
         var bottom = offsets.Slice(BottomEdgeOffset);
+        var left = offsets.Slice(LeftEdgeOffset);
+        var right = offsets.Slice(RightEdgeOffset);
         var changed = false;
-        // Column by column: a module centre lies halfway between two boundaries, and its offset moves from the top row's to the bottom row's in equal steps down the column
+        // Column by column: a module centre lies halfway between two boundaries, and its offset moves from the top row's to the bottom row's in equal steps down the column.
+        // Across the row it then moves from the left column's offset to the right column's in equal steps.
         for (var column = 0; column < columns; column++)
         {
             var topX = 0.5f * (offsets[2 * column] + offsets[2 * column + 2]);
             var topY = 0.5f * (offsets[2 * column + 1] + offsets[2 * column + 3]);
             var stepX = (0.5f * (bottom[2 * column] + bottom[2 * column + 2]) - topX) / (rows - 1);
             var stepY = (0.5f * (bottom[2 * column + 1] + bottom[2 * column + 3]) - topY) / (rows - 1);
+            var across = column / (float)(columns - 1);
             for (var row = 0; row < rows; row++)
             {
                 transform.Transform(column + 0.5f, row + 0.5f, out var x, out var y);
-                x += topX + row * stepX;
-                y += topY + row * stepY;
+                var leftX = left[2 * row] + left[2 * row + 2];
+                var leftY = left[2 * row + 1] + left[2 * row + 3];
+                x += topX + row * stepX + 0.5f * (leftX + (right[2 * row] + right[2 * row + 2] - leftX) * across);
+                y += topY + row * stepY + 0.5f * (leftY + (right[2 * row + 1] + right[2 * row + 3] - leftY) * across);
                 byte dark;
                 if (byCoverage)
                 {
@@ -172,9 +258,29 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// Grid point (<paramref name="u"/>, <paramref name="v"/>) on the bent grid: the plane's point moved by the offsets at column position <paramref name="u"/>, the top row's and the bottom row's weighted by how near row <paramref name="v"/> lies to each.
+    /// Grid point (<paramref name="u"/>, <paramref name="v"/>) on the bent grid: the point <see cref="RowBentPoint"/> puts there, moved by the offsets at row position <paramref name="v"/>, the left column's and the right column's weighted by how near column position <paramref name="u"/> lies to each.
     /// </summary>
-    private static void BentPoint(in PerspectiveTransform transform, ReadOnlySpan<float> offsets, int columns, int rows, float u, float v, out float x, out float y)
+    internal static void BentPoint(in PerspectiveTransform transform, ReadOnlySpan<float> offsets, int columns, int rows, float u, float v, out float x, out float y)
+    {
+        RowBentPoint(transform, offsets, columns, rows, u, v, out x, out y);
+        var along = Math.Min(Math.Max(v, 0f), rows);
+        var boundary = Math.Min((int)along, rows - 1);
+        var t = along - boundary;
+        var across = (u - 0.5f) / (columns - 1);
+        var left = LeftEdgeOffset + 2 * boundary;
+        var right = RightEdgeOffset + 2 * boundary;
+        var leftX = offsets[left] + (offsets[left + 2] - offsets[left]) * t;
+        var leftY = offsets[left + 1] + (offsets[left + 3] - offsets[left + 1]) * t;
+        var rightX = offsets[right] + (offsets[right + 2] - offsets[right]) * t;
+        var rightY = offsets[right + 1] + (offsets[right + 3] - offsets[right + 1]) * t;
+        x += leftX + (rightX - leftX) * across;
+        y += leftY + (rightY - leftY) * across;
+    }
+
+    /// <summary>
+    /// Grid point (<paramref name="u"/>, <paramref name="v"/>) on the plane moved onto the rows: the plane's point moved by the offsets at column position <paramref name="u"/>, the top row's and the bottom row's weighted by how near row <paramref name="v"/> lies to each.
+    /// </summary>
+    private static void RowBentPoint(in PerspectiveTransform transform, ReadOnlySpan<float> offsets, int columns, int rows, float u, float v, out float x, out float y)
     {
         transform.Transform(u, v, out x, out y);
         var along = Math.Min(Math.Max(u, 0f), columns);

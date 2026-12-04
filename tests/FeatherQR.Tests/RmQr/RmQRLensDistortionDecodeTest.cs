@@ -96,16 +96,18 @@ public class RmQRLensDistortionDecodeTest
     /// <summary>
     /// Through a lens, eight modules of a timing row scuffed off, more runs than a trace may miss: the row is looked for again where the near ends it met lead, and the shot reads.
     /// The top row near its far end, the bottom row in its middle, and both rows at once, on a symbol whose bottom row the finder spans and on one it does not.
+    /// The last shot's bottom row meets its right-hand corner a little off where the right column does: the grid follows the row there, and the column moves it only by its bow.
     /// </summary>
     [Test]
-    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, false, true)]
-    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, false, true, false)]
-    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, true, true, false)]
-    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, false, true, false)]
-    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, true, true, true)]
-    public async Task SymbolThroughALens_TimingStretchLost_Reads(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, bool top, bool bottom, bool farEnd)
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, -0.15f, true, false, true)]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, -0.15f, false, true, false)]
+    [Arguments(RmQRVersion.R7x59, 5f, 5f, 0f, 110f, -0.15f, true, true, false)]
+    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, -0.15f, false, true, false)]
+    [Arguments(RmQRVersion.R13x59, 5f, 5f, 0f, 110f, -0.15f, true, true, true)]
+    [Arguments(RmQRVersion.R11x43, 3.136971f, 13.654325f, 225.62325f, 168.4483f, -0.09981223f, false, true, true)]
+    public async Task SymbolThroughALens_TimingStretchLost_Reads(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, float distortion, bool top, bool bottom, bool farEnd)
     {
-        var (photograph, text) = RenderStretchLost(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, -0.15f, top, bottom, farEnd, destroyData: false);
+        var (photograph, text) = RenderStretchLost(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, distortion, top, bottom, farEnd, destroyData: false);
 
         var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
 
@@ -141,7 +143,7 @@ public class RmQRLensDistortionDecodeTest
         var edges = new float[RmQRImageDecoder.TracedEdgesLength];
         await Assert.That(TraceFromTheDrawnFrame(photograph, version, edges, out var transform, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY)).IsTrue();
 
-        await Assert.That(RmQRImageDecoder.TryBendToEdges(transform, edges, symbol.Width, symbol.Height, centerX, centerY, uX, uY, vX, vY)).IsTrue();
+        await Assert.That(RmQRImageDecoder.TryBendToEdges(photograph.Luminance, photograph.Width, photograph.Height, EdgeLevel(photograph), transform, edges, version, centerX, centerY, uX, uY, vX, vY)).IsTrue();
     }
 
     /// <summary>The negative the gate must not admit: the same shots through a pinhole, blurred and noisy alike, keep every edge within a quarter of a module of the plane, and a grid that failed is not sampled again almost unchanged.</summary>
@@ -158,7 +160,7 @@ public class RmQRLensDistortionDecodeTest
         var edges = new float[RmQRImageDecoder.TracedEdgesLength];
         await Assert.That(TraceFromTheDrawnFrame(photograph, version, edges, out var transform, out var centerX, out var centerY, out var uX, out var uY, out var vX, out var vY)).IsTrue();
 
-        await Assert.That(RmQRImageDecoder.TryBendToEdges(transform, edges, symbol.Width, symbol.Height, centerX, centerY, uX, uY, vX, vY)).IsFalse();
+        await Assert.That(RmQRImageDecoder.TryBendToEdges(photograph.Luminance, photograph.Width, photograph.Height, EdgeLevel(photograph), transform, edges, version, centerX, centerY, uX, uY, vX, vY)).IsFalse();
     }
 
     /// <summary>The trace from the frame drawn at the finder centre, as a measured outline gives it, at the level the decoder reads edges at.</summary>
@@ -173,8 +175,14 @@ public class RmQRLensDistortionDecodeTest
         uY = rightY - leftY;
         vX = downX - upX;
         vY = downY - upY;
+        return RmQRImageDecoder.TryTracePerimeter(photograph.Luminance, photograph.Width, photograph.Height, EdgeLevel(photograph), centerX, centerY, uX, uY, vX, vY, version, edges, out transform);
+    }
+
+    /// <summary>The level the decoder reads edges at.</summary>
+    private static float EdgeLevel(CameraRenderer.Photograph photograph)
+    {
         var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
-        return RmQRImageDecoder.TryTracePerimeter(photograph.Luminance, photograph.Width, photograph.Height, grey.EdgeLevel(threshold), centerX, centerY, uX, uY, vX, vY, version, edges, out transform);
+        return grey.EdgeLevel(threshold);
     }
 
     /// <summary>The modules of a row painted light in <see cref="RenderStretchLost"/>.</summary>
