@@ -655,14 +655,14 @@ public class RmQRSubFinderScreenParityTest
 
     /// <summary>
     /// The scalar lattice against a point-by-point transcription of the classification: certain light, certain dark, outside, or near an edge.
-    /// Most lattices here lie wholly inside the image, whose rows the scalar tier classifies without the border tests, and the rest cross a border.
+    /// The fixtures include lattices with clearance from the border and lattices crossing it.
     /// </summary>
     [Test]
     [MethodDataSource(nameof(Seeds))]
     public async Task Lattice_Scalar_MatchesPointByPointClassification(int seed)
     {
         var random = new Random(seed);
-        var inside = 0;
+        var withInset = 0;
         for (var i = 0; i < 200; i++)
         {
             var width = random.Next(64, 900);
@@ -690,7 +690,7 @@ public class RmQRSubFinderScreenParityTest
             RmQRImageDecoder.ClassifySubFinderLatticeScalar(luminance, width, height, threshold, predictedX, predictedY, uX, uY, svX, svY, side, marginX, marginY, dark, light);
 
             var first = -(side - 1) / 2;
-            var wholly = true;
+            var allPointsHaveInset = true;
             var mismatch = "";
             for (var row = 0; row < side; row++)
             {
@@ -705,18 +705,16 @@ public class RmQRSubFinderScreenParityTest
                     var x = rowX + halfU * uX;
                     var y = rowY + halfU * uY;
                     var bit = 1UL << column;
+                    allPointsHaveInset &= x - marginX >= 1f && x + marginX <= width - 2
+                        && y - marginY >= 1f && y + marginY <= height - 2;
                     if (x + marginX <= -1f || x - marginX >= width || y + marginY <= -1f || y - marginY >= height)
                     {
                         expectedDark |= bit;
                         expectedLight |= bit;
-                        wholly = false;
                         continue;
                     }
                     if (!(x - marginX > -1f && x + marginX < width && y - marginY > -1f && y + marginY < height))
-                    {
-                        wholly = false;
                         continue;
-                    }
                     var px = (int)(x - marginX);
                     var py = (int)(y - marginY);
                     if (px != (int)(x + marginX) || py != (int)(y + marginY))
@@ -732,11 +730,11 @@ public class RmQRSubFinderScreenParityTest
             }
 
             await Assert.That(mismatch).IsEqualTo("");
-            if (wholly)
-                inside++;
+            if (allPointsHaveInset)
+                withInset++;
         }
 
-        // The premise: most lattices are classified on rows without the border tests
-        await Assert.That(inside).IsGreaterThan(100);
+        // These image dimensions are below the cutoff, so the inset makes every row eligible for the shortcut.
+        await Assert.That(withInset).IsGreaterThan(100);
     }
 }

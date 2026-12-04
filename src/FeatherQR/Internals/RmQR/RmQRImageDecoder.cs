@@ -70,12 +70,6 @@ internal static partial class RmQRImageDecoder
     /// <summary>Finder module length, in pixels, from which only the measured scale is read.</summary>
     private const float FormatScaleSearchMaxModule = 6f;
 
-    /// <summary>Bits off its codeword from which a finder-side copy needs the modules near the finder to agree (<see cref="NearFinderAgrees"/>) before the sub-finder search and the unrefined grid.</summary>
-    private const int CopyDistanceNeedingEvidence = 3;
-
-    /// <summary>Wrong modules of the twelve <see cref="NearFinderAgrees"/> reads that still pass: on noise a frame passes one time in 14, and a blurred or tilted symbol keeps its reads.</summary>
-    internal const int NearFinderMaxMismatches = 3;
-
     /// <summary>
     /// Decodes an rMQR Code from grayscale pixels.
     /// Reflectance-reversed symbols (light modules on a dark background) are handled by one inverted retry when the normal attempt fails. A symbol lit unevenly, which no one threshold splits, is retried on a regional binarization of each polarity when both fail.
@@ -433,7 +427,7 @@ internal static partial class RmQRImageDecoder
             formatRead = true;
             var status = TryScaledFrame(
                 image, candidate,
-                scale * uX, scale * uY, scale * vX, scale * vY, version, distance, affine,
+                scale * uX, scale * uY, scale * vX, scale * vY, version, distance == 0, affine,
                 modules, destination, out charsWritten, out info,
                 ref best, ref attemptsRemaining, out var anchoredStatus);
 
@@ -546,7 +540,7 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// The frame at a scale whose finder-side format copy read <paramref name="version"/>, <paramref name="copyDistance"/> bits off its codeword: anchors the far end on the sub-finder or traces the perimeter, then decodes.
+    /// The frame at a scale whose finder-side format copy read <paramref name="version"/>, an exact codeword when <paramref name="exactCopy"/>: anchors the far end on the sub-finder or traces the perimeter, then decodes.
     /// </summary>
     private static DecodeStatus TryScaledFrame(
         in ImageView image,
@@ -556,7 +550,7 @@ internal static partial class RmQRImageDecoder
         float vX,
         float vY,
         RmQRVersion version,
-        int copyDistance,
+        bool exactCopy,
         in PerspectiveTransform affine,
         Span<byte> modules,
         Span<char> destination,
@@ -566,7 +560,6 @@ internal static partial class RmQRImageDecoder
         ref int attemptsRemaining,
         out DecodeStatus anchoredStatus)
     {
-        var exactCopy = copyDistance == 0;
         charsWritten = 0;
         var symbolWidth = RmQRConstants.GetWidth(version);
         var symbolHeight = RmQRConstants.GetHeight(version);
@@ -580,11 +573,7 @@ internal static partial class RmQRImageDecoder
         var observed = false;
         var observedX = 0f;
         var observedY = 0f;
-        // A copy 3 bits off is what a quarter of random reads give. The frame must show more of an rMQR symbol before its sub-finder search and grid are paid for
-        var frameAgrees = copyDistance < CopyDistanceNeedingEvidence || NearFinderAgrees(image.Luminance, image.Width, image.Height, image.Threshold, affine);
-        var subX = 0f;
-        var subY = 0f;
-        var subFinderFound = frameAgrees && TryLocateSubFinder(image.Luminance, image.Width, image.Height, image.Threshold, candidate, uX, uY, vX, vY, symbolWidth, symbolHeight, out subX, out subY);
+        var subFinderFound = TryLocateSubFinder(image.Luminance, image.Width, image.Height, image.Threshold, candidate, uX, uY, vX, vY, symbolWidth, symbolHeight, out var subX, out var subY);
         if (subFinderFound)
         {
             ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, uX, uY, vX, vY, 1f, 1f, 0.5f, ref subX, ref subY, out _);
@@ -657,8 +646,7 @@ internal static partial class RmQRImageDecoder
 
         // Fallback: the unrefined local frame (small symbols, or a sub-finder hidden by damage).
         // Skipped when a refined affine grid already read the format: the coarser frame cannot do better. Run at every scale, though: each is a different grid, and on a hidden sub-finder it is the frame that reads.
-        // Skipped too where the frame does not agree near the finder, since its grid is wrong there.
-        if (!IsPastFormat(frameStatus) && frameAgrees)
+        if (!IsPastFormat(frameStatus))
         {
             var status = Attempt(image, affine, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
             if (IsTerminal(status))
@@ -1167,12 +1155,12 @@ internal static partial class RmQRImageDecoder
         }
     }
 
-    /// <summary>Past this side a float's rounding can reach a pixel, so no row is taken as well inside.</summary>
+    /// <summary>Keeps the one-pixel inset large relative to float spacing at the supported image coordinates.</summary>
     private const int MaxWellInsideSide = 1 << 20;
 
     /// <summary>
-    /// Whether every point of a lattice row is inside the image by a pixel, margins included, so none needs the border tests.
-    /// The points lie on the segment between the row's ends, and below <see cref="MaxWellInsideSide"/> their rounding is far under the pixel to spare. False for a NaN end.
+    /// Whether the row can skip the border tests. Each rounded coordinate is monotone along the row,
+    /// so testing the ends with their margins bounds every sample in between.
     /// </summary>
     private static bool IsRowWellInside(float rowX, float rowY, float firstHalf, float lastHalf, float uX, float uY, float marginX, float marginY, int width, int height)
     {
@@ -1237,26 +1225,6 @@ internal static partial class RmQRImageDecoder
                 return step - 0.25f;
         }
         return float.NaN;
-    }
-
-    /// <summary>
-    /// Whether the frame shows the separator column right of the finder, light, and the top timing row's first five modules past it, with at most <see cref="NearFinderMaxMismatches"/> of the twelve wrong.
-    /// They lie as near the finder as the format copy, so a frame that reads the copy reads them too.
-    /// </summary>
-    internal static bool NearFinderAgrees(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform)
-    {
-        var mismatches = 0;
-        for (var row = 0; row < 7; row++)
-        {
-            if (SampleDark(luminance, width, height, threshold, transform, 7.5f, row + 0.5f))
-                mismatches++;
-        }
-        for (var col = 8; col <= 12; col++)
-        {
-            if (SampleDark(luminance, width, height, threshold, transform, col + 0.5f, 0.5f) != ((col & 1) == 0))
-                mismatches++;
-        }
-        return mismatches <= NearFinderMaxMismatches;
     }
 
     /// <summary>
@@ -1381,7 +1349,7 @@ internal static partial class RmQRImageDecoder
     internal static bool SampleDark(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, float gridX, float gridY)
     {
         float x, y;
-        // An affine frame's denominator is exactly 1 at any grid point, and a division by 1 returns its dividend bit for bit
+        // A constant denominator of 1 leaves both numerators unchanged.
         if (transform.a13 == 0f && transform.a23 == 0f && transform.a33 == 1f)
         {
             x = transform.a11 * gridX + transform.a21 * gridY + transform.a31;
@@ -1407,9 +1375,9 @@ internal static partial class RmQRImageDecoder
     /// Out-of-range positions clamp to the nearest edge pixel.
     /// </summary>
     /// <remarks>
-    /// The Vector128 kernel samples the exact same pixels as the scalar loop, so the two tiers are interchangeable (pinned by RmQRSampleGridParityTest).
-    /// That is stricter than it looks: rMQR's scalar form divides each numerator by the denominator, and Standard QR's row kernel, which multiplies by one reciprocal instead, is NOT bit-equivalent to it, which is why this kernel is its own implementation rather than a shared one.
-    /// A frame built with perspectiveX = perspectiveY = 0 has a denominator of exactly 1f, so the kernel skips both divisions there without changing a sampled byte.
+    /// Both tiers sample the same pixels. The general rMQR sampler divides each numerator by the denominator.
+    /// Sharing Standard QR's single reciprocal could round to a different pixel.
+    /// With a constant denominator of 1, both tiers can omit the divisions.
     /// </remarks>
     internal static void SampleGrid(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
@@ -1426,12 +1394,11 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// Scalar reference sampler: one <see cref="PerspectiveTransform.Transform"/> per module.
-    /// Kept as the parity reference for the vector tier as well as the fallback for platforms without Vector128.
+    /// Scalar fallback and parity reference for the vector tier.
+    /// Uses <see cref="PerspectiveTransform.Transform"/> unless the denominator is exactly 1 across the grid.
     /// </summary>
     internal static void SampleGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
-        // An affine frame's denominator is exactly 1 at any grid point, and a division by 1 returns its dividend bit for bit
         if (transform.a13 == 0f && transform.a23 == 0f && transform.a33 == 1f)
         {
             SampleAffineGridScalar(luminance, width, height, threshold, transform, columns, rows, modules);
@@ -1453,7 +1420,7 @@ internal static partial class RmQRImageDecoder
         }
     }
 
-    /// <summary><see cref="SampleGridScalar"/> through an affine frame: the numerators of <see cref="PerspectiveTransform.Transform"/>, in its order, without the division by 1.</summary>
+    /// <summary>Preserves the numerator evaluation order of <see cref="PerspectiveTransform.Transform"/> so rounding selects the same pixels.</summary>
     private static void SampleAffineGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
         float farX = width;
