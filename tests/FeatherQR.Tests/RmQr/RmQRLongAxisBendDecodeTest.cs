@@ -34,7 +34,7 @@ public class RmQRLongAxisBendDecodeTest
         await Assert.That(success).IsTrue().Because(info.Status.ToString());
         await Assert.That(decoded).IsEqualTo(text);
         await Assert.That(info.Version).IsEqualTo(version);
-        await Assert.That(LargestCornerError(info.Corners, photograph, symbol, pixelsPerModule)).IsLessThan(1f);
+        await AssertCornerError(photograph, symbol, info.Corners, pixelsPerModule);
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class RmQRLongAxisBendDecodeTest
 
         await Assert.That(success).IsTrue().Because(info.Status.ToString());
         await Assert.That(decoded).IsEqualTo(text);
-        await Assert.That(LargestCornerError(info.Corners, photograph, symbol, pixelsPerModule)).IsLessThan(1f);
+        await AssertCornerError(photograph, symbol, info.Corners, pixelsPerModule);
     }
 
     /// <summary>The negative the bend must not admit: the same cards with their data modules drawn at random read nothing.</summary>
@@ -74,7 +74,8 @@ public class RmQRLongAxisBendDecodeTest
 
         var left = edges.AsSpan(RmQRImageDecoder.LeftEdgeOffset).ToArray();
         await Assert.That(float.IsNaN(left[2 * symbol.Height])).IsFalse().Because("the left column's last boundary");
-        await Assert.That(LargestColumnError(left, 8, symbol.Height, 0.5f, photograph, symbol) / pixelsPerModule).IsLessThan(0.3f);
+        var error = LargestColumnError(left, 8, symbol.Height, 0.5f, photograph, symbol) / pixelsPerModule;
+        await Assert.That(error < 0.3f).IsTrue().Because($"The left edge error is {error} modules.");
     }
 
     /// <summary>The grid bent onto the four edges puts every row boundary of the left and right columns within 0.3 of a module of where it was drawn on the column's centre line.</summary>
@@ -98,11 +99,12 @@ public class RmQRLongAxisBendDecodeTest
                 worst = Math.Max(worst, MathF.Sqrt((x - drawnX) * (x - drawnX) + (y - drawnY) * (y - drawnY)));
             }
         }
-        await Assert.That(worst / pixelsPerModule).IsLessThan(0.3f);
+        var error = worst / pixelsPerModule;
+        await Assert.That(error < 0.3f).IsTrue().Because($"The bent grid edge error is {error} modules.");
     }
 
     /// <summary>
-    /// The card turned a quarter under the camera, so the bow, which bends the card's columns, bends the symbol's rows: the symbol is drawn as the card's columns.
+    /// The renderer curves along the card's width. A quarter turn makes that direction run down the symbol's columns.
     /// </summary>
     private static (CameraRenderer.Photograph, RmQRCodeData, string) Render(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, float bowModules, bool destroyData)
         => Shots.GetOrAdd((version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, bowModules, destroyData), key => new(() =>
@@ -175,8 +177,7 @@ public class RmQRLongAxisBendDecodeTest
         return RmQRCodeDecoder.TryDecode(modules, width, height, out _, out _);
     }
 
-    /// <summary>The largest distance, in modules, between a corner the read reports and the drawn one.</summary>
-    private static float LargestCornerError(in SymbolCorners corners, CameraRenderer.Photograph photograph, RmQRCodeData symbol, float pixelsPerModule)
+    private static async Task AssertCornerError(CameraRenderer.Photograph photograph, RmQRCodeData symbol, SymbolCorners corners, float pixelsPerModule)
     {
         ImagePoint[] reported = [corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft];
         (double U, double V)[] grid = [(0, 0), (symbol.Width, 0), (symbol.Width, symbol.Height), (0, symbol.Height)];
@@ -186,6 +187,7 @@ public class RmQRLongAxisBendDecodeTest
             var (x, y) = ToPixel(photograph, symbol, grid[i].U, grid[i].V);
             worst = Math.Max(worst, MathF.Sqrt((reported[i].X - x) * (reported[i].X - x) + (reported[i].Y - y) * (reported[i].Y - y)));
         }
-        return worst / pixelsPerModule;
+        var error = worst / pixelsPerModule;
+        await Assert.That(error < 1f).IsTrue().Because($"The corner error is {error} modules.");
     }
 }

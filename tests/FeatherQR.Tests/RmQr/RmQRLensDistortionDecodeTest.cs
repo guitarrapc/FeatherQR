@@ -13,6 +13,28 @@ public class RmQRLensDistortionDecodeTest
     private static readonly ConcurrentDictionary<(RmQRVersion, float, float, float, float, float, float, bool), Lazy<(CameraRenderer.Photograph, RmQRCodeData, string)>> Shots = new();
 
     [Test]
+    [Arguments(RmQRVersion.R15x59, "180086", 6.2174225f, 8.740287f, 291.3089f, 134.38779f, -1.1983929f, -0.1776306f, 0.7082383f, 3.148251f, 1975152691, true)]
+    [Arguments(RmQRVersion.R13x27, "201447", 4.516959f, 20.68059f, 269.7447f, 57.15591f, -2.2166142f, -0.1808007f, 0.3211044f, 2.900578f, 1834191044, false)]
+    [Arguments(RmQRVersion.R17x99, "902358", 4.097308f, 18.141136f, 152.971f, 95.96455f, -5.9233747f, -0.068541616f, 0.73414534f, 2.1007187f, 10448692, false)]
+    [Arguments(RmQRVersion.R15x59, "101070", 4.5654583f, 22.332857f, 125.51407f, 306.9865f, -2.453885f, -0.11935252f, 0.30818066f, 2.7514825f, 831267888, true)]
+    public async Task BowedSymbolWithLensDistortion_ReadsInBothDirections(
+        RmQRVersion version, string text, float pitch, float tilt, float axis, float roll,
+        float bow, float distortion, float blur, float distance, int seed, bool longAxis)
+    {
+        var symbol = RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, QuietZoneSize = 0 });
+        var shot = new CameraRenderer.Shot(pitch, tilt, axis, roll, BowModules: bow, Distortion: distortion, BlurSigma: blur, NoiseSigma: 3f, Distance: distance, Seed: seed);
+        var photograph = longAxis
+            ? CameraRenderer.Render((row, column) => symbol[symbol.Height - 1 - column, row], symbol.Height, symbol.Width, 2, shot)
+            : CameraRenderer.Render((row, column) => symbol[row, column], symbol.Width, symbol.Height, 2, shot);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(success).IsTrue().Because(info.Status.ToString());
+        await Assert.That(decoded).IsEqualTo(text);
+        await Assert.That(info.Version).IsEqualTo(version);
+    }
+
+    [Test]
     [Arguments(0f)]
     [Arguments(0.001f)]
     public async Task BlurredPlanarSymbol_ReadsWithItsTimingRowsIntact(float rollOffset)
