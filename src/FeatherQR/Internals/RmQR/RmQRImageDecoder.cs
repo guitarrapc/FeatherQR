@@ -1173,6 +1173,12 @@ internal static partial class RmQRImageDecoder
             var halfV = (first + row) * 0.5f;
             var rowX = predictedX + halfV * svX;
             var rowY = predictedY + halfV * svY;
+            if (IsRowWellInside(rowX, rowY, first * 0.5f, (first + side - 1) * 0.5f, uX, uY, marginX, marginY, width, height))
+            {
+                ClassifyInsideRow(luminance, width, threshold, rowX, rowY, first, uX, uY, side, marginX, marginY, out mismatchIfDark[row], out mismatchIfLight[row]);
+                continue;
+            }
+
             var ifDark = 0UL;
             var ifLight = 0UL;
             for (var column = 0; column < side; column++)
@@ -1180,31 +1186,77 @@ internal static partial class RmQRImageDecoder
                 var halfU = (first + column) * 0.5f;
                 var x = rowX + halfU * uX;
                 var y = rowY + halfU * uY;
-                var bit = 1UL << column;
+                var xLow = x - marginX;
+                var xHigh = x + marginX;
+                var yLow = y - marginY;
+                var yHigh = y + marginY;
 
-                // The search truncates, so a coordinate in (-1, size) lands inside
-                if (x + marginX <= -1f || x - marginX >= width || y + marginY <= -1f || y - marginY >= height)
+                // Written as "not inside" so a NaN point is skipped too, never cast. The search truncates, so a coordinate in (-1, size) lands inside
+                if (!(xLow > -1f && xHigh < width && yLow > -1f && yHigh < height))
                 {
-                    ifDark |= bit;
-                    ifLight |= bit;
+                    if (xHigh <= -1f || xLow >= width || yHigh <= -1f || yLow >= height)
+                    {
+                        var bit = 1UL << column;
+                        ifDark |= bit;
+                        ifLight |= bit;
+                    }
                     continue;
                 }
-                // Written as "not inside" so a NaN point is skipped too, never cast
-                if (!(x - marginX > -1f && x + marginX < width && y - marginY > -1f && y + marginY < height))
-                    continue;
-                var px = (int)(x - marginX);
-                var py = (int)(y - marginY);
-                if (px != (int)(x + marginX) || py != (int)(y + marginY))
+                var px = (int)xLow;
+                var py = (int)yLow;
+                if (px != (int)xHigh || py != (int)yHigh)
                     continue;
 
-                if (luminance[py * width + px] < threshold)
-                    ifLight |= bit;
-                else
-                    ifDark |= bit;
+                // Without a branch: on a textured image a point's side is a coin toss
+                var dark = (ulong)((uint)(luminance[py * width + px] - threshold) >> 31);
+                ifLight |= dark << column;
+                ifDark |= (dark ^ 1) << column;
             }
             mismatchIfDark[row] = ifDark;
             mismatchIfLight[row] = ifLight;
         }
+    }
+
+    /// <summary>Keeps the one-pixel inset large relative to float spacing at the supported image coordinates.</summary>
+    private const int MaxWellInsideSide = 1 << 20;
+
+    /// <summary>
+    /// Whether the row can skip the border tests. Each rounded coordinate is monotone along the row,
+    /// so testing the ends with their margins bounds every sample in between.
+    /// </summary>
+    private static bool IsRowWellInside(float rowX, float rowY, float firstHalf, float lastHalf, float uX, float uY, float marginX, float marginY, int width, int height)
+    {
+        if (width > MaxWellInsideSide || height > MaxWellInsideSide)
+            return false;
+        var x0 = rowX + firstHalf * uX;
+        var x1 = rowX + lastHalf * uX;
+        var y0 = rowY + firstHalf * uY;
+        var y1 = rowY + lastHalf * uY;
+        return Math.Min(x0, x1) - marginX >= 1f && Math.Max(x0, x1) + marginX <= width - 2
+            && Math.Min(y0, y1) - marginY >= 1f && Math.Max(y0, y1) + marginY <= height - 2;
+    }
+
+    /// <summary>A lattice row <see cref="IsRowWellInside"/>, classified as the general loop classifies it, with the same expressions and without the border tests.</summary>
+    private static void ClassifyInsideRow(ReadOnlySpan<byte> luminance, int width, byte threshold, float rowX, float rowY, int first, float uX, float uY, int side, float marginX, float marginY, out ulong mismatchIfDark, out ulong mismatchIfLight)
+    {
+        var ifDark = 0UL;
+        var ifLight = 0UL;
+        // Half integers this small add exactly, so the sum is the product the general loop forms
+        var halfU = first * 0.5f;
+        for (var column = 0; column < side; column++, halfU += 0.5f)
+        {
+            var x = rowX + halfU * uX;
+            var y = rowY + halfU * uY;
+            var px = (int)(x - marginX);
+            var py = (int)(y - marginY);
+            if (px != (int)(x + marginX) || py != (int)(y + marginY))
+                continue;
+            var dark = (ulong)((uint)(luminance[py * width + px] - threshold) >> 31);
+            ifLight |= dark << column;
+            ifDark |= (dark ^ 1) << column;
+        }
+        mismatchIfDark = ifDark;
+        mismatchIfLight = ifLight;
     }
 
     /// <summary>
@@ -1359,7 +1411,7 @@ internal static partial class RmQRImageDecoder
     internal static bool SampleDark(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, float gridX, float gridY)
     {
         float x, y;
-        // An affine frame's denominator is exactly 1 at any grid point, and a division by 1 returns its dividend bit for bit
+        // A constant denominator of 1 leaves both numerators unchanged.
         if (transform.a13 == 0f && transform.a23 == 0f && transform.a33 == 1f)
         {
             x = transform.a11 * gridX + transform.a21 * gridY + transform.a31;
@@ -1385,9 +1437,9 @@ internal static partial class RmQRImageDecoder
     /// Out-of-range positions clamp to the nearest edge pixel.
     /// </summary>
     /// <remarks>
-    /// The Vector128 kernel samples the exact same pixels as the scalar loop, so the two tiers are interchangeable (pinned by RmQRSampleGridParityTest).
-    /// That is stricter than it looks: rMQR's scalar form divides each numerator by the denominator, and Standard QR's row kernel, which multiplies by one reciprocal instead, is NOT bit-equivalent to it, which is why this kernel is its own implementation rather than a shared one.
-    /// A frame built with perspectiveX = perspectiveY = 0 has a denominator of exactly 1f, so the kernel skips both divisions there without changing a sampled byte.
+    /// Both tiers sample the same pixels. The general rMQR sampler divides each numerator by the denominator.
+    /// Sharing Standard QR's single reciprocal could round to a different pixel.
+    /// With a constant denominator of 1, both tiers can omit the divisions.
     /// </remarks>
     internal static void SampleGrid(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
@@ -1404,11 +1456,17 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// Scalar reference sampler: one <see cref="PerspectiveTransform.Transform"/> per module.
-    /// Kept as the parity reference for the vector tier as well as the fallback for platforms without Vector128.
+    /// Scalar fallback and parity reference for the vector tier.
+    /// Uses <see cref="PerspectiveTransform.Transform"/> unless the denominator is exactly 1 across the grid.
     /// </summary>
     internal static void SampleGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
+        if (transform.a13 == 0f && transform.a23 == 0f && transform.a33 == 1f)
+        {
+            SampleAffineGridScalar(luminance, width, height, threshold, transform, columns, rows, modules);
+            return;
+        }
+
         for (var row = 0; row < rows; row++)
         {
             var gridY = row + 0.5f;
@@ -1420,6 +1478,27 @@ internal static partial class RmQRImageDecoder
                 var px = PixelIndex.Clamp(x, width);
                 var py = PixelIndex.Clamp(y, height);
                 modules[rowBase + col] = luminance[py * width + px] < threshold ? (byte)1 : (byte)0;
+            }
+        }
+    }
+
+    /// <summary>Preserves the numerator evaluation order of <see cref="PerspectiveTransform.Transform"/> so rounding selects the same pixels.</summary>
+    private static void SampleAffineGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
+    {
+        float farX = width;
+        float farY = height;
+        for (var row = 0; row < rows; row++)
+        {
+            var gridY = row + 0.5f;
+            var rowX = transform.a21 * gridY;
+            var rowY = transform.a22 * gridY;
+            var rowBase = row * columns;
+            for (var col = 0; col < columns; col++)
+            {
+                var gridX = col + 0.5f;
+                var px = PixelIndex.Clamp(transform.a11 * gridX + rowX + transform.a31, farX, width);
+                var py = PixelIndex.Clamp(transform.a12 * gridX + rowY + transform.a32, farY, height);
+                modules[rowBase + col] = (byte)((uint)(luminance[py * width + px] - threshold) >> 31);
             }
         }
     }

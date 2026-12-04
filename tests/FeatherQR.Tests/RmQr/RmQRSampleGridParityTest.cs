@@ -1,3 +1,4 @@
+using TUnit.Assertions.Enums;
 using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.RmQR;
 
@@ -194,6 +195,46 @@ public class RmQRSampleGridParityTest
                 .Because($"degenerate frame {i} mismatch");
         }
 #endif
+    }
+
+    /// <summary>
+    /// The scalar sampler on an affine frame, which skips the division by 1, against one <see cref="PerspectiveTransform.Transform"/> a module and the pixel it falls in, read here.
+    /// Frames off the image too, where the clamp decides the pixel.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(AllVersions))]
+    public async Task ScalarSampling_OnAffineFrames_ReadsThePixelEachModuleCentreFallsIn(RmQRVersion version)
+    {
+        var columns = RmQRConstants.GetWidth(version);
+        var rows = RmQRConstants.GetHeight(version);
+        foreach (var geometry in new[] { Geometry.Affine, Geometry.AffineRotated })
+        {
+            var (luminance, width, height, centred) = BuildScene(columns, rows, geometry, seed: 11);
+            foreach (var (offsetX, offsetY) in new[] { (0f, 0f), (-40f, 0f), (0f, -30f), (500f, 0f), (0f, 300f) })
+            {
+                // The scene's frame, its finder centre moved
+                var transform = PerspectiveTransform.FromLocalFrame(3.5f, 3.5f, (2 + 3.5f) * 8 + offsetX, (2 + 3.5f) * 8 + offsetY, centred.a11, centred.a12, centred.a21, centred.a22, 0f, 0f);
+                // The premise: an affine frame, which the scalar sampler takes its own way
+                await Assert.That(transform.a13 == 0f && transform.a23 == 0f && transform.a33 == 1f).IsTrue();
+
+                var scalar = new byte[columns * rows];
+                RmQRImageDecoder.SampleGridScalar(luminance, width, height, Threshold, transform, columns, rows, scalar);
+
+                var expected = new byte[columns * rows];
+                for (var row = 0; row < rows; row++)
+                {
+                    for (var column = 0; column < columns; column++)
+                    {
+                        transform.Transform(column + 0.5f, row + 0.5f, out var x, out var y);
+                        var px = x >= width ? width - 1 : x > 0f ? (int)x : 0;
+                        var py = y >= height ? height - 1 : y > 0f ? (int)y : 0;
+                        expected[row * columns + column] = luminance[py * width + px] < Threshold ? (byte)1 : (byte)0;
+                    }
+                }
+
+                await Assert.That(scalar).IsEquivalentTo(expected, CollectionOrdering.Matching).Because($"{geometry}, offset {offsetX}/{offsetY}");
+            }
+        }
     }
 
     /// <summary>
