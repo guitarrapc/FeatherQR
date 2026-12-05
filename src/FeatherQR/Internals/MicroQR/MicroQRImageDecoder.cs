@@ -20,7 +20,7 @@ namespace FeatherQR.Internals.MicroQR;
 ///    a. Each size, M4 down to M1: affine grid, then coverage re-read (grey levels, exact format word)
 ///    b. Timing frame: the grid fitted to the timing patterns
 ///    c. Low density (larger module size under 1.75 px): module boundaries read off the timing patterns
-/// 3. Arbitrary orientation, unless the finder's symbol runs on past the longest Micro QR symbol along the finder's axes,
+/// 3. Arbitrary orientation, unless a second frame confirms the leading frame's 15-module extent probe,
 ///    per axis frame from an angular sweep and per right-angle orientation, within an attempt budget:
 ///    each size, M4 down to M1: affine grid, then coverage re-read, and once a grid gets past its format information,
 ///    the scale search, then the perspective search, each of their grids with its coverage re-read
@@ -39,10 +39,11 @@ internal static partial class MicroQRImageDecoder
     private const int MaxArbitraryOrientationDecodeAttempts = 10_000;
 
     /// <summary>
-    /// Past this many modules from the finder's separator no Micro QR symbol reaches: the largest has 9 there, 17 a side less the 8 of the finder and its separator. A length of 13 lost reads on shadowed sheets.
-    /// A finder whose symbol runs on that far is another symbology's, and its orientations are not searched (<see cref="FinderExtentProbe"/>).
+    /// The extent probe leaves a margin beyond the nine modules of an M4 past its separator to allow for error in the estimated axes.
     /// </summary>
     internal const int LongestExtent = 15;
+
+    private const float MinExtentProbeModuleSize = 3f;
 
     /// <summary>
     /// Decodes a Micro QR code from grayscale pixels.
@@ -220,7 +221,6 @@ internal static partial class MicroQRImageDecoder
     /// Recovers arbitrary image rotation from the single finder pattern.
     /// For a concentric square finder, a center ray crosses the shortest dark-light-dark span when it follows one of the square's local axes.
     /// An angular sweep therefore supplies the two grid-axis directions without the three finder centers available to Standard QR.
-    /// A finder whose symbol runs on past <see cref="LongestExtent"/> modules along the first axes found is not searched.
     /// </summary>
     private static DecodeStatus TryDecodeArbitraryOrientation(
         in ImageView image,
@@ -233,8 +233,7 @@ internal static partial class MicroQRImageDecoder
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
-        // On another symbology's finder the search below spends its whole budget
-        if (orientationCount > 0 && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
+        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
             return best.Report(out charsWritten, out info);
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;
         Span<ulong> failedKeys = stackalloc ulong[(MicroQRFailedGrids.Capacity + 1) * MicroQRFailedGrids.Words];
@@ -324,6 +323,26 @@ internal static partial class MicroQRImageDecoder
         }
 
         return best.Report(out charsWritten, out info);
+    }
+
+    private static bool CanSkipOrientationSearch(in ImageView image, in FinderPattern finder, ReadOnlySpan<OrientationCandidate> orientations)
+    {
+        if (orientations.Length < 2)
+            return false;
+
+        ref readonly var first = ref orientations[0];
+        // At low density errors in the estimated axes can hide the gap beside the finder.
+        if (Math.Min(first.USize, first.VSize) < MinExtentProbeModuleSize
+            || !FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, first, LongestExtent))
+            return false;
+
+        // A misaligned frame can cross the quiet zone into nearby texture.
+        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[1], LongestExtent))
+            return true;
+
+        // The axis-aligned path already searched these directions, so a third frame can confirm their extent.
+        return first.UY == 0f && first.VX == 0f && orientations.Length >= 3
+            && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[2], LongestExtent);
     }
 
     /// <summary>

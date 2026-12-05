@@ -29,8 +29,7 @@ MX-histogram-refilled	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0,
 QB-histogram-refilled	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	        imageHistogram.CopyTo(histogram);	        Binarizer.FillHistogram(luminance, histogram);
 # Micro QR's rule on its orientation search and the extent probe it reads (2026-10-30, every Micro QR read since 2026-12-05). Run with the filters above and
 #   --filter "/*/*/FinderExtentProbeTest/*" --filter "/*/*/SingleFinderSymbolsDecodeTest/*" --filter "/*/*/MicroQROrientationSearchRuleTest/*"
-# EP-rule-always-searches runs the search the rule spares. MicroQROrientationSearchRuleTest catches it by the one read the rule changes.
-# EP-walk-starts-past-the-separator is caught by the two renders of TurnedSymbol_WithAFieldTwoModulesFromTheFinderSide_IsRead alone.
+# The one-module cases catch an unconditional search. The two-module perspective cases catch trusting one frame.
 EP-walk-from-the-finder-edge	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 3.5f;
 EP-walk-starts-past-the-separator	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 4.5f;
 EP-dark-from-three-quarters	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float DarkShare = 0.25f;	    private const float DarkShare = 0.75f;
@@ -40,8 +39,10 @@ EP-shade-window-quartered	src/FeatherQR/Internals/ImageDecoders/FinderExtentProb
 EP-light-before-the-walk-not-counted	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	        var lightRun = 1;	        var lightRun = 0;
 EP-light-before-the-walk-counted-whole	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	        var lightRun = 1;	        var lightRun = 2;
 EP-length-too-short	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    internal const int LongestExtent = 15;	    internal const int LongestExtent = 5;
-EP-rule-always-searches	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (orientationCount > 0 && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))	        if (orientationCount < 0 && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
-EP-rule-inverted	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (orientationCount > 0 && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))	        if (orientationCount > 0 && !FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
+EP-rule-always-searches	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (orientationCount < 0 && CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
+EP-rule-inverted	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (!CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
+EP-rule-first-frame-only	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[1], LongestExtent))	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
+EP-rule-no-density-floor	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    private const float MinExtentProbeModuleSize = 3f;	    private const float MinExtentProbeModuleSize = 0f;
 # The strided rows' hits Standard QR's first read keeps for the single-finder scan (2026-10-30). Run with the filters above and
 #   --filter "/*/*/SharedRowHitsTest/*" --filter "/*/*/FinderCandidatesOneRowPassParityTest/*"
 # RH-sweep-own-rows-only and RH-scan-takes-no-rows scan the kept rows again, which changes the time only. The other seven are caught by SharedRowHitsTest and FinderCandidatesOneRowPassParityTest (2026-10-30).

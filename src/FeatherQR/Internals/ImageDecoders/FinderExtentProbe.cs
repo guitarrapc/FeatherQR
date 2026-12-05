@@ -5,14 +5,12 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every symbology puts its finder at a corner of the symbol with a light separator a module wide beside it, so from the finder's outer edge the symbol runs along two of the four axis directions and nothing along the other two.
-/// How far it runs past the separator tells the symbologies apart: a Micro QR symbol ends within 9 modules (17 modules a side at most, 8 of them the finder and the separator), a Standard QR code runs 13 or more along both axes (21 a side at least), and an rMQR symbol 19 or more along its width (27 at least).
-/// Micro QR's decoder does not search the orientations of a finder whose symbol extends past the longest Micro QR symbol ([qrcode-symbologies.md](../../../../.github/docs/specs/qrcode-symbologies.md), every symbol of any symbology).
+/// After the seven-module finder and its one-module separator, Micro QR has at most 9 modules along either axis.
+/// Standard QR has at least 13 along either axis. The width of rMQR gives it at least 19.
 /// </para>
 /// <para>
 /// The walk goes along each axis direction in steps, in a band as wide as the finder. A run of light steps is the gap the symbol ends at.
-/// The walk gives no answer where it cannot tell: off the image, on axes too short to sample, and on a run of steps that are almost all dark.
-/// Shadowed paper under the global threshold makes such a run. Without that check the walk ran on past the quiet zone and reads were lost on shadowed sheets.
+/// The walk gives no answer off the image, on axes too short to sample, or when consecutive nearly dark steps suggest shadowed paper.
 /// </para>
 /// </remarks>
 internal static class FinderExtentProbe
@@ -21,15 +19,14 @@ internal static class FinderExtentProbe
     private const float HalfBand = 3.5f;
 
     /// <summary>
-    /// Where the walk starts, in modules from the finder's centre: a quarter module before the separator's far edge.
-    /// From the finder's edge the separator reads as the gap. From the separator's far edge a turned Micro QR symbol with a pattern two modules from its finder's side is not read at 2 and 3 px a module.
+    /// Start inside the separator so the walk can catch a narrow gap beside a tilted finder.
     /// </summary>
     private const float Start = 4.25f;
 
     /// <summary>Dark pixels a step needs, as a share, to count as dark.</summary>
     private const float DarkShare = 0.25f;
 
-    /// <summary>Light steps in a row that end the symbol: a module and a half, less than the quiet zone and more than a module of light inside a symbol.</summary>
+    /// <summary>Count of consecutive light steps required to distinguish a gap from a single light module.</summary>
     private const int GapSteps = 3;
 
     /// <summary>Dark share from which two steps in a row are taken for shadowed paper.</summary>
@@ -63,11 +60,9 @@ internal static class FinderExtentProbe
         // A pixel apart along and across, two and fourteen samples a step at least
         var alongStep = Math.Min(1f / alongLength, 0.25f);
         var acrossStep = Math.Min(1f / acrossLength, 0.5f);
-        // With no gap by this step the symbol extends past the length
         var lastStep = 2 * modules + 1;
         var shadeSteps = 2 * modules;
-        // The separator or the quiet zone lies before the first step and counts as one light step.
-        // Without it a quiet zone of two modules on the finder's side does not end the walk
+        // Credit the light before the walk so a short gap on the finder's side can end it.
         var lightRun = 1;
         var previousShare = 0f;
         for (var step = 0; step <= lastStep; step++)
