@@ -123,7 +123,7 @@ public class FinderExtentProbeTest
 
     /// <summary>
     /// A field of modules past the two modules of a Micro QR symbol's quiet zone does not lengthen the symbol, on whichever side it lies.
-    /// On the finder's own sides the walk starts a module out, with one module of the quiet zone left to cross.
+    /// On the finder's outer sides the walk starts inside the quiet zone.
     /// </summary>
     [Test]
     [MethodDataSource(nameof(FieldSides))]

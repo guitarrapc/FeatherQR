@@ -63,7 +63,6 @@ public class MicroQROrientationSearchRuleTest
 
     /// <summary>
     /// The same field past the two modules of the quiet zone, on each side of the symbol: the walk ends at the quiet zone, and the turned symbol is read.
-    /// On the finder's own sides the walk starts a module out, with one module of the quiet zone left to cross.
     /// </summary>
     [Test]
     [MethodDataSource(nameof(TurnedSymbolsOnEverySide))]
@@ -81,6 +80,31 @@ public class MicroQROrientationSearchRuleTest
         var mixed = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
         await Assert.That(mixed.Length).IsEqualTo(1);
         await Assert.That(mixed[0].Text).IsEqualTo(text);
+    }
+
+    /// <summary>
+    /// Two renders with the field two modules from the finder's side, at low density and under keystone. Neither is read when the walk starts at the separator's far edge.
+    /// </summary>
+    [Test]
+    [Arguments(MicroQRVersion.M4, 2f, 18f, 0f, 0f)]
+    [Arguments(MicroQRVersion.M3, 3f, 15f, 0.16f, 90f)]
+    public async Task TurnedSymbol_WithAFieldTwoModulesFromTheFinderSide_IsRead(MicroQRVersion version, float pixelsPerModule, float degrees, float keystone, float tiltDegrees)
+    {
+        const string Text = "HELLO WORLD";
+        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = version, QuietZoneSize = 0 });
+        var (isDark, columns, rows, _, _) = FieldBesideSymbol.Compose((row, col) => data[row, col], data.Size, FieldSide.Left, gap: 2);
+        var (luminance, width, height) = SupersampledRenderer.Render(isDark, columns, rows, pixelsPerModule, degrees, keystone, tiltDegrees);
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out var info);
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(Text);
+        var symbols = MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height);
+        await Assert.That(symbols.Length).IsEqualTo(1);
+        await Assert.That(symbols[0].Text).IsEqualTo(Text);
+        var mixed = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+        await Assert.That(mixed.Length).IsEqualTo(1);
+        await Assert.That(mixed[0].Text).IsEqualTo(Text);
     }
 
     /// <summary>At a right angle the frames along the image axes read the symbol before the rule is asked, with the field inside its quiet zone.</summary>

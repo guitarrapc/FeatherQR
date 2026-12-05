@@ -4,7 +4,7 @@
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/mixed-symbology-read.tsv <out-dir> --allow-dirty --filter "/*/*/MixedSymbolsDecodeTest/*" --filter "/*/*/DecodeAllocationTest/Mixed*"
 #
-# Against those two filters and the others below, 36 of the 39 faults are caught (2026-12-05; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
+# Against those two filters and the others below, 37 of the 40 faults are caught (2026-12-06; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
 # the pixels again in place of taking the one given, which changes the time only.
 # The build takes a warning for an error, so a fault is written to build clean: no `if (false)`, which leaves unreachable code, and no field left unread.
 MX-no-second-read-span	src/FeatherQR/MixedImageDecoder.cs	if (single == 0 || read == symbols.Length)	if (single >= 0 || read == symbols.Length)
@@ -30,8 +30,9 @@ QB-histogram-refilled	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.
 # Micro QR's rule on its orientation search and the extent probe it reads (2026-10-30, every Micro QR read since 2026-12-05). Run with the filters above and
 #   --filter "/*/*/FinderExtentProbeTest/*" --filter "/*/*/SingleFinderSymbolsDecodeTest/*" --filter "/*/*/MicroQROrientationSearchRuleTest/*"
 # EP-rule-always-searches runs the search the rule spares. MicroQROrientationSearchRuleTest catches it by the one read the rule changes.
-# EP-light-before-the-walk-counted-whole is caught by one rMQR render of FinderExtentProbeTest alone, under keystone.
-EP-walk-from-the-finder-edge	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.5f;	    private const float Start = 3.5f;
+# EP-walk-starts-past-the-separator is caught by the two renders of TurnedSymbol_WithAFieldTwoModulesFromTheFinderSide_IsRead alone.
+EP-walk-from-the-finder-edge	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 3.5f;
+EP-walk-starts-past-the-separator	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 4.5f;
 EP-dark-from-three-quarters	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float DarkShare = 0.25f;	    private const float DarkShare = 0.75f;
 EP-gap-past-the-quiet-zone	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const int GapSteps = 3;	    private const int GapSteps = 5;
 EP-shade-never	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float ShadeShare = 0.9f;	    private const float ShadeShare = 1.1f;

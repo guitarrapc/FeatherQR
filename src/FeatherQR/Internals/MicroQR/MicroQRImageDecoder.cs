@@ -39,7 +39,7 @@ internal static partial class MicroQRImageDecoder
     private const int MaxArbitraryOrientationDecodeAttempts = 10_000;
 
     /// <summary>
-    /// Past this many modules from the finder's separator no Micro QR symbol reaches: the largest has 9 there, 17 a side less the 8 of the finder and its separator, and the rest is a margin for an error in the module size.
+    /// Past this many modules from the finder's separator no Micro QR symbol reaches: the largest has 9 there, 17 a side less the 8 of the finder and its separator. A length of 13 lost reads on shadowed sheets.
     /// A finder whose symbol runs on that far is another symbology's, and its orientations are not searched (<see cref="FinderExtentProbe"/>).
     /// </summary>
     internal const int LongestExtent = 15;
