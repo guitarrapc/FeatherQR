@@ -1,4 +1,5 @@
 using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.MicroQR;
 
 namespace FeatherQR.Tests;
 
@@ -11,8 +12,8 @@ namespace FeatherQR.Tests;
 /// </summary>
 public class FinderExtentProbeTest
 {
-    /// <summary>The length the read of every symbology asks about: Micro QR's longest, 17 modules less the finder and its separator, and a margin.</summary>
-    private const int NotMicroQR = 15;
+    /// <summary>The length Micro QR's decoder asks about: Micro QR's longest, 17 modules less the finder and its separator, and a margin.</summary>
+    private const int NotMicroQR = MicroQRImageDecoder.LongestExtent;
 
     public sealed record Case(string Name, Func<bool[,]> Core, int QuietZone, float PixelsPerModule, float Degrees, float Keystone)
     {

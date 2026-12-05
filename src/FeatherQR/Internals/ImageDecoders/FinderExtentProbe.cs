@@ -6,8 +6,8 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// <remarks>
 /// <para>
 /// Every symbology puts its finder at a corner of the symbol with a light separator a module wide beside it, so from the finder's outer edge the symbol runs along two of the four axis directions and nothing along the other two.
-/// How far it runs tells the symbologies apart: a Micro QR symbol ends within 13 modules of the separator (17 modules a side at most), a Standard QR code runs 14 or more along both axes (21 a side at least), and an rMQR symbol 20 or more along its width (27 at least).
-/// So a finder whose symbol extends 15 modules or more along some axis is not a Micro QR symbol's, and the read of every symbology spares Micro QR's search of that finder's orientations ([qrcode-symbologies.md](../../../../.github/docs/specs/qrcode-symbologies.md), every symbol of any symbology).
+/// How far it runs past the separator tells the symbologies apart: a Micro QR symbol ends within 9 modules (17 modules a side at most, 8 of them the finder and the separator), a Standard QR code runs 13 or more along both axes (21 a side at least), and an rMQR symbol 19 or more along its width (27 at least).
+/// So a finder whose symbol extends 15 modules or more along some axis is not a Micro QR symbol's, and Micro QR's decoder does not search that finder's orientations ([qrcode-symbologies.md](../../../../.github/docs/specs/qrcode-symbologies.md), every symbol of any symbology).
 /// </para>
 /// <para>
 /// The walk along a direction starts 4.5 modules from the finder's centre, past the separator, in half-module steps, each step a band 7 modules across, the finder's width: the whole height of the lowest rMQR symbol, so a timing module alone or an alignment ring keeps a step dark where a quiet zone of 2 modules does not.

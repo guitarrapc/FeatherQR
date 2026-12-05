@@ -850,7 +850,7 @@ static void ReadAll(byte[] luminance, int width, int height)
 }
 ```
 
-A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than one decoder, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type.
+A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than the decoder for the type in the image, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type. On an image of another type, the Micro QR and rMQR decoders can take longer than `SymbolDecoder`: they try every finder pattern as their own symbol, and `SymbolDecoder` skips the finder patterns of the QR Codes it has read.
 
 ## Async and Stream I/O
 
