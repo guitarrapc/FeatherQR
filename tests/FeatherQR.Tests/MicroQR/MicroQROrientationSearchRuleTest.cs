@@ -5,6 +5,7 @@ namespace FeatherQR.Tests;
 /// <summary>
 /// The rule that ends a Micro QR finder candidate before its orientation search: a finder whose symbol runs on past the longest Micro QR symbol along the finder's axes belongs to another symbology (<see cref="FinderExtentProbe"/>).
 /// On such a finder the rule saves time and changes no read. A read shows the rule only at its price: a turned symbol with a pattern inside its quiet zone, which the walk takes for the symbol's own modules.
+/// A pattern past the two modules of the quiet zone costs no read, on any of the symbol's four sides.
 /// The frames along the image axes come before the rule, so a symbol at a right angle reads whatever lies beside it.
 /// </summary>
 public class MicroQROrientationSearchRuleTest
@@ -20,15 +21,38 @@ public class MicroQROrientationSearchRuleTest
         yield return ("HELLO WORLD", MicroQREccLevel.L, 200f);
     }
 
+    public static IEnumerable<(string Text, MicroQREccLevel Level, float Degrees, FieldSide Side)> TurnedSymbolsOnEverySide()
+    {
+        foreach (var side in Enum.GetValues<FieldSide>())
+        {
+            foreach (var (text, level, degrees) in TurnedSymbols())
+                yield return (text, level, degrees, side);
+        }
+    }
+
+    public static IEnumerable<(string Text, MicroQREccLevel Level, float Degrees, FieldSide Side)> TurnedSymbolsTheFieldLengthens()
+    {
+        foreach (var side in (FieldSide[])[FieldSide.Right, FieldSide.Left, FieldSide.Top])
+        {
+            foreach (var (text, level, degrees) in TurnedSymbols())
+                yield return (text, level, degrees, side);
+        }
+
+        // "12345" is left out below the symbol. Its rows 9 and 10 have one dark module in the finder's seven columns, so the walk ends inside the symbol
+        yield return ("123", MicroQREccLevel.ErrorDetectionOnly, 30f, FieldSide.Bottom);
+        yield return ("HELLO WORLD", MicroQREccLevel.L, 60f, FieldSide.Bottom);
+        yield return ("HELLO WORLD", MicroQREccLevel.L, 200f, FieldSide.Bottom);
+    }
+
     /// <summary>
     /// A field of modules one module from the symbol's edge, where the quiet zone asks for two. The walk from the finder crosses the one light module and runs on through the field,
     /// so the finder is taken for a longer symbol's and the turned symbol is not read, by the one-symbol call, the call for every symbol or the read of every symbology.
     /// </summary>
     [Test]
-    [MethodDataSource(nameof(TurnedSymbols))]
-    public async Task TurnedSymbol_WithAPatternInsideItsQuietZone_IsNotSearched(string text, MicroQREccLevel level, float degrees)
+    [MethodDataSource(nameof(TurnedSymbolsTheFieldLengthens))]
+    public async Task TurnedSymbol_WithAPatternInsideItsQuietZone_IsNotSearched(string text, MicroQREccLevel level, float degrees, FieldSide side)
     {
-        var (luminance, width, height) = BesideAPattern(text, level, gap: 1, degrees);
+        var (luminance, width, height) = BesideAField(text, level, side, gap: 1, degrees);
 
         var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out _, out _);
 
@@ -37,12 +61,15 @@ public class MicroQROrientationSearchRuleTest
         await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, width, height).Length).IsEqualTo(0);
     }
 
-    /// <summary>The same field past the two modules of the quiet zone: the walk ends at the symbol's edge, and the turned symbol is read.</summary>
+    /// <summary>
+    /// The same field past the two modules of the quiet zone, on each side of the symbol: the walk ends at the quiet zone, and the turned symbol is read.
+    /// On the finder's own sides the walk starts a module out, with one module of the quiet zone left to cross.
+    /// </summary>
     [Test]
-    [MethodDataSource(nameof(TurnedSymbols))]
-    public async Task TurnedSymbol_WithThePatternPastItsQuietZone_IsRead(string text, MicroQREccLevel level, float degrees)
+    [MethodDataSource(nameof(TurnedSymbolsOnEverySide))]
+    public async Task TurnedSymbol_WithThePatternPastItsQuietZone_IsRead(string text, MicroQREccLevel level, float degrees, FieldSide side)
     {
-        var (luminance, width, height) = BesideAPattern(text, level, gap: 2, degrees);
+        var (luminance, width, height) = BesideAField(text, level, side, gap: 2, degrees);
 
         var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out var info);
 
@@ -51,17 +78,20 @@ public class MicroQROrientationSearchRuleTest
         var symbols = MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height);
         await Assert.That(symbols.Length).IsEqualTo(1);
         await Assert.That(symbols[0].Text).IsEqualTo(text);
+        var mixed = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+        await Assert.That(mixed.Length).IsEqualTo(1);
+        await Assert.That(mixed[0].Text).IsEqualTo(text);
     }
 
     /// <summary>At a right angle the frames along the image axes read the symbol before the rule is asked, with the field inside its quiet zone.</summary>
     [Test]
-    [Arguments("12345", MicroQREccLevel.L, 0f)]
-    [Arguments("12345", MicroQREccLevel.L, 90f)]
-    [Arguments("HELLO WORLD", MicroQREccLevel.L, 180f)]
-    [Arguments("HELLO WORLD", MicroQREccLevel.L, 270f)]
-    public async Task SymbolAtARightAngle_WithAPatternInsideItsQuietZone_IsRead(string text, MicroQREccLevel level, float degrees)
+    [Arguments("12345", MicroQREccLevel.L, 0f, FieldSide.Right)]
+    [Arguments("12345", MicroQREccLevel.L, 90f, FieldSide.Left)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, 180f, FieldSide.Top)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, 270f, FieldSide.Bottom)]
+    public async Task SymbolAtARightAngle_WithAPatternInsideItsQuietZone_IsRead(string text, MicroQREccLevel level, float degrees, FieldSide side)
     {
-        var (luminance, width, height) = BesideAPattern(text, level, gap: 1, degrees);
+        var (luminance, width, height) = BesideAField(text, level, side, gap: 1, degrees);
 
         var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out var info);
 
@@ -102,16 +132,11 @@ public class MicroQROrientationSearchRuleTest
         await Assert.That(decoded).IsEqualTo(text);
     }
 
-    /// <summary>
-    /// The symbol with a field of alternating modules, as tall as the symbol, <paramref name="gap"/> light modules past its right edge, turned by <paramref name="degrees"/>.
-    /// Every half-module step of the walk through the field is about half dark, as a symbol's modules are.
-    /// </summary>
-    private static (byte[] Luminance, int Width, int Height) BesideAPattern(string text, MicroQREccLevel level, int gap, float degrees)
+    /// <summary>The symbol with a field of alternating modules on one <paramref name="side"/>, <paramref name="gap"/> light modules from its edge, turned by <paramref name="degrees"/> (<see cref="FieldBesideSymbol"/>).</summary>
+    private static (byte[] Luminance, int Width, int Height) BesideAField(string text, MicroQREccLevel level, FieldSide side, int gap, float degrees)
     {
-        const int Field = 12;
         var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
-        var size = data.Size;
-        bool IsDark(int row, int col) => col < size ? data[row, col] : col >= size + gap && ((row + col) & 1) == 0;
-        return SupersampledRenderer.Render(IsDark, size + gap + Field, size, PixelsPerModule, degrees, 0f);
+        var (isDark, columns, rows, _, _) = FieldBesideSymbol.Compose((row, col) => data[row, col], data.Size, side, gap);
+        return SupersampledRenderer.Render(isDark, columns, rows, PixelsPerModule, degrees, 0f);
     }
 }

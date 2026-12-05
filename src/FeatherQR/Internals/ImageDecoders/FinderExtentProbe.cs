@@ -12,6 +12,9 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// <para>
 /// The walk along a direction starts 4.5 modules from the finder's centre, past the separator, in half-module steps, each step a band 7 modules across, the finder's width: the whole height of the lowest rMQR symbol, so a timing module alone or an alignment ring keeps a step dark where a quiet zone of 2 modules does not.
 /// A step is dark when a quarter or more of its pixels are, and three light steps in a row are the gap the symbol ends at. Each step is sampled at least twice along and fourteen times across, since below 2 pixels a module a half-module step has no pixel of its own.
+/// The module before the first step is light, the separator inside the symbol and the quiet zone outside it, and its last half counts as the first light step.
+/// On the finder's outer sides the walk starts a module into the quiet zone, so a quiet zone of 2 modules leaves it two steps before whatever lies beyond, and the third is the one counted.
+/// With the whole module counted, one light step would end the walk, and an rMQR finder under keystone is searched.
 /// The walk gives no answer where it cannot tell: when it leaves the image inside the modules, when the axes are shorter than half a pixel a module, and when two steps in a row are nine tenths dark or more within the length asked about, which a symbol's modules never are and a shadowed background under the global threshold is, where the walk would otherwise run on past the quiet zone.
 /// </para>
 /// </remarks>
@@ -63,7 +66,8 @@ internal static class FinderExtentProbe
         // The symbol extends past the length when no gap has ended it by the step the length's last module ends on
         var lastStep = 2 * modules + 1;
         var shadeSteps = 2 * modules;
-        var lightRun = 0;
+        // The module before the first step is light. Half of it counts toward the gap
+        var lightRun = 1;
         var previousShare = 0f;
         for (var step = 0; step <= lastStep; step++)
         {
