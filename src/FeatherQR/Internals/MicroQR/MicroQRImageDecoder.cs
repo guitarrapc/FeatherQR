@@ -20,7 +20,8 @@ namespace FeatherQR.Internals.MicroQR;
 ///    a. Each size, M4 down to M1: affine grid, then coverage re-read (grey levels, exact format word)
 ///    b. Timing frame: the grid fitted to the timing patterns
 ///    c. Low density (larger module size under 1.75 px): module boundaries read off the timing patterns
-/// 3. Arbitrary orientation, per axis frame from an angular sweep and per right-angle orientation, within an attempt budget:
+/// 3. Arbitrary orientation, unless a second frame confirms the leading frame's 15-module extent probe,
+///    per axis frame from an angular sweep and per right-angle orientation, within an attempt budget:
 ///    each size, M4 down to M1: affine grid, then coverage re-read, and once a grid gets past its format information,
 ///    the scale search, then the perspective search, each of their grids with its coverage re-read
 /// </code>
@@ -36,6 +37,13 @@ internal static partial class MicroQRImageDecoder
     /// This bounds the multiplicative frame, orientation, size, scale and perspective searches while leaving enough for one complete orientation frame (all four axis assignments and four symbol sizes), and without making the result CPU-speed dependent.
     /// </summary>
     private const int MaxArbitraryOrientationDecodeAttempts = 10_000;
+
+    /// <summary>
+    /// The extent probe leaves a margin beyond the nine modules of an M4 past its separator to allow for error in the estimated axes.
+    /// </summary>
+    internal const int LongestExtent = 15;
+
+    private const float MinExtentProbeModuleSize = 3f;
 
     /// <summary>
     /// Decodes a Micro QR code from grayscale pixels.
@@ -126,17 +134,13 @@ internal static partial class MicroQRImageDecoder
         return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _);
     }
 
-    private static DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best)
-        => DecodeCandidate(image, candidate, modules, destination, out charsWritten, out info, ref best, default(SearchAlways));
-
     /// <summary>
-    /// One finder candidate: the frames along the image axes at each right angle, then the arbitrary-orientation path, which <paramref name="gate"/> may spare (<see cref="IOrientationSearchGate"/>).
+    /// One finder candidate: the frames along the image axes at each right angle, then the arbitrary-orientation path.
     /// A terminal result ends the candidate, a read that does not fit the destination as well as one that does: its grids are
     /// tried in the same order whatever the destination, so the read that does not fit is the one a sized call returns, its content permitting (<see cref="AttemptStatus.Progress"/>), and a
     /// later grid could only read something else.
     /// </summary>
-    internal static DecodeStatus DecodeCandidate<TGate>(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best, in TGate gate)
-        where TGate : struct, IOrientationSearchGate
+    private static DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best)
     {
         Span<int> boundaryColumns = stackalloc int[18];
         Span<int> boundaryRows = stackalloc int[18];
@@ -210,7 +214,7 @@ internal static partial class MicroQRImageDecoder
 
         // The frames above cover the axis-aligned case. A symbol they do not read
         // may be turned, so the finder's own axes are searched.
-        return TryDecodeArbitraryOrientation(image, candidate, modules, destination, out charsWritten, out info, ref best, gate);
+        return TryDecodeArbitraryOrientation(image, candidate, modules, destination, out charsWritten, out info, ref best);
     }
 
     /// <summary>
@@ -218,21 +222,18 @@ internal static partial class MicroQRImageDecoder
     /// For a concentric square finder, a center ray crosses the shortest dark-light-dark span when it follows one of the square's local axes.
     /// An angular sweep therefore supplies the two grid-axis directions without the three finder centers available to Standard QR.
     /// </summary>
-    private static DecodeStatus TryDecodeArbitraryOrientation<TGate>(
+    private static DecodeStatus TryDecodeArbitraryOrientation(
         in ImageView image,
         in FinderPattern finder,
         Span<byte> modules,
         Span<char> destination,
         out int charsWritten,
         out MicroQRCodeDecodeInfo info,
-        ref SearchResult<MicroQRCodeDecodeInfo> best,
-        in TGate gate)
-        where TGate : struct, IOrientationSearchGate
+        ref SearchResult<MicroQRCodeDecodeInfo> best)
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
-        // On another symbology's finder the search below spends its whole budget. The gate of the mixed read tells such a finder from the axes found
-        if (orientationCount > 0 && !gate.Search(image, finder.X, finder.Y, orientations.Slice(0, orientationCount)))
+        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
             return best.Report(out charsWritten, out info);
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;
         Span<ulong> failedKeys = stackalloc ulong[(MicroQRFailedGrids.Capacity + 1) * MicroQRFailedGrids.Words];
@@ -322,6 +323,26 @@ internal static partial class MicroQRImageDecoder
         }
 
         return best.Report(out charsWritten, out info);
+    }
+
+    private static bool CanSkipOrientationSearch(in ImageView image, in FinderPattern finder, ReadOnlySpan<OrientationCandidate> orientations)
+    {
+        if (orientations.Length < 2)
+            return false;
+
+        ref readonly var first = ref orientations[0];
+        // At low density errors in the estimated axes can hide the gap beside the finder.
+        if (Math.Min(first.USize, first.VSize) < MinExtentProbeModuleSize
+            || !FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, first, LongestExtent))
+            return false;
+
+        // A misaligned frame can cross the quiet zone into nearby texture.
+        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[1], LongestExtent))
+            return true;
+
+        // The axis-aligned path already searched these directions, so a third frame can confirm their extent.
+        return first.UY == 0f && first.VX == 0f && orientations.Length >= 3
+            && FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[2], LongestExtent);
     }
 
     /// <summary>

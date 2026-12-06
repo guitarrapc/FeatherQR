@@ -56,7 +56,7 @@ public class MicroQRImageEndToEnd
         // Turned 20° and anti-aliased: past the lighting bounds, so the searches find no grid its structure earns
         _m1TurnedShadowLuminance = RenderTurnedUnderShadow(m1, PixelsPerModule, 20f, out _m1TurnedShadowSide);
 
-        // A version 10 Standard QR symbol at 4 px/module: no Micro QR in it, and its finders and texture are what the searches try
+        // A version 10 Standard QR symbol at 4 px/module: no Micro QR in it. Its finders fail along the image axes and are not searched further
         var standard = QRCodeGenerator.Create("MICRO QR DECODER, STANDARD QR IMAGE: A FAILURE PATH BENCHMARK 0123456789", QREccLevel.M, new QRCodeGeneratorOptions { Version = 10 });
         _standardQRSide = standard.Size * PixelsPerModule;
         _standardQRLuminance = new byte[_standardQRSide * _standardQRSide];

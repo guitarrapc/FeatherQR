@@ -1,4 +1,5 @@
 using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.MicroQR;
 
 namespace FeatherQR.Tests;
 
@@ -11,8 +12,8 @@ namespace FeatherQR.Tests;
 /// </summary>
 public class FinderExtentProbeTest
 {
-    /// <summary>The length the read of every symbology asks about: Micro QR's longest, 17 modules less the finder and its separator, and a margin.</summary>
-    private const int NotMicroQR = 15;
+    /// <summary>The length Micro QR's decoder asks about: Micro QR's longest, 17 modules less the finder and its separator, and a margin.</summary>
+    private const int NotMicroQR = MicroQRImageDecoder.LongestExtent;
 
     public sealed record Case(string Name, Func<bool[,]> Core, int QuietZone, float PixelsPerModule, float Degrees, float Keystone)
     {
@@ -111,6 +112,44 @@ public class FinderExtentProbeTest
         await Assert.That(qrExtends).IsTrue();
     }
 
+    public static IEnumerable<(FieldSide Side, float Degrees)> FieldSides()
+    {
+        foreach (var side in Enum.GetValues<FieldSide>())
+        {
+            yield return (side, 0f);
+            yield return (side, 30f);
+        }
+    }
+
+    /// <summary>
+    /// A field of modules past the two modules of a Micro QR symbol's quiet zone does not lengthen the symbol, on whichever side it lies.
+    /// On the finder's outer sides the walk starts inside the quiet zone.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(FieldSides))]
+    public async Task FieldPastTheQuietZone_DoesNotLengthenTheSymbol(FieldSide side, float degrees)
+    {
+        var (extends, premise) = ProbeBesideAField(side, gap: 2, degrees);
+        await Assert.That(premise).IsNull();
+        await Assert.That(extends).IsFalse();
+    }
+
+    /// <summary>
+    /// The same field one module from the symbol's edge on the finder's own sides lengthens it: the walk starts in the field.
+    /// On the far sides the answer turns on the symbol's last modules, which the reads of <see cref="MicroQROrientationSearchRuleTest"/> hold.
+    /// </summary>
+    [Test]
+    [Arguments(FieldSide.Left, 0f)]
+    [Arguments(FieldSide.Left, 30f)]
+    [Arguments(FieldSide.Top, 0f)]
+    [Arguments(FieldSide.Top, 30f)]
+    public async Task FieldInsideTheQuietZone_OnTheFindersSide_LengthensTheSymbol(FieldSide side, float degrees)
+    {
+        var (extends, premise) = ProbeBesideAField(side, gap: 1, degrees);
+        await Assert.That(premise).IsNull();
+        await Assert.That(extends).IsTrue();
+    }
+
     /// <summary>
     /// A shadow the global threshold calls dark over a Micro QR symbol's quiet zone and the paper beyond runs the walk on past the symbol.
     /// Two steps of it are almost all dark, which a symbol's modules never are, so the probe gives no answer rather than a wrong one.
@@ -184,6 +223,16 @@ public class FinderExtentProbeTest
         var (luminance, width, height) = SupersampledRenderer.Render(IsDark, gridColumns, gridRows, pixelsPerModule, degrees, keystone);
         var truth = SupersampledGeometry.GridToPixel(gridColumns, gridRows, pixelsPerModule, degrees, keystone);
         truth.Transform(quietZone + 3.5f, quietZone + 3.5f, out var x, out var y);
+        return ProbeAt(luminance, width, height, x, y);
+    }
+
+    /// <summary>A Micro QR M3 symbol with a field of modules on one side (<see cref="FieldBesideSymbol"/>), probed from its finder.</summary>
+    private static (bool Extends, string? Premise) ProbeBesideAField(FieldSide side, int gap, float degrees)
+    {
+        var micro = MicroCore("MICRO QR 3", MicroQRVersion.M3);
+        var (isDark, columns, rows, symbolColumn, symbolRow) = FieldBesideSymbol.Compose((row, col) => micro[row, col], micro.GetLength(0), side, gap);
+        var (luminance, width, height) = SupersampledRenderer.Render(isDark, columns, rows, 4f, degrees, 0f);
+        SupersampledGeometry.GridToPixel(columns, rows, 4f, degrees, 0f).Transform(symbolColumn + 3.5f, symbolRow + 3.5f, out var x, out var y);
         return ProbeAt(luminance, width, height, x, y);
     }
 

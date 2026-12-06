@@ -4,43 +4,49 @@
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/mixed-symbology-read.tsv <out-dir> --allow-dirty --filter "/*/*/MixedSymbolsDecodeTest/*" --filter "/*/*/DecodeAllocationTest/Mixed*"
 #
-# Against those two filters and the others below, 33 of the 37 faults are caught (2026-10-30; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
-# the pixels again in place of taking the one given, and EP-gate-always-searches runs the search the gate spares: both change the time only.
-MX-no-second-read-span	src/FeatherQR/MixedImageDecoder.cs	if (single == 0 || read == symbols.Length)	if (true)
-MX-no-second-read-array	src/FeatherQR/MixedImageDecoder.cs	if (singleCount != 0)	if (false)
-MX-second-read-seeds-standard-only-span	src/FeatherQR/MixedImageDecoder.cs	DecodeSymbolsBeside(luminance, width, height, histogram, room, read);	DecodeSymbolsBeside(luminance, width, height, histogram, room, count);
+# Against those two filters and the others below, 37 of the 40 faults are caught (2026-12-06; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
+# the pixels again in place of taking the one given, which changes the time only.
+# The build takes a warning for an error, so a fault is written to build clean: no `if (false)`, which leaves unreachable code, and no field left unread.
+MX-no-second-read-span	src/FeatherQR/MixedImageDecoder.cs	if (single == 0 || read == symbols.Length)	if (single >= 0 || read == symbols.Length)
+MX-no-second-read-array	src/FeatherQR/MixedImageDecoder.cs	if (singleCount != 0)	if (singleCount < 0)
+MX-second-read-seeds-standard-only-span	src/FeatherQR/MixedImageDecoder.cs	histogram, room, read, cancellationToken, symbols);	histogram, room, count, cancellationToken, symbols);
 MX-second-read-seeds-standard-only-array	src/FeatherQR/MixedImageDecoder.cs	ref standard, read, cancellationToken);	ref standard, standardCount, cancellationToken);
 MX-second-read-without-standard-array	src/FeatherQR/MixedImageDecoder.cs	                    standard.AsSpan(0, standardCount).CopyTo(grown);␤	
 MX-seeds-without-corners	src/FeatherQR/MixedImageDecoder.cs	WithCorners(symbol.Corners)	WithCorners(default)
-MX-second-read-not-copied-span	src/FeatherQR/MixedImageDecoder.cs	histogram, room, read);␤            for (var i = read; i < total; i++)	histogram, room, read);␤            for (var i = read; i < read; i++)
+MX-second-read-not-copied-span	src/FeatherQR/MixedImageDecoder.cs	room, read, cancellationToken, symbols);	room, read, cancellationToken);
 MX-second-read-not-copied-array	src/FeatherQR/MixedImageDecoder.cs	CopyTo(symbols.AsSpan(standardCount));␤            for (var i = read; i < total; i++)	CopyTo(symbols.AsSpan(standardCount));␤            for (var i = read; i < read; i++)
 MX-single-not-copied-array	src/FeatherQR/MixedImageDecoder.cs	            single.AsSpan(0, singleCount).CopyTo(symbols.AsSpan(standardCount));␤	
-MX-no-skip-inside-standard	src/FeatherQR/MixedImageDecoder.cs	if (IsInsideStandardQR(candidate))	if (false)
+MX-no-skip-inside-standard	src/FeatherQR/MixedImageDecoder.cs	if (IsInsideStandardQR(candidate))	if (IsInsideStandardQR(candidate) && candidate.X < 0)
 MX-standard-not-passed-span	src/FeatherQR/MixedImageDecoder.cs	new SingleFinderDecoder(rented, count, rentedHistogram)	new SingleFinderDecoder(rented, 0, rentedHistogram)
 MX-standard-not-passed-array	src/FeatherQR/MixedImageDecoder.cs	new SingleFinderDecoder(standard, standardCount, rentedHistogram)	new SingleFinderDecoder(standard, 0, rentedHistogram)
 MX-micro-read-dropped	src/FeatherQR/MixedImageDecoder.cs	                info = new SingleFinderInfo(microInfo);␤                return status;	                info = new SingleFinderInfo(microInfo);␤                return DecodeStatus.NotDetected;
 MX-rmqr-read-dropped	src/FeatherQR/MixedImageDecoder.cs	                info = new SingleFinderInfo(rmqrInfo);␤                return status;	                info = new SingleFinderInfo(rmqrInfo);␤                return DecodeStatus.NotDetected;
 MX-rmqr-not-tried	src/FeatherQR/MixedImageDecoder.cs	            result.Other(status, charsWritten, new SingleFinderInfo(microInfo));	            result.Other(status, charsWritten, new SingleFinderInfo(microInfo));␤            if (status != DecodeStatus.Success)␤                return result.Report(out charsWritten, out info);
-QB-seeds-not-counted	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	Symbols = symbols, Count = seeded, Growing	Symbols = symbols, Growing
+QB-seeds-not-counted	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	MixedDestination = mixedDestination, Count = seeded, Growing	MixedDestination = mixedDestination, Growing
 QB-grown-room-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	histogram, room, seeded, ref growing, ref shared, cancellationToken);␤        }␤        finally␤        {␤            room = growing!;	histogram, room, seeded, ref growing, ref shared, cancellationToken);␤        }␤        finally␤        {
-MX-histogram-not-copied	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0, Binarizer.HistogramBins).CopyTo(histogram);	=> histogram.Clear();
-MX-histogram-refilled	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0, Binarizer.HistogramBins).CopyTo(histogram);	=> Binarizer.FillHistogram(luminance, histogram);
+MX-histogram-not-copied	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0, Binarizer.HistogramBins).CopyTo(histogram);	=> _histogram.AsSpan(0, 0).CopyTo(histogram);
+MX-histogram-refilled	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0, Binarizer.HistogramBins).CopyTo(histogram);	=> Binarizer.FillHistogram(luminance, _histogram.Length != 0 ? histogram : default);
 QB-histogram-refilled	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	        imageHistogram.CopyTo(histogram);	        Binarizer.FillHistogram(luminance, histogram);
-# The gate on Micro QR's orientation search and the extent probe it reads (2026-10-30). Run with the filters above and
-#   --filter "/*/*/FinderExtentProbeTest/*" --filter "/*/*/SingleFinderSymbolsDecodeTest/*"
-# EP-gate-always-searches runs the search the gate would spare, which changes the time only.
-EP-walk-from-the-finder-edge	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.5f;	    private const float Start = 3.5f;
+# Micro QR's rule on its orientation search and the extent probe it reads (2026-10-30, every Micro QR read since 2026-12-05). Run with the filters above and
+#   --filter "/*/*/FinderExtentProbeTest/*" --filter "/*/*/SingleFinderSymbolsDecodeTest/*" --filter "/*/*/MicroQROrientationSearchRuleTest/*"
+# The one-module cases catch an unconditional search. The two-module perspective cases catch trusting one frame.
+EP-walk-from-the-finder-edge	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 3.5f;
+EP-walk-starts-past-the-separator	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float Start = 4.25f;	    private const float Start = 4.5f;
 EP-dark-from-three-quarters	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float DarkShare = 0.25f;	    private const float DarkShare = 0.75f;
 EP-gap-past-the-quiet-zone	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const int GapSteps = 3;	    private const int GapSteps = 5;
 EP-shade-never	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	    private const float ShadeShare = 0.9f;	    private const float ShadeShare = 1.1f;
 EP-shade-window-quartered	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	        var shadeSteps = 2 * modules;	        var shadeSteps = modules / 2;
-EP-length-too-short	src/FeatherQR/MixedImageDecoder.cs	    private const int MicroQRLongestExtent = 15;	    private const int MicroQRLongestExtent = 5;
-EP-gate-always-searches	src/FeatherQR/MixedImageDecoder.cs	            => !FinderExtentProbe.ExtendsBeyond(image, centerX, centerY, orientations[0], MicroQRLongestExtent);	            => true;
-EP-gate-inverted	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (orientationCount > 0 && !gate.Search(image, finder.X, finder.Y, orientations.Slice(0, orientationCount)))	        if (orientationCount > 0 && gate.Search(image, finder.X, finder.Y, orientations.Slice(0, orientationCount)))
+EP-light-before-the-walk-not-counted	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	        var lightRun = 1;	        var lightRun = 0;
+EP-light-before-the-walk-counted-whole	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	        var lightRun = 1;	        var lightRun = 2;
+EP-length-too-short	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    internal const int LongestExtent = 15;	    internal const int LongestExtent = 5;
+EP-rule-always-searches	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (orientationCount < 0 && CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
+EP-rule-inverted	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (!CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
+EP-rule-first-frame-only	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[1], LongestExtent))	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
+EP-rule-no-density-floor	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    private const float MinExtentProbeModuleSize = 3f;	    private const float MinExtentProbeModuleSize = 0f;
 # The strided rows' hits Standard QR's first read keeps for the single-finder scan (2026-10-30). Run with the filters above and
 #   --filter "/*/*/SharedRowHitsTest/*" --filter "/*/*/FinderCandidatesOneRowPassParityTest/*"
 # RH-sweep-own-rows-only and RH-scan-takes-no-rows scan the kept rows again, which changes the time only. The other seven are caught by SharedRowHitsTest and FinderCandidatesOneRowPassParityTest (2026-10-30).
-RH-reader-start-not-advanced	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.KeptRows.cs	                        _start = rowEnds[_next];	                        _start = _start;
+RH-reader-start-not-advanced	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.KeptRows.cs	                        _start = rowEnds[_next];	                        _start = Math.Min(_start, rowEnds[_next]);
 RH-reader-any-row	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.KeptRows.cs	if (_next >= rowEnds.Length || _next * stride != y || rowEnds[_next] < 0)	if (_next >= rowEnds.Length || rowEnds[_next] < 0)
 RH-one-pass-given-into-strided-every-row	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	                    var stridedRow = y % CandidateRowStride == 0;	                    var stridedRow = true;
 RH-keeping-given-row-kept-empty	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	hit.ModuleSize);␤                    rowEnds[y / stride] = -1;	hit.ModuleSize);␤                    rowEnds[y / stride] = keptCount;
