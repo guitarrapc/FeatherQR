@@ -4,6 +4,10 @@ FeatherQR generates and reads QR Code, Micro QR and rMQR symbols in Unity with n
 
 It works in Unity 6.7 (6000.7.0b11) and Unity 7 (7000.0.0a23), on Mono, IL2CPP and CoreCLR.
 
+![Build output](image-top.png)
+
+![Decode sample](image-decode.png)
+
 ## Install
 
 1. Add [NuGetForUnity](https://github.com/GlitchEnzo/NuGetForUnity) to `Packages/manifest.json`:
@@ -29,9 +33,7 @@ On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetF
 Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSample.Editor.SampleBuild.BuildIL2CPP
 ```
 
-`BuildMono` builds with Mono, on Unity 6 only. `BuildCoreCLR` builds with CoreCLR, on Unity 7 only.
-
-A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after a rebuild. Delete `Library/BurstCache` and build again.
+A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after change editor version and a rebuild. Delete `Library/BurstCache` and build again.
 
 ## How FeatherQR connects to Unity
 
@@ -124,8 +126,11 @@ for (var y = 0; y < height; y++)
     LuminanceConverter.Convert(pixels.Slice(y * rowBytes, rowBytes), width, 1, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false,
         luminance.AsSpan((height - 1 - y) * width, width));
 }
-var symbols = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+if (QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _))
+    Debug.Log(text);
 ```
+
+`TryDecodeImage` reads one QR Code. `SymbolDecoder.DecodeImageSymbols` reads every symbol of all three symbologies, and takes longer.
 
 For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32` and pass `MemoryMarshal.AsBytes(colors.AsSpan())` as RGBA.
 
@@ -140,7 +145,8 @@ For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32`
 | `GetLuminance` | Reads a `Texture2D` or `WebCamTexture` as luminance |
 | `ToLuminance` | Converts copied pixels, on any thread |
 | `DecodeSymbols` | Reads every symbol in a `Texture2D` |
-| `ReadSymbolsAsync` | Reads a `WebCamTexture` on a worker thread until a frame holds a symbol |
+| `ReadQRCodeAsync` | Reads a `WebCamTexture` on a worker thread until a frame holds a QR Code |
+| `ReadSymbolsAsync` | The same for all three symbologies, or with the decoder you pass |
 
 ## Show a QR Code
 
@@ -250,9 +256,9 @@ public sealed class QRScanMode : MonoBehaviour
         camera.Play();
         try
         {
-            var symbols = await camera.ReadSymbolsAsync(scan.Token);
+            var text = await camera.ReadQRCodeAsync(scan.Token);
             gameObject.SetActive(false);
-            onScanned.Invoke(symbols[0].Text);
+            onScanned.Invoke(text);
         }
         catch (OperationCanceledException)
         {
@@ -271,7 +277,17 @@ public sealed class QRScanMode : MonoBehaviour
 }
 ```
 
-To look for one symbology only, pass its decoder. It runs faster than `SymbolDecoder`, and finds no other kind:
+`ReadQRCodeAsync` looks for QR Code only and stops at the first one it reads. No other read does less work a frame.
+
+To read Micro QR and rMQR too, call `ReadSymbolsAsync`. It returns every symbol in the frame. A frame without a symbol takes two to three times as long:
+
+```csharp
+var symbols = await camera.ReadSymbolsAsync(scan.Token);
+gameObject.SetActive(false);
+onScanned.Invoke(symbols[0].Text);
+```
+
+`ReadSymbolsAsync` also takes the decoder to run. This one returns every QR Code in the frame, each with its version and corners in `Info`:
 
 ```csharp
 var codes = await camera.ReadSymbolsAsync(
@@ -285,17 +301,17 @@ var seen = new HashSet<string>();
 while (true)
 {
     var added = await camera.ReadSymbolsAsync(
-        (luminance, width, height, token) => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token)
+        (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token)
             .Where(s => seen.Add(s.Text)).ToArray(), scan.Token);
     // Show the new symbols here.
 }
 ```
 
-`ReadSymbolsAsync` waits for a new camera frame, copies it on the main thread, decodes it on a worker thread, and returns on the main thread. Touch the `seen` set only in the delegate. The frame buffer is reused, so copy from it there too.
+Both helpers wait for a new camera frame, copy it on the main thread, convert and decode it on a worker thread, and return on the main thread. They skip the camera frames that come during a read, so the game's frame rate does not depend on how long a read takes. Touch the `seen` set only in the delegate. The frame buffer is reused, so copy from it there too.
 
 The sample's readers add more:
 
-- [CameraReader.cs](Assets/FeatherQRSample/CameraReader.cs) adds camera permission, a camera picked by name, an upright picture, a report when the camera sends nothing, and collecting. It copies the part of the frame around each symbol in the delegate. [ScanPanel.cs](Assets/FeatherQRSample/ScanPanel.cs) shows the result.
+- [CameraReader.cs](Assets/FeatherQRSample/CameraReader.cs) adds camera permission, a camera picked by name, an upright picture, a report when the camera sends nothing, and collecting. A scan for one symbol gives the decoder room for one result, so the search stops at the first read. It copies the part of the frame around each symbol in the delegate. [ScanPanel.cs](Assets/FeatherQRSample/ScanPanel.cs) shows the result.
 - [ScreenReader.cs](Assets/FeatherQRSample/ScreenReader.cs) reads the screen. It copies the pixels with `ReadPixels` on the main thread, and runs `ToLuminance` and the decoder on a worker.
 
 ### Things to know
@@ -312,7 +328,14 @@ The sample's readers add more:
 | 7 | CoreCLR | net10.0 | Yes |
 | 7 | IL2CPP | net10.0 | No |
 
-Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. On them, generating and decoding run several times slower, and converting a camera frame to luminance runs tens of times slower. Generating a symbol still takes a small part of a frame.
+Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. On them, generating and decoding run several times slower, and converting a camera frame to luminance runs tens of times slower. Generating a symbol still takes a small part of a frame. Converting a 1280x720 camera frame takes a few milliseconds there, so the camera helpers convert on the worker thread.
+
+On every backend, the call you pick sets how long a camera frame takes:
+
+- `QRCodeDecoder.TryDecodeImage`, which `ReadQRCodeAsync` calls, looks for QR Code only and stops at the first one. No other read does less work a frame.
+- `DecodeImageSymbols` goes on looking after a read. On a frame with one QR Code, it takes several times as long as `TryDecodeImage`. Give it a `Span` with room for one result, and it stops at the first read too.
+- `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two to three times as long as `QRCodeDecoder`.
+- `MicroQRCodeDecoder` alone takes longer than `SymbolDecoder` on a frame without a Micro QR.
 
 ## The sample project
 
@@ -339,7 +362,7 @@ The screen reader reads the whole screen once a second. Each card shows whether 
 - **Frames** draws a frame around each symbol the last read found.
 - **Motion** swings the quad and the blocks. Drag them to turn them, and double-click to turn them back. At a steep angle the read fails, and the card shows it.
 - Type into the last card and press **Make** to encode new text.
-- **Camera** enters scan mode for **All**, **QR Code**, **Micro QR** or **rMQR**. After a read, the camera stops, and the panel shows the text beside the grey image the decoder read, with the symbol's corners, version and pixels per module.
+- **Camera** enters scan mode. It looks for a **QR Code** until you pick **All**, **Micro QR** or **rMQR**. After the first read, the camera stops, and the panel shows the text beside the grey image the decoder read, with the symbol's corners, version and pixels per module.
 - **Collect** keeps reading and adds each new symbol. **Finish** stops the camera and lists them.
 
 `QRCodeView` and `QRCodeBlocks` regenerate the symbol when you change a field in the Inspector. **FeatherQR > Create Demo Scene** rebuilds the scene and its assets.

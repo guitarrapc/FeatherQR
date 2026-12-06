@@ -9,8 +9,8 @@ using UnityEngine.UI;
 namespace FeatherQRSample
 {
     /// <summary>
-    /// A scan mode: while this GameObject is on, it shows a camera on its RawImage and reads frame after frame until one holds a symbol.
-    /// Then it stops the camera and keeps the symbols until <see cref="Scan"/> starts again. Turning the GameObject off ends the scan and frees the camera.
+    /// A scan mode: while this GameObject is on, it shows a camera on its RawImage and reads frame after frame until it reads a symbol.
+    /// Then it stops the camera and keeps the symbol until <see cref="Scan"/> starts again. Turning the GameObject off ends the scan and frees the camera.
     /// With <see cref="Collect"/> on, it keeps reading, adds each symbol it has not read yet, and stops at <see cref="Finish"/>.
     /// </summary>
     [RequireComponent(typeof(RawImage))]
@@ -31,6 +31,7 @@ namespace FeatherQRSample
         {
             /// <summary>QR Code, Micro QR and rMQR, with <see cref="SymbolDecoder"/>.</summary>
             All,
+            /// <summary>QR Code only. No other target does less work a frame.</summary>
             StandardQR,
             MicroQR,
             RmQR,
@@ -40,8 +41,8 @@ namespace FeatherQRSample
         [SerializeField] private string deviceName = "";
         [SerializeField] private int requestedWidth = 1280;
         [SerializeField] private int requestedHeight = 720;
-        [Tooltip("Which symbols a scan looks for. A decoder for one symbology runs faster, and finds no other kind.")]
-        [SerializeField] private ScanTarget target = ScanTarget.All;
+        [Tooltip("Which symbols a scan looks for. QR Code alone takes the least time a frame.")]
+        [SerializeField] private ScanTarget target = ScanTarget.StandardQR;
         [Tooltip("Keep reading after the first symbol, and add each symbol not read yet.")]
         [SerializeField] private bool collect;
 
@@ -222,16 +223,35 @@ namespace FeatherQRSample
         private static Awaitable<ScannedSymbol[]> ReadAsync(WebCamTexture camera, ScanTarget target, HashSet<(Symbology, string)> seen, CancellationToken token)
             => camera.ReadSymbolsAsync((luminance, width, height, t) =>
             {
-                var found = Decode(target, luminance, width, height, t);
-                if (seen != null)
-                    found = found.Where(s => seen.Add((s.Symbology, s.Text))).ToArray();
+                var found = seen == null
+                    ? DecodeFirst(target, luminance, width, height, t)
+                    : DecodeEvery(target, luminance, width, height, t).Where(s => seen.Add((s.Symbology, s.Text))).ToArray();
                 // The helper reuses its frame buffer, so each symbol copies its part now.
                 foreach (var symbol in found)
                     symbol.CopyCrop(luminance, width, height);
                 return found;
             }, token);
 
-        private static ScannedSymbol[] Decode(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
+        // A scan for one symbol gives the decoder room for one result, so the search stops at the first read.
+        private static ScannedSymbol[] DecodeFirst(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
+            => target switch
+            {
+                ScanTarget.StandardQR => First<QRCodeDecodeResult>(QRCodeDecoder.DecodeImageSymbols, ScannedSymbol.From, luminance, width, height, token),
+                ScanTarget.MicroQR => First<MicroQRCodeDecodeResult>(MicroQRCodeDecoder.DecodeImageSymbols, ScannedSymbol.From, luminance, width, height, token),
+                ScanTarget.RmQR => First<RmQRCodeDecodeResult>(RmQRCodeDecoder.DecodeImageSymbols, ScannedSymbol.From, luminance, width, height, token),
+                _ => First<SymbolDecodeResult>(SymbolDecoder.DecodeImageSymbols, ScannedSymbol.From, luminance, width, height, token),
+            };
+
+        private delegate int DecodeInto<T>(ReadOnlySpan<byte> luminance, int width, int height, Span<T> destination, CancellationToken token);
+
+        private static ScannedSymbol[] First<T>(DecodeInto<T> decode, Func<T, ScannedSymbol> from, byte[] luminance, int width, int height, CancellationToken token)
+        {
+            var room = new T[1];
+            return decode(luminance, width, height, room, token) == 0 ? Array.Empty<ScannedSymbol>() : new[] { from(room[0]) };
+        }
+
+        // Collecting takes every symbol in the frame, so two symbols held up together are both added.
+        private static ScannedSymbol[] DecodeEvery(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
             => target switch
             {
                 ScanTarget.StandardQR => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
