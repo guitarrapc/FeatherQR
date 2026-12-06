@@ -46,10 +46,10 @@ internal static partial class MicroQRImageDecoder
     private const float MinExtentProbeModuleSize = 3f;
 
     /// <summary>
-    /// Under <see cref="MinExtentProbeModuleSize"/> the extent spares a candidate only when fewer of its 49 finder modules than this read as the finder pattern.
-    /// The value lies between the counts of speckle and of finders that were read.
+    /// Under <see cref="MinExtentProbeModuleSize"/> the extent spares a candidate only when its grey levels follow the finder pattern by less than this (<see cref="FinderShapeProbe.Contrast"/>).
+    /// The value lies between the contrast of speckle and of finders that were read.
     /// </summary>
-    internal const int MinFinderShapeModules = 40;
+    internal const int MinFinderContrast = 32;
 
     /// <summary>
     /// Decodes a Micro QR code from grayscale pixels.
@@ -341,9 +341,9 @@ internal static partial class MicroQRImageDecoder
             return false;
 
         // At low density errors in the estimated axes can hide the gap beside the finder.
-        // The extent then counts only for a candidate that does not read as a finder.
+        // The extent then counts only for a candidate whose grey levels do not follow the finder pattern.
         if (Math.Min(first.USize, first.VSize) < MinExtentProbeModuleSize
-            && FinderShapeProbe.CountMatchingModules(image, finder, first) >= MinFinderShapeModules)
+            && FinderShapeProbe.Contrast(image, finder, first) >= MinFinderContrast)
             return false;
 
         // A misaligned frame can cross the quiet zone into nearby texture.

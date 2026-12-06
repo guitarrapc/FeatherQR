@@ -1,44 +1,48 @@
 namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
-/// Counts how many modules of a finder candidate read as the finder pattern on given axes.
+/// Measures how far the modules of a finder candidate follow the finder pattern on given axes.
 /// </summary>
 /// <remarks>
 /// The row scan accepts a candidate on the run ratios of a few lines through it.
-/// Speckle around the threshold can pass that test. It does not hold the pattern over the whole square.
+/// Speckle around the threshold can pass that test. Its grey levels do not follow the pattern over the whole square.
 /// </remarks>
 internal static class FinderShapeProbe
 {
-    /// <summary>The modules of a finder pattern, seven a side.</summary>
-    public const int Modules = 49;
-
     /// <summary>
-    /// The count of the 49 modules round <paramref name="finder"/> that read as the finder pattern on <paramref name="axes"/>.
-    /// A module off the image does not count.
+    /// The mean grey level where the pattern is light less the mean where it is dark, over the finder and the light ring round it on <paramref name="axes"/>.
+    /// A module off the image is left out.
     /// </summary>
-    public static int CountMatchingModules(in ImageView image, FinderPattern finder, in OrientationCandidate axes)
+    public static int Contrast(in ImageView image, FinderPattern finder, in OrientationCandidate axes)
     {
-        // The search samples its grids from this centre, so the count is taken from it too.
+        // The search samples its grids from this centre, so the levels are taken from it too.
         ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, axes.UX, axes.UY, axes.VX, axes.VY, 2f, 9f, 0.75f, ref finder.X, ref finder.Y, out _);
         var luminance = image.Luminance;
         int width = image.Width, height = image.Height;
-        var threshold = image.Threshold;
-        var matching = 0;
-        for (var row = -3; row <= 3; row++)
+        int dark = 0, darkCount = 0, light = 0, lightCount = 0;
+        for (var row = -4; row <= 4; row++)
         {
-            for (var column = -3; column <= 3; column++)
+            for (var column = -4; column <= 4; column++)
             {
                 var x = (int)Math.Floor(finder.X + column * axes.UX + row * axes.VX);
                 var y = (int)Math.Floor(finder.Y + column * axes.UY + row * axes.VY);
                 if ((uint)x >= (uint)width || (uint)y >= (uint)height)
                     continue;
 
-                // Dark centre square, light ring, dark ring
+                // Dark centre square, light ring, dark ring, light separator or quiet zone
                 var ring = Math.Max(Math.Abs(row), Math.Abs(column));
-                if (luminance[y * width + x] < threshold == (ring != 2))
-                    matching++;
+                if (ring <= 1 || ring == 3)
+                {
+                    dark += luminance[y * width + x];
+                    darkCount++;
+                }
+                else
+                {
+                    light += luminance[y * width + x];
+                    lightCount++;
+                }
             }
         }
-        return matching;
+        return darkCount == 0 || lightCount == 0 ? 0 : light / lightCount - dark / darkCount;
     }
 }

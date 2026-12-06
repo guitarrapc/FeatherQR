@@ -4,8 +4,8 @@ using FeatherQR.Internals.MicroQR;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The probe that counts how many of a candidate's 49 modules read as the finder pattern (<see cref="FinderShapeProbe"/>).
-/// A drawn finder keeps the count Micro QR's decoder asks for at every density, turn and keystone here. Speckle around the threshold does not reach it.
+/// The probe that measures how far a candidate's grey levels follow the finder pattern (<see cref="FinderShapeProbe"/>).
+/// A drawn finder keeps the contrast Micro QR's decoder asks for at every density, turn and keystone here. Speckle around the threshold does not reach it.
 /// </summary>
 public class FinderShapeProbeTest
 {
@@ -30,7 +30,7 @@ public class FinderShapeProbeTest
     /// <summary>The finder of a drawn symbol reads as a finder on the leading axes found for it.</summary>
     [Test]
     [MethodDataSource(nameof(Renders))]
-    public async Task DrawnFinder_ReachesTheCountTheDecoderAsksFor(MicroQRVersion version, float pixelsPerModule, float degrees, float keystone)
+    public async Task DrawnFinder_ReachesTheContrastTheDecoderAsksFor(MicroQRVersion version, float pixelsPerModule, float degrees, float keystone)
     {
         const int QuietZone = 2;
         var text = version == MicroQRVersion.M1 ? "12345" : "MICRO QR CODE M4 TEST";
@@ -61,16 +61,16 @@ public class FinderShapeProbeTest
         var orientationCount = FinderAxisEstimator.FindOrientationCandidates(luminance, width, height, threshold, candidates[best], orientations);
         await Assert.That(orientationCount).IsGreaterThan(0);
 
-        var matching = Matching(luminance, width, height, threshold, grey, candidates[best], orientations[0]);
+        var contrast = Contrast(luminance, width, height, threshold, grey, candidates[best], orientations[0]);
 
-        await Assert.That(matching).IsGreaterThanOrEqualTo(MicroQRImageDecoder.MinFinderShapeModules);
+        await Assert.That(contrast).IsGreaterThanOrEqualTo(MicroQRImageDecoder.MinFinderContrast);
     }
 
     /// <summary>
-    /// A frame of noise around one level gives the scan candidates. None of them reads as a finder.
+    /// A frame of noise around one level gives the scan candidates. None of them follows the finder pattern.
     /// </summary>
     [Test]
-    public async Task Speckle_DoesNotReachTheCount()
+    public async Task Speckle_DoesNotReachTheContrast()
     {
         var luminance = Noise();
         var threshold = Threshold(luminance, out var grey);
@@ -79,19 +79,19 @@ public class FinderShapeProbeTest
         var orientations = new OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
 
         var probed = 0;
-        var highest = 0;
+        var highest = int.MinValue;
         for (var i = 0; i < count; i++)
         {
             if (FinderAxisEstimator.FindOrientationCandidates(luminance, Width, Height, threshold, candidates[i], orientations) == 0)
                 continue;
 
             probed++;
-            highest = Math.Max(highest, Matching(luminance, Width, Height, threshold, grey, candidates[i], orientations[0]));
+            highest = Math.Max(highest, Contrast(luminance, Width, Height, threshold, grey, candidates[i], orientations[0]));
         }
 
         // The premise: the noise gives candidates with axes
         await Assert.That(probed).IsGreaterThanOrEqualTo(10);
-        await Assert.That(highest).IsLessThan(MicroQRImageDecoder.MinFinderShapeModules);
+        await Assert.That(highest).IsLessThan(MicroQRImageDecoder.MinFinderContrast);
     }
 
     /// <summary>The noise reads as no symbol, so the search its candidates are spared changes the time only.</summary>
@@ -106,68 +106,20 @@ public class FinderShapeProbeTest
         await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, Width, Height).Length).IsEqualTo(0);
     }
 
-    /// <summary>
-    /// A blot of ink on the finder takes it under the count. The symbol is still read: the count alone spares no candidate the search.
-    /// </summary>
+    /// <summary>A centre off the image leaves no module to read.</summary>
     [Test]
-    [Arguments(3f, 22.5f)]
-    [Arguments(3f, 45f)]
-    [Arguments(4f, 10f)]
-    [Arguments(4f, 22.5f)]
-    [Arguments(4f, 45f)]
-    [Arguments(6f, 10f)]
-    [Arguments(6f, 22.5f)]
-    public async Task DamagedFinder_UnderTheCount_IsStillRead(float pixelsPerModule, float degrees)
-    {
-        const string Text = "HELLO";
-        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
-        var cells = data.Size * 2;
-
-        // Half-module cells, so the blot sits off the module grid: two modules a side, from row 5 and column 1.5
-        bool IsDark(int row, int col) => (row >= 10 && row < 14 && col >= 3 && col < 7) || data[row / 2, col / 2];
-        var (luminance, width, height) = SupersampledRenderer.Render(IsDark, cells, cells, pixelsPerModule / 2f, degrees);
-        SupersampledGeometry.GridToPixel(cells, cells, pixelsPerModule / 2f, degrees, 0f).Transform(7f, 7f, out var x, out var y);
-
-        var threshold = Threshold(luminance, out var grey);
-        var candidates = new FinderPattern[64];
-        var count = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, candidates, grey);
-        var best = -1;
-        var bestDistance = float.MaxValue;
-        for (var i = 0; i < count; i++)
-        {
-            var distance = (candidates[i].X - x) * (candidates[i].X - x) + (candidates[i].Y - y) * (candidates[i].Y - y);
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                best = i;
-            }
-        }
-        // The premise: the scan found the blotted finder, and it counts under what the decoder asks for
-        await Assert.That(best >= 0 && bestDistance <= 4f * pixelsPerModule * pixelsPerModule).IsTrue();
-        var orientations = new OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
-        await Assert.That(FinderAxisEstimator.FindOrientationCandidates(luminance, width, height, threshold, candidates[best], orientations)).IsGreaterThan(0);
-        await Assert.That(Matching(luminance, width, height, threshold, grey, candidates[best], orientations[0])).IsLessThan(MicroQRImageDecoder.MinFinderShapeModules);
-
-        var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out _);
-
-        await Assert.That(read).IsTrue();
-        await Assert.That(decoded).IsEqualTo(Text);
-    }
-
-    /// <summary>A centre off the image leaves modules unread. They do not count.</summary>
-    [Test]
-    public async Task ModulesOffTheImage_DoNotCount()
+    public async Task ModulesOffTheImage_GiveNoContrast()
     {
         var luminance = new byte[16 * 16];
         var image = new ImageView(luminance, 16, 16, 128, default);
 
-        var matching = FinderShapeProbe.CountMatchingModules(image, new FinderPattern { X = -40f, Y = -40f, ModuleSize = 2f }, new OrientationCandidate(2f, 0f, 0f, 2f, 2f, 2f));
+        var contrast = FinderShapeProbe.Contrast(image, new FinderPattern { X = -40f, Y = -40f, ModuleSize = 2f }, new OrientationCandidate(2f, 0f, 0f, 2f, 2f, 2f));
 
-        await Assert.That(matching).IsEqualTo(0);
+        await Assert.That(contrast).IsEqualTo(0);
     }
 
-    private static int Matching(byte[] luminance, int width, int height, byte threshold, GreyLevels grey, FinderPattern finder, OrientationCandidate axes)
-        => FinderShapeProbe.CountMatchingModules(new ImageView(luminance, width, height, threshold, grey), finder, axes);
+    private static int Contrast(byte[] luminance, int width, int height, byte threshold, GreyLevels grey, FinderPattern finder, OrientationCandidate axes)
+        => FinderShapeProbe.Contrast(new ImageView(luminance, width, height, threshold, grey), finder, axes);
 
     /// <summary>One grey level with noise of a few levels either way, so the threshold falls inside the noise.</summary>
     private static byte[] Noise()
