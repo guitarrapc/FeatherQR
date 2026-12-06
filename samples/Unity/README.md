@@ -17,7 +17,7 @@ It works in Unity 6.7 (6000.7.0b11) and Unity 7 (7000.0.0a23), on Mono, IL2CPP a
    ```
 
 2. In Unity, open **NuGet > Manage NuGet Packages**, search for FeatherQR and install it. FeatherQR 2.0.0-rc.1 is a prerelease, so let the window show prereleases.
-3. Copy [FeatherQRUnity.cs](Assets/FeatherQRSample/FeatherQRUnity.cs) into your project. Change its namespace if you like.
+3. Copy [FeatherQRUnity.cs](Assets/FeatherQRSample/FeatherQRUnity.cs) into your project. It is not in the package. It puts symbols into textures and meshes and reads them from textures and cameras, and the rest of this README uses it. Change its namespace if you like.
 
 On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetFramework="net10.0"` to FeatherQR's line in `Assets/packages.config`:
 
@@ -35,108 +35,29 @@ Unity.exe -batchmode -quit -projectPath samples/Unity -executeMethod FeatherQRSa
 
 A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after change editor version and a rebuild. Delete `Library/BurstCache` and build again.
 
-## How FeatherQR connects to Unity
+## Quick start
 
-FeatherQR takes and gives plain bytes and rectangles. Each of them maps to a Unity object:
-
-| To | FeatherQR gives or takes | Unity side |
-| --- | --- | --- |
-| Draw a symbol | RGBA pixels, written into a `Span<byte>` | The memory of a `Texture2D`, from `GetPixelData` |
-| Build a 3D symbol | The dark modules as `ModuleRect` rectangles, in module units | The quads of a `Mesh` |
-| Read a symbol | Luminance, one byte a pixel | The pixels of a readable `Texture2D` or a `WebCamTexture`, through `LuminanceConverter` |
-
-The code below does each one without the helpers. Use it when the helpers do not fit.
-
-FeatherQR counts rows from the top. Unity counts texture rows and the Y axis from the bottom. So each conversion flips the rows. Without the flip, the symbol shows mirrored, and `Corners` count rows from the bottom.
-
-### Pixels into a Texture2D
-
-`TryWritePixels` writes straight into the texture's memory. No copy is needed.
+With FeatherQRUnity.cs in your project, showing a QR Code and reading one from a camera take a few lines:
 
 ```csharp
-var symbol = QRCodeGenerator.Create("Hello", QREccLevel.M);
-var options = new SymbolImageOptions { ModulePixelSize = 4 };
-var size = SymbolImageWriter.GetImageSize(symbol, options);
+using FeatherQR;
+using FeatherQRSample;
 
-var texture = new Texture2D(size.Width, size.Height, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Point };
-var pixels = texture.GetPixelData<byte>(0).AsSpan();
-SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out _, options);
+// Show a QR Code in a RawImage.
+image.texture = QRCodeGenerator.Create("Hello", QREccLevel.M).ToTexture2D(FeatherQRUnity.OneTexelPerModule);
 
-// FeatherQR wrote the top row first. Unity shows the first row at the bottom.
-var rowBytes = size.Width * 4;
-var row = new byte[rowBytes];
-for (int top = 0, bottom = size.Height - 1; top < bottom; top++, bottom--)
-{
-    var upper = pixels.Slice(top * rowBytes, rowBytes);
-    var lower = pixels.Slice(bottom * rowBytes, rowBytes);
-    upper.CopyTo(row);
-    lower.CopyTo(upper);
-    row.CopyTo(lower);
-}
-texture.Apply(updateMipmaps: false);
+// Read the camera until a frame holds a QR Code.
+var camera = new WebCamTexture();
+camera.Play();
+var text = await camera.ReadQRCodeAsync(destroyCancellationToken);
+camera.Stop();
 ```
 
-Use the texture in a `RawImage`, a material, a UI Toolkit `Image`, or a sprite from `Sprite.Create`. For other texture formats, `PixelLayout` has `Bgra8888`, `Rgb24` and more.
-
-### Rectangles into a Mesh
-
-`GetModuleRectangles` returns rectangles that cover exactly the dark modules, with no overlap. One unit is one module. The origin is the top-left corner, quiet zone included. `Size` is the full width in modules. For rMQR, use `Width` and `Height`.
-
-```csharp
-var symbol = QRCodeGenerator.Create("Hello", QREccLevel.M);
-var moduleSize = 0.05f;
-var half = symbol.Size * moduleSize / 2f;
-var vertices = new List<Vector3>();
-var triangles = new List<int>();
-foreach (var r in symbol.GetModuleRectangles())
-{
-    // Rows count down from the top. Unity's Y axis points up.
-    var left = r.X * moduleSize - half;
-    var right = left + r.Width * moduleSize;
-    var top = half - r.Y * moduleSize;
-    var bottom = top - r.Height * moduleSize;
-    var first = vertices.Count;
-    vertices.Add(new Vector3(left, bottom));
-    vertices.Add(new Vector3(left, top));
-    vertices.Add(new Vector3(right, top));
-    vertices.Add(new Vector3(right, bottom));
-    triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
-}
-var mesh = new Mesh();
-mesh.SetVertices(vertices);
-mesh.SetTriangles(triangles, 0);
-mesh.RecalculateNormals();
-```
-
-The quads face -Z, toward a default camera. The mesh has only the dark modules, so put a light plate behind it for a camera or a phone to read it. How the modules split into rectangles can change between versions.
-
-### Pixels into a decoder
-
-The decoders take luminance: one byte a pixel, top row first. Convert one row a call, so each row lands in its flipped place.
-
-```csharp
-// The texture must be readable: turn on Read/Write in its import settings.
-var width = texture.width;
-var height = texture.height;
-var pixels = texture.GetPixelData<byte>(0).AsReadOnlySpan(); // RGBA32
-var rowBytes = width * 4;
-var luminance = new byte[width * height];
-for (var y = 0; y < height; y++)
-{
-    LuminanceConverter.Convert(pixels.Slice(y * rowBytes, rowBytes), width, 1, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false,
-        luminance.AsSpan((height - 1 - y) * width, width));
-}
-if (QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _))
-    Debug.Log(text);
-```
-
-`TryDecodeImage` reads one QR Code. `SymbolDecoder.DecodeImageSymbols` reads every symbol of all three symbologies, and takes longer.
-
-For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32` and pass `MemoryMarshal.AsBytes(colors.AsSpan())` as RGBA.
+`ReadQRCodeAsync` decodes on a worker thread, so the game's frame rate does not depend on how long a read takes. [Show a QR Code](#show-a-qr-code) and [Read symbols](#read-symbols) show more. [Without the helpers](#without-the-helpers) does the same work with FeatherQR's own calls.
 
 ### The helpers
 
-[FeatherQRUnity.cs](Assets/FeatherQRSample/FeatherQRUnity.cs) wraps the three conversions. The rest of this README uses it:
+[FeatherQRUnity.cs](Assets/FeatherQRSample/FeatherQRUnity.cs) has these helpers:
 
 | Helper | What it does |
 | --- | --- |
@@ -319,6 +240,105 @@ The sample's readers add more:
 - Anything drawn over a symbol's quiet zone can stop the read. `ScreenReader` hides its frames for the captured frame.
 - A camera can send no picture and report no error. On Windows, check Settings > Privacy & security > Camera.
 
+## Without the helpers
+
+FeatherQR takes and gives plain bytes and rectangles. Each of them maps to a Unity object:
+
+| To | FeatherQR gives or takes | Unity side |
+| --- | --- | --- |
+| Draw a symbol | RGBA pixels, written into a `Span<byte>` | The memory of a `Texture2D`, from `GetPixelData` |
+| Build a 3D symbol | The dark modules as `ModuleRect` rectangles, in module units | The quads of a `Mesh` |
+| Read a symbol | Luminance, one byte a pixel | The pixels of a readable `Texture2D` or a `WebCamTexture`, through `LuminanceConverter` |
+
+The code below does each one without the helpers. Use it when the helpers do not fit.
+
+FeatherQR counts rows from the top. Unity counts texture rows and the Y axis from the bottom. So each conversion flips the rows. Without the flip, the symbol shows mirrored, and `Corners` count rows from the bottom.
+
+### Pixels into a Texture2D
+
+`TryWritePixels` writes straight into the texture's memory. No copy is needed.
+
+```csharp
+var symbol = QRCodeGenerator.Create("Hello", QREccLevel.M);
+var options = new SymbolImageOptions { ModulePixelSize = 4 };
+var size = SymbolImageWriter.GetImageSize(symbol, options);
+
+var texture = new Texture2D(size.Width, size.Height, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Point };
+var pixels = texture.GetPixelData<byte>(0).AsSpan();
+SymbolImageWriter.TryWritePixels(symbol, pixels, PixelLayout.Rgba8888, premultipliedAlpha: false, out _, out _, options);
+
+// FeatherQR wrote the top row first. Unity shows the first row at the bottom.
+var rowBytes = size.Width * 4;
+var row = new byte[rowBytes];
+for (int top = 0, bottom = size.Height - 1; top < bottom; top++, bottom--)
+{
+    var upper = pixels.Slice(top * rowBytes, rowBytes);
+    var lower = pixels.Slice(bottom * rowBytes, rowBytes);
+    upper.CopyTo(row);
+    lower.CopyTo(upper);
+    row.CopyTo(lower);
+}
+texture.Apply(updateMipmaps: false);
+```
+
+Use the texture in a `RawImage`, a material, a UI Toolkit `Image`, or a sprite from `Sprite.Create`. For other texture formats, `PixelLayout` has `Bgra8888`, `Rgb24` and more.
+
+### Rectangles into a Mesh
+
+`GetModuleRectangles` returns rectangles that cover exactly the dark modules, with no overlap. One unit is one module. The origin is the top-left corner, quiet zone included. `Size` is the full width in modules. For rMQR, use `Width` and `Height`.
+
+```csharp
+var symbol = QRCodeGenerator.Create("Hello", QREccLevel.M);
+var moduleSize = 0.05f;
+var half = symbol.Size * moduleSize / 2f;
+var vertices = new List<Vector3>();
+var triangles = new List<int>();
+foreach (var r in symbol.GetModuleRectangles())
+{
+    // Rows count down from the top. Unity's Y axis points up.
+    var left = r.X * moduleSize - half;
+    var right = left + r.Width * moduleSize;
+    var top = half - r.Y * moduleSize;
+    var bottom = top - r.Height * moduleSize;
+    var first = vertices.Count;
+    vertices.Add(new Vector3(left, bottom));
+    vertices.Add(new Vector3(left, top));
+    vertices.Add(new Vector3(right, top));
+    vertices.Add(new Vector3(right, bottom));
+    triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+}
+var mesh = new Mesh();
+mesh.SetVertices(vertices);
+mesh.SetTriangles(triangles, 0);
+mesh.RecalculateNormals();
+```
+
+The quads face -Z, toward a default camera. The mesh has only the dark modules, so put a light plate behind it for a camera or a phone to read it. How the modules split into rectangles can change between versions.
+
+### Pixels into a decoder
+
+The decoders take luminance: one byte a pixel, top row first. Convert one row a call, so each row lands in its flipped place.
+
+```csharp
+// The texture must be readable: turn on Read/Write in its import settings.
+var width = texture.width;
+var height = texture.height;
+var pixels = texture.GetPixelData<byte>(0).AsReadOnlySpan(); // RGBA32
+var rowBytes = width * 4;
+var luminance = new byte[width * height];
+for (var y = 0; y < height; y++)
+{
+    LuminanceConverter.Convert(pixels.Slice(y * rowBytes, rowBytes), width, 1, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false,
+        luminance.AsSpan((height - 1 - y) * width, width));
+}
+if (QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _))
+    Debug.Log(text);
+```
+
+`TryDecodeImage` reads one QR Code. `SymbolDecoder.DecodeImageSymbols` reads every symbol of all three symbologies, and takes longer.
+
+For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32` and pass `MemoryMarshal.AsBytes(colors.AsSpan())` as RGBA.
+
 ## Speed and backends
 
 | Unity | Backend | FeatherQR build | Vector paths |
@@ -335,7 +355,7 @@ On every backend, the call you pick sets how long a camera frame takes:
 - `QRCodeDecoder.TryDecodeImage`, which `ReadQRCodeAsync` calls, looks for QR Code only and stops at the first one. No other read does less work a frame.
 - `DecodeImageSymbols` goes on looking after a read. On a frame with one QR Code, it takes several times as long as `TryDecodeImage`. Give it a `Span` with room for one result, and it stops at the first read too.
 - `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two to three times as long as `QRCodeDecoder`.
-- `MicroQRCodeDecoder` alone takes longer than `SymbolDecoder` on a frame without a Micro QR.
+- `MicroQRCodeDecoder` alone takes about as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
 
 ## The sample project
 
