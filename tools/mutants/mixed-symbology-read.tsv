@@ -4,7 +4,7 @@
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/mixed-symbology-read.tsv <out-dir> --allow-dirty --filter "/*/*/MixedSymbolsDecodeTest/*" --filter "/*/*/DecodeAllocationTest/Mixed*"
 #
-# Against those two filters and the others below, 37 of the 40 faults are caught (2026-12-06; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
+# Against those two filters and the others below, 43 of the 46 faults are caught (2026-12-07; QB-grown-room-dropped by StandardQRBeside_RoomFull_GrowsFromThePool since the rooms are rented). MX-histogram-refilled fills the single-finder scan's histogram from
 # the pixels again in place of taking the one given, which changes the time only.
 # The build takes a warning for an error, so a fault is written to build clean: no `if (false)`, which leaves unreachable code, and no field left unread.
 MX-no-second-read-span	src/FeatherQR/MixedImageDecoder.cs	if (single == 0 || read == symbols.Length)	if (single >= 0 || read == symbols.Length)
@@ -43,6 +43,12 @@ EP-rule-always-searches	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	 
 EP-rule-inverted	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (!CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
 EP-rule-first-frame-only	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[1], LongestExtent))	        if (FinderExtentProbe.ExtendsBeyond(image, finder.X, finder.Y, orientations[0], LongestExtent))
 EP-rule-no-density-floor	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    private const float MinExtentProbeModuleSize = 3f;	    private const float MinExtentProbeModuleSize = 0f;
+# The count of finder modules that lets the extent count under the density floor (2026-12-07). Run with the filters above and
+#   --filter "/*/*/FinderShapeProbeTest/*"
+FS-count-never-reached	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    internal const int MinFinderShapeModules = 40;	    internal const int MinFinderShapeModules = 50;
+FS-count-always-reached	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	    internal const int MinFinderShapeModules = 40;	    internal const int MinFinderShapeModules = 0;
+FS-light-ring-misplaced	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	                if (luminance[y * width + x] < threshold == (ring != 2))	                if (luminance[y * width + x] < threshold == (ring != 1))
+FS-count-spares-alone	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))	        if (FinderShapeProbe.CountMatchingModules(image, finder, orientations[0]) < MinFinderShapeModules || CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
 # The strided rows' hits Standard QR's first read keeps for the single-finder scan (2026-10-30). Run with the filters above and
 #   --filter "/*/*/SharedRowHitsTest/*" --filter "/*/*/FinderCandidatesOneRowPassParityTest/*"
 # RH-sweep-own-rows-only and RH-scan-takes-no-rows scan the kept rows again, which changes the time only. The other seven are caught by SharedRowHitsTest and FinderCandidatesOneRowPassParityTest (2026-10-30).
