@@ -128,6 +128,35 @@ public class MicroQROrientationSearchRuleTest
         await Assert.That(mixed[0].Text).IsEqualTo(text);
     }
 
+    /// <summary>
+    /// One or two finder modules read the wrong way, and both frames take the field past the quiet zone for the symbol's extent.
+    /// The finder still follows the pattern, so it is searched and the symbol is read.
+    /// </summary>
+    [Test]
+    [Arguments("12345", MicroQREccLevel.ErrorDetectionOnly, FieldSide.Top, 3, 2.5f, 10f, 4, 2, 1, 4)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2f, 10f, 5, 2, -1, -1)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 10f, 5, 2, -1, -1)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 22.5f, 1, 2, -1, -1)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 22.5f, 1, 2, 0, 5)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 45f, 1, 2, 0, 5)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Top, 2, 2f, 45f, 1, 2, -1, -1)]
+    public async Task TurnedSymbol_WithADamagedFinderAndAFieldPastItsQuietZone_IsRead(string text, MicroQREccLevel level, FieldSide side, int gap, float pixelsPerModule, float degrees, int row1, int column1, int row2, int column2)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        bool Damaged(int row, int col) => data[row, col] != ((row == row1 && col == column1) || (row == row2 && col == column2));
+        var (isDark, columns, rows, _, _) = FieldBesideSymbol.Compose(Damaged, data.Size, side, gap);
+        // Half-module cells leave the renderer's four cells of margin two modules wide
+        var (luminance, width, height) = SupersampledRenderer.Render((row, col) => isDark(row / 2, col / 2), 2 * columns, 2 * rows, pixelsPerModule / 2f, degrees, 0f);
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out var info);
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+        var mixed = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+        await Assert.That(mixed.Length).IsEqualTo(1);
+        await Assert.That(mixed[0].Text).IsEqualTo(text);
+    }
+
     /// <summary>At a right angle the frames along the image axes read the symbol before the rule is asked, with the field inside its quiet zone.</summary>
     [Test]
     [Arguments("12345", MicroQREccLevel.L, 0f, FieldSide.Right)]
