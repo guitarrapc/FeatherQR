@@ -13,7 +13,7 @@ namespace QRImageDecodeSweep;
 /// time of each (the fastest of five rounds, the three calls taken in turn each round).
 /// </summary>
 /// <remarks>
-/// Two sets a symbology. The random renders are the ones the cost figures of the single-finder candidate scan were measured on
+/// Two sets a symbology. The random renders measure what the single-finder candidate scan's destination rule costs
 /// (qrcode-symbologies.md): a random version, level and text, turned at random, each pixel the mean of 2 × 2 point samples,
 /// with uniform noise, from a fixed seed, so two trees draw the same images. A draw whose text no length fits the symbol is
 /// skipped, so a set has fewer renders than draws. The known renders are the ones whose scan ranks a finder-like pattern inside the symbol after its

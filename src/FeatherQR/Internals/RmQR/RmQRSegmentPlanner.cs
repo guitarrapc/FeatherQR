@@ -10,7 +10,7 @@ namespace FeatherQR.Internals.RmQR;
 /// The cost model and reconstruction are <see cref="ModeSegmenter"/>, shared with the Standard QR and Micro QR planners. What lives here is rMQR's version scan.
 /// Unlike Standard QR's banded widths, the 32 rMQR versions carry 13 distinct count indicator width triples across a strategy-ordered ranking, so the scan bounds each candidate before pricing it.
 /// When the content fits in a single mode that fit caps the search, so a plan is produced only when it lowers the core module count. Otherwise the single-mode stream is emitted unchanged.
-/// Design rationale, bounds and measurements: specs/rmqr-encoder.md, "Mixed-mode segmentation".
+/// Design rationale and bounds: specs/rmqr-encoder.md, "Mixed-mode segmentation".
 /// </remarks>
 internal static partial class RmQRSegmentPlanner
 {

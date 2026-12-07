@@ -6,7 +6,6 @@ using System.Text;
 /// <remarks>
 /// Both arms decode QRCodeData with the default quiet zone and allocate one string per symbol.
 /// The ratio isolates header handling only while decoding cost is independent of the masks selected by the separate encodes.
-/// The historical mask-dependent result is recorded in .github/docs/specs/standardqr-decoder.md, Lessons Learned.
 /// </remarks>
 public class QRCodeStructuredAppendDecode
 {

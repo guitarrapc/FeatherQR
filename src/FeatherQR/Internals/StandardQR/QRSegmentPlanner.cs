@@ -9,7 +9,7 @@ namespace FeatherQR.Internals.StandardQR;
 /// <remarks>
 /// The cost model and reconstruction are <see cref="ModeSegmenter"/>, shared with the Micro QR and rMQR planners. What lives here is Standard QR's version scan.
 /// That scan is cheap by construction: character count indicator widths are constant within the three ISO/IEC 18004 version bands (1-9 / 10-26 / 27-40), so the optimal cost is computed at most once per band, and the single-mode fit caps the scan so a plan is produced only when it lowers the version.
-/// Design rationale, bounds and measurements: specs/standardqr-encoder.md, "Mixed-mode segmentation".
+/// Design rationale and bounds: specs/standardqr-encoder.md, "Mixed-mode segmentation".
 /// </remarks>
 internal static class QRSegmentPlanner
 {

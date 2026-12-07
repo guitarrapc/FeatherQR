@@ -22,7 +22,7 @@ namespace FeatherQR.Internals.RmQR;
 /// The runs of the whole symbol are one flat table, so no pair pays for another pair's worst case.
 /// </para>
 /// <para>
-/// Measured ratios, the per-bit cost model behind having no size switch, and the rejected alternatives are recorded in .github/docs/specs/rmqr-decoder.md.
+/// Why this tier has no size switch is in .github/docs/specs/rmqr-decoder.md (Decisions, codeword extraction performance).
 /// </para>
 /// </remarks>
 internal static partial class RmQRMatrixDecoder

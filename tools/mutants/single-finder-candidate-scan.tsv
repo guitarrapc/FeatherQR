@@ -1,4 +1,4 @@
-# Planted faults for the shared single-finder candidate scan (qrcode-symbologies.md, single-finder candidate scan, "How it is held").
+# Planted faults for the shared single-finder candidate scan (qrcode-symbologies.md, single-finder candidate scan).
 # One fault at each place a decoder returns on a terminal result, made to go on (MQ-site-*, RQ-site-*, MQ-transposed-after),
 # then the scan's, the grid read's, the corners' rules, each decoder's coverage condition and rMQR's re-read budget.
 #

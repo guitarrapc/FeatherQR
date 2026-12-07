@@ -25,11 +25,18 @@ These rules keep links maintainable when documents split:
 
 ## What belongs in a document
 
-- WHAT: what the feature or behavior is
-- WHY: the reasoning and motivation behind decisions
-- Lessons learned: what was found only by trying
+- WHY: the purpose of a feature, and the reason behind each decision and scope line
+- WHAT: format requirements and behavior, supported and unsupported inputs, contracts, and the input envelope as coarse bounds
+- Non-functional requirements, policies and constraints: allocation and performance policy, compatibility and dependency rules, platform constraints, test and release policy
+- Diagrams and figures
+- Lessons learned: durable constraints that were found only by trying, one or two sentences each, with the reason
 
-Detailed HOW (step-by-step implementation, algorithm internals, bit layouts, formulas) goes in code comments next to the implementation, not here, so it stays in sync with the code.
+A spec is not an implementation record. These stay out:
+
+- Measurement logs: dated timings, before and after figures, sweep tallies, machine lists. Keep a number only when it is a requirement, a bound a caller relies on, or a fact of the standard.
+- History: what was tried first, what a review or probe found, when something shipped, commit and pull request numbers. Git history holds them.
+- What the code states plainly: step-by-step implementation, algorithm internals, bit layouts, formulas, overload lists. They go in code comments next to the implementation, so they stay in sync with the code.
+- Rejected alternatives, unless a contributor would likely propose one again. Then one sentence says why not.
 
 ## Writing
 
@@ -39,7 +46,7 @@ Write straight, concise English: conclusion first, full sentences, no decoration
 
 Specs are organized symbology-first, mirroring `src/` and `tests/`:
 
-- `qrcode-symbologies.md`: the cross-cutting architecture record and document index
+- `qrcode-symbologies.md`: the cross-cutting architecture record
 - `{symbology}-{doctype}.md`: per-symbology documents, where `{symbology}` is `standardqr`, `microqr` or `rmqr`
 
 ## Document types and required structure
@@ -48,7 +55,7 @@ Every per-symbology spec follows one of the templates below. For a new symbology
 
 ### Architecture record (`qrcode-symbologies.md`)
 
-It is the only home for anything shared across symbologies: shared component inventory, dependency rules, API and data-model direction, scope decisions and the document index. Per-symbology documents link here instead of restating shared content, because duplication makes split files drift.
+It is the home for the shared component inventory, dependency rules, API and data-model direction, and scope decisions. Per-symbology documents link here instead of restating shared content, because duplication makes split files drift.
 
 ### Generated tables (`qrcode-simd-tiers.md`)
 

@@ -18,7 +18,7 @@ namespace FeatherQR.Internals.RmQR;
 /// Ref-based loads and stores throughout, because LD2/ST1-lane take pointers, and the library keeps unsafe code to one alignment hint (<c>ModulePlacer.ExpandBitsAdvSimd</c>).
 /// </para>
 /// <para>
-/// Measured ratios and the designs that were rejected are recorded in .github/docs/specs/rmqr-encoder.md.
+/// The designs this tier does not use, and why, are in .github/docs/specs/rmqr-encoder.md (Lessons Learned).
 /// </para>
 /// </remarks>
 internal static partial class RmQRModulePlacer
