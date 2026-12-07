@@ -1,185 +1,68 @@
 ---
 name: test-first-development
-description: Mandatory test-first workflow for all implementation, modification, and bug fix tasks in this project. Covers red-green test cycle, regression tests, benchmark verification, spec updates, equivalence-class coverage, and Playground (WASM) manual verification. Applies whenever code under src/ is added or changed.
+description: Mandatory test-first workflow for all implementation, modification, and bug fix tasks in this project. Covers red-green test cycle, regression tests, benchmark verification, spec updates, equivalence-class coverage, and Playground (WASM) verification. Applies whenever code under src/ is added or changed.
 ---
 
 # Test-First Development
 
-**This skill is mandatory for every task that adds or modifies code under `src/`.**
-
-Skip this skill only when the change is limited to documentation, configuration, samples, or CI workflow metadata with no production-code behavior change.
+**Mandatory for every task that adds or modifies code under `src/`.** Skip it only when the change is limited to documentation, configuration, samples, or CI workflow metadata with no production behavior change.
 
 ## Workflow
 
-### 1. Write Failing Tests First (Red)
+1. **Red.** Before any production code, write a test for the new or corrected behavior and run it to see it fail.
+2. **Green.** Write the minimum production code that passes it, then run the full suite with `dotnet test`. Every test must pass before you go on.
+3. **Widen coverage.** Add edge cases for a feature, and the remaining [equivalence classes](#classification-logic-equivalence-classes) for classification logic.
+4. **Benchmark** a hot-path change ([Benchmarks](#benchmarks)).
+5. **Update specs** when observable behavior changes ([Specs](#specs)).
 
-Before writing any production code, create tests that demonstrate the current behavior is wrong or missing.
+## Test projects
 
-- **New feature**: Write a test that exercises the new behavior and verify it fails (compile error or assertion failure).
-- **Bug fix**: Write a test that reproduces the bug and verify it fails.
-- **Modification**: Write a test that asserts the new expected behavior and verify it fails against the current code.
-
-Run the failing test to confirm:
-
-```shell
-dotnet test --project tests/FeatherQR.Tests --treenode-filter /*/*/YourTestClass/YourTestMethod*
-```
-
-### 2. Implement (Green)
-
-Write the minimum production code to make the failing test pass. Then run the test again to confirm it passes.
-
-### 3. Run Full Test Suite
-
-After the implementation passes targeted tests, run all tests to catch regressions:
-
-```shell
-dotnet test
-```
-
-All tests must pass before proceeding.
-
-### 4. Add Regression Tests
-
-For bug fixes, the test written in Step 1 often doubles as the regression test. If Step 1 already covers the fix scenario, you do not need a separate test, but verify it matches the pattern below. For new features, add edge-case tests beyond the initial happy-path test from Step 1.
-
-**When fixing classification or heuristic logic bugs**: Step 1 writes the single failing test that reproduces the bug. After the fix passes (Step 2), add the remaining equivalence-class tests HERE in Step 4, not in Step 1. This keeps the red-green cycle tight while still achieving full class coverage.
-
-Regression test patterns by change type:
-
-| Change type | Test pattern | Assertion |
+| Project | Checks | Run |
 |---|---|---|
-| Encode/decode round-trip broken | `QRCodeDecoderRoundTripTest` method | `TryDecode` succeeds; decoded text matches |
-| Decoder missed valid input (false negative) | `QRCodeDecoderZXingCrossTest` or `QRCodeDecoderImageTest` | `TryDecode` succeeds on known-good matrix/image |
-| Decoder accepted invalid input (false positive) | Dedicated invalid-input test | `TryDecode` returns false or non-success status |
-| SIMD/kernel optimization regression | `*ParityTest` | Optimized path matches naive/scalar reference byte-for-bit |
-| Visual rendering regression | `QRCodeVisualCompatibilityTest` | Pixel hash matches golden in `testdata/pixels/` |
-| Encoder capacity or version boundary | `QRCodeGeneratorVersionBoundaryTest` or `QRCodeGeneratorUnitTest` | Correct version selected or expected exception |
-| Image builder / SVG output | `QRCodeImageBuilder*Test` | Expected colors, dimensions, or SVG structure |
+| `tests/FeatherQR.Tests` | TUnit suite for FeatherQR, FeatherQR.SkiaSharp, and FeatherQR.Gs1 | `dotnet test` |
+| `tests/FeatherQR.Playground.Tests` | Playground `wwwroot` scripts | `node --test tests/FeatherQR.Playground.Tests/*.test.mjs` |
+| `tests/FeatherQR.AotAnalysis` | NativeAOT warnings, and SIMD tiers and their parity for each build class | CI `aot-analysis` job |
+| `tests/FeatherQR.WasmReport` | SIMD tiers and their parity on WebAssembly | CI `wasm-simd` job |
 
-### 5. Benchmark Verification
+The TUnit suite reaches only the SIMD tier this machine's CPU takes. A lower tier is reached only by a parity test that calls it directly.
 
-When changing hot-path encode, decode, image-render, or SIMD code, run benchmarks:
+TUnit takes `--treenode-filter`, not `--filter`:
+
+```shell
+dotnet test --project tests/FeatherQR.Tests --treenode-filter /*/*/QRCodeDecoderRoundTripTest/RoundTrip_Numeric*
+```
+
+## Test rules
+
+- Follow the naming and data sources of the test files beside the change.
+- Test integration behavior through the public API. Test kernels through internal entry points (`InternalsVisibleTo`), never by reflection on private methods.
+- Assert the observable matrix, decode result, or rendered output.
+- A SIMD kernel, a fast path, or any optimization that has a simpler reference needs a `*ParityTest`. The reference must not share the production algorithm.
+- Compare collections with `IsEquivalentTo(expected, CollectionOrdering.Matching)`. Without an ordering it compares as a multiset, so a mirrored bitmap passes, and it is super-linear on large arrays.
+- When a bug is about accepting externally generated symbols, cross-validate with ZXing.Net (`QRCodeDecoderZXingCrossTest`).
+- An image decoder change that moves reads follows "Image decode sweep" in `.github/docs/specs/qrcode-test-fixtures.md`.
+- Size a heavy test's data against planted faults with `tools/mutation_check.cs`, not by feel.
+
+## Classification logic: equivalence classes
+
+For decision logic (version selection, mask scoring, format-information decode, finder acceptance, decode-status routing, tier gates), build the truth table of the inputs that affect the decision, and write at least one test per combination. Cover the false positives, which are the class most often missed. A decode acceptance rule gets at least as many negative cases as positive ones, because a false decode costs more trust than a false rejection. A fix for one false positive or negative still builds the full table first.
+
+## Benchmarks
+
+For a hot-path encode, decode, image-render, or SIMD change, run the benchmark for the changed area on `main` and on the change. Mean and Allocated must not grow by more than 10%.
 
 ```shell
 cd src/FeatherQR.Benchmark
-dotnet run -c Release
-```
-
-Filter to the relevant benchmark class when bisecting:
-
-```shell
-dotnet run -c Release -- --filter "*SimpleEncode*"
 dotnet run -c Release -- --filter "*QRCodeDecodeEndToEnd*"
-dotnet run -c Release -- --filter "*QRCodeImageEndToEnd*"
-dotnet run -c Release -- --filter "*QRCodeImageDecodeEndToEnd*"
 ```
 
-Compare results against a baseline from the `main` branch (or the previous commit on your branch). If no prior baseline exists, run the benchmark on `main` first to establish one.
+## Specs
 
-- **Mean**: must not increase by more than +10%
-- **Allocated**: must not increase by more than +10%
-
-Relevant benchmarks by change area:
-
-| Changed area | Benchmark to check |
-|---|---|
-| `QRCodeGenerator`, binary encoders | `SimpleEncode`, `QRCodeEncodeEndToEnd` |
-| `QRCodeDecoder`, matrix decode | `QRCodeDecodeEndToEnd` |
-| `QRImageDecoder`, image decoders, finder scan, threshold | `QRCodeImageDecodeEndToEnd` |
-| Micro QR and rMQR image decoders, the every-symbol scan (`CandidateScan`) | `MicroQRImageEndToEnd`, `RmQRImageEndToEnd`, `SingleFinderDecodeImageSymbols` |
-| `QRCodeImageBuilder`, rendering | `QRCodeImageEndToEnd` |
-
-### 6. Update Specs
-
-If the implementation changes observable behavior or adds new functionality, update the relevant specification:
-
-- Symbology architecture, shared components, document index → `.github/docs/specs/qrcode-symbologies.md`
-- Spec-to-code map (per symbology) → `.github/docs/specs/{standardqr,microqr,rmqr}-spec-map.md`
-- Decoder design and scope → `.github/docs/specs/{standardqr,microqr,rmqr}-decoder.md`
-- A decode stage or retry added, removed or reordered → the map's decode diagrams, the image decoder's pipeline remarks and the decode figures: rerun `dotnet run tools/decode_figures.cs -- .github/docs/images`, then recheck each figure's box states, and its notes in the design record, against the code. A change inside a stage can flip a box's state too
-- Public API or migration notes → `docs/migration.md`
-- Capacity tables → `docs/data-capacity.md`
-
-Follow the [document-spec-policy](https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/docs_authoring_guidelines.md) rules: specs document **WHAT** and **WHY**, not step-by-step implementation HOW (that belongs in code comments).
-
-## Test Project Layout
-
-Single test assembly: `tests/FeatherQR.Tests`.
-
-The library exposes `InternalsVisibleTo` for this assembly, so internal encode/decode components can be tested directly when the public API is not the right seam.
-
-### Test class categories
-
-| Suffix / pattern | Purpose | Examples |
-|---|---|---|
-| `*UnitTest` / `*UnitTests` | Single component, table-driven or property checks | `BitWriterUnitTests`, `GaloisFieldUnitTest`, `QRBinaryEncoderUnitTest` |
-| `*ParityTest` | Optimized/SIMD path vs naive or scalar reference | `EccBinaryEncoderKernelParityTest`, `FinderPatternFinderParityTest`, `BinaryInterleaverParityTest` |
-| `*RoundTripTest` | Encode → decode with library's own pipeline | `QRCodeDecoderRoundTripTest` |
-| `*CrossTest` | Cross-validation against an independent library | `QRCodeDecoderZXingCrossTest` |
-| `*CompatibilityTest` | Golden pixel or visual output stability | `QRCodeVisualCompatibilityTest` |
-| `QRCodeDecoder*Test` | Decoder integration (image, perspective, robustness) | `QRCodeDecoderImageTest`, `QRCodeDecoderPerspectiveTest` |
-
-**Parity tests are mandatory** when adding or changing SIMD kernels, pointer-arithmetic fast paths, or any optimization that has a simpler reference implementation. The reference must be independent of the production algorithm (see `BinaryInterleaverParityTest` for the pattern).
-
-### Running tests (TUnit)
-
-**This project uses TUnit. Always use `--treenode-filter`, do NOT use `dotnet test --filter` (that is xUnit/MSTest syntax and will not work).**
-
-```shell
-# Run all tests in a class
-dotnet test --project tests/FeatherQR.Tests --treenode-filter /*/*/QRCodeDecoderRoundTripTest/*
-
-# Run a single test method (prefix match)
-dotnet test --project tests/FeatherQR.Tests --treenode-filter /*/*/QRCodeDecoderRoundTripTest/RoundTrip_Numeric*
-
-# Run all parity tests in one class
-dotnet test --project tests/FeatherQR.Tests --treenode-filter /*/*/EccBinaryEncoderKernelParityTest/*
-```
-
-Tests run on `net10.0` only, so a call through the dispatch reaches the tier this machine's CPU takes. A lower tier is reached only by a parity test that calls it directly.
-
-## Test Conventions
-
-### Naming
-
-- Class: `{Feature}UnitTest`, `{Feature}ParityTest`, or `{Feature}Test` (follow existing files in the same area)
-- Method: `{Action}_{Context}_{ExpectedOutcome}` (e.g., `RoundTrip_Numeric`, `InterleaveCodewords_MatchesReference_AllVersionsAndLevels`, `Decode_ZXingEncoded_Utf8`)
-
-### Data sources
-
-- **`[Arguments(...)]`**: Inline parameterized cases for small inputs (encoding modes, ECC levels, short strings).
-- **`[MethodDataSource(nameof(...))]`**: Enumerate version/level combinations or structural edge cases (see `BinaryInterleaverParityTest.AllVersionLevelCombinations`).
-- **Golden pixels**: `testdata/pixels/`, SHA-256 hashes of rendered PNG output (`QRCodeVisualCompatibilityTest`). Regenerate only when the visual change is intentional; commit updated `.pixels` files with the PR.
-- **Synthetic scenes**: Build in-test for decoder geometry (finder patterns, alignment grids) rather than checking in large binary fixtures.
-
-### Assertions
-
-Use TUnit async assertions in `async Task` test methods:
-
-```csharp
-await Assert.That(QRCodeDecoder.TryDecode(qr, out var decoded, out var info)).IsTrue();
-await Assert.That(decoded).IsEqualTo(content);
-await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
-await Assert.That(info.Version).IsEqualTo(version);
-await Assert.That(info.MaskPattern).IsBetween(0, 7);
-```
-
-Use `IsEqualTo` for scalars and strings; use `IsEquivalentTo(expected, CollectionOrdering.Matching)` (`using TUnit.Assertions.Enums;`) for collections and byte arrays.
-TUnit's `IsEquivalentTo` without an ordering compares as a multiset: a mirrored bitmap, reordered codewords, or a string with its characters shuffled all pass, and on a large array it is super-linear (about 10 s for a 600x600 bitmap, against about 10 ms with `Matching`).
-Pass `CollectionOrdering.Any` only where the result is a set by contract, and say so by writing it out (e.g. the three finders `TrySelectBestThree` picks, in no promised order).
-
-### Line endings
-
-Source and test files use CRLF on Windows checkout. Bulk `sed`/`perl` edits anchored on `\n` may silently fail against CRLF files, verify with `grep` after mechanical edits.
+Update the specs the change touches (`.github/docs/README.md` lists them), `docs/migration.md` for a public API change, and `docs/data-capacity.md` for a capacity change. A decode stage or retry that is added, removed, or reordered also needs `dotnet run tools/decode_figures.cs -- .github/docs/images` and a check of each figure against the code. Specs hold WHAT and WHY, not HOW.
 
 ## Playground (`src/FeatherQR.Playground`)
 
-There is **no automated Playground test project**. Playground changes touch the WASM host (`QrInterop`), `wwwroot/` UI, and SkiaSharp native relink on publish.
-
-### Verification workflow
-
-1. **Publish** (SkiaSharp native code links only on publish, not `dotnet build`):
+The WASM host, the page in a browser, and SkiaSharp's native relink have no automated test. SkiaSharp links native code only on publish, so publish, serve `publish/playground/wwwroot`, and check the change by hand. `-c Release` adds AOT and trimming. Publish to a clean output directory each time, because stale fingerprinted assets can break the build. Do not pass `-r browser-wasm`, because it propagates to the multi-targeted library.
 
 ```shell
 dotnet workload install wasm-tools
@@ -190,57 +73,3 @@ dotnet publish src/FeatherQR.Playground/FeatherQR.Playground.csproj -c Debug -p:
 # Production-like (AOT + trimming)
 dotnet publish src/FeatherQR.Playground/FeatherQR.Playground.csproj -c Release -p:PlaygroundSoftFingerprint=true -o publish/playground
 ```
-
-2. **Serve** `publish/playground/wwwroot` and manually verify encode, decode preview, benchmark panel, and share-link round-trip.
-3. **CI**: The `build-playground` job in `.github/workflows/build.yaml` publishes Release without AOT on every PR, ensure it stays green.
-
-Publish to a **clean output directory** each time; re-publishing into the same `-o` folder leaves stale fingerprinted assets and can break the build.
-
-Do not pass `-r browser-wasm` on the CLI. It propagates to the multi-targeted library, and the WebAssembly SDK defaults to it anyway.
-
-## Test Design Guardrails
-
-- Prefer black-box tests through the public API (`QRCodeGenerator`, `QRCodeDecoder`, `QRCodeImageBuilder`) for integration behavior.
-- Use `InternalsVisibleTo` and internal types for unit/parity tests of encode/decode kernels where the public surface is too coarse, this is an established pattern in this repo.
-- Do not use reflection to invoke private methods; test through named internal entry points (`TryFindScalar`, parity reference helpers) instead.
-- Cross-validate decoder changes with ZXing.Net (`QRCodeDecoderZXingCrossTest`) when the bug is about accepting externally generated symbols.
-- An image decoder change that moves reads is measured with `tools/QRImageDecodeSweep` (`sweep` and `corpus`, then `compare`) against the commit before, image for image, under the rules in `.github/docs/specs/qrcode-test-fixtures.md` (Image decode sweep): no misread, every lost render listed by kind, failure paths measured on failing images, and the finder's candidate counts on noise stated when the finder changes. Its tests are renders of the failing class with their drawn corners asserted, each red with its own mechanism removed and reading under small nudges, each asserting its premises (which pass reads it, that the others fail), plus the negative the repair must not admit.
-- Round-trip tests (`QRCodeDecoderRoundTripTest`) are the primary guard for encoder+decoder consistency, extend them when adding encoding modes or ECI handling.
-- Avoid tests whose only assertion is that a private helper returns a constant; test the observable matrix, decode result, or rendered output.
-- Size a heavy test's data (trials, seeds, rows, versions) against planted faults rather than by feel: `tools/mutation_check.cs` writes each fault into `src`, runs the suite, puts the file back, and tells which tests and which sub-cases caught it; `evaluate` shows what a smaller data set would stop catching, and `compare` checks the reduced test against the same faults. Its header has the workflow. Keep an axis that carries meaning (a count indicator band, a surrogate edge) even where no planted fault needs it.
-
-## Classification Logic: Equivalence Class Coverage
-
-When implementing or modifying **classification/decision logic** (version selection, mask scoring, format-information decode, finder-pattern acceptance, decode-status routing, perspective tier gates), apply equivalence class partitioning to ensure both positive AND negative cases are covered.
-
-### Mandatory Steps
-
-1. **Enumerate input variables** that affect the decision (e.g., `moduleCount`, `eccLevel`, `damagedCodewords`, `finderCount`, `keystoneRatio`).
-2. **Build a truth table** of variable combinations that make each branch true/false. Each combination is an equivalence class.
-3. **Write at least one test per class**, with priority on:
-   - Cases where the condition is true AND should be true (true positive)
-   - Cases where the condition is true BUT should be false (false positive, **these are the most commonly missed**)
-   - Cases where the condition is false AND should be false (true negative)
-   - Cases where the condition is false BUT should be true (false negative)
-4. **For decode acceptance rules**: include negative cases (inputs that must **not** decode successfully) equal to or greater in count than positive cases. False decodes erode trust more than false rejections.
-
-### Example: Mask Selection Boundary
-
-For mask evaluation that picks the lowest penalty among patterns 0–7:
-
-| Condition | Expected | Test case |
-|---|---|---|
-| All masks valid, one clear winner | Selected mask = winner | Fixed matrix with known penalty spread |
-| Two masks tie on penalty | Deterministic tie-break (lower index) | Constructed tie scenario |
-| Single mask eligible (others invalid) | That mask selected | Edge matrix from `ModulePlacerMaskPackedParityTest` patterns |
-| Invalid mask bits in format info | Decode fails or status ≠ Success | Corrupted format region |
-
-The **false positive** rows, inputs where a naive heuristic would pick the wrong mask or accept corrupt format data, are the ones most likely to be missed.
-
-### When to Apply
-
-- Any `if`/`switch` with 3+ input variables affecting the decision
-- Finder / alignment pattern heuristics and perspective mesh fallbacks
-- ECC correction thresholds and "errors corrected" reporting
-- Version auto-selection vs `requestedVersion` override
-- **Bug fixes on classification logic**: even when fixing a single false positive/negative, build the full truth table first. This prevents the fix from introducing new false positives in adjacent equivalence classes.
