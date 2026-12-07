@@ -54,6 +54,12 @@ samples/Unity/Builds/6000.7.0b11/IL2CPP/FeatherQRSample.exe -featherqr-check che
 
 The player exits with code 1 when it reports a failed check or cannot write a report file.
 
+The check leaves the camera off, so no camera frame reaches the camera helpers in the sample's `FeatherQRUnity.cs`. On a machine with a camera, also run one player with `-featherqr-camera` and the number of seconds each read may take, and hold a printed QR Code upright in front of the camera. The player reads it with the sample's camera reader and with each camera helper, runs the camera checks that `ScreenReader.cs` lists, and exits with code 1 when a read finds nothing or a check fails:
+
+```sh
+samples/Unity/Builds/6000.7.0b11/Mono/FeatherQRSample.exe -featherqr-check check -featherqr-camera 60
+```
+
 ## After 2.0.0 ships
 
 Set `PackageValidationBaselineVersion` to `2.0.0` in `FeatherQR`, `FeatherQR.SkiaSharp` and `FeatherQR.Gs1`. The `SkiaSharp.QrCode` metapackage runs no package validation.

@@ -31,7 +31,7 @@ namespace FeatherQRSample
         {
             /// <summary>QR Code, Micro QR and rMQR, with <see cref="SymbolDecoder"/>.</summary>
             All,
-            /// <summary>QR Code only. No other target does less work a frame.</summary>
+            /// <summary>QR Code only.</summary>
             StandardQR,
             MicroQR,
             RmQR,
@@ -41,7 +41,7 @@ namespace FeatherQRSample
         [SerializeField] private string deviceName = "";
         [SerializeField] private int requestedWidth = 1280;
         [SerializeField] private int requestedHeight = 720;
-        [Tooltip("Which symbols a scan looks for. QR Code alone takes the least time a frame.")]
+        [Tooltip("Which symbols a scan looks for.")]
         [SerializeField] private ScanTarget target = ScanTarget.StandardQR;
         [Tooltip("Keep reading after the first symbol, and add each symbol not read yet.")]
         [SerializeField] private bool collect;

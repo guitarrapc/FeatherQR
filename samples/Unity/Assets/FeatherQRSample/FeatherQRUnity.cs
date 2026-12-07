@@ -8,35 +8,44 @@ namespace FeatherQRSample
 {
     /// <summary>
     /// Puts FeatherQR symbols into Unity textures and meshes, and reads symbols from textures.
-    /// Unity keeps texture rows bottom first, and FeatherQR writes and reads them top first, so every crossing flips the rows.
+    /// Unity keeps texture rows bottom first, and FeatherQR writes and reads them top first, so the helpers reorder the rows on the way.
+    /// Decode results are not flipped back, so their <c>Corners</c> count rows from the top of the image.
+    /// A camera frame is read as its texture holds it, without <see cref="WebCamTexture.videoRotationAngle"/> or <see cref="WebCamTexture.videoVerticallyMirrored"/> applied.
     /// </summary>
     public static class FeatherQRUnity
     {
         /// <summary>One texel a module. Show the texture with <see cref="FilterMode.Point"/> and the modules stay sharp at any size.</summary>
         public static SymbolImageOptions OneTexelPerModule => new SymbolImageOptions { ModulePixelSize = 1 };
 
+        /// <summary>
+        /// A new readable texture with the symbol.
+        /// The caller destroys it when done, or writes the next symbol into it with <c>WriteTo</c>.
+        /// </summary>
         public static Texture2D ToTexture2D(this QRCodeData symbol, in SymbolImageOptions options = default)
         {
-            var texture = NewTexture();
+            var texture = NewTexture(SymbolImageWriter.GetImageSize(symbol, options));
             symbol.WriteTo(texture, options);
             return texture;
         }
 
         public static Texture2D ToTexture2D(this MicroQRCodeData symbol, in SymbolImageOptions options = default)
         {
-            var texture = NewTexture();
+            var texture = NewTexture(SymbolImageWriter.GetImageSize(symbol, options));
             symbol.WriteTo(texture, options);
             return texture;
         }
 
         public static Texture2D ToTexture2D(this RmQRCodeData symbol, in SymbolImageOptions options = default)
         {
-            var texture = NewTexture();
+            var texture = NewTexture(SymbolImageWriter.GetImageSize(symbol, options));
             symbol.WriteTo(texture, options);
             return texture;
         }
 
-        /// <summary>Writes the symbol into a readable <paramref name="texture"/>, resizes it if needed, and uploads it with its mipmaps.</summary>
+        /// <summary>
+        /// Writes the symbol into a readable <paramref name="texture"/>, resizes it if needed, and uploads it with its mipmaps.
+        /// A sprite made from the texture keeps its old size, so make the sprite again after a resize.
+        /// </summary>
         public static void WriteTo(this QRCodeData symbol, Texture2D texture, in SymbolImageOptions options = default)
         {
             var pixels = Prepare(texture, SymbolImageWriter.GetImageSize(symbol, options));
@@ -62,8 +71,9 @@ namespace FeatherQRSample
         }
 
         /// <summary>
-        /// The dark modules as a mesh, centered on the origin and facing -Z, the side a default camera sees.
-        /// With <paramref name="depth"/> above zero, every rectangle becomes a block that stands out toward the camera.
+        /// The dark modules as a new mesh, facing -Z, the side a default camera sees, with the symbol's center at the origin.
+        /// With <paramref name="depth"/> above zero, every rectangle becomes a block from z = 0 to z = -depth, open at the back.
+        /// The caller destroys the mesh when done.
         /// </summary>
         public static Mesh ToMesh(this QRCodeData symbol, float moduleSize = 1f, float depth = 0f)
             => BuildMesh(symbol.GetModuleRectangles(), symbol.Size, symbol.Size, moduleSize, depth);
@@ -77,6 +87,7 @@ namespace FeatherQRSample
         /// <summary>
         /// The texture's pixels as luminance, top row first, as the decoders take them.
         /// The texture must be readable: an imported one needs Read/Write in its import settings.
+        /// Unity returns the missing channels of some float formats, such as RHalf and RFloat, at full, so those read with less contrast.
         /// </summary>
         public static byte[] GetLuminance(this Texture2D texture)
         {
@@ -87,26 +98,25 @@ namespace FeatherQRSample
 
         public static void GetLuminance(this Texture2D texture, Span<byte> luminance)
         {
-            if (!texture.isReadable)
-                throw new InvalidOperationException($"Texture {texture.name} is not readable. Turn on Read/Write in its import settings.");
-
+            ThrowIfNotReadable(texture);
             if (TryGetPixelLayout(texture.format, out var layout))
             {
-                // The pixels as stored, with no copy.
+                // The converter reads these formats as stored, so no Color32 copy is needed.
                 var pixels = texture.GetPixelData<byte>(0).AsReadOnlySpan();
                 ConvertBottomUp(pixels, texture.width, texture.height, pixels.Length / texture.height, layout, luminance);
                 return;
             }
 
-            // Compressed and other formats: Unity decodes them to RGBA on the CPU.
+            // Unity decodes compressed and other formats to RGBA on the CPU.
             var colors = texture.GetPixels32();
             ConvertBottomUp(MemoryMarshal.AsBytes(colors.AsSpan()), texture.width, texture.height, texture.width * 4, PixelLayout.Rgba8888, luminance);
         }
 
         /// <summary>
         /// The camera's current frame as luminance, top row first.
+        /// Call it on the main thread while the camera plays. Size <paramref name="luminance"/> from the camera's width and height in the same frame. A camera reports 16x16 until its first frame.
         /// <paramref name="frame"/> keeps the frame's pixels between calls, so reading every frame allocates nothing once the size settles.
-        /// It copies and converts on the calling thread. <c>ReadQRCodeAsync</c> and <c>ReadSymbolsAsync</c> convert on a worker thread instead.
+        /// It copies and converts on the main thread. <c>ReadQRCodeAsync</c> and <c>ReadSymbolsAsync</c> convert on a worker thread instead.
         /// </summary>
         public static void GetLuminance(this WebCamTexture camera, ref Color32[] frame, Span<byte> luminance)
         {
@@ -120,28 +130,35 @@ namespace FeatherQRSample
 
         /// <summary>
         /// Reads the camera's frames until one holds a QR Code, and returns its text.
-        /// It looks for QR Code only and stops at the first one, so no other read does less work a frame.
+        /// It looks for QR Code only and stops at the first one.
         /// Copies updated camera frames on the main thread, and converts and decodes them on a worker thread.
+        /// The Web platform does not support that worker thread.
         /// Call it on the main thread. It returns, and throws, on the main thread.
+        /// It keeps waiting while the camera is stopped.
+        /// Cancel it before you destroy the camera.
         /// </summary>
         public static async Awaitable<string> ReadQRCodeAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
         {
+            // TryDecodeImage takes no token. With room for one result, this call also stops at the first read.
+            var first = new QRCodeDecodeResult[1];
             var texts = await camera.ReadSymbolsAsync(
-                (luminance, width, height, token) => QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _) ? new[] { text } : Array.Empty<string>(),
+                (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, first, token) > 0 ? new[] { first[0].Text } : Array.Empty<string>(),
                 cancellationToken);
             return texts[0];
         }
 
         /// <summary>
         /// Reads the camera's frames until one holds a QR Code, Micro QR or rMQR symbol, and returns every symbol in that frame.
-        /// A frame without a symbol takes two to three times as long as with <see cref="ReadQRCodeAsync"/>.
+        /// It looks for three symbologies, so a frame without a symbol takes longer than with <see cref="ReadQRCodeAsync"/>.
+        /// It runs as <see cref="ReadQRCodeAsync"/> does.
         /// </summary>
         public static Awaitable<SymbolDecodeResult[]> ReadSymbolsAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)
             => camera.ReadSymbolsAsync((luminance, width, height, token) => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token), cancellationToken);
 
         /// <summary>
-        /// Reads the camera with <paramref name="decode"/> until a frame gives a result.
-        /// <see cref="QRCodeDecoder"/> alone takes less than half as long a frame as <see cref="SymbolDecoder"/>, and finds no other kind.
+        /// Reads the camera with <paramref name="decode"/> until a frame gives a result. It runs as <see cref="ReadQRCodeAsync"/> does, and passes the cancellation token on to <paramref name="decode"/>.
+        /// A null or empty array from <paramref name="decode"/> means no result.
+        /// Each call allocates its own frame buffers, five bytes a pixel.
         /// </summary>
         public static async Awaitable<T[]> ReadSymbolsAsync<T>(this WebCamTexture camera, Func<byte[], int, int, CancellationToken, T[]> decode, CancellationToken cancellationToken = default)
         {
@@ -164,47 +181,71 @@ namespace FeatherQRSample
                 camera.GetPixels32(frame);
 
                 // The buffers are locals, and this method waits for the worker, so no two threads use them at once.
-                T[] found;
                 await Awaitable.BackgroundThreadAsync();
-                try
-                {
-                    ToLuminance(MemoryMarshal.AsBytes(frame.AsSpan()), width, height, PixelLayout.Rgba8888, luminance);
-                    found = decode(luminance, width, height, cancellationToken);
-                }
-                finally
-                {
-                    // Back on the main thread also when the decoder throws, so the caller can use Unity objects.
-                    await Awaitable.MainThreadAsync();
-                }
+                ConvertBottomUp(MemoryMarshal.AsBytes(frame.AsSpan()), width, height, width * 4, PixelLayout.Rgba8888, luminance);
+                var found = decode(luminance, width, height, cancellationToken);
+                // A decoder that throws needs no return here. Unity resumes the caller on the main thread, where this method started.
+                await Awaitable.MainThreadAsync();
                 // A cancel that comes while the worker decodes still wins over the result.
                 cancellationToken.ThrowIfCancellationRequested();
-                if (found.Length > 0)
+                if (found != null && found.Length > 0)
                     return found;
             }
         }
 
         /// <summary>
         /// Converts pixels copied out of a texture, bottom row first as Unity keeps them, to luminance, top row first.
+        /// The rows must follow each other with no padding. Bytes after the last row are ignored, so a pooled buffer works.
         /// It touches no Unity object, so a worker thread can run it while the main thread draws the next frame.
         /// </summary>
         public static void ToLuminance(ReadOnlySpan<byte> pixels, int width, int height, PixelLayout layout, Span<byte> luminance)
-            => ConvertBottomUp(pixels, width, height, pixels.Length / height, layout, luminance);
+            => ConvertBottomUp(pixels, width, height, (long)width * BytesPerPixel(layout), layout, luminance);
 
-        /// <summary>Reads every QR Code, Micro QR, and rMQR symbol in the texture.</summary>
+        /// <summary>
+        /// Reads every QR Code, Micro QR, and rMQR symbol in the texture.
+        /// Call it on the main thread. It converts and decodes there too.
+        /// </summary>
         public static SymbolDecodeResult[] DecodeSymbols(this Texture2D texture)
             => SymbolDecoder.DecodeImageSymbols(texture.GetLuminance(), texture.width, texture.height);
 
-        // One row a call, so the bottom row of a Unity image lands at the bottom of the luminance.
-        private static void ConvertBottomUp(ReadOnlySpan<byte> pixels, int width, int height, int rowBytes, PixelLayout layout, Span<byte> luminance)
-        {
-            for (var y = 0; y < height; y++)
-                LuminanceConverter.Convert(pixels.Slice(y * rowBytes, rowBytes), width, 1, rowBytes, layout, premultipliedAlpha: false, luminance.Slice((height - 1 - y) * width, width));
-        }
-
         public static SymbolColor ToSymbolColor(this Color32 color) => new SymbolColor(color.r, color.g, color.b, color.a);
 
-        private static Texture2D NewTexture()
-            => new Texture2D(1, 1, TextureFormat.RGBA32, mipChain: false)
+        public static SymbolColor ToSymbolColor(this Color color) => ((Color32)color).ToSymbolColor();
+
+        // One row a call, so the bottom row of a Unity image lands at the bottom of the luminance.
+        // The row length is a long, so a row past the int range still reaches the size checks.
+        private static void ConvertBottomUp(ReadOnlySpan<byte> pixels, int width, int height, long rowBytes, PixelLayout layout, Span<byte> luminance)
+        {
+            // The length checks below multiply the sizes, which works only for sizes of zero or more.
+            if (width < 0)
+                throw new ArgumentOutOfRangeException(nameof(width), width, "The width must not be negative.");
+            if (height < 0)
+                throw new ArgumentOutOfRangeException(nameof(height), height, "The height must not be negative.");
+            // The row slices below would fail first, with no word on the size.
+            if (luminance.Length < (long)width * height)
+                throw new ArgumentException($"The luminance has {luminance.Length} bytes, and a {width}x{height} image needs {(long)width * height}.", nameof(luminance));
+            if (pixels.Length < rowBytes * height)
+                throw new ArgumentException($"The pixels have {pixels.Length} bytes, and {height} rows of {rowBytes} bytes need {rowBytes * height}.", nameof(pixels));
+
+            // Past the pixel check, every row lies inside the pixels, so the casts to int are exact.
+            for (var y = 0; y < height; y++)
+                LuminanceConverter.Convert(pixels.Slice((int)(y * rowBytes), (int)rowBytes), width, 1, (int)rowBytes, layout, premultipliedAlpha: false, luminance.Slice((height - 1 - y) * width, width));
+        }
+
+        private static int BytesPerPixel(PixelLayout layout)
+        {
+            switch (layout)
+            {
+                case PixelLayout.Gray8: return 1;
+                case PixelLayout.Rgb24:
+                case PixelLayout.Bgr24: return 3;
+                default: return 4;
+            }
+        }
+
+        // The size comes from GetImageSize, which throws for rejected options before a texture exists to leak.
+        private static Texture2D NewTexture(ImageSize size)
+            => new Texture2D(size.Width, size.Height, TextureFormat.RGBA32, mipChain: false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
@@ -212,6 +253,7 @@ namespace FeatherQRSample
 
         private static Span<byte> Prepare(Texture2D texture, ImageSize size)
         {
+            ThrowIfNotReadable(texture);
             if (texture.width != size.Width || texture.height != size.Height || texture.format != TextureFormat.RGBA32)
             {
                 if (!texture.Reinitialize(size.Width, size.Height, TextureFormat.RGBA32, texture.mipmapCount > 1))
@@ -235,6 +277,12 @@ namespace FeatherQRSample
             texture.Apply(updateMipmaps: texture.mipmapCount > 1);
         }
 
+        private static void ThrowIfNotReadable(Texture2D texture)
+        {
+            if (!texture.isReadable)
+                throw new InvalidOperationException($"Texture {texture.name} is not readable. Turn on Read/Write in its import settings.");
+        }
+
         private static bool TryGetPixelLayout(TextureFormat format, out PixelLayout layout)
         {
             switch (format)
@@ -249,8 +297,14 @@ namespace FeatherQRSample
 
         private static Mesh BuildMesh(ModuleRect[] rectangles, int columns, int rows, float moduleSize, float depth)
         {
+            if (!float.IsFinite(moduleSize) || moduleSize <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(moduleSize), moduleSize, "The module size must be a finite number above zero.");
+            if (!float.IsFinite(depth) || depth < 0f)
+                throw new ArgumentOutOfRangeException(nameof(depth), depth, "The depth must be a finite number, zero or above.");
+
             var solid = depth > 0f;
-            var quadsPerRectangle = solid ? 5 : 1; // the front, and four sides for a block
+            // A block has a front and four sides.
+            var quadsPerRectangle = solid ? 5 : 1;
             var vertices = new Vector3[rectangles.Length * quadsPerRectangle * 4];
             var normals = new Vector3[vertices.Length];
             var triangles = new int[rectangles.Length * quadsPerRectangle * 6];

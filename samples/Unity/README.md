@@ -37,20 +37,35 @@ A Unity 7 (7000.0.0a23) IL2CPP player can crash at start after change editor ver
 
 ## Quick start
 
-With FeatherQRUnity.cs in your project, showing a QR Code and reading one from a camera take a few lines:
+With FeatherQRUnity.cs in your project, an async method of a MonoBehaviour shows a QR Code and reads one from a camera like this:
 
 ```csharp
+using System;
 using FeatherQR;
 using FeatherQRSample;
+using UnityEngine;
 
-// Show a QR Code in a RawImage.
+// Show a QR Code in a RawImage. Destroy the texture when the image no longer shows it.
 image.texture = QRCodeGenerator.Create("Hello", QREccLevel.M).ToTexture2D(FeatherQRUnity.OneTexelPerModule);
 
 // Read the camera until a frame holds a QR Code.
 var camera = new WebCamTexture();
-camera.Play();
-var text = await camera.ReadQRCodeAsync(destroyCancellationToken);
-camera.Stop();
+string text;
+try
+{
+    camera.Play();
+    text = await camera.ReadQRCodeAsync(destroyCancellationToken);
+}
+catch (OperationCanceledException)
+{
+    // The object was destroyed before a read.
+    return;
+}
+finally
+{
+    camera.Stop();
+    UnityEngine.Object.Destroy(camera);
+}
 ```
 
 `ReadQRCodeAsync` decodes on a worker thread, so the game's frame rate does not depend on how long a read takes. [Show a QR Code](#show-a-qr-code) and [Read symbols](#read-symbols) show more. [Without the helpers](#without-the-helpers) does the same work with FeatherQR's own calls.
@@ -68,6 +83,8 @@ camera.Stop();
 | `DecodeSymbols` | Reads every symbol in a `Texture2D` |
 | `ReadQRCodeAsync` | Reads a `WebCamTexture` on a worker thread until a frame holds a QR Code |
 | `ReadSymbolsAsync` | The same for all three symbologies, or with the decoder you pass |
+| `OneTexelPerModule` | Image options with one texel a module |
+| `ToSymbolColor` | Turns a Unity `Color32` or `Color` into a `SymbolColor` |
 
 ## Show a QR Code
 
@@ -80,18 +97,27 @@ using UnityEngine.UI;
 public sealed class ShowQRCode : MonoBehaviour
 {
     [SerializeField] private RawImage image;
+    private Texture2D _texture;
 
     private void Start()
     {
         var symbol = QRCodeGenerator.Create("https://github.com/guitarrapc/FeatherQR", QREccLevel.M);
-        image.texture = symbol.ToTexture2D(FeatherQRUnity.OneTexelPerModule);
+        _texture = symbol.ToTexture2D(FeatherQRUnity.OneTexelPerModule);
+        image.texture = _texture;
+    }
+
+    // A texture made in code is not destroyed with the object that shows it.
+    private void OnDestroy()
+    {
+        if (_texture != null)
+            Destroy(_texture);
     }
 }
 ```
 
 The texture has one texel a module and point filtering, so the edges stay sharp at any size.
 
-To show new text, write it into the same readable texture. `WriteTo` resizes the texture when the symbol size changes and regenerates its mipmaps if it has them. If the size or format differs, Unity must be able to reinitialize the texture as RGBA32.
+To show new text, write it into the same readable texture. `WriteTo` resizes the texture when the symbol size changes and regenerates its mipmaps if it has them. If the size or format differs, Unity must be able to reinitialize the texture as RGBA32. A sprite made from the texture keeps its old size, so make the sprite again after a resize.
 
 ```csharp
 QRCodeGenerator.Create(text, QREccLevel.M).WriteTo(texture, FeatherQRUnity.OneTexelPerModule);
@@ -128,7 +154,7 @@ var moduleSize = 2f / symbol.Size; // two units across
 GetComponent<MeshFilter>().sharedMesh = symbol.ToMesh(moduleSize, depth: moduleSize);
 ```
 
-[QRCodeBlocks.cs](Assets/FeatherQRSample/QRCodeBlocks.cs) adds the light plate behind it.
+Destroy the mesh when you no longer need it, as with the texture above. [QRCodeBlocks.cs](Assets/FeatherQRSample/QRCodeBlocks.cs) does so in `OnDestroy`, and adds the light plate behind the symbol.
 
 ## Read symbols
 
@@ -141,6 +167,8 @@ foreach (var symbol in texture.DecodeSymbols())
 ```
 
 `SymbolDecoder` finds every QR Code, Micro QR and rMQR symbol in the image. `Corners` tells where each one is.
+
+Call `DecodeSymbols` on the main thread. It converts and decodes there. [ScreenReader.cs](Assets/FeatherQRSample/ScreenReader.cs) copies the pixels on the main thread and does both on a worker thread.
 
 ### From a camera
 
@@ -167,45 +195,58 @@ public sealed class QRScanMode : MonoBehaviour
     [SerializeField] private UnityEvent<string> onScanned;
 
     private CancellationTokenSource _scan;
+    private WebCamTexture _camera;
 
     private async void OnEnable()
     {
         using var scan = new CancellationTokenSource();
-        _scan = scan;
         var camera = new WebCamTexture();
+        _scan = scan;
+        _camera = camera;
         preview.texture = camera;
         camera.Play();
+        string text;
         try
         {
-            var text = await camera.ReadQRCodeAsync(scan.Token);
-            gameObject.SetActive(false);
-            onScanned.Invoke(text);
+            text = await camera.ReadQRCodeAsync(scan.Token);
         }
         catch (OperationCanceledException)
         {
             // Scan mode ended before a read.
+            return;
         }
         finally
         {
             if (_scan == scan)
+            {
                 _scan = null;
+                _camera = null;
+            }
             camera.Stop();
             Destroy(camera);
         }
+        // The camera is off before onScanned, so a handler can start the next scan.
+        gameObject.SetActive(false);
+        onScanned.Invoke(text);
     }
 
-    private void OnDisable() => _scan?.Cancel();
+    // The read can end after this method returns, and Android and iOS run one WebCamTexture at a time, so the camera stops first.
+    private void OnDisable()
+    {
+        if (_camera != null)
+            _camera.Stop();
+        _scan?.Cancel();
+    }
 }
 ```
 
-`ReadQRCodeAsync` looks for QR Code only and stops at the first one it reads. No other read does less work a frame.
+`ReadQRCodeAsync` looks for QR Code only and stops at the first one it reads.
 
-To read Micro QR and rMQR too, call `ReadSymbolsAsync`. It returns every symbol in the frame. A frame without a symbol takes two to three times as long:
+To read Micro QR and rMQR too, call `ReadSymbolsAsync`. It returns every symbol in the frame. It looks for three symbologies, so a frame without a symbol takes longer:
 
 ```csharp
 var symbols = await camera.ReadSymbolsAsync(scan.Token);
-gameObject.SetActive(false);
-onScanned.Invoke(symbols[0].Text);
+text = symbols[0].Text;
 ```
 
 `ReadSymbolsAsync` also takes the decoder to run. This one returns every QR Code in the frame, each with its version and corners in `Info`:
@@ -238,7 +279,9 @@ The sample's readers add more:
 ### Things to know
 
 - Anything drawn over a symbol's quiet zone can stop the read. `ScreenReader` hides its frames for the captured frame.
-- A camera can send no picture and report no error. On Windows, check Settings > Privacy & security > Camera.
+- A camera can send no picture and report no error. On a phone, check that the app has the camera permission. On Windows, check Settings > Privacy & security > Camera.
+- `ReadQRCodeAsync` and `ReadSymbolsAsync` decode on a worker thread, which the Web platform does not support.
+- `Corners` count rows from the top of the image, as FeatherQR does. Unity's texture coordinates count from the bottom, so flip the Y of each corner to use it there.
 
 ## Without the helpers
 
@@ -348,13 +391,13 @@ For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32`
 | 7 | CoreCLR | net10.0 | Yes |
 | 7 | IL2CPP | net10.0 | No |
 
-Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. On them, generating and decoding run several times slower, and converting a camera frame to luminance runs tens of times slower. Generating a symbol still takes a small part of a frame. Converting a 1280x720 camera frame takes a few milliseconds there, so the camera helpers convert on the worker thread.
+Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. Against CoreCLR, decoding takes up to three times as long on IL2CPP and up to thirteen times as long on Mono. Converting a 1280x720 camera frame to luminance takes one to three milliseconds there, so `ReadQRCodeAsync` and `ReadSymbolsAsync` convert on the worker thread. Generating a symbol takes a small part of a frame on every backend.
 
 On every backend, the call you pick sets how long a camera frame takes:
 
-- `QRCodeDecoder.TryDecodeImage`, which `ReadQRCodeAsync` calls, looks for QR Code only and stops at the first one. No other read does less work a frame.
-- `DecodeImageSymbols` goes on looking after a read. On a frame with one QR Code, it takes several times as long as `TryDecodeImage`. Give it a `Span` with room for one result, and it stops at the first read too.
-- `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two to three times as long as `QRCodeDecoder`.
+- `QRCodeDecoder.TryDecodeImage` looks for QR Code only and stops at the first one.
+- `DecodeImageSymbols` goes on looking after a read, so a frame with one QR Code takes about as long as a frame without a symbol. Give it a `Span` with room for one result, and it stops at the first read too. `ReadQRCodeAsync` calls `QRCodeDecoder.DecodeImageSymbols` with room for one result.
+- `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two and a half to a little over three times as long as `QRCodeDecoder`.
 - `MicroQRCodeDecoder` alone takes about as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
 
 ## The sample project

@@ -15,7 +15,7 @@ namespace FeatherQRSample
         [SerializeField, TextArea] private string text = "https://github.com/guitarrapc/FeatherQR";
         [SerializeField] private QREccLevel eccLevel = QREccLevel.M;
         [Tooltip("The side of the symbol with its quiet zone, in world units.")]
-        [SerializeField] private float size = 3f;
+        [SerializeField, Min(0.01f)] private float size = 3f;
         [Tooltip("How far the blocks stand out, in modules. 0 makes flat squares. Deep blocks seen at an angle hide the light modules beside them.")]
         [SerializeField, Range(0f, 4f)] private float depthInModules = 0.5f;
         [Tooltip("Scaled to the symbol with its quiet zone, and placed just behind the blocks.")]
