@@ -2,6 +2,16 @@
 
 Every run of the `Cross-language benchmark` workflow, newest first. [The spec](https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/specs/qrcode-cross-language-benchmark.md) describes what is measured and how to read it: only ratios within one run are results, since a hosted runner's CPU model changes between jobs.
 
+## 2026-12-08: FeatherQR 2.0.0-rc.2 on `main`
+
+[The run](2026-12-08-48103857066/README.md) has every entry of every operation.
+
+![linux-arm64 summary](2026-12-08-48103857066/linux-arm64/charts/summary.svg)
+
+![linux-x64 summary](2026-12-08-48103857066/linux-x64/charts/summary.svg)
+
+## Runs
+
 | Date | FeatherQR | Commit | Branch | Machines | Actions run |
 |---|---|---|---|---|---|
 | [2026-12-08](2026-12-08-48103857066/README.md) | 2.0.0-rc.2 | [ce96756](https://github.com/guitarrapc/FeatherQR/commit/ce967560a428e15fe4eefef22a0b3b7734d657a9) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [48103857066](https://github.com/guitarrapc/FeatherQR/actions/runs/48103857066) |

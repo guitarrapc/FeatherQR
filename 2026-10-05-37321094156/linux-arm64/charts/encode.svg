@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="948" height="320" viewBox="0 0 948 320">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
+.bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.s{font-size:11px}
+.gr{stroke:#d1d9e0;stroke-width:1}.base{fill:#257de0}.oth{fill:#8c959f}.rej{fill:#d1242f}.nb{fill:#f6f8fa}
+.b0{fill:#e6f1fb}.b1{fill:#b5d4f4}.b2{fill:#85b7eb}.b3{fill:#378add}.b4{fill:#185fa5}.b5{fill:#0c447c}.b6{fill:#042c53}
+.k0,.k1,.k2{fill:#1f2328}.k3,.k4,.k5,.k6{fill:#ffffff}
+@media (prefers-color-scheme:dark){
+text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}.rej{fill:#f85149}.nb{fill:#151b23}
+.b0{fill:#0c2340}.b1{fill:#0c447c}.b2{fill:#185fa5}.b3{fill:#378add}.b4{fill:#85b7eb}.b5{fill:#b5d4f4}.b6{fill:#e6f1fb}
+.k0,.k1,.k2,.k3{fill:#ffffff}.k4,.k5,.k6{fill:#0d1117}
+}
+</style>
+<rect class="bg" width="948" height="320"/>
+<text x="16" y="30" class="h1">Encode, linux-arm64, Neoverse-N2</text>
+<text x="16" y="50" class="mu">2026-10-05, FeatherQR 2.0.0-preview.4 at 1df5b10 on main, run 37321094156</text>
+<text x="16" y="68" class="mu s">FeatherQR's median per call, and every other library's time against it on the same entry. A blank cell is an entry the library does not do.</text>
+<text x="371" y="98" class="h2" text-anchor="middle">QR</text>
+<line class="gr" x1="208" y1="104" x2="534" y2="104"/>
+<text x="635" y="98" class="h2" text-anchor="middle">Micro QR</text>
+<line class="gr" x1="538" y1="104" x2="732" y2="104"/>
+<text x="833" y="98" class="h2" text-anchor="middle">rMQR</text>
+<line class="gr" x1="736" y1="104" x2="930" y2="104"/>
+<text x="239" y="120" class="mu s" text-anchor="middle">numeric</text>
+<text x="305" y="120" class="mu s" text-anchor="middle">alphanumeric</text>
+<text x="371" y="120" class="mu s" text-anchor="middle">url</text>
+<text x="437" y="120" class="mu s" text-anchor="middle">unicode</text>
+<text x="503" y="120" class="mu s" text-anchor="middle">wifi</text>
+<text x="569" y="120" class="mu s" text-anchor="middle">numeric</text>
+<text x="635" y="120" class="mu s" text-anchor="middle">alphanumeric</text>
+<text x="701" y="120" class="mu s" text-anchor="middle">byte</text>
+<text x="767" y="120" class="mu s" text-anchor="middle">numeric</text>
+<text x="833" y="120" class="mu s" text-anchor="middle">alphanumeric</text>
+<text x="899" y="120" class="mu s" text-anchor="middle">byte</text>
+<text x="16" y="143" class="h2">FeatherQR</text>
+<rect class="nb" x="207" y="128" width="64" height="22" rx="3"/>
+<text x="239" y="143" class="s" text-anchor="middle">2.82 µs</text>
+<rect class="nb" x="273" y="128" width="64" height="22" rx="3"/>
+<text x="305" y="143" class="s" text-anchor="middle">3.21 µs</text>
+<rect class="nb" x="339" y="128" width="64" height="22" rx="3"/>
+<text x="371" y="143" class="s" text-anchor="middle">3.90 µs</text>
+<rect class="nb" x="405" y="128" width="64" height="22" rx="3"/>
+<text x="437" y="143" class="s" text-anchor="middle">4.39 µs</text>
+<rect class="nb" x="471" y="128" width="64" height="22" rx="3"/>
+<text x="503" y="143" class="s" text-anchor="middle">3.89 µs</text>
+<rect class="nb" x="537" y="128" width="64" height="22" rx="3"/>
+<text x="569" y="143" class="s" text-anchor="middle">289 ns</text>
+<rect class="nb" x="603" y="128" width="64" height="22" rx="3"/>
+<text x="635" y="143" class="s" text-anchor="middle">360 ns</text>
+<rect class="nb" x="669" y="128" width="64" height="22" rx="3"/>
+<text x="701" y="143" class="s" text-anchor="middle">393 ns</text>
+<rect class="nb" x="735" y="128" width="64" height="22" rx="3"/>
+<text x="767" y="143" class="s" text-anchor="middle">277 ns</text>
+<rect class="nb" x="801" y="128" width="64" height="22" rx="3"/>
+<text x="833" y="143" class="s" text-anchor="middle">483 ns</text>
+<rect class="nb" x="867" y="128" width="64" height="22" rx="3"/>
+<text x="899" y="143" class="s" text-anchor="middle">1.47 µs</text>
+<text x="16" y="167">libzint</text>
+<rect class="b2" x="207" y="152" width="64" height="22" rx="3"/>
+<text x="239" y="167" class="k2 s" text-anchor="middle">7.04×</text>
+<rect class="b3" x="273" y="152" width="64" height="22" rx="3"/>
+<text x="305" y="167" class="k3 s" text-anchor="middle">13.0×</text>
+<rect class="b3" x="339" y="152" width="64" height="22" rx="3"/>
+<text x="371" y="167" class="k3 s" text-anchor="middle">17.3×</text>
+<rect class="b4" x="405" y="152" width="64" height="22" rx="3"/>
+<text x="437" y="167" class="k4 s" text-anchor="middle">22.6×</text>
+<rect class="b3" x="471" y="152" width="64" height="22" rx="3"/>
+<text x="503" y="167" class="k3 s" text-anchor="middle">17.7×</text>
+<rect class="b2" x="537" y="152" width="64" height="22" rx="3"/>
+<text x="569" y="167" class="k2 s" text-anchor="middle">6.25×</text>
+<rect class="b2" x="603" y="152" width="64" height="22" rx="3"/>
+<text x="635" y="167" class="k2 s" text-anchor="middle">6.04×</text>
+<rect class="b2" x="669" y="152" width="64" height="22" rx="3"/>
+<text x="701" y="167" class="k2 s" text-anchor="middle">5.98×</text>
+<rect class="b2" x="735" y="152" width="64" height="22" rx="3"/>
+<text x="767" y="167" class="k2 s" text-anchor="middle">5.76×</text>
+<rect class="b2" x="801" y="152" width="64" height="22" rx="3"/>
+<text x="833" y="167" class="k2 s" text-anchor="middle">8.18×</text>
+<rect class="b2" x="867" y="152" width="64" height="22" rx="3"/>
+<text x="899" y="167" class="k2 s" text-anchor="middle">9.31×</text>
+<text x="16" y="191">fast_qr</text>
+<rect class="b3" x="207" y="176" width="64" height="22" rx="3"/>
+<text x="239" y="191" class="k3 s" text-anchor="middle">10.8×</text>
+<rect class="b3" x="273" y="176" width="64" height="22" rx="3"/>
+<text x="305" y="191" class="k3 s" text-anchor="middle">12.7×</text>
+<rect class="b3" x="339" y="176" width="64" height="22" rx="3"/>
+<text x="371" y="191" class="k3 s" text-anchor="middle">13.7×</text>
+<rect class="b3" x="405" y="176" width="64" height="22" rx="3"/>
+<text x="437" y="191" class="k3 s" text-anchor="middle">15.4×</text>
+<rect class="b3" x="471" y="176" width="64" height="22" rx="3"/>
+<text x="503" y="191" class="k3 s" text-anchor="middle">13.6×</text>
+<text x="16" y="215">ZXingCpp</text>
+<rect class="b3" x="207" y="200" width="64" height="22" rx="3"/>
+<text x="239" y="215" class="k3 s" text-anchor="middle">15.3×</text>
+<rect class="b4" x="273" y="200" width="64" height="22" rx="3"/>
+<text x="305" y="215" class="k4 s" text-anchor="middle">22.0×</text>
+<rect class="b4" x="339" y="200" width="64" height="22" rx="3"/>
+<text x="371" y="215" class="k4 s" text-anchor="middle">26.6×</text>
+<rect class="nb" x="405" y="200" width="64" height="22" rx="3"/>
+<text x="437" y="215" class="rej s" text-anchor="middle">rejected</text>
+<rect class="b4" x="471" y="200" width="64" height="22" rx="3"/>
+<text x="503" y="215" class="k4 s" text-anchor="middle">26.8×</text>
+<rect class="b3" x="537" y="200" width="64" height="22" rx="3"/>
+<text x="569" y="215" class="k3 s" text-anchor="middle">18.7×</text>
+<rect class="b3" x="603" y="200" width="64" height="22" rx="3"/>
+<text x="635" y="215" class="k3 s" text-anchor="middle">17.5×</text>
+<rect class="b3" x="669" y="200" width="64" height="22" rx="3"/>
+<text x="701" y="215" class="k3 s" text-anchor="middle">17.0×</text>
+<rect class="b3" x="735" y="200" width="64" height="22" rx="3"/>
+<text x="767" y="215" class="k3 s" text-anchor="middle">19.3×</text>
+<rect class="b4" x="801" y="200" width="64" height="22" rx="3"/>
+<text x="833" y="215" class="k4 s" text-anchor="middle">22.0×</text>
+<rect class="b4" x="867" y="200" width="64" height="22" rx="3"/>
+<text x="899" y="215" class="k4 s" text-anchor="middle">23.0×</text>
+<text x="16" y="239">zxing-cpp</text>
+<rect class="b3" x="207" y="224" width="64" height="22" rx="3"/>
+<text x="239" y="239" class="k3 s" text-anchor="middle">14.4×</text>
+<rect class="b4" x="273" y="224" width="64" height="22" rx="3"/>
+<text x="305" y="239" class="k4 s" text-anchor="middle">20.9×</text>
+<rect class="b4" x="339" y="224" width="64" height="22" rx="3"/>
+<text x="371" y="239" class="k4 s" text-anchor="middle">25.9×</text>
+<rect class="b4" x="405" y="224" width="64" height="22" rx="3"/>
+<text x="437" y="239" class="k4 s" text-anchor="middle">32.6×</text>
+<rect class="b4" x="471" y="224" width="64" height="22" rx="3"/>
+<text x="503" y="239" class="k4 s" text-anchor="middle">26.0×</text>
+<rect class="b3" x="537" y="224" width="64" height="22" rx="3"/>
+<text x="569" y="239" class="k3 s" text-anchor="middle">18.1×</text>
+<rect class="b3" x="603" y="224" width="64" height="22" rx="3"/>
+<text x="635" y="239" class="k3 s" text-anchor="middle">16.9×</text>
+<rect class="b3" x="669" y="224" width="64" height="22" rx="3"/>
+<text x="701" y="239" class="k3 s" text-anchor="middle">16.2×</text>
+<rect class="b3" x="735" y="224" width="64" height="22" rx="3"/>
+<text x="767" y="239" class="k3 s" text-anchor="middle">18.2×</text>
+<rect class="b4" x="801" y="224" width="64" height="22" rx="3"/>
+<text x="833" y="239" class="k4 s" text-anchor="middle">21.3×</text>
+<rect class="b4" x="867" y="224" width="64" height="22" rx="3"/>
+<text x="899" y="239" class="k4 s" text-anchor="middle">22.2×</text>
+<text x="16" y="263">ZXing</text>
+<rect class="b3" x="207" y="248" width="64" height="22" rx="3"/>
+<text x="239" y="263" class="k3 s" text-anchor="middle">13.5×</text>
+<rect class="b4" x="273" y="248" width="64" height="22" rx="3"/>
+<text x="305" y="263" class="k4 s" text-anchor="middle">24.1×</text>
+<rect class="b4" x="339" y="248" width="64" height="22" rx="3"/>
+<text x="371" y="263" class="k4 s" text-anchor="middle">31.0×</text>
+<rect class="b4" x="405" y="248" width="64" height="22" rx="3"/>
+<text x="437" y="263" class="k4 s" text-anchor="middle">40.6×</text>
+<rect class="b4" x="471" y="248" width="64" height="22" rx="3"/>
+<text x="503" y="263" class="k4 s" text-anchor="middle">31.2×</text>
+<text x="16" y="301" class="mu s">Times FeatherQR:</text>
+<rect class="b0" x="120" y="290" width="14" height="14" rx="3"/>
+<text x="139" y="301" class="mu s">under 2×</text>
+<rect class="b1" x="201" y="290" width="14" height="14" rx="3"/>
+<text x="220" y="301" class="mu s">2–5×</text>
+<rect class="b2" x="258" y="290" width="14" height="14" rx="3"/>
+<text x="277" y="301" class="mu s">5–10×</text>
+<rect class="b3" x="321" y="290" width="14" height="14" rx="3"/>
+<text x="340" y="301" class="mu s">10–20×</text>
+<rect class="b4" x="390" y="290" width="14" height="14" rx="3"/>
+<text x="409" y="301" class="mu s">20–50×</text>
+<rect class="b5" x="459" y="290" width="14" height="14" rx="3"/>
+<text x="478" y="301" class="mu s">50–100×</text>
+<rect class="b6" x="534" y="290" width="14" height="14" rx="3"/>
+<text x="553" y="301" class="mu s">100× and over</text>
+</svg>

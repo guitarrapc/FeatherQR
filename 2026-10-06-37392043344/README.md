@@ -8,3 +8,23 @@ FeatherQR 2.0.0-preview.4 at [b6db98b](https://github.com/guitarrapc/FeatherQR/c
 | linux-x64 | AMD EPYC 7763 64-Core Processor | 33 | 26 | 6.17.0-1022-azure | .NET 10.0.12 linux-x64 | `sha256:ef914e4a463d` | [cold.md](linux-x64/cold.md), [run.md](linux-x64/run.md) |
 
 Each architecture folder also holds every report's JSON, gzipped. The collector's `agree` command reads two `run.json` files.
+
+## linux-arm64, Neoverse-N2
+
+![linux-arm64 summary](linux-arm64/charts/summary.svg)
+
+![linux-arm64 encode](linux-arm64/charts/encode.svg)
+
+![linux-arm64 decode-matrix](linux-arm64/charts/decode-matrix.svg)
+
+![linux-arm64 decode-image](linux-arm64/charts/decode-image.svg)
+
+## linux-x64, AMD EPYC 7763 64-Core Processor
+
+![linux-x64 summary](linux-x64/charts/summary.svg)
+
+![linux-x64 encode](linux-x64/charts/encode.svg)
+
+![linux-x64 decode-matrix](linux-x64/charts/decode-matrix.svg)
+
+![linux-x64 decode-image](linux-x64/charts/decode-image.svg)
