@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ZXing.Net as a CLI of the cross-language benchmark: ZXing's code on .NET, against zxing-java's on the JVM. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>zxing-net-cli</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\cli\Protocol.cs" Link="Shared\Protocol.cs" />
+    <Compile Include="..\cli\Pgm.cs" Link="Shared\Pgm.cs" />
+  </ItemGroup>
+
+</Project>

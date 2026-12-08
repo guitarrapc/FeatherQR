@@ -1,6 +1,6 @@
 # Cross-Language Benchmark
 
-This record covers `tools/CrossLanguageBenchmark/`, which times this library against readers and writers outside .NET on the same machine and inputs, and the `Cross-language benchmark` workflow that runs it on hosted runners. `FeatherQR.Benchmark` compares this library with other .NET libraries under BenchmarkDotNet. The most widely used libraries are not .NET, so this harness gives every library a small CLI that speaks one protocol, times the calls inside the process with the same loop in every language, and computes every statistic in one collector. What NativeAOT's instruction-set target costs this library is part of the [SIMD tier inventory](qrcode-symbologies.md#nativeaots-instruction-set-target), from measurements this harness made.
+This record covers `tools/CrossLanguageBenchmark/`, which times this library against readers and writers outside .NET and in it on the same machine and inputs, and the `Cross-language benchmark` workflow that runs it on hosted runners. `FeatherQR.Benchmark` compares this library with other .NET libraries under BenchmarkDotNet. The most widely used libraries are not .NET, so this harness gives every library, the benchmark project's .NET ones included, a small CLI that speaks one protocol, times the calls inside the process with the same loop in every language, and computes every statistic in one collector. What NativeAOT's instruction-set target costs this library is part of the [SIMD tier inventory](qrcode-symbologies.md#nativeaots-instruction-set-target), from measurements this harness made.
 
 ## What
 
@@ -22,7 +22,11 @@ The corpus holds the payloads and symbols of the benchmark project's `Simple*` c
 | .NET | FeatherQR | This repository |
 | C++ | zxing-cpp | v3.2.0, the commit the ZXingCpp package 0.5.4 ships |
 | C | libzint | 2.16.0, the submodule zxing-cpp bundles as its writer |
-| .NET | ZXingCpp package | 0.5.4, the version the rest of the repository pins |
+| .NET | ZXingCpp package | 0.5.4 |
+| .NET | ZXing.Net | 0.16.11 |
+| .NET | QRCoder | 1.9.0 |
+| .NET | QR Code generator for .NET (Net.Codecrete.QrCodeGenerator) | 3.2.1 |
+| .NET | CodeGlyphX | 3.1.0 |
 | C | quirc | v1.2 |
 | C | zbar | 0.23.93, Ubuntu noble's package |
 | C | libqrencode | 4.1.1, Ubuntu noble's package |
@@ -34,7 +38,9 @@ The corpus holds the payloads and symbols of the benchmark project's `Simple*` c
 | Go | gozxing | 0.1.1 |
 | Go | go-qrcode (skip2) | Its last commit, da1b656 |
 
-Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.4.
+The .NET packages are the versions `Directory.Packages.props` pins for the whole repository, so the benchmark project measures the same ones.
+
+Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The other .NET libraries run on the JIT with FeatherQR's runtime settings. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.4.
 
 Each library answers a question:
 
@@ -45,14 +51,18 @@ Each library answers a question:
 - fast_qr is a speed-focused writer, and qrcode is the most downloaded Rust QR crate.
 - BoofCV is a strong reader, and ZXing is the original, widely deployed one. Both run on a JIT, as this library does.
 - Go is garbage collected and compiled ahead of time. gozxing ports ZXing, so against ZXing it separates the language from the code, and go-qrcode is a widely used Go writer.
+- ZXing.Net, QRCoder, QR Code generator for .NET and CodeGlyphX are the .NET libraries the benchmark project compares, here on the same machine, loop and inputs as the rest. ZXing.Net ports ZXing, so against ZXing it separates the runtime from the code.
 
 Each library is called as its own documentation or tests call it, at default options:
 
 - Multi-format readers are restricted to the symbology under test, as this library's decoders are per symbology. The ZXingCpp package's reader is also held to one symbol, as the native single-symbol call is.
 - zxing-cpp decodes a matrix through `QRCode::Decode`, the decoder behind its image reader, because its public API reads only images.
 - BoofCV's detector, zbar's image scanner and quirc's `struct quirc` are made once and reused, as a caller reading frames reuses them. quirc takes no caller buffer, so each call copies the pixels into quirc's.
-- ZXing writes text that ISO-8859-1 cannot hold as UTF-8 with an ECI, as a caller sets it. libzint inserts an ECI where the text needs one. gozxing, libqrencode, fast_qr, qrcode and go-qrcode write the UTF-8 bytes with no ECI.
-- ZXing's and gozxing's matrix decoders unmask the matrix they are given in place, so each call decodes its own copy.
+- ZXing and ZXing.Net write text that ISO-8859-1 cannot hold as UTF-8 with an ECI, as a caller sets it. libzint, QR Code generator for .NET and CodeGlyphX insert an ECI where the text needs one. gozxing, libqrencode, fast_qr, qrcode, go-qrcode and QRCoder write the UTF-8 bytes with no ECI.
+- ZXing's, ZXing.Net's and gozxing's matrix decoders unmask the matrix they are given in place, so each call decodes its own copy.
+- QR Code generator for .NET's `EncodeText` only calls `EncodeTextAdvanced`, which raises the level where the version has room. Its CLI calls `EncodeTextAdvanced` with the level kept and the version as both bounds.
+- CodeGlyphX's Micro QR encoder has an entry per mode, so its CLI picks numeric, alphanumeric or text, as a caller would for the payload. Its pixel decoders reject every pixel format narrower than 4 bytes, Gray8 included, so its CLI expands the grey image to RGBA before timing.
+- QRCoder's data object is disposed in every call, as its README does.
 - A writer's whole call is timed as a caller writes it, such as libzint's create, encode and delete, or go-qrcode's constructor and `Bitmap`, where it adds the error correction and picks the mask.
 - libzint keeps the level it is given. libqrencode takes the version as a minimum and would grow it for text that does not fit, which verification would reject.
 
@@ -85,11 +95,11 @@ The collector computes every statistic, so every row uses the same formula:
 - The container gets two CPUs (`--cpuset-cpus`), so the runtimes' background compiler and GC threads do not take the measured thread's CPU, and 4 GB of memory.
 - .NET runs workstation non-concurrent GC with a 1 GiB heap limit and a 32 MiB generation 0 budget, and the JVM runs G1 with a fixed 1 GiB heap. Both are set because both runtimes size their collector from the container's limits (the JVM picks SerialGC on one CPU) or from the CPU's cache. Go keeps its defaults (`GOGC=100`, `GOMAXPROCS` from the container's CPUs), since it does not size its collector from the container's memory.
 - Every result records the image ID, the commit, `lscpu`, the kernel and the .NET settings.
-- The `Cross-language benchmark` workflow runs on `workflow_dispatch` only, on ubuntu-24.04 and ubuntu-24.04-arm. It builds the image in every run and uploads the results as an artifact, with `run.md` in the job summary. Its inputs choose the CLIs, the entries, the rounds, the cold first call and the outside check.
+- The `Cross-language benchmark` workflow runs on `workflow_dispatch` only, on ubuntu-24.04 and ubuntu-24.04-arm. It builds the image in every run and uploads the results as an artifact, with `run.md` in the job summary. Its inputs choose the CLIs, the entries, the rounds, the cold first call and the outside check. A last job adds the run to the `benchmark-results` branch with `publish-results.sh`.
 
 ### Results
 
-Results are the artifacts and job summaries of `Cross-language benchmark` workflow runs, read as ratios within one run under the limits in Lessons learned.
+Every run is on the [`benchmark-results` branch](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results), newest first in its README. A run's folder holds each architecture's reports as Markdown and their JSON gzipped, with the commit, the CPU model and the image it ran. Results are read as ratios within one run under the limits in Lessons learned.
 
 ## Why
 
@@ -130,7 +140,8 @@ A JVM library's warmup is a property of the library, not of the JVM, and some li
 | Go | Static binaries without cgo, with Go's GC defaults, because Go does not size its collector from the container | - |
 | The image in CI | Built in every run, neither cached nor published. The build takes minutes against hours of measuring, and every result records the image ID it ran | - |
 | CI workflow | Manual dispatch only, the outside check off by default, a failed verification a warning, and only a failure to measure fails the job. A full run takes hours, a run answers a question rather than gating a change, and the ZXingCpp package's Unicode encode always fails verification | - |
-| Comparisons with other libraries | Kept in CI artifacts, never the README. The README states what the library does, and a ratio holds for one CPU model. What NativeAOT's target costs this library is in the README, since the application chooses the target | - |
+| Comparisons with other libraries | Kept on the `benchmark-results` branch, never the README. The README states what the library does, and a ratio holds for one CPU model. What NativeAOT's target costs this library is in the README, since the application chooses the target | - |
+| Where runs are kept | A branch of their own, written by the workflow. Artifacts and job summaries expire after 90 days. main takes changes only through pull requests with required checks, which a pull request opened by a workflow does not start. A run's data, about 1.4 MB gzipped, does not belong in the code's history either | - |
 
 ## Lessons learned
 

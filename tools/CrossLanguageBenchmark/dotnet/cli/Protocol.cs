@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 
 /// <summary>
@@ -27,6 +29,36 @@ internal sealed class Operation(Func<ulong> call, Func<string> describe)
 /// </remarks>
 internal static class Protocol
 {
+    /// <summary>The status of a call that read nothing or that the encoder refused.</summary>
+    public const string Failed = "\"status\":\"failed\"";
+
+    /// <summary>The payload's exact bytes as text: a byte order mark stays in the text rather than being dropped.</summary>
+    public static string ReadText(string path) => Encoding.UTF8.GetString(File.ReadAllBytes(path));
+
+    /// <summary>A decoded text's fold: its length and last character. Never 0 for a text, always 0 for none.</summary>
+    public static ulong Fold(string? text) => text is { Length: > 0 } ? (ulong)text.Length * 31 + text[^1] : 0;
+
+    /// <summary>A decoded text as UTF-8 in hex, so no CLI needs a JSON string escaper.</summary>
+    public static string Decoded(string text) => $"\"status\":\"ok\",\"text\":\"{Convert.ToHexString(Encoding.UTF8.GetBytes(text))}\"";
+
+    /// <summary>Rows top to bottom, 1 for a dark module, with whatever quiet zone the library returns.</summary>
+    public static string Matrix(int width, int height, Func<int, int, bool> isDark)
+    {
+        var json = new StringBuilder($"\"status\":\"ok\",\"matrix\":{{\"width\":{width},\"height\":{height},\"rows\":[");
+        for (var row = 0; row < height; row++)
+        {
+            json.Append(row == 0 ? "\"" : ",\"");
+            for (var col = 0; col < width; col++)
+                json.Append(isDark(row, col) ? '1' : '0');
+            json.Append('"');
+        }
+        return json.Append("]}").ToString();
+    }
+
+    /// <summary>The identity of a library from a package, run on the JIT: the package's informational version names the build it ships.</summary>
+    public static string PackageIdentity(string library, Assembly package) => string.Create(CultureInfo.InvariantCulture,
+        $"\"library\":\"{library}\",\"libraryVersion\":\"{package.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown"}\",\"runtime\":\"{RuntimeInformation.FrameworkDescription} {RuntimeInformation.RuntimeIdentifier}\",\"build\":\"jit\"");
+
     /// <param name="identity">The JSON members naming the library, its version, the runtime and the build, without the braces.</param>
     /// <param name="load">Makes the operation from op, symbology, input, ecc and version, and throws <see cref="NotSupportedException"/> for one the library does not offer.</param>
     public static int Run(string[] args, string identity, Func<string, string, string, string?, string?, Operation> load)
