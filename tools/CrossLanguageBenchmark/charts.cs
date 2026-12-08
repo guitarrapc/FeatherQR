@@ -11,7 +11,8 @@ using System.Text.RegularExpressions;
 //
 //   dotnet run tools/CrossLanguageBenchmark/charts.cs -- <run-folder>...
 //
-// Per architecture it writes charts/summary.svg, one bar per library and operation, and charts/<operation>.svg, one cell per entry.
+// Per architecture it writes charts/summary.svg, one bar per library and operation, charts/time.svg, each library's time on one
+// entry, and charts/<operation>.svg, one cell per entry.
 // A ratio is a library's median per call over the baseline's on the same entry. The baseline is the run's first CLI, and a library
 // is drawn by its first CLI in the run, which clis.tsv makes its default build.
 
@@ -37,6 +38,10 @@ foreach (var folder in args)
         }
         Directory.CreateDirectory(output);
         File.WriteAllText(Path.Combine(output, "summary.svg"), Svg.Summary(run));
+        if (Svg.Time(run) is { } time)
+        {
+            File.WriteAllText(Path.Combine(output, "time.svg"), time);
+        }
         foreach (var operation in run.Operations)
         {
             File.WriteAllText(Path.Combine(output, operation.Name + ".svg"), Svg.Entries(run, operation));
@@ -52,7 +57,8 @@ sealed record Library(string Name, string Language, string Cli);
 
 enum CellKind { None, Rejected, Ratio, Baseline }
 
-readonly record struct Cell(CellKind Kind, double Value);
+// Value is the ratio, 1 for the baseline. MedianNs is the library's own median per call, 0 for None and Rejected.
+readonly record struct Cell(CellKind Kind, double Value, double MedianNs);
 
 // Mean is the geometric mean of the Ratio cells, NaN when there is none. Count is how many it covers.
 sealed record Row(Library Library, Cell[] Cells, double Mean, int Count);
@@ -105,17 +111,17 @@ sealed record BenchmarkRun(string Arch, string Machine, string Caption, string B
                     byCli.TryGetValue((baseline, entry), out var b);
                     if (!byCli.TryGetValue((library.Cli, entry), out var r))
                     {
-                        return new Cell(CellKind.None, 0);
+                        return new Cell(CellKind.None, 0, 0);
                     }
                     if (library.Cli == baseline)
                     {
-                        return r.Passed ? new Cell(CellKind.Baseline, r.MedianNs) : new Cell(CellKind.Rejected, 0);
+                        return r.Passed ? new Cell(CellKind.Baseline, 1, r.MedianNs) : new Cell(CellKind.Rejected, 0, 0);
                     }
                     if (!r.Passed)
                     {
-                        return new Cell(CellKind.Rejected, 0);
+                        return new Cell(CellKind.Rejected, 0, 0);
                     }
-                    return b is { Passed: true } ? new Cell(CellKind.Ratio, r.MedianNs / b.MedianNs) : new Cell(CellKind.None, 0);
+                    return b is { Passed: true } ? new Cell(CellKind.Ratio, r.MedianNs / b.MedianNs, r.MedianNs) : new Cell(CellKind.None, 0, 0);
                 }).ToArray();
                 if (cells.All(c => c.Kind == CellKind.None))
                 {
@@ -193,63 +199,119 @@ static class Svg
     static readonly double[] Steps = [2, 5, 10, 20, 50, 100];
     static readonly string[] StepLabels = ["under 2×", "2–5×", "5–10×", "10–20×", "20–50×", "50–100×", "100× and over"];
 
+    // The time chart's entry: a URL in a QR code, which every library reads and writes.
+    const string TimeEntry = "qr-url";
+
     public static string Summary(BenchmarkRun run)
     {
-        const int Width = 820;
-        const int NameX = Margin;
+        var body = new StringBuilder();
+        var y = Header(body, $"Time against {run.Baseline}, {run.Machine}", run.Caption,
+            $"Each bar is a library's median per call over {run.Baseline}'s on the same entry, as a geometric mean over the entries both pass (n).",
+            "The axis is linear from 0, so the baseline's bar is 1×. The operation charts beside this one show every entry.");
+        foreach (var operation in run.Operations)
+        {
+            var bars = operation.Rows.Select(r => r.Library.Name == run.Baseline
+                ? new Bar(r.Library, 1, "1× (baseline)", $" ({r.Count})")
+                : double.IsNaN(r.Mean) ? new Bar(r.Library, double.NaN, "every entry rejected", "") : new Bar(r.Library, r.Mean, Times(r.Mean), $" ({r.Count})")).ToArray();
+            y = BarPanel(body, y, operation.Title, run.Baseline, bars, "×");
+        }
+        return Document(BarChartWidth, y + Margin, body);
+    }
+
+    // Null when no operation has the entry.
+    public static string? Time(BenchmarkRun run)
+    {
+        var panels = run.Operations
+            .Select(o => (Operation: o, Index: Array.FindIndex(o.Entries, e => e.EndsWith("/" + TimeEntry, StringComparison.Ordinal))))
+            .Where(p => p.Index >= 0)
+            .ToArray();
+        if (panels.Length == 0)
+        {
+            return null;
+        }
+        var body = new StringBuilder();
+        var y = Header(body, $"Time per call on a URL in a QR code, {run.Machine}", run.Caption,
+            $"Each bar is a library's median per call on the {TimeEntry} entry, with its time against {run.Baseline}'s. The axis is linear from 0.",
+            "A time holds for this CPU only, so compare runs by their ratios. The summary beside this chart covers every entry.");
+        foreach (var (operation, index) in panels)
+        {
+            var bars = operation.Rows
+                .Select(r => (Row: r, Cell: r.Cells[index]))
+                .Where(t => t.Cell.Kind != CellKind.None)
+                .OrderBy(t => t.Cell.Kind == CellKind.Rejected ? double.MaxValue : t.Cell.MedianNs)
+                .Select(t => t.Cell.Kind switch
+                {
+                    CellKind.Rejected => new Bar(t.Row.Library, double.NaN, "rejected", ""),
+                    CellKind.Baseline => new Bar(t.Row.Library, t.Cell.MedianNs, Duration(t.Cell.MedianNs), " (baseline)"),
+                    _ => new Bar(t.Row.Library, t.Cell.MedianNs, Duration(t.Cell.MedianNs), $" ({Times(t.Cell.Value)})"),
+                })
+                .ToArray();
+            var max = bars.Where(b => !double.IsNaN(b.Value)).Select(b => b.Value).DefaultIfEmpty(1000).Max();
+            var (unit, ns) = max >= 1_000_000 ? ("ms", 1_000_000d) : ("µs", 1000d);
+            bars = bars.Select(b => b with { Value = b.Value / ns }).ToArray();
+            y = BarPanel(body, y, operation.Title, run.Baseline, bars, " " + unit);
+        }
+        return Document(BarChartWidth, y + Margin, body);
+    }
+
+    const int BarChartWidth = 820;
+
+    // A bar's Value is in the axis's unit. A NaN Value draws no bar, and its Label in red.
+    readonly record struct Bar(Library Library, double Value, string Label, string Note);
+
+    static int Header(StringBuilder body, string title, string caption, string line1, string line2)
+    {
+        var y = 30;
+        Text(body, Margin, y, title, "h1");
+        y += 20;
+        Text(body, Margin, y, caption, "mu");
+        y += 18;
+        Text(body, Margin, y, line1, "mu s");
+        y += 16;
+        Text(body, Margin, y, line2, "mu s");
+        return y + 12;
+    }
+
+    // One operation's bars on a linear axis from 0, with a tick labelled by its value and the unit.
+    static int BarPanel(StringBuilder body, int y, string title, string baseline, Bar[] bars, string unit)
+    {
         const int LanguageX = 214;
         const int BarX = 262;
         const int BarWidth = 460;
 
-        var body = new StringBuilder();
-        var y = 30;
-        Text(body, Margin, y, $"Time against {run.Baseline}, {run.Machine}", "h1");
-        y += 20;
-        Text(body, Margin, y, run.Caption, "mu");
-        y += 18;
-        Text(body, Margin, y, $"Each bar is a library's median per call over {run.Baseline}'s on the same entry, as a geometric mean over the entries both pass (n).", "mu s");
-        y += 16;
-        Text(body, Margin, y, "The axis is linear from 0, so the baseline's bar is 1×. The operation charts beside this one show every entry.", "mu s");
-        y += 12;
-
-        foreach (var operation in run.Operations)
+        y += 30;
+        Text(body, Margin, y, title, "h2");
+        y += 10;
+        var max = bars.Where(b => !double.IsNaN(b.Value)).Select(b => b.Value).DefaultIfEmpty(1).Max();
+        var step = NiceStep(max / 5);
+        var axisMax = Math.Ceiling(max / step) * step;
+        var top = y;
+        var bottom = y + bars.Length * RowHeight + 4;
+        for (var tick = 0d; tick <= axisMax + step / 2; tick += step)
         {
-            y += 30;
-            Text(body, Margin, y, operation.Title, "h2");
-            y += 10;
-            var max = operation.Rows.Where(r => !double.IsNaN(r.Mean)).Select(r => r.Mean).DefaultIfEmpty(1).Max();
-            var step = NiceStep(max / 5);
-            var axisMax = Math.Ceiling(max / step) * step;
-            var top = y;
-            var bottom = y + operation.Rows.Length * RowHeight + 4;
-            for (var tick = 0d; tick <= axisMax + step / 2; tick += step)
-            {
-                var x = BarX + tick / axisMax * BarWidth;
-                body.Append(Inv, $"""<line class="gr" x1="{x:0.#}" y1="{top}" x2="{x:0.#}" y2="{bottom}"/>""").Append('\n');
-                Text(body, x, bottom + 14, Number(tick) + "×", "mu s", "middle");
-            }
-            foreach (var row in operation.Rows)
-            {
-                var middle = y + RowHeight / 2 + 2;
-                var isBaseline = row.Library.Name == run.Baseline;
-                Text(body, NameX, middle + 4, row.Library.Name, isBaseline ? "h2" : null);
-                Text(body, LanguageX, middle + 4, row.Library.Language, "mu s");
-                if (double.IsNaN(row.Mean))
-                {
-                    Text(body, BarX + 6, middle + 4, "every entry rejected", "rej s");
-                }
-                else
-                {
-                    var width = Math.Max(1, row.Mean / axisMax * BarWidth);
-                    body.Append(Inv, $"""<rect class="{(isBaseline ? "base" : "oth")}" x="{BarX}" y="{middle - 7}" width="{width:0.#}" height="14" rx="2"/>""").Append('\n');
-                    var label = isBaseline ? "1× (baseline)" : Times(row.Mean);
-                    body.Append(Inv, $"""<text x="{BarX + width + 6:0.#}" y="{middle + 4}">{Escape(label)}<tspan class="mu s"> ({row.Count})</tspan></text>""").Append('\n');
-                }
-                y += RowHeight;
-            }
-            y = bottom + 14;
+            var x = BarX + tick / axisMax * BarWidth;
+            body.Append(Inv, $"""<line class="gr" x1="{x:0.#}" y1="{top}" x2="{x:0.#}" y2="{bottom}"/>""").Append('\n');
+            Text(body, x, bottom + 14, Number(tick) + unit, "mu s", "middle");
         }
-        return Document(Width, y + Margin, body);
+        foreach (var bar in bars)
+        {
+            var middle = y + RowHeight / 2 + 2;
+            var isBaseline = bar.Library.Name == baseline;
+            Text(body, Margin, middle + 4, bar.Library.Name, isBaseline ? "h2" : null);
+            Text(body, LanguageX, middle + 4, bar.Library.Language, "mu s");
+            if (double.IsNaN(bar.Value))
+            {
+                Text(body, BarX + 6, middle + 4, bar.Label, "rej s");
+            }
+            else
+            {
+                var width = Math.Max(1, bar.Value / axisMax * BarWidth);
+                body.Append(Inv, $"""<rect class="{(isBaseline ? "base" : "oth")}" x="{BarX}" y="{middle - 7}" width="{width:0.#}" height="14" rx="2"/>""").Append('\n');
+                body.Append(Inv, $"""<text x="{BarX + width + 6:0.#}" y="{middle + 4}">{Escape(bar.Label)}<tspan class="mu s">{Escape(bar.Note)}</tspan></text>""").Append('\n');
+            }
+            y += RowHeight;
+        }
+        return bottom + 14;
     }
 
     public static string Entries(BenchmarkRun run, Operation operation)
@@ -301,7 +363,7 @@ static class Svg
                 {
                     case CellKind.Baseline:
                         Rect(body, cx, y, Column - 2, CellHeight, "nb");
-                        Text(body, centre, baseline, Time(cell.Value), "s", "middle");
+                        Text(body, centre, baseline, Duration(cell.MedianNs), "s", "middle");
                         break;
                     case CellKind.Rejected:
                         Rect(body, cx, y, Column - 2, CellHeight, "nb");
@@ -400,7 +462,7 @@ static class Svg
 
     static string Times(double ratio) => ratio.ToString(ratio < 10 ? "0.00" : ratio < 100 ? "0.0" : "0", Inv) + "×";
 
-    static string Time(double ns)
+    static string Duration(double ns)
     {
         var us = ns / 1000;
         return ns < 1000 ? ns.ToString("0", Inv) + " ns"

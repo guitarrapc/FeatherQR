@@ -96,11 +96,12 @@ for meta in "${metas[@]}"; do
 done
 dotnet run "$here/charts.cs" -- "${dirs[@]}"
 
-# One architecture's charts: the summary, then every entry of each operation.
+# Writes the named charts of one architecture that exist, as Markdown images.
 charts() {
   local folder=$1 path=$2 arch=$3
+  shift 3
   local name
-  for name in summary encode decode-matrix decode-image; do
+  for name in "$@"; do
     if [ -f "${folder}/${arch}/charts/${name}.svg" ]; then
       echo ""
       echo "![${arch} ${name}](${path}${arch}/charts/${name}.svg)"
@@ -125,7 +126,7 @@ for folder in "${dirs[@]}"; do
       {
         echo ""
         echo "## ${arch}${cpu:+, ${cpu}}"
-        charts "$folder" "" "$arch"
+        charts "$folder" "" "$arch" summary time encode decode-matrix decode-image
       } >>"$folder/README.md"
     fi
   done < <(jq -r '.archs[] | [.arch, .cpu // ""] | @tsv' "$folder/meta.json")
@@ -140,10 +141,7 @@ latest=$(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main
     "Every run of the `Cross-language benchmark` workflow, newest first. [The spec](\($spec)) describes what is measured and how to read it: only ratios within one run are results, since a hosted runner'"'"'s CPU model changes between jobs."'
   jq -r '"", "## \(.date): FeatherQR \(.featherqr // "?") on `\(.branch)`", "", "[The run](\(.dir)/README.md) has every entry of every operation."' "$results/$latest/meta.json"
   while IFS= read -r arch; do
-    if [ -f "$results/$latest/$arch/charts/summary.svg" ]; then
-      echo ""
-      echo "![${arch} summary](${latest}/${arch}/charts/summary.svg)"
-    fi
+    charts "$results/$latest" "${latest}/" "$arch" summary time
   done < <(jq -r '.archs[].arch' "$results/$latest/meta.json")
   jq -rs --arg repo "$repo" '
     "",
