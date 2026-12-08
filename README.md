@@ -8,7 +8,11 @@ Every run of the `Cross-language benchmark` workflow, newest first. [The spec](h
 
 ![linux-arm64 summary](2026-12-08-48103857066/linux-arm64/charts/summary.svg)
 
+![linux-arm64 time](2026-12-08-48103857066/linux-arm64/charts/time.svg)
+
 ![linux-x64 summary](2026-12-08-48103857066/linux-x64/charts/summary.svg)
+
+![linux-x64 time](2026-12-08-48103857066/linux-x64/charts/time.svg)
 
 ## Runs
 
