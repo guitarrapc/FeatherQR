@@ -95,11 +95,19 @@ The collector computes every statistic, so every row uses the same formula:
 - The container gets two CPUs (`--cpuset-cpus`), so the runtimes' background compiler and GC threads do not take the measured thread's CPU, and 4 GB of memory.
 - .NET runs workstation non-concurrent GC with a 1 GiB heap limit and a 32 MiB generation 0 budget, and the JVM runs G1 with a fixed 1 GiB heap. Both are set because both runtimes size their collector from the container's limits (the JVM picks SerialGC on one CPU) or from the CPU's cache. Go keeps its defaults (`GOGC=100`, `GOMAXPROCS` from the container's CPUs), since it does not size its collector from the container's memory.
 - Every result records the image ID, the commit, `lscpu`, the kernel and the .NET settings.
-- The `Cross-language benchmark` workflow runs on `workflow_dispatch` only, on ubuntu-24.04 and ubuntu-24.04-arm. It builds the image in every run and uploads the results as an artifact, with `run.md` in the job summary. Its inputs choose the CLIs, the entries, the rounds, the cold first call and the outside check. A last job adds the run to the `benchmark-results` branch with `publish-results.sh`.
+- The `Cross-language benchmark` workflow runs on `workflow_dispatch` only, on ubuntu-24.04 and ubuntu-24.04-arm. It builds the image in every run and uploads the results as an artifact, with `run.md` in the job summary. Its inputs choose the CLIs, the entries, the rounds, the cold first call and the outside check. A last job adds the run to the `benchmark-results` branch with `publish-results.sh`, which draws the charts with `charts.cs`.
 
 ### Results
 
-Every run is on the [`benchmark-results` branch](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results), newest first in its README. A run's folder holds each architecture's reports as Markdown and their JSON gzipped, with the commit, the CPU model and the image it ran. Results are read as ratios within one run under the limits in Lessons learned.
+Every run is on the [`benchmark-results` branch](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results), newest first in its README, which shows the newest run on main as charts. A run's folder holds each architecture's reports as Markdown, their JSON gzipped and their charts, with the commit, the CPU model and the image it ran. Results are read as ratios within one run under the limits in Lessons learned.
+
+`charts.cs` draws each architecture's charts as SVG:
+
+- The summary has a bar per library and operation: the geometric mean of the library's median per call over FeatherQR's, on the entries both pass, with their count. Libraries cover different entries, so a bar compares its library with FeatherQR, not with the bar beside it.
+- A chart per operation gives that ratio for every entry, and FeatherQR's own median per call.
+- A library is drawn by its first CLI in `clis.tsv`, its default build. The other builds and the wrapper variants stay in the reports.
+
+`publish-results.sh` draws every run again each time, so a change to the charts reaches every run.
 
 ## Why
 
@@ -142,6 +150,8 @@ A JVM library's warmup is a property of the library, not of the JVM, and some li
 | CI workflow | Manual dispatch only, the outside check off by default, a failed verification a warning, and only a failure to measure fails the job. A full run takes hours, a run answers a question rather than gating a change, and the ZXingCpp package's Unicode encode always fails verification | - |
 | Comparisons with other libraries | Kept on the `benchmark-results` branch, never the README. The README states what the library does, and a ratio holds for one CPU model. What NativeAOT's target costs this library is in the README, since the application chooses the target | - |
 | Where runs are kept | A branch of their own, written by the workflow. Artifacts and job summaries expire after 90 days. main takes changes only through pull requests with required checks, which a pull request opened by a workflow does not start. A run's data, about 1.4 MB gzipped, does not belong in the code's history either | - |
+| Chart axis | Linear from 0, so FeatherQR's bar is 1× and a bar's length is its ratio. A log axis would fit the range from 1× to 200× better, but its bars would start at an arbitrary value and their lengths would not be the ratios | - |
+| Chart format | SVG with no package, in the viewer's light or dark scheme. GitHub shows it in the branch's Markdown, and a chart stays text that the next commit can diff | - |
 
 ## Lessons learned
 
