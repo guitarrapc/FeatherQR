@@ -4,20 +4,21 @@ Every run of the `Cross-language benchmark` workflow, newest first. [The spec](h
 
 ## 2026-12-08: FeatherQR 2.0.0-rc.2 on `main`
 
-[The run](2026-12-08-48103857066/README.md) has every entry of every operation.
+[The run](2026-12-08-48151019924/README.md) has every entry of every operation.
 
-![linux-arm64 summary](2026-12-08-48103857066/linux-arm64/charts/summary.svg)
+![linux-arm64 summary](2026-12-08-48151019924/linux-arm64/charts/summary.svg)
 
-![linux-arm64 time](2026-12-08-48103857066/linux-arm64/charts/time.svg)
+![linux-arm64 time](2026-12-08-48151019924/linux-arm64/charts/time.svg)
 
-![linux-x64 summary](2026-12-08-48103857066/linux-x64/charts/summary.svg)
+![linux-x64 summary](2026-12-08-48151019924/linux-x64/charts/summary.svg)
 
-![linux-x64 time](2026-12-08-48103857066/linux-x64/charts/time.svg)
+![linux-x64 time](2026-12-08-48151019924/linux-x64/charts/time.svg)
 
 ## Runs
 
 | Date | FeatherQR | Commit | Branch | Machines | Actions run |
 |---|---|---|---|---|---|
+| [2026-12-08](2026-12-08-48151019924/README.md) | 2.0.0-rc.2 | [c0386ed](https://github.com/guitarrapc/FeatherQR/commit/c0386ed279efbda66423c5bbba471ccb91789685) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 9V45 96-Core Processor | [48151019924](https://github.com/guitarrapc/FeatherQR/actions/runs/48151019924) |
 | [2026-12-08](2026-12-08-48103857066/README.md) | 2.0.0-rc.2 | [ce96756](https://github.com/guitarrapc/FeatherQR/commit/ce967560a428e15fe4eefef22a0b3b7734d657a9) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [48103857066](https://github.com/guitarrapc/FeatherQR/actions/runs/48103857066) |
 | [2026-12-02](2026-12-02-46791783206/README.md) | 2.0.0-rc.1 | [702f2b0](https://github.com/guitarrapc/FeatherQR/commit/702f2b08e50322f840417c5bbf960da7983a5621) | `benchmark-refresh` | linux-arm64 Neoverse-N2<br>linux-x64 Intel(R) Xeon(R) 6975P-C | [46791783206](https://github.com/guitarrapc/FeatherQR/actions/runs/46791783206) |
 | [2026-10-06](2026-10-06-37392043344/README.md) | 2.0.0-preview.4 | [b6db98b](https://github.com/guitarrapc/FeatherQR/commit/b6db98bf0730cc9239fa13fcfdd4e79ec2c823ea) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [37392043344](https://github.com/guitarrapc/FeatherQR/actions/runs/37392043344) |
