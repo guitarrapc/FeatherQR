@@ -1,0 +1,10 @@
+# Cross-language benchmark, 2026-10-06
+
+FeatherQR 2.0.0-preview.4 at [b6db98b](https://github.com/guitarrapc/FeatherQR/commit/b6db98bf0730cc9239fa13fcfdd4e79ec2c823ea) on `main`, [Actions run 37392043344](https://github.com/guitarrapc/FeatherQR/actions/runs/37392043344). Only ratios within one run are results, as [the spec](https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/specs/qrcode-cross-language-benchmark.md) explains.
+
+| Architecture | CPU | Entries | CLIs | Kernel | Runtime | Image | Reports |
+|---|---|---:|---:|---|---|---|---|
+| linux-arm64 | Neoverse-N2 | 33 | 17 | 6.17.0-1022-azure | .NET 10.0.12 linux-arm64 | `sha256:f0ef14b4b0cf` | [cold.md](linux-arm64/cold.md), [run.md](linux-arm64/run.md) |
+| linux-x64 | AMD EPYC 7763 64-Core Processor | 33 | 26 | 6.17.0-1022-azure | .NET 10.0.12 linux-x64 | `sha256:ef914e4a463d` | [cold.md](linux-x64/cold.md), [run.md](linux-x64/run.md) |
+
+Each architecture folder also holds every report's JSON, gzipped. The collector's `agree` command reads two `run.json` files.
