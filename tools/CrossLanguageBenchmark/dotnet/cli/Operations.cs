@@ -1,4 +1,3 @@
-using System.Text;
 using FeatherQR;
 
 /// <summary>
@@ -9,13 +8,11 @@ using FeatherQR;
 /// </remarks>
 internal static class Operations
 {
-    private const string Failed = "\"status\":\"failed\"";
-
     public static Operation Load(string op, string symbology, string input, string? ecc, string? version) => (op, symbology) switch
     {
-        ("encode", "qr") => EncodeQR(ReadText(input), Enum.Parse<QREccLevel>(Required(ecc, "--ecc")), int.Parse(Required(version, "--version"))),
-        ("encode", "microqr") => EncodeMicroQR(ReadText(input), Enum.Parse<MicroQREccLevel>(Required(ecc, "--ecc")), Enum.Parse<MicroQRVersion>(Required(version, "--version"))),
-        ("encode", "rmqr") => EncodeRmQR(ReadText(input), Enum.Parse<RmQREccLevel>(Required(ecc, "--ecc")), Enum.Parse<RmQRVersion>(Required(version, "--version"))),
+        ("encode", "qr") => EncodeQR(Protocol.ReadText(input), Enum.Parse<QREccLevel>(Required(ecc, "--ecc")), int.Parse(Required(version, "--version"))),
+        ("encode", "microqr") => EncodeMicroQR(Protocol.ReadText(input), Enum.Parse<MicroQREccLevel>(Required(ecc, "--ecc")), Enum.Parse<MicroQRVersion>(Required(version, "--version"))),
+        ("encode", "rmqr") => EncodeRmQR(Protocol.ReadText(input), Enum.Parse<RmQREccLevel>(Required(ecc, "--ecc")), Enum.Parse<RmQRVersion>(Required(version, "--version"))),
         ("decode-matrix", "qr") => DecodeMatrixQR(ReadMatrix(input, square: true)),
         ("decode-matrix", "microqr") => DecodeMatrixMicroQR(ReadMatrix(input, square: true)),
         ("decode-matrix", "rmqr") => DecodeMatrixRmQR(ReadMatrix(input, square: false)),
@@ -33,7 +30,7 @@ internal static class Operations
             () => Encoded(() =>
             {
                 var data = QRCodeGenerator.Create(text.AsSpan(), level, options);
-                return Matrix(data.Size, data.Size, (row, col) => data[row, col]);
+                return Protocol.Matrix(data.Size, data.Size, (row, col) => data[row, col]);
             }));
     }
 
@@ -45,7 +42,7 @@ internal static class Operations
             () => Encoded(() =>
             {
                 var data = MicroQRCodeGenerator.Create(text.AsSpan(), level, options);
-                return Matrix(data.Size, data.Size, (row, col) => data[row, col]);
+                return Protocol.Matrix(data.Size, data.Size, (row, col) => data[row, col]);
             }));
     }
 
@@ -57,7 +54,7 @@ internal static class Operations
             () => Encoded(() =>
             {
                 var data = RmQRCodeGenerator.Create(text.AsSpan(), level, options);
-                return Matrix(data.Width, data.Height, (row, col) => data[row, col]);
+                return Protocol.Matrix(data.Width, data.Height, (row, col) => data[row, col]);
             }));
     }
 
@@ -65,57 +62,54 @@ internal static class Operations
         () =>
         {
             QRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => QRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _) ? Decoded(text) : Failed);
+        () => QRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeMatrixMicroQR((byte[] Modules, int Width, int Height) m) => new(
         () =>
         {
             MicroQRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => MicroQRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _) ? Decoded(text) : Failed);
+        () => MicroQRCodeDecoder.TryDecode(m.Modules, m.Width, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeMatrixRmQR((byte[] Modules, int Width, int Height) m) => new(
         () =>
         {
             RmQRCodeDecoder.TryDecode(m.Modules, m.Width, m.Height, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => RmQRCodeDecoder.TryDecode(m.Modules, m.Width, m.Height, out var text, out _) ? Decoded(text) : Failed);
+        () => RmQRCodeDecoder.TryDecode(m.Modules, m.Width, m.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeImageQR((byte[] Pixels, int Width, int Height) image) => new(
         () =>
         {
             QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Decoded(text) : Failed);
+        () => QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeImageMicroQR((byte[] Pixels, int Width, int Height) image) => new(
         () =>
         {
             MicroQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => MicroQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Decoded(text) : Failed);
+        () => MicroQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeImageRmQR((byte[] Pixels, int Width, int Height) image) => new(
         () =>
         {
             RmQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _);
-            return Fold(text);
+            return Protocol.Fold(text);
         },
-        () => RmQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Decoded(text) : Failed);
+        () => RmQRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
     // The folds read the result's content, not only its presence.
-    private static ulong Fold(string? text) => text is { Length: > 0 } ? (ulong)text.Length * 31 + text[^1] : 0;
     private static ulong Fold(QRCodeData data) => (ulong)data.Size * 2 + (data[data.Size / 2, data.Size / 2] ? 1UL : 0);
     private static ulong Fold(MicroQRCodeData data) => (ulong)data.Size * 2 + (data[data.Size / 2, data.Size / 2] ? 1UL : 0);
     private static ulong Fold(RmQRCodeData data) => (ulong)data.Width * 2 + (data[data.Height / 2, data.Width / 2] ? 1UL : 0);
-
-    private static string Decoded(string text) => $"\"status\":\"ok\",\"text\":\"{Convert.ToHexString(Encoding.UTF8.GetBytes(text))}\"";
 
     private static string Encoded(Func<string> matrix)
     {
@@ -126,26 +120,9 @@ internal static class Operations
         catch (ArgumentException)
         {
             // A generator refuses content it cannot hold with an argument exception.
-            return Failed;
+            return Protocol.Failed;
         }
     }
-
-    /// <summary>Rows top to bottom, 1 for a dark module, with whatever quiet zone the library returns.</summary>
-    private static string Matrix(int width, int height, Func<int, int, bool> isDark)
-    {
-        var json = new StringBuilder($"\"status\":\"ok\",\"matrix\":{{\"width\":{width},\"height\":{height},\"rows\":[");
-        for (var row = 0; row < height; row++)
-        {
-            json.Append(row == 0 ? "\"" : ",\"");
-            for (var col = 0; col < width; col++)
-                json.Append(isDark(row, col) ? '1' : '0');
-            json.Append('"');
-        }
-        return json.Append("]}").ToString();
-    }
-
-    // The payload's exact bytes: a byte order mark would stay in the text rather than be dropped.
-    private static string ReadText(string path) => Encoding.UTF8.GetString(File.ReadAllBytes(path));
 
     /// <summary>A bare symbol, one pixel per module: 0 (dark) becomes module 1.</summary>
     private static (byte[] Modules, int Width, int Height) ReadMatrix(string path, bool square)

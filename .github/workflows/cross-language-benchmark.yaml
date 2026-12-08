@@ -4,6 +4,7 @@ name: Cross-language benchmark
 # Manual only: a full run takes hours, and it answers a question rather than gating a change.
 # Only ratios within one run are results, since a hosted runner's CPU model changes between jobs: hold two runs of one commit
 # against each other with the collector's agree command.
+# Every run is kept on the benchmark-results branch, which the publish job needs to exist.
 
 on:
   workflow_dispatch:
@@ -95,3 +96,47 @@ jobs:
           name: xlang-${{ matrix.arch }}-${{ github.run_id }}
           path: ${{ runner.temp }}/xlang
           if-no-files-found: error
+
+  # Artifacts and job summaries expire, so every run also lands on the benchmark-results branch.
+  publish:
+    needs: benchmark
+    # An architecture that failed to measure does not take the other's results with it.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: benchmark-results
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: benchmark-results
+          path: results
+          persist-credentials: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          pattern: xlang-*-${{ github.run_id }}
+          path: ${{ runner.temp }}/artifacts
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          bash tools/CrossLanguageBenchmark/publish-results.sh "${RUNNER_TEMP}/artifacts" results "$RUN_ID"
+          cd results
+          git add -A
+          # A re-run of this job finds the run already there.
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Add run ${RUN_ID} (${GITHUB_REF_NAME} ${GITHUB_SHA::7})"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/benchmark-results

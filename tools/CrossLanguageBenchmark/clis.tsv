@@ -19,6 +19,12 @@ zint-v3	/opt/xlang/cpp/x86-64-v3/zint-cli
 # shared library: against zxingcpp-default, the second is what the wrapper adds.
 zxingcpp-net	/opt/xlang/zxingcpp-net/zxingcpp-net-cli
 zxingcpp-net-own	/opt/xlang/zxingcpp-net-own/zxingcpp-net-cli
+# The .NET libraries the benchmark project compares, on the same runtime and settings as featherqr-jit. zxing-net is ZXing's code on .NET,
+# so against zxing-java the runtime is the difference.
+zxing-net	/opt/xlang/zxing-net/zxing-net-cli
+qrcoder	/opt/xlang/qrcoder/qrcoder-cli
+qrcodegenerator	/opt/xlang/qrcodegenerator/qrcodegenerator-cli
+codeglyphx	/opt/xlang/codeglyphx/codeglyphx-cli
 # The JVM sizes its GC from the container's CPUs and memory, so G1 and a fixed 1 GiB heap are set, as .NET's are in the image.
 # The JVM CLIs also raise the run's warmup and batch length to their own floors (Protocol.java): BoofCV's image decode settled
 # only after 8 to 9 s, and the JVM's per-call time swings by about 5 % from second to second.

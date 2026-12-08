@@ -1,4 +1,3 @@
-using System.Text;
 using ZXingCpp;
 
 /// <summary>
@@ -12,8 +11,6 @@ using ZXingCpp;
 /// </remarks>
 internal static class ZXingCppOperations
 {
-    private const string Failed = "\"status\":\"failed\"";
-
     public static Operation Load(string op, string symbology, string input, string? ecc, string? version)
     {
         if (symbology is not ("qr" or "microqr" or "rmqr"))
@@ -27,7 +24,7 @@ internal static class ZXingCppOperations
                 _ => BarcodeFormat.RMQRCode,
             }),
             "encode" => Encode(
-                Encoding.UTF8.GetString(File.ReadAllBytes(input)),
+                Protocol.ReadText(input),
                 symbology switch
                 {
                     "qr" => BarcodeFormat.QRCode,
@@ -48,7 +45,7 @@ internal static class ZXingCppOperations
             () =>
             {
                 var barcodes = reader.Read(pixels, image.Width, image.Height, ImageFormat.Lum);
-                var fold = barcodes.Length > 0 ? Fold(barcodes[0].Text) : 0;
+                var fold = barcodes.Length > 0 ? Protocol.Fold(barcodes[0].Text) : 0;
                 foreach (var barcode in barcodes)
                     barcode.Dispose();
                 return fold;
@@ -58,7 +55,7 @@ internal static class ZXingCppOperations
                 var barcodes = reader.Read(pixels, image.Width, image.Height, ImageFormat.Lum);
                 try
                 {
-                    return barcodes.Length > 0 && barcodes[0].IsValid ? $"\"status\":\"ok\",\"text\":\"{Convert.ToHexString(Encoding.UTF8.GetBytes(barcodes[0].Text))}\"" : Failed;
+                    return barcodes.Length > 0 && barcodes[0].IsValid ? Protocol.Decoded(barcodes[0].Text) : Protocol.Failed;
                 }
                 finally
                 {
@@ -86,25 +83,16 @@ internal static class ZXingCppOperations
                     using var writer = new WriterOptions { Scale = 1, AddQuietZones = false };
                     using var image = barcode.ToImage(writer);
                     var pixels = image.ToArray();
-                    var json = new StringBuilder($"\"status\":\"ok\",\"matrix\":{{\"width\":{image.Width},\"height\":{image.Height},\"rows\":[");
-                    for (var row = 0; row < image.Height; row++)
-                    {
-                        json.Append(row == 0 ? "\"" : ",\"");
-                        for (var col = 0; col < image.Width; col++)
-                            json.Append(pixels[row * image.Width + col] < 128 ? '1' : '0');
-                        json.Append('"');
-                    }
-                    return json.Append("]}").ToString();
+                    var width = image.Width;
+                    return Protocol.Matrix(width, image.Height, (row, col) => pixels[row * width + col] < 128);
                 }
                 catch (Exception)
                 {
                     // The package reports a refused symbol with a plain Exception.
-                    return Failed;
+                    return Protocol.Failed;
                 }
             });
     }
-
-    private static ulong Fold(string text) => text is { Length: > 0 } ? (ulong)text.Length * 31 + text[^1] : 0;
 
     // libzint's numbering, which the writer hands to libzint as it is: the Standard QR version, M1 to M4 as 1 to 4, or an rMQR size's index in libzint's order.
     private static readonly string[] RmQRSizes =

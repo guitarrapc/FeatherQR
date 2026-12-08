@@ -108,6 +108,10 @@ COPY tools/CrossLanguageBenchmark/ tools/CrossLanguageBenchmark/
 # The reference project is built here so its packages are restored; BenchmarkDotNet rebuilds it when it runs.
 RUN dotnet publish tools/CrossLanguageBenchmark/dotnet/cli -c Release -o /opt/xlang/featherqr-jit \
     && dotnet publish tools/CrossLanguageBenchmark/dotnet/zxingcpp -c Release -o /opt/xlang/zxingcpp-net \
+    && dotnet publish tools/CrossLanguageBenchmark/dotnet/zxingnet -c Release -o /opt/xlang/zxing-net \
+    && dotnet publish tools/CrossLanguageBenchmark/dotnet/qrcoder -c Release -o /opt/xlang/qrcoder \
+    && dotnet publish tools/CrossLanguageBenchmark/dotnet/qrcodegenerator -c Release -o /opt/xlang/qrcodegenerator \
+    && dotnet publish tools/CrossLanguageBenchmark/dotnet/codeglyphx -c Release -o /opt/xlang/codeglyphx \
     && dotnet publish tools/CrossLanguageBenchmark/collector -c Release -o /opt/xlang/collector \
     && dotnet build tools/CrossLanguageBenchmark/dotnet/reference -c Release \
     && dotnet /opt/xlang/collector/collector.dll corpus --out /opt/xlang/corpus \
