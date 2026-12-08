@@ -1007,7 +1007,7 @@ SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itsel
 Linux with font support:
 
 ```xml
-<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0-rc.1" />
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0-rc.2" />
 <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.148.0" />
 ```
 
@@ -1058,6 +1058,10 @@ On x64, a default NativeAOT build targets CPUs without AVX, so FeatherQR uses it
 ### WebAssembly
 
 See [samples/BlazorWasm](https://github.com/guitarrapc/FeatherQR/tree/main/samples/BlazorWasm) for Blazor, and the [Playground source](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR.Playground) for standalone WebAssembly.
+
+### Unity
+
+See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Unity) for Unity 6.7 and 7 on Mono, IL2CPP, and CoreCLR. It has helpers for textures, meshes, and cameras, and compares FeatherQR with ZXing.Net in Unity players.
 
 ## Benchmarks
 
