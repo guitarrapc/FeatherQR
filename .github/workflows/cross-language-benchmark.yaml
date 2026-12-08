@@ -123,6 +123,10 @@ jobs:
         with:
           pattern: xlang-*-${{ github.run_id }}
           path: ${{ runner.temp }}/artifacts
+      # publish-results.sh draws the charts with charts.cs.
+      - uses: guitarrapc/actions/.github/actions/setup-dotnet@main
+        with:
+          dotnet-version: 10.0.x
       - name: Publish
         shell: bash
         env:
@@ -131,7 +135,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          bash tools/CrossLanguageBenchmark/publish-results.sh "${RUNNER_TEMP}/artifacts" results "$RUN_ID"
+          bash tools/CrossLanguageBenchmark/publish-results.sh results "${RUNNER_TEMP}/artifacts" "$RUN_ID"
           cd results
           git add -A
           # A re-run of this job finds the run already there.
