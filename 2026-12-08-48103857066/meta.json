@@ -1,0 +1,39 @@
+{
+  "dir": "2026-12-08-48103857066",
+  "date": "2026-12-08",
+  "runId": 48103857066,
+  "url": "https://github.com/guitarrapc/FeatherQR/actions/runs/48103857066",
+  "branch": "main",
+  "commit": "ce967560a428e15fe4eefef22a0b3b7734d657a9",
+  "featherqr": "2.0.0-rc.2",
+  "archs": [
+    {
+      "arch": "linux-arm64",
+      "cpu": "Neoverse-N2",
+      "kernel": "7.0.0-1020-azure",
+      "runtime": ".NET 10.0.15 linux-arm64",
+      "image": "sha256:7ad61c818acbd607d3b14098ec200de54b1801db2fad340d918458f5b7e2c657",
+      "featherqr": "2.0.0-rc.2",
+      "entries": 33,
+      "clis": 21,
+      "reports": [
+        "cold.md",
+        "run.md"
+      ]
+    },
+    {
+      "arch": "linux-x64",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "kernel": "7.0.0-1020-azure",
+      "runtime": ".NET 10.0.15 linux-x64",
+      "image": "sha256:acc2479e0bd924b71f5c5d169e5112df9773d5783b847450edebd98977232a88",
+      "featherqr": "2.0.0-rc.2",
+      "entries": 33,
+      "clis": 30,
+      "reports": [
+        "cold.md",
+        "run.md"
+      ]
+    }
+  ]
+}
