@@ -903,6 +903,7 @@ string Shell(string outline, string content)
           href="https://github.com/guitarrapc/FeatherQR/releases/tag/{{Uri.EscapeDataString(version)}}"
           aria-label="Release {{version}}, open on GitHub">v{{version}}</a>
         <a class="nav-link" href="../">Playground</a>
+        <a class="nav-link" href="../benchmarks.html" aria-label="Benchmarks against other QR code libraries">Benchmarks</a>
         <span class="meta"><span id="count">{{model.Length}} types</span>{{(sourceCommit is null ? "" : $" &middot; source {sourceCommit}")}}</span>
       </header>
 

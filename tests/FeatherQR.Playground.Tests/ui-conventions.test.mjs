@@ -10,6 +10,7 @@ const html = read('index.html');
 const siteCss = read('site.css');
 const css = siteCss + read('style.css');
 const apiHtml = read('api/index.html');
+const benchmarksHtml = read('benchmarks.html');
 const generator = read('tools/public_api.cs', repo);
 const scripts = readdirSync(root).filter(name => name.endsWith('.js')).map(name => [name, read(name)]);
 
@@ -19,6 +20,7 @@ const sampleCss = read('wwwroot/css/app.css', sample);
 const markup = name => read(name, sample).split(/^@code\b/m)[0];
 const pages = [
   ['index.html', html],
+  ['benchmarks.html', benchmarksHtml],
   ['Home.razor', markup('Pages/Home.razor')],
   ['MainLayout.razor', markup('Layout/MainLayout.razor')],
 ];
@@ -145,6 +147,32 @@ test('the API page ends with the footer of the Playground', () => {
   assert.equal(footer(apiHtml), footer(html));
 });
 
+test('the Benchmarks page ends with the footer of the Playground', () => {
+  const footer = page => flat(/<footer>[\s\S]*<\/footer>/.exec(page)?.[0] ?? '');
+  assert.ok(footer(benchmarksHtml).length > 0);
+  assert.equal(footer(benchmarksHtml), footer(html));
+});
+
+test('the Benchmarks page takes the chosen theme before it draws, as the Playground does', () => {
+  const themeScript = page => flat(/<head>[\s\S]*?<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '');
+  assert.ok(themeScript(html).includes('skqr-playground-color-mode'));
+  assert.equal(themeScript(benchmarksHtml), themeScript(html));
+});
+
+test('every page links the other two', () => {
+  const links = page => [...page.matchAll(/<a\b[^>]*class="nav-link"[^>]*>/g)].map(match => attribute(match[0], 'href'));
+  assert.deepEqual(links(html), ['api/index.html', 'benchmarks.html']);
+  assert.deepEqual(links(benchmarksHtml), ['./', 'api/index.html']);
+  assert.deepEqual(links(apiHtml), ['../', '../benchmarks.html']);
+});
+
+test('a chosen theme sets the color scheme, which form controls and SVG images follow', () => {
+  // The root's color-scheme property outranks the color-scheme meta tag the theme script sets.
+  const site = rules(siteCss);
+  assert.equal(site.get(':root[data-theme="light"]')?.get('color-scheme'), 'light');
+  assert.equal(site.get(':root[data-theme="dark"]')?.get('color-scheme'), 'dark');
+});
+
 test('the API page names the release as the Playground does', () => {
   // The assembly version has four numbers and no prerelease label, so it names no release.
   const badge = /<a class="version-badge"[^>]*>([^<]*)<\/a>/.exec(apiHtml);
@@ -198,12 +226,15 @@ test('an id ends with the kind of control it names', () => {
   }
 });
 
-test('headings step down one level at a time', () => {
-  const levels = [...html.matchAll(/<h([1-6])\b/g)].map(match => Number(match[1]));
-  levels.forEach((level, index) => {
-    if (index > 0) assert.ok(level <= levels[index - 1] + 1, `h${levels[index - 1]} is followed by h${level}`);
+for (const [name, page] of [['index.html', html], ['benchmarks.html', benchmarksHtml]]) {
+  test(`${name}: headings step down one level at a time`, () => {
+    const levels = [...page.matchAll(/<h([1-6])\b/g)].map(match => Number(match[1]));
+    assert.ok(levels.length > 0);
+    levels.forEach((level, index) => {
+      if (index > 0) assert.ok(level <= levels[index - 1] + 1, `h${levels[index - 1]} is followed by h${level}`);
+    });
   });
-});
+}
 
 test('a rule the sample shares with the Playground says the same', () => {
   // The sample keeps its own stylesheet so that it can be copied alone. What it shares must not drift.

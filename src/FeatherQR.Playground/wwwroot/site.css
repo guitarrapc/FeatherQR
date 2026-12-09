@@ -41,7 +41,14 @@
   }
 }
 
+/* A chosen theme sets the root's color scheme, which outranks the theme script's meta tag.
+   Form controls and SVG images in img elements draw in it. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #12141c;
   --panel-bg: #1a1d28;
   --panel-border: #2a2f40;

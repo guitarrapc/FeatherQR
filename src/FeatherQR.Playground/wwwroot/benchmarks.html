@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>FeatherQR Benchmarks</title>
+  <meta name="description" content="FeatherQR timed against QR code libraries in C, C++, Rust, Go, Java and .NET">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" id="meta-color-scheme" content="light dark" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>
+    (function () {
+      var key = 'skqr-playground-color-mode';
+      var root = document.documentElement;
+      var meta = document.getElementById('meta-color-scheme');
+      function syncMeta(mode) {
+        if (!meta) return;
+        if (mode === 'light') meta.setAttribute('content', 'light');
+        else if (mode === 'dark') meta.setAttribute('content', 'dark');
+        else meta.setAttribute('content', 'light dark');
+      }
+      try {
+        var v = localStorage.getItem(key);
+        if (v === 'light') {
+          root.setAttribute('data-theme', 'light');
+          syncMeta('light');
+        } else if (v === 'dark') {
+          root.setAttribute('data-theme', 'dark');
+          syncMeta('dark');
+        } else {
+          root.removeAttribute('data-theme');
+          syncMeta('system');
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="site#[.{fingerprint}].css">
+  <link rel="stylesheet" href="style#[.{fingerprint}].css">
+</head>
+
+<body>
+  <nav id="header-bar">
+    <header>
+      <div class="site-title-row">
+        <h1>
+          <a href="https://github.com/guitarrapc/FeatherQR" target="_blank" rel="noopener noreferrer"
+            aria-label="FeatherQR on GitHub"><span
+              class="site-logo" aria-hidden="true"></span></a>
+          FeatherQR Benchmarks
+        </h1>
+        <a class="nav-link" href="./">Playground</a>
+        <a class="nav-link" href="api/index.html" aria-label="Public API listing">API</a>
+      </div>
+      <p class="tagline">FeatherQR timed against QR code libraries in C, C++, Rust, Go, Java and .NET</p>
+    </header>
+  </nav>
+  <main class="benchmarks">
+    <section class="panel benchmarks__about" aria-labelledby="benchmarks-about-heading">
+      <h2 id="benchmarks-about-heading">Reading the charts</h2>
+      <ul>
+        <li>Every library runs as a native build on a GitHub-hosted Linux runner, not on the WebAssembly runtime in
+          this tab.</li>
+        <li>A bar gives a library's time against FeatherQR's on the same entries. The axis starts at 0, so
+          FeatherQR's bar is 1×.</li>
+        <li>A runner's CPU model changes between runs, so compare ratios within one run. A time holds for its run's
+          CPU only.</li>
+        <li>This page shows the newest run on main. The
+          <a href="https://github.com/guitarrapc/FeatherQR/tree/benchmark-results" target="_blank"
+            rel="noopener noreferrer">benchmark-results branch</a> has every run, a chart for every entry and the
+          data, and <a href="https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/specs/qrcode-cross-language-benchmark.md"
+            target="_blank" rel="noopener noreferrer">the spec</a> describes how each library is measured.</li>
+      </ul>
+    </section>
+    <p id="benchmarks-status" class="status-line" aria-live="polite">Loading the newest run…</p>
+    <div id="benchmarks-run" class="benchmarks__run" hidden></div>
+  </main>
+  <footer>
+    <p class="footer-copy-row">
+      <a class="repo-mark" href="https://github.com/guitarrapc/FeatherQR" target="_blank"
+        rel="noopener noreferrer" aria-label="FeatherQR on GitHub">
+        <svg class="repo-mark__icon" viewBox="0 0 98 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+            d="M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59 2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367 7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.235-22.23-5.42-22.23-24.251 0-5.378 1.94-9.778 5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125 0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2 0 18.905-11.404 23.06-22.324 24.251 1.75 1.52 3.318 4.491 3.318 9.022 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364 19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0z" />
+        </svg>
+      </a>
+      <span class="footer-copy-sep" aria-hidden="true">|</span>
+      <span class="footer-copy-text">© 2026 <a href="https://github.com/guitarrapc" target="_blank"
+          rel="noopener noreferrer">guitarrapc</a>. The source
+        code and website content are licensed <a
+          href="https://github.com/guitarrapc/FeatherQR/blob/main/LICENSE" target="_blank"
+          rel="noopener noreferrer">MIT</a>.</span>
+      <span class="footer-copy-sep" aria-hidden="true">|</span>
+      <button type="button" id="theme-cycle-btn" class="theme-cycle-btn toolbar-icon-btn" data-theme-mode="system"
+        title="Cycle color theme: System → Light → Dark."
+        aria-label="Color theme: System. Click to cycle: System, Light, Dark.">
+        <svg class="theme-cycle-btn__svg theme-cycle-btn__svg--system" width="16" height="16" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+        <svg class="theme-cycle-btn__svg theme-cycle-btn__svg--light" width="16" height="16" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true">
+          <circle cx="12" cy="12" r="5" />
+          <line x1="12" y1="1" x2="12" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="23" />
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+          <line x1="1" y1="12" x2="3" y2="12" />
+          <line x1="21" y1="12" x2="23" y2="12" />
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+        </svg>
+        <svg class="theme-cycle-btn__svg theme-cycle-btn__svg--dark" width="16" height="16" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+    </p>
+  </footer>
+  <script type="importmap">{}</script>
+  <script type="module" src="benchmarks#[.{fingerprint}].js"></script>
+</body>

@@ -635,3 +635,40 @@ progress {
   font-size: 0.9rem;
 }
 
+/* ─── Benchmarks page ─── */
+
+.benchmarks,
+.benchmarks__run {
+  display: grid;
+  gap: 16px;
+}
+
+.benchmarks h2 {
+  font-size: 1.05rem;
+  margin: 0 0 8px;
+}
+
+.benchmarks__about ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.benchmarks__run p {
+  margin: 0;
+}
+
+/* A chart keeps its drawn width and shrinks with a narrow window. Its link opens it at full size. */
+.benchmarks__chart {
+  display: block;
+  margin-top: 12px;
+}
+
+.benchmarks__chart img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+

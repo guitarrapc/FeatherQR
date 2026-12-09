@@ -9,8 +9,9 @@ It runs FeatherQR and SkiaSharp through WebAssembly. Text and images are process
 - **Encode bytes:** switch Content to **Bytes (hex)** to write bytes exactly as given. Type hex, or use **Load file…** to fill the field with a file's bytes. For Standard QR and rMQR, an optional **ECI assignment** tells readers how to interpret the bytes, such as 899 for binary data. Kanji mode and the GS1 and AIM data formats apply to text only, so they are off in this mode.
 - **Check readability:** each generated image is decoded back as a self-check, which compares the bytes and the assignment in Bytes mode. Use **Decode an image** to read an existing image. Its **Bytes** view shows the symbol's bytes as a hex dump with its ECI assignment, and a symbol that holds no text, such as binary data, shows its bytes only.
 - **Simulate a photograph:** **Photograph the code** applies tilt, blur, noise, lighting and other camera effects. **Find the limit** increases one effect to explore when decoding fails.
-- **Measure throughput:** **Performance benchmark** runs either encoding alone or the full encode, render and PNG pipeline. Results measure the WebAssembly runtime in your browser, not native .NET performance. For native .NET, see the [benchmarks](https://github.com/guitarrapc/FeatherQR#benchmarks) and the [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results).
+- **Measure throughput:** **Performance benchmark** runs either encoding alone or the full encode, render and PNG pipeline. Results measure the WebAssembly runtime in your browser, not native .NET performance. For native .NET, see the [benchmarks](https://github.com/guitarrapc/FeatherQR#benchmarks) and the Benchmarks page.
 - **Browse the API:** the [API reference](https://guitarrapc.github.io/FeatherQR/api/index.html) lists public types and members with their documentation.
+- **Compare with other libraries:** the [Benchmarks page](https://guitarrapc.github.io/FeatherQR/benchmarks.html) shows the newest cross-language run on main, which times FeatherQR against QR code libraries in C, C++, Rust, Go, Java and .NET as native builds on Linux. It reads the charts from the [benchmark-results branch](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) when it opens, and the branch has every run.
 
 If a preset requests an error-correction level unavailable for the selected symbology, the current supported level is retained.
 For Micro QR, a fixed version also limits ECC: M1 uses EDO, M2/M3 allow L or M, and M4 allows L, M or Q. Auto offers all four levels. Changing version keeps a compatible ECC; otherwise it selects EDO for M1 or M for the other versions. Shared links follow the same rule.
@@ -57,7 +58,7 @@ node --experimental-default-type=module --test tests/FeatherQR.Playground.Tests/
 ```
 
 The tests cover preset and symbology combinations, control edits, share-link restoration, hex parsing, the Bytes mode control rules and the preview column while the content gives no code.
-Also verify generation, decode preview, the benchmark panel and a share-link round trip in the published app.
+Also verify generation, decode preview, the benchmark panel, a share-link round trip and the Benchmarks page in both themes in the published app.
 The `build-playground` job in [build.yaml](../../.github/workflows/build.yaml) runs the JavaScript tests and publishes Release without AOT.
 
 ### Updating the API reference
