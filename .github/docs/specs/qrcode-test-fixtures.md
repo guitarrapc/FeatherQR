@@ -205,6 +205,8 @@ The readers are this library, zxing-cpp and ZXing.Net, each given the same grays
 
 A reader run by hand in its own harness, such as go-qr, is scored beside the others on the grey images the sweep writes, because a reader that converts a photograph its own way moves the reads at the edge of a decoder. go-qr is never in CI and never a test's dependency, and no Go code or result file is committed. go-qr states that its thresholds were tuned on BoofCV's set, so ZXing's set is the fairer column, and both are recorded.
 
+The [cross-language benchmark](qrcode-cross-language-benchmark.md) counts the committed zxing-cpp samples and BoofCV's photographs for every library it times, with the same grey conversion and scoring, and publishes the counts. The sweep stays the tool for finding and explaining a gap.
+
 The sweep counts by these rules:
 
 - Render parameters are seeded by arithmetic on the case and kind indices, never `GetHashCode`, which is randomized per process. So two runs write byte-identical result files and two trees pair render for render. The camera kinds follow the other kinds in the list, so the earlier kinds' seeds stay fixed.

@@ -68,6 +68,26 @@ test('an architecture with no report has no charts, so the page leaves it out', 
   assert.deepEqual(run.architectures.map(a => a.heading), ['linux-x64, AMD EPYC']);
 });
 
+test('a chart is shown when its report is listed', () => {
+  const files = reports => readRun(meta({ archs: [{ arch: 'linux-x64', reports }] })).architectures.flatMap(a => a.charts.map(c => c.src.split('/').pop()));
+  assert.deepEqual(files(['run.md']), ['summary.svg', 'time.svg']);
+  assert.deepEqual(files(['accuracy.md']), ['accuracy.svg']);
+  assert.deepEqual(files(['accuracy.md', 'cold.md', 'run.md']), ['summary.svg', 'time.svg', 'accuracy.svg']);
+  // Only the run and accuracy reports have a chart the page shows.
+  assert.deepEqual(files(['cold.md', 'outside.md']), []);
+});
+
+test('the accuracy chart reads as the page shows it', () => {
+  const run = readRun(meta({ archs: [{ arch: 'linux-x64', cpu: 'AMD EPYC', reports: ['accuracy.md'] }] }));
+  assert.deepEqual(run.architectures, [{
+    heading: 'linux-x64, AMD EPYC',
+    charts: [{
+      src: `${raw}2026-12-08-48151019924/linux-x64/charts/accuracy.svg`,
+      alt: 'Images read on linux-x64, AMD EPYC: a bar for each library and image set.',
+    }],
+  }]);
+});
+
 test('a run with no report on any architecture reads with none', () => {
   assert.deepEqual(readRun(meta({ archs: [{ arch: 'linux-x64', reports: [] }] })).architectures, []);
 });

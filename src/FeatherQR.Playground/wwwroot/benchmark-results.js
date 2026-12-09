@@ -8,10 +8,11 @@ const RAW = 'https://raw.githubusercontent.com/guitarrapc/FeatherQR/benchmark-re
 export const LATEST_URL = `${RAW}latest.json`;
 export const BRANCH_URL = `${REPOSITORY}/tree/benchmark-results`;
 
-// Each chart's file, its title, and what a bar stands for.
+// Each chart's report, its file, its title, and what a bar stands for.
 const CHARTS = [
-  ['summary', 'Time against FeatherQR', 'library, operation and symbology'],
-  ['time', 'Time per call on a URL in a Standard QR code', 'library and operation'],
+  ['run.md', 'summary', 'Time against FeatherQR', 'library, operation and symbology'],
+  ['run.md', 'time', 'Time per call on a URL in a Standard QR code', 'library and operation'],
+  ['accuracy.md', 'accuracy', 'Images read', 'library and image set'],
 ];
 
 const RUN_FOLDER = /^\d{4}-\d{2}-\d{2}-\d+$/;
@@ -25,7 +26,7 @@ const isMissingOrText = value => value === null || value === undefined || isText
 
 /**
  * The run that a latest.json describes, as the page shows it, or null when the file does not describe one.
- * An architecture with no report has no charts, so it is left out.
+ * A chart is shown when its report is listed, and an architecture with no chart is left out.
  */
 export function readRun(meta) {
   if (!isObject(meta)) return null;
@@ -38,15 +39,15 @@ export function readRun(meta) {
   for (const entry of archs) {
     if (!isObject(entry) || !isText(entry.arch) || !ARCHITECTURE.test(entry.arch)) return null;
     if (!isMissingOrText(entry.cpu) || !Array.isArray(entry.reports)) return null;
-    if (entry.reports.length === 0) continue;
     const heading = entry.cpu ? `${entry.arch}, ${entry.cpu}` : entry.arch;
-    architectures.push({
-      heading,
-      charts: CHARTS.map(([name, title, bar]) => ({
+    const charts = CHARTS
+      .filter(([report]) => entry.reports.includes(report))
+      .map(([, name, title, bar]) => ({
         src: `${RAW}${dir}/${entry.arch}/charts/${name}.svg`,
         alt: `${title} on ${heading}: a bar for each ${bar}.`,
-      })),
-    });
+      }));
+    if (charts.length === 0) continue;
+    architectures.push({ heading, charts });
   }
 
   return {

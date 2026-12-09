@@ -2,9 +2,11 @@
 //! FeatherQR's CLI (tools/CrossLanguageBenchmark/dotnet/cli/Program.cs), which is the reference implementation.
 //! See .github/docs/specs/qrcode-cross-language-benchmark.md ("Protocol").
 
+use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+#[derive(Clone)]
 pub struct Args {
     pub mode: String,
     pub op: String,
@@ -35,7 +37,7 @@ pub struct Operation {
 pub fn run(
     library: &str,
     library_version: &str,
-    load: impl FnOnce(&Args) -> Result<Option<Operation>, String>,
+    load: impl Fn(&Args) -> Result<Option<Operation>, String>,
 ) -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     if raw.len() < 4 {
@@ -52,6 +54,9 @@ pub fn run(
     };
     args.ecc = args.option("--ecc").map(str::to_string);
     args.version = args.option("--version").map(str::to_string);
+    if args.mode == "read" {
+        return read(&args, &load);
+    }
 
     let mut json = format!(
         "{{\"protocol\":1,\"library\":\"{library}\",\"libraryVersion\":\"{library_version}\",\"runtime\":\"{}\",\"build\":\"{}\",\"mode\":\"{}\"",
@@ -158,6 +163,46 @@ pub fn run(
     ExitCode::SUCCESS
 }
 
+/// The read mode: one untimed call on each input the list file names, each printed as a line of JSON once it returns. A process that
+/// crashes or hangs has printed every input before the one it stopped on, so the collector starts a new one after it. An error or a
+/// panic is that input's status, so the next input is still read.
+fn read(list: &Args, load: &impl Fn(&Args) -> Result<Option<Operation>, String>) -> ExitCode {
+    let text = match std::fs::read_to_string(&list.input) {
+        Ok(text) => text,
+        Err(e) => {
+            eprintln!("{}: {e}", list.input);
+            return ExitCode::from(2);
+        }
+    };
+    let mut out = std::io::stdout().lock();
+    for (index, input) in text.lines().filter(|l| !l.is_empty()).enumerate() {
+        let mut args = list.clone();
+        args.input = input.to_string();
+        let described = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match load(&args) {
+            Ok(Some(mut operation)) => Some((operation.describe)()),
+            Ok(None) => None,
+            Err(message) => {
+                eprintln!("{input}: {message}");
+                Some(ERROR.to_string())
+            }
+        }));
+        let described = match described {
+            Ok(Some(described)) => described,
+            Ok(None) => {
+                let _ = write!(out, "{{\"protocol\":1,\"mode\":\"read\",\"status\":\"unsupported\"}}\n");
+                return ExitCode::SUCCESS;
+            }
+            // The panic hook has written the message to standard error.
+            Err(_) => ERROR.to_string(),
+        };
+        let _ = write!(out, "{{\"protocol\":1,\"mode\":\"read\",\"index\":{index},{described}}}\n");
+        let _ = out.flush();
+    }
+    ExitCode::SUCCESS
+}
+
+const ERROR: &str = "\"status\":\"error\"";
+
 fn number(args: &Args, name: &str, fallback: f64) -> f64 {
     args.option(name)
         .and_then(|v| v.parse().ok())
@@ -166,7 +211,7 @@ fn number(args: &Args, name: &str, fallback: f64) -> f64 {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: <cli> <run|fixed|cold|noop> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]"
+        "usage: <cli> <run|fixed|cold|noop|read> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]"
     );
     ExitCode::from(2)
 }

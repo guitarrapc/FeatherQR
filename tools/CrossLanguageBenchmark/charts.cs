@@ -7,7 +7,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-// Draws a Cross-language benchmark run's charts as SVG, from the run.json.gz files publish-results.sh keeps in a run folder.
+// Draws a Cross-language benchmark run's charts as SVG, from the run.json.gz and accuracy.json.gz files publish-results.sh keeps in a
+// run folder.
 //
 //   dotnet run tools/CrossLanguageBenchmark/charts.cs -- <run-folder>...
 //
@@ -15,6 +16,8 @@ using System.Text.RegularExpressions;
 // library's time on one entry, and charts/<operation>.svg, one cell per entry.
 // A ratio is a library's median per call over the baseline's on the same entry. The baseline is the run's first CLI, and a library
 // is drawn by its first CLI in the run, which clis.tsv makes its default build.
+// From the accuracy pass it writes charts/accuracy.svg, one bar per library for each image set, and charts/accuracy-boofcv.svg, each
+// library's reads by category of BoofCV's photographs.
 
 if (args.Length == 0)
 {
@@ -26,25 +29,39 @@ foreach (var folder in args)
     foreach (var arch in Directory.GetDirectories(folder).Order(StringComparer.Ordinal))
     {
         var data = Path.Combine(arch, "run.json.gz");
-        if (!File.Exists(data))
+        var accuracyData = Path.Combine(arch, "accuracy.json.gz");
+        if (!File.Exists(data) && !File.Exists(accuracyData))
         {
             continue;
         }
-        var run = BenchmarkRun.Load(data, Path.Combine(folder, "meta.json"), Path.GetFileName(arch));
+        var meta = Path.Combine(folder, "meta.json");
         var output = Path.Combine(arch, "charts");
         if (Directory.Exists(output))
         {
             Directory.Delete(output, recursive: true);
         }
         Directory.CreateDirectory(output);
-        File.WriteAllText(Path.Combine(output, "summary.svg"), Svg.Summary(run));
-        if (Svg.Time(run) is { } time)
+        if (File.Exists(data))
         {
-            File.WriteAllText(Path.Combine(output, "time.svg"), time);
+            var run = BenchmarkRun.Load(data, meta, Path.GetFileName(arch));
+            File.WriteAllText(Path.Combine(output, "summary.svg"), Svg.Summary(run));
+            if (Svg.Time(run) is { } time)
+            {
+                File.WriteAllText(Path.Combine(output, "time.svg"), time);
+            }
+            foreach (var operation in run.Operations)
+            {
+                File.WriteAllText(Path.Combine(output, operation.Name + ".svg"), Svg.Entries(run, operation));
+            }
         }
-        foreach (var operation in run.Operations)
+        if (File.Exists(accuracyData))
         {
-            File.WriteAllText(Path.Combine(output, operation.Name + ".svg"), Svg.Entries(run, operation));
+            var accuracy = AccuracyRun.Load(accuracyData, meta, Path.GetFileName(arch));
+            File.WriteAllText(Path.Combine(output, "accuracy.svg"), Svg.Accuracy(accuracy));
+            if (accuracy.Sets.FirstOrDefault(s => s.Source == "boofcv") is { } boofcv)
+            {
+                File.WriteAllText(Path.Combine(output, "accuracy-boofcv.svg"), Svg.Categories(accuracy, boofcv));
+            }
         }
         Console.Error.WriteLine($"wrote {output}");
     }
@@ -182,11 +199,17 @@ sealed record BenchmarkRun(string Arch, string Machine, string Caption, string B
         }).ToArray();
 
         var machine = root.GetProperty("Machine");
-        var cpu = Regex.Match(machine.GetProperty("Lscpu").GetString() ?? "", @"Model name:\s*(?<v>[^\n]+)") is { Success: true } c ? c.Groups["v"].Value.Trim() : "";
-        return new BenchmarkRun(arch, cpu.Length > 0 ? $"{arch}, {cpu}" : arch, RunCaption(meta, machine), libraries[0].Name, operations);
+        return new BenchmarkRun(arch, MachineName(arch, machine), RunCaption(meta, machine), libraries[0].Name, operations);
     }
 
-    static string Language(string library, string runtime) => runtime switch
+    // The architecture and the CPU's model name.
+    internal static string MachineName(string arch, JsonElement machine)
+    {
+        var cpu = Regex.Match(machine.GetProperty("Lscpu").GetString() ?? "", @"Model name:\s*(?<v>[^\n]+)") is { Success: true } c ? c.Groups["v"].Value.Trim() : "";
+        return cpu.Length > 0 ? $"{arch}, {cpu}" : arch;
+    }
+
+    internal static string Language(string library, string runtime) => runtime switch
     {
         _ when runtime.StartsWith(".NET", StringComparison.Ordinal) => ".NET",
         _ when runtime.StartsWith("Java", StringComparison.Ordinal) => "Java",
@@ -204,7 +227,7 @@ sealed record BenchmarkRun(string Arch, string Machine, string Caption, string B
         _ => operation,
     };
 
-    static string RunCaption(string meta, JsonElement machine)
+    internal static string RunCaption(string meta, JsonElement machine)
     {
         if (!File.Exists(meta))
         {
@@ -216,6 +239,51 @@ sealed record BenchmarkRun(string Arch, string Machine, string Caption, string B
         var m = json.RootElement;
         var sha = m.GetProperty("commit").GetString() ?? "";
         return $"{m.GetProperty("date").GetString()}, FeatherQR {m.GetProperty("featherqr").GetString()} at {sha[..Math.Min(7, sha.Length)]} on {m.GetProperty("branch").GetString()}, run {m.GetProperty("runId").GetInt64()}";
+    }
+}
+
+// A set of the accuracy pass: per image, its sample set or category (Groups) and its file (Names). A sample set's image appears once
+// at each right angle, so Names repeats.
+sealed record AccuracySet(string Key, string Source, string Symbology, bool KnownTexts, string[] Groups, string[] Names)
+{
+    public int Count => Groups.Length;
+}
+
+// A library's outcome on each image of the sets it reads: R read, W another text, U unconfirmed, - nothing, E the call threw,
+// T timed out, C crashed, S skipped.
+sealed record AccuracyReader(Library Library, Dictionary<string, string> Outcomes)
+{
+    public int Count(string set, char outcome) => Outcomes.TryGetValue(set, out var o) ? o.Count(c => c == outcome) : 0;
+}
+
+// The baseline is the first reader, the first CLI in clis.tsv.
+sealed record AccuracyRun(string Machine, string Caption, string Baseline, AccuracySet[] Sets, AccuracyReader[] Readers)
+{
+    public static AccuracyRun Load(string data, string meta, string arch)
+    {
+        using var stream = new GZipStream(File.OpenRead(data), CompressionMode.Decompress);
+        using var json = JsonDocument.Parse(stream);
+        var root = json.RootElement;
+        var sets = root.GetProperty("Sets").EnumerateArray().Select(s =>
+        {
+            var images = s.GetProperty("Images").EnumerateArray().ToArray();
+            return new AccuracySet(
+                s.GetProperty("Key").GetString() ?? "",
+                s.GetProperty("Source").GetString() ?? "",
+                s.GetProperty("Symbology").GetString() ?? "",
+                s.GetProperty("KnownTexts").GetBoolean(),
+                [.. images.Select(i => i.GetProperty("Group").GetString() ?? "")],
+                [.. images.Select(i => i.GetProperty("Name").GetString() ?? "")]);
+        }).ToArray();
+        var readers = root.GetProperty("Readers").EnumerateArray().Select(r =>
+        {
+            var cli = r.GetProperty("Cli").GetString() ?? "";
+            var name = r.GetProperty("Library").GetString() ?? cli;
+            var library = new Library(name, BenchmarkRun.Language(name, r.GetProperty("Runtime").GetString() ?? ""), cli);
+            return new AccuracyReader(library, r.GetProperty("Outcomes").EnumerateObject().ToDictionary(o => o.Name, o => o.Value.GetString() ?? ""));
+        }).ToArray();
+        var machine = root.GetProperty("Machine");
+        return new AccuracyRun(BenchmarkRun.MachineName(arch, machine), BenchmarkRun.RunCaption(meta, machine), readers.Length > 0 ? readers[0].Library.Name : "", sets, readers);
     }
 }
 
@@ -322,6 +390,122 @@ static class Svg
         return Document(BarChartWidth, y + Margin, body);
     }
 
+    // BoofCV's set first: it is the larger, and no sample set's image is in it.
+    public static string Accuracy(AccuracyRun run)
+    {
+        var body = new StringBuilder();
+        var y = Header(body, $"Images read, {run.Machine}", run.Caption,
+            "Each bar is the share of a set's images a library read, with their count. The axis is linear from 0 to 100 %.",
+            "Every library is handed the same grey pixels, told the symbology, and makes the call the time charts time.",
+            "A sample set's image is read upright and at the three other right angles. Its text file names one text, and a read with",
+            "another text was the symbol in another character set or text format, or another symbol in the image.",
+            "BoofCV's photographs are labelled with corners, not texts, so a text counts only when another read in the set gives it too.",
+            "zxing-cpp tests against its sample sets, and BoofCV against its photographs.",
+            $"{run.Baseline}'s tests read the sample sets, and its development measured both.");
+        foreach (var set in run.Sets.OrderBy(s => s.Source == "boofcv" ? 0 : 1))
+        {
+            var bars = run.Readers
+                .Where(r => r.Outcomes.ContainsKey(set.Key))
+                .Select(r =>
+                {
+                    var read = r.Count(set.Key, 'R');
+                    return new Bar(r.Library, 100.0 * read / set.Count, $"{read.ToString("N0", Inv)} ({Percent(read, set.Count)})", Note(r, set));
+                })
+                .OrderBy(b => b.Library.Name == run.Baseline ? 0 : 1)
+                .ThenByDescending(b => b.Value)
+                .ToArray();
+            y = BarPanel(body, y, SetTitle(set), run.Baseline, bars, " %", fixedMax: 100, barWidth: 360);
+        }
+        return Document(BarChartWidth, y + Margin, body);
+    }
+
+    // Each library's reads in each category of BoofCV's photographs: a column a library, a row a category.
+    public static string Categories(AccuracyRun run, AccuracySet set)
+    {
+        const int NameWidth = 150;
+        const int Column = 76;
+        const int CellHeight = 22;
+        var readers = run.Readers
+            .Where(r => r.Outcomes.ContainsKey(set.Key))
+            .OrderBy(r => r.Library.Name == run.Baseline ? 0 : 1)
+            .ThenByDescending(r => r.Count(set.Key, 'R'))
+            .ToArray();
+        var groups = set.Groups.Distinct().ToArray();
+
+        var body = new StringBuilder();
+        var y = Header(body, $"BoofCV's photographs by category, {run.Machine}", run.Caption,
+            "Each cell is how many of a category's photographs a library read, shaded by their share.",
+            "A text counts only when another read in the set gives it too. Every library is handed the same grey pixels.");
+        y += 22;
+        var x0 = Margin + NameWidth;
+        for (var i = 0; i < readers.Length; i++)
+        {
+            var centre = x0 + i * Column + Column / 2.0;
+            Text(body, centre, y, readers[i].Library.Name, readers[i].Library.Name == run.Baseline ? "h2" : null, "middle");
+            Text(body, centre, y + 14, readers[i].Library.Language, "mu s", "middle");
+        }
+        y += 24;
+
+        foreach (var group in groups.Append(null))
+        {
+            var indices = Enumerable.Range(0, set.Count).Where(i => group is null || set.Groups[i] == group).ToArray();
+            var label = $"{(group ?? "all").Replace('_', ' ')} ({indices.Length.ToString(Inv)})";
+            Text(body, Margin, y + CellHeight / 2 + 4, label, group is null ? "h2" : null);
+            for (var i = 0; i < readers.Length; i++)
+            {
+                var outcomes = readers[i].Outcomes[set.Key];
+                var read = indices.Count(k => outcomes[k] == 'R');
+                var step = ShareStep((double)read / indices.Length);
+                var cx = x0 + i * Column + 1;
+                Rect(body, cx, y, Column - 2, CellHeight, $"b{step}");
+                Text(body, cx + (Column - 2) / 2.0, y + CellHeight / 2 + 4, read.ToString(Inv), $"k{step} s", "middle");
+            }
+            y += CellHeight + 2;
+        }
+
+        y += 18;
+        var end = Legend(body, y, "Share read:", ShareLabels);
+        y += 14;
+        return Document(Math.Max(x0 + readers.Length * Column + Margin, end + Margin), y + Margin, body);
+    }
+
+    static string SetTitle(AccuracySet set)
+    {
+        var symbology = SymbologyName(set.Symbology);
+        var images = set.Names.Distinct().Count();
+        return set.Source switch
+        {
+            "boofcv" => $"BoofCV's photographs, {symbology}: {set.Count.ToString("N0", Inv)} photographs",
+            "zxing-cpp-samples" when images < set.Count => $"zxing-cpp's sample sets, {symbology}: {images.ToString("N0", Inv)} images, each at four right angles ({set.Count.ToString("N0", Inv)})",
+            "zxing-cpp-samples" => $"zxing-cpp's sample sets, {symbology}: {images.ToString("N0", Inv)} images",
+            _ => $"{set.Source}, {symbology}: {set.Count.ToString("N0", Inv)} images",
+        };
+    }
+
+    // The reads that are not counted, when there are any.
+    static string Note(AccuracyReader reader, AccuracySet set)
+    {
+        var parts = ((char Outcome, string Name)[])[(set.KnownTexts ? 'W' : 'U', set.KnownTexts ? "another text" : "unconfirmed"), ('E', "error"), ('T', "timed out"), ('C', "crashed"), ('S', "skipped")];
+        var counted = parts.Select(p => (p.Name, Count: reader.Count(set.Key, p.Outcome))).Where(p => p.Count > 0).Select(p => $"{p.Count.ToString(Inv)} {p.Name}").ToArray();
+        return counted.Length == 0 ? "" : $" ({string.Join(", ", counted)})";
+    }
+
+    static string Percent(int count, int total) => $"{(100.0 * count / total).ToString("0.0", Inv)} %";
+
+    // A share read: b0 for all, darker as less is read, as the ratio cells grow darker with the time.
+    static readonly double[] ShareSteps = [1, 0.9, 0.8, 0.6, 0.4, 0.2];
+    static readonly string[] ShareLabels = ["all", "90 % and over", "80–90 %", "60–80 %", "40–60 %", "20–40 %", "under 20 %"];
+
+    static int ShareStep(double share)
+    {
+        var i = 0;
+        while (i < ShareSteps.Length && share < ShareSteps[i])
+        {
+            i++;
+        }
+        return i;
+    }
+
     const int BarChartWidth = 820;
 
     // A bar's Value is in the axis's unit. A NaN Value draws no bar, and its Label in red.
@@ -342,24 +526,24 @@ static class Svg
         return y + 12;
     }
 
-    // One operation's bars on a linear axis from 0, with a tick labelled by its value and the unit.
-    static int BarPanel(StringBuilder body, int y, string title, string baseline, Bar[] bars, string unit)
+    // One panel's bars on a linear axis from 0, with a tick labelled by its value and the unit. The axis ends at fixedMax when given,
+    // and otherwise past the longest bar. A panel whose bars carry long notes takes a shorter axis, so a note beside a full bar fits.
+    static int BarPanel(StringBuilder body, int y, string title, string baseline, Bar[] bars, string unit, double? fixedMax = null, int barWidth = 460)
     {
         const int LanguageX = 214;
         const int BarX = 262;
-        const int BarWidth = 460;
 
         y += 30;
         Text(body, Margin, y, title, "h2");
         y += 10;
-        var max = bars.Where(b => !double.IsNaN(b.Value)).Select(b => b.Value).DefaultIfEmpty(1).Max();
+        var max = fixedMax ?? bars.Where(b => !double.IsNaN(b.Value)).Select(b => b.Value).DefaultIfEmpty(1).Max();
         var step = NiceStep(max / 5);
         var axisMax = Math.Ceiling(max / step) * step;
         var top = y;
         var bottom = y + bars.Length * RowHeight + 4;
         for (var tick = 0d; tick <= axisMax + step / 2; tick += step)
         {
-            var x = BarX + tick / axisMax * BarWidth;
+            var x = BarX + tick / axisMax * barWidth;
             body.Append(Inv, $"""<line class="gr" x1="{x:0.#}" y1="{top}" x2="{x:0.#}" y2="{bottom}"/>""").Append('\n');
             Text(body, x, bottom + 14, Number(tick) + unit, "mu s", "middle");
         }
@@ -375,7 +559,7 @@ static class Svg
             }
             else
             {
-                var width = Math.Max(1, bar.Value / axisMax * BarWidth);
+                var width = Math.Max(1, bar.Value / axisMax * barWidth);
                 body.Append(Inv, $"""<rect class="{(isBaseline ? "base" : "oth")}" x="{BarX}" y="{middle - 7}" width="{width:0.#}" height="14" rx="2"/>""").Append('\n');
                 body.Append(Inv, $"""<text x="{BarX + width + 6:0.#}" y="{middle + 4}">{Escape(bar.Label)}<tspan class="mu s">{Escape(bar.Note)}</tspan></text>""").Append('\n');
             }
@@ -458,18 +642,24 @@ static class Svg
             y += CellHeight + 2;
         }
 
-        // The legend: one swatch per step.
         y += 18;
-        Text(body, Margin, y + 11, $"Times {run.Baseline}:", "mu s");
-        var lx = Margin + 104;
-        for (var i = 0; i < StepLabels.Length; i++)
+        var end = Legend(body, y, $"Times {run.Baseline}:", StepLabels);
+        y += 14;
+        return Document(Math.Max(width, end + Margin), y + Margin, body);
+    }
+
+    // One swatch per step after the title, and the x where the legend ends.
+    static int Legend(StringBuilder body, int y, string title, string[] labels)
+    {
+        Text(body, Margin, y + 11, title, "mu s");
+        var lx = Margin + title.Length * 6 + 8;
+        for (var i = 0; i < labels.Length; i++)
         {
             Rect(body, lx, y, 14, 14, $"b{i}");
-            Text(body, lx + 19, y + 11, StepLabels[i], "mu s");
-            lx += 19 + (StepLabels[i].Length * 6) + 14;
+            Text(body, lx + 19, y + 11, labels[i], "mu s");
+            lx += 19 + (labels[i].Length * 6) + 14;
         }
-        y += 14;
-        return Document(Math.Max(width, lx + Margin), y + Margin, body);
+        return lx;
     }
 
     static string Document(int width, int height, StringBuilder body) =>
@@ -526,14 +716,16 @@ static class Svg
     static string Symbology(string entry)
     {
         var name = entry[(entry.IndexOf('/') + 1)..];
-        return name[..name.IndexOf('-')] switch
-        {
-            "qr" => "Standard QR",
-            "microqr" => "Micro QR",
-            "rmqr" => "rMQR",
-            var other => other,
-        };
+        return SymbologyName(name[..name.IndexOf('-')]);
     }
+
+    static string SymbologyName(string symbology) => symbology switch
+    {
+        "qr" => "Standard QR",
+        "microqr" => "Micro QR",
+        "rmqr" => "rMQR",
+        var other => other,
+    };
 
     // An operation's entries by symbology, in the run's order. Versions runs from the smallest symbol to the largest, as
     // v1–v4, and is empty when the corpus table misses an entry.

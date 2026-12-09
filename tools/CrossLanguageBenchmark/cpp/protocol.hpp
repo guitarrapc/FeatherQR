@@ -137,10 +137,41 @@ inline Image ReadPgm(const std::string& path)
 
 inline int Usage()
 {
-    std::fputs("usage: <cli> <run|fixed|cold|noop> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] "
+    std::fputs("usage: <cli> <run|fixed|cold|noop|read> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] "
                "[--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]\n",
                stderr);
     return 2;
+}
+
+// The read mode: one untimed call on each input the list file names, each printed as a line of JSON once it returns. A process that
+// crashes or hangs has printed every input before the one it stopped on, so the collector starts a new one after it.
+inline int Read(const Args& listArgs, const std::function<std::optional<Operation>(const Args&)>& load)
+{
+    std::ifstream list(listArgs.input);
+    if (!list) {
+        std::fprintf(stderr, "%s: cannot open\n", listArgs.input.c_str());
+        return 2;
+    }
+    std::string input;
+    for (int index = 0; std::getline(list, input); ++index) {
+        Args args = listArgs;
+        args.input = input;
+        std::string described;
+        try {
+            const auto operation = load(args);
+            if (!operation) {
+                std::printf("{\"protocol\":1,\"mode\":\"read\",\"status\":\"unsupported\"}\n");
+                return 0;
+            }
+            described = operation->describe();
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "%s: %s\n", input.c_str(), e.what());
+            described = "\"status\":\"error\"";
+        }
+        std::printf("{\"protocol\":1,\"mode\":\"read\",\"index\":%d,%s}\n", index, described.c_str());
+        std::fflush(stdout);
+    }
+    return 0;
 }
 
 // Runs the protocol for one library. load returns no operation for one the library does not offer, and throws on a bad argument.
@@ -152,6 +183,8 @@ inline int Run(const std::string& library, const std::string& libraryVersion, in
     Args args{argv[1], argv[2], argv[3], argv[4], std::nullopt, std::nullopt, {argv + 5, argv + argc}};
     args.ecc = args.option("--ecc");
     args.version = args.option("--version");
+    if (args.mode == "read")
+        return Read(args, load);
 
     std::string json = "{\"protocol\":1,\"library\":\"" + library + "\",\"libraryVersion\":\"" + libraryVersion + "\",\"runtime\":\"g++ " __VERSION__
                        "\",\"build\":\"" XLANG_BUILD "\",\"mode\":\"" + args.mode + "\"";

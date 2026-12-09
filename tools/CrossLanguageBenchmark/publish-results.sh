@@ -11,6 +11,7 @@
 #
 # A run lands in <date>-<run-id>/: README.md, meta.json, and per architecture every report's .md, its .json gzipped and charts/.
 # The branch's README.md is the index, and latest.json is the meta.json of the run the index shows.
+# latest/<arch>/ holds the newest accuracy charts at a path that does not change, for the repository's README.
 set -euo pipefail
 shopt -s nullglob
 
@@ -63,9 +64,9 @@ if [ $# -ge 3 ]; then
           kernel: $m.Kernel,
           runtime: $m.Runtime,
           image: $m.Image,
-          featherqr: ([.Results[] | select(.Library == "FeatherQR") | .LibraryVersion][0]),
-          entries: ([.Results[].Key] | unique | length),
-          clis: ([.Results[].Cli] | unique | length),
+          featherqr: ([(.Results // [])[], (.Readers // [])[] | select(.Library == "FeatherQR") | .LibraryVersion][0]),
+          entries: (if .Results then [.Results[].Key] | unique | length else null end),
+          clis: (if .Results then [.Results[].Cli] | unique | length else null end),
           reports: $ARGS.positional
         }' "${reports[@]}" <"$machine")")
   done
@@ -123,11 +124,11 @@ for folder in "${dirs[@]}"; do
     "Each architecture folder also holds every report'"'"'s JSON, gzipped. The collector'"'"'s `agree` command reads two `run.json` files."
   ' "$folder/meta.json" >"$folder/README.md"
   while IFS=$'\t' read -r arch cpu; do
-    if [ -f "$folder/$arch/charts/summary.svg" ]; then
+    if [ -d "$folder/$arch/charts" ]; then
       {
         echo ""
         echo "## ${arch}${cpu:+, ${cpu}}"
-        charts "$folder" "" "$arch" summary time encode decode-matrix decode-image
+        charts "$folder" "" "$arch" summary time encode decode-matrix decode-image accuracy accuracy-boofcv
       } >>"$folder/README.md"
     fi
   done < <(jq -r '.archs[] | [.arch, .cpu // ""] | @tsv' "$folder/meta.json")
@@ -137,6 +138,20 @@ done
 latest=$(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main")) + .)[0].dir' "${metas[@]}")
 # The Playground's Benchmarks page reads it to show the same run.
 cp "$results/$latest/meta.json" "$results/latest.json"
+
+# Per architecture, the newest run on main that has accuracy charts, or the newest run when none on main has them. A run started
+# without the accuracy pass so leaves the charts of the run before it.
+rm -rf "${results:?}/latest"
+while IFS= read -r dir; do
+  for chart in "$results/$dir"/*/charts/accuracy.svg; do
+    charts_dir=$(dirname "$chart")
+    arch=$(basename "$(dirname "$charts_dir")")
+    if [ ! -d "$results/latest/$arch" ]; then
+      mkdir -p "$results/latest/$arch"
+      cp "$charts_dir"/accuracy*.svg "$results/latest/$arch/"
+    fi
+  done
+done < <(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main")) + .) | .[].dir' "${metas[@]}")
 {
   jq -rn --arg spec "$spec" '
     "# Cross-language benchmark results",
@@ -144,7 +159,7 @@ cp "$results/$latest/meta.json" "$results/latest.json"
     "Every run of the `Cross-language benchmark` workflow, newest first. [The spec](\($spec)) describes what is measured and how to read it: only ratios within one run are results, since a hosted runner'"'"'s CPU model changes between jobs."'
   jq -r '"", "## \(.date): FeatherQR \(.featherqr // "?") on `\(.branch)`", "", "[The run](\(.dir)/README.md) has every entry of every operation."' "$results/$latest/meta.json"
   while IFS= read -r arch; do
-    charts "$results/$latest" "${latest}/" "$arch" summary time
+    charts "$results/$latest" "${latest}/" "$arch" summary time accuracy
   done < <(jq -r '.archs[].arch' "$results/$latest/meta.json")
   jq -rs --arg repo "$repo" '
     "",

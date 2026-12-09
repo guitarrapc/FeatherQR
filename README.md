@@ -759,6 +759,10 @@ Full samples: [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main
 
 The decoders read module matrices, screenshots, generated images, scans, and camera photos. They handle rotated, mirrored, and tilted symbols, gradual shading, and soft-edged shadows. Glare, damage, blur, curved surfaces, steep angles, and strong lens distortion make reads less reliable.
 
+The [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) count the real photographs and scans each library reads when every library gets the same pixels:
+
+![Images read by each library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/benchmark-results/latest/linux-x64/accuracy.svg)
+
 ```csharp
 // A generated symbol
 var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
@@ -1067,7 +1071,7 @@ See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Un
 
 The [benchmarks](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR.Benchmark) run on .NET 10 with an AMD Ryzen 9 7950X3D CPU.
 
-The [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) time FeatherQR against libraries in C, C++, Rust, Go, Java, and .NET on Linux x64 and arm64.
+The [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) time FeatherQR against libraries in C, C++, Rust, Go, Java, and .NET on Linux x64 and arm64, and count the real images each library reads.
 
 Each payload of the corpus:
 
