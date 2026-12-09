@@ -11,6 +11,7 @@ internal sealed record Case(string Id, string Symbology, string Payload, string 
 internal static class Corpus
 {
     /// <summary>The payloads and symbols of the benchmark project's <c>Simple*</c> classes, so a row here can be held against a row there.</summary>
+    /// <remarks>A case's ID names its content, so a changed case takes a new ID. charts.cs describes every kept run's cases by ID.</remarks>
     public static readonly Case[] Cases =
     [
         new("qr-numeric", "qr", "0123456789012345678901234567890123456789", "L", "1"),

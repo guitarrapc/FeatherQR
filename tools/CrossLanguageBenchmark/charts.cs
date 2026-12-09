@@ -11,8 +11,8 @@ using System.Text.RegularExpressions;
 //
 //   dotnet run tools/CrossLanguageBenchmark/charts.cs -- <run-folder>...
 //
-// Per architecture it writes charts/summary.svg, one bar per library and operation, charts/time.svg, each library's time on one
-// entry, and charts/<operation>.svg, one cell per entry.
+// Per architecture it writes charts/summary.svg, one bar per library for each operation and symbology, charts/time.svg, each
+// library's time on one entry, and charts/<operation>.svg, one cell per entry.
 // A ratio is a library's median per call over the baseline's on the same entry. The baseline is the run's first CLI, and a library
 // is drawn by its first CLI in the run, which clis.tsv makes its default build.
 
@@ -60,8 +60,56 @@ enum CellKind { None, Rejected, Ratio, Baseline }
 // Value is the ratio, 1 for the baseline. MedianNs is the library's own median per call, 0 for None and Rejected.
 readonly record struct Cell(CellKind Kind, double Value, double MedianNs);
 
-// Mean is the geometric mean of the Ratio cells, NaN when there is none. Count is how many it covers.
-sealed record Row(Library Library, Cell[] Cells, double Mean, int Count);
+// Mean is the geometric mean of the Ratio cells, NaN when there is none, and orders the rows.
+sealed record Row(Library Library, Cell[] Cells, double Mean)
+{
+    // The geometric mean of the given cells' ratios and how many it covers. The baseline's is 1 over its own passed cells.
+    public static (double Mean, int Count) MeanOf(IEnumerable<Cell> cells, bool isBaseline)
+    {
+        if (isBaseline)
+        {
+            return (1, cells.Count(c => c.Kind == CellKind.Baseline));
+        }
+        var ratios = cells.Where(c => c.Kind == CellKind.Ratio).Select(c => c.Value).ToArray();
+        return (ratios.Length > 0 ? Math.Exp(ratios.Average(Math.Log)) : double.NaN, ratios.Length);
+    }
+}
+
+// A corpus case as collector/Corpus.cs writes it. Width and Height are in modules, without the quiet zone.
+sealed record Case(string Version, string Ecc, int Width, int Height, int QuietZone, string Payload)
+{
+    static bool IsStandard(string version) => char.IsAsciiDigit(version[0]);
+
+    // v3, M2 or R7x43.
+    public string ShortVersion => IsStandard(Version) ? "v" + Version : Version;
+
+    public string LongVersion => IsStandard(Version) ? "version " + Version : Version;
+}
+
+static class Corpus
+{
+    // An image decode reads its symbol drawn at this many pixels a module.
+    public const int PixelsPerModule = 8;
+
+    // A case's ID names its content, so the table holds for every run on the branch.
+    static readonly Dictionary<string, Case> Cases = new()
+    {
+        ["qr-numeric"] = new("1", "L", 21, 21, 4, "40 digits"),
+        ["qr-alphanumeric"] = new("2", "L", 25, 25, 4, "34 alphanumeric characters"),
+        ["qr-url"] = new("3", "L", 29, 29, 4, "a 48-character URL"),
+        ["qr-unicode"] = new("4", "L", 33, 33, 4, "34 characters of mixed scripts in 71 UTF-8 bytes"),
+        ["qr-wifi"] = new("3", "L", 29, 29, 4, "a 44-character Wi-Fi string"),
+        ["microqr-numeric"] = new("M2", "L", 13, 13, 2, "10 digits"),
+        ["microqr-alphanumeric"] = new("M3", "L", 15, 15, 2, "14 alphanumeric characters"),
+        ["microqr-byte"] = new("M4", "M", 17, 17, 2, "13 bytes"),
+        ["rmqr-numeric"] = new("R7x43", "M", 43, 7, 2, "12 digits"),
+        ["rmqr-alphanumeric"] = new("R11x59", "M", 59, 11, 2, "43 alphanumeric characters"),
+        ["rmqr-byte"] = new("R17x139", "M", 139, 17, 2, "150 bytes"),
+    };
+
+    // The case of an entry such as encode/qr-url, or null for one the table does not hold.
+    public static Case? Find(string entry) => Cases.GetValueOrDefault(entry[(entry.IndexOf('/') + 1)..]);
+}
 
 // Rows start with the baseline, then go from the fastest library to the slowest.
 sealed record Operation(string Name, string Title, string[] Entries, Row[] Rows);
@@ -127,10 +175,7 @@ sealed record BenchmarkRun(string Arch, string Machine, string Caption, string B
                 {
                     continue;
                 }
-                var ratios = cells.Where(c => c.Kind == CellKind.Ratio).Select(c => c.Value).ToArray();
-                var mean = library.Cli == baseline ? 1 : ratios.Length > 0 ? Math.Exp(ratios.Average(Math.Log)) : double.NaN;
-                var count = library.Cli == baseline ? cells.Count(c => c.Kind == CellKind.Baseline) : ratios.Length;
-                rows.Add(new Row(library, cells, mean, count));
+                rows.Add(new Row(library, cells, Row.MeanOf(cells, library.Cli == baseline).Mean));
             }
             var ordered = rows.OrderBy(r => r.Library.Cli == baseline ? 0 : 1).ThenBy(r => double.IsNaN(r.Mean) ? double.MaxValue : r.Mean).ToArray();
             return new Operation(g.Key, Title(g.Key), entries, ordered);
@@ -199,7 +244,7 @@ static class Svg
     static readonly double[] Steps = [2, 5, 10, 20, 50, 100];
     static readonly string[] StepLabels = ["under 2×", "2–5×", "5–10×", "10–20×", "20–50×", "50–100×", "100× and over"];
 
-    // The time chart's entry: a URL in a QR code, which every library reads and writes.
+    // The time chart's entry: a URL in a Standard QR code, which every library reads and writes.
     const string TimeEntry = "qr-url";
 
     public static string Summary(BenchmarkRun run)
@@ -207,13 +252,28 @@ static class Svg
         var body = new StringBuilder();
         var y = Header(body, $"Time against {run.Baseline}, {run.Machine}", run.Caption,
             $"Each bar is a library's median per call over {run.Baseline}'s on the same entry, as a geometric mean over the entries both pass (n).",
-            "The axis is linear from 0, so the baseline's bar is 1×. The operation charts beside this one show every entry.");
+            "A panel holds one operation on one symbology. The axis is linear from 0, so the baseline's bar is 1×.",
+            "The operation charts beside this one show every entry, with its version and error correction level.");
         foreach (var operation in run.Operations)
         {
-            var bars = operation.Rows.Select(r => r.Library.Name == run.Baseline
-                ? new Bar(r.Library, 1, "1× (baseline)", $" ({r.Count})")
-                : double.IsNaN(r.Mean) ? new Bar(r.Library, double.NaN, "every entry rejected", "") : new Bar(r.Library, r.Mean, Times(r.Mean), $" ({r.Count})")).ToArray();
-            y = BarPanel(body, y, operation.Title, run.Baseline, bars, "×");
+            foreach (var group in Groups(operation))
+            {
+                var bars = operation.Rows
+                    .Select(r => (Row: r, Cells: group.Indices.Select(i => r.Cells[i]).ToArray()))
+                    .Where(t => t.Cells.Any(c => c.Kind != CellKind.None))
+                    .Select(t =>
+                    {
+                        var isBaseline = t.Row.Library.Name == run.Baseline;
+                        var (mean, count) = Row.MeanOf(t.Cells, isBaseline);
+                        return isBaseline ? new Bar(t.Row.Library, 1, "1× (baseline)", $" ({count})")
+                            : double.IsNaN(mean) ? new Bar(t.Row.Library, double.NaN, "every entry rejected", "")
+                            : new Bar(t.Row.Library, mean, Times(mean), $" ({count})");
+                    })
+                    .OrderBy(b => b.Library.Name == run.Baseline ? 0 : 1)
+                    .ThenBy(b => double.IsNaN(b.Value) ? double.MaxValue : b.Value)
+                    .ToArray();
+                y = BarPanel(body, y, $"{operation.Title}, {group.Symbology} {group.Versions}".TrimEnd(), run.Baseline, bars, "×");
+            }
         }
         return Document(BarChartWidth, y + Margin, body);
     }
@@ -229,12 +289,20 @@ static class Svg
         {
             return null;
         }
+        var entry = panels[0].Operation.Entries[panels[0].Index];
+        var symbology = Symbology(entry);
+        var c = Corpus.Find(entry);
         var body = new StringBuilder();
-        var y = Header(body, $"Time per call on a URL in a QR code, {run.Machine}", run.Caption,
-            $"Each bar is a library's median per call on the {TimeEntry} entry, with its time against {run.Baseline}'s. The axis is linear from 0.",
+        var y = Header(body, $"Time per call on one {symbology} code, {run.Machine}", run.Caption,
+            c is null ? $"The entry is {TimeEntry}." : $"The entry is {TimeEntry}: {symbology} {c.LongVersion}, {c.Width} × {c.Height} modules, error correction level {c.Ecc}, {c.Payload}.",
+            $"Each bar is a library's median per call, with its time against {run.Baseline}'s. The axis is linear from 0.",
             "A time holds for this CPU only, so compare runs by their ratios. The summary beside this chart covers every entry.");
         foreach (var (operation, index) in panels)
         {
+            // An image decode reads the symbol drawn with its quiet zone.
+            var title = c is not null && operation.Name == "decode-image"
+                ? $"{operation.Title}, {Corpus.PixelsPerModule * (c.Width + 2 * c.QuietZone)} × {Corpus.PixelsPerModule * (c.Height + 2 * c.QuietZone)} grey pixels"
+                : operation.Title;
             var bars = operation.Rows
                 .Select(r => (Row: r, Cell: r.Cells[index]))
                 .Where(t => t.Cell.Kind != CellKind.None)
@@ -249,7 +317,7 @@ static class Svg
             var max = bars.Where(b => !double.IsNaN(b.Value)).Select(b => b.Value).DefaultIfEmpty(1000).Max();
             var (unit, ns) = max >= 1_000_000 ? ("ms", 1_000_000d) : ("µs", 1000d);
             bars = bars.Select(b => b with { Value = b.Value / ns }).ToArray();
-            y = BarPanel(body, y, operation.Title, run.Baseline, bars, " " + unit);
+            y = BarPanel(body, y, title, run.Baseline, bars, " " + unit);
         }
         return Document(BarChartWidth, y + Margin, body);
     }
@@ -259,16 +327,18 @@ static class Svg
     // A bar's Value is in the axis's unit. A NaN Value draws no bar, and its Label in red.
     readonly record struct Bar(Library Library, double Value, string Label, string Note);
 
-    static int Header(StringBuilder body, string title, string caption, string line1, string line2)
+    static int Header(StringBuilder body, string title, string caption, params string[] lines)
     {
         var y = 30;
         Text(body, Margin, y, title, "h1");
         y += 20;
         Text(body, Margin, y, caption, "mu");
-        y += 18;
-        Text(body, Margin, y, line1, "mu s");
-        y += 16;
-        Text(body, Margin, y, line2, "mu s");
+        y += 2;
+        foreach (var line in lines)
+        {
+            y += 16;
+            Text(body, Margin, y, line, "mu s");
+        }
         return y + 12;
     }
 
@@ -328,24 +398,33 @@ static class Svg
         Text(body, Margin, y, run.Caption, "mu");
         y += 18;
         Text(body, Margin, y, $"{run.Baseline}'s median per call, and every other library's time against it on the same entry. A blank cell is an entry the library does not do.", "mu s");
+        y += 16;
+        Text(body, Margin, y, operation.Name == "decode-image"
+            ? $"Under each payload: the symbol's version and error correction level. An image draws the symbol and its quiet zone at {Corpus.PixelsPerModule} pixels a module."
+            : "Under each payload: the symbol's version and error correction level.", "mu s");
         y += 30;
 
-        // The symbology over its columns, then the payload.
+        // The symbology over its columns, then the payload, then the version and error correction level.
         var x0 = Margin + NameWidth;
-        var groups = operation.Entries.Select((e, i) => (Symbology: Symbology(e), Index: i)).GroupBy(t => t.Symbology);
-        foreach (var group in groups)
+        foreach (var group in Groups(operation))
         {
-            var first = group.First().Index;
-            var last = group.Last().Index;
-            var left = x0 + first * Column + 2;
-            var right = x0 + (last + 1) * Column - 2;
-            Text(body, (left + right) / 2.0, y, group.Key, "h2", "middle");
+            var left = x0 + group.Indices[0] * Column + 2;
+            var right = x0 + (group.Indices[^1] + 1) * Column - 2;
+            Text(body, (left + right) / 2.0, y, group.Symbology, "h2", "middle");
             body.Append(Inv, $"""<line class="gr" x1="{left}" y1="{y + 6}" x2="{right}" y2="{y + 6}"/>""").Append('\n');
         }
         y += 22;
         for (var i = 0; i < operation.Entries.Length; i++)
         {
             Text(body, x0 + i * Column + Column / 2.0, y, Payload(operation.Entries[i]), "mu s", "middle");
+        }
+        y += 14;
+        for (var i = 0; i < operation.Entries.Length; i++)
+        {
+            if (Corpus.Find(operation.Entries[i]) is { } c)
+            {
+                Text(body, x0 + i * Column + Column / 2.0, y, $"{c.ShortVersion} {c.Ecc}", "mu s", "middle");
+            }
         }
         y += 8;
 
@@ -449,12 +528,31 @@ static class Svg
         var name = entry[(entry.IndexOf('/') + 1)..];
         return name[..name.IndexOf('-')] switch
         {
-            "qr" => "QR",
+            "qr" => "Standard QR",
             "microqr" => "Micro QR",
             "rmqr" => "rMQR",
             var other => other,
         };
     }
+
+    // An operation's entries by symbology, in the run's order. Versions runs from the smallest symbol to the largest, as
+    // v1–v4, and is empty when the corpus table misses an entry.
+    static (string Symbology, string Versions, int[] Indices)[] Groups(Operation operation) =>
+        operation.Entries.Select((entry, index) => (Symbology: Symbology(entry), Index: index))
+            .GroupBy(t => t.Symbology)
+            .Select(g =>
+            {
+                var indices = g.Select(t => t.Index).ToArray();
+                var cases = indices.Select(i => Corpus.Find(operation.Entries[i])).ToArray();
+                if (cases.Any(c => c is null))
+                {
+                    return (g.Key, "", indices);
+                }
+                var bySize = cases.Select(c => c!).OrderBy(c => c.Width * c.Height).ToArray();
+                var (smallest, largest) = (bySize[0].ShortVersion, bySize[^1].ShortVersion);
+                return (g.Key, smallest == largest ? smallest : $"{smallest}–{largest}", indices);
+            })
+            .ToArray();
 
     static string Payload(string entry) => entry[(entry.IndexOf('-', entry.IndexOf('/')) + 1)..];
 

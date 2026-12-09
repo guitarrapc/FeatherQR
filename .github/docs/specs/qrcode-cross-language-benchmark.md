@@ -103,10 +103,11 @@ Every run is on the [`benchmark-results` branch](https://github.com/guitarrapc/F
 
 `charts.cs` draws each architecture's charts as SVG:
 
-- The summary has a bar per library and operation: the geometric mean of the library's median per call over FeatherQR's, on the entries both pass, with their count. Libraries cover different entries, so a bar compares its library with FeatherQR, not with the bar beside it.
-- The time chart gives each library's median per call on `qr-url`, a URL in a QR code, which every library reads and writes. A time needs one entry, since a mean over different payloads is not a time any call takes, and it holds for the run's CPU only.
-- A chart per operation gives that ratio for every entry, and FeatherQR's own median per call.
+- The summary has a panel per operation and symbology, and in it a bar per library: the geometric mean of the library's median per call over FeatherQR's, on the entries both pass, with their count. A mean over every symbology would hold a different mix of symbologies for each library, since most libraries write or read Standard QR only. A library can still pass fewer entries than another, so a bar compares its library with FeatherQR, not with the bar beside it.
+- The time chart gives each library's median per call on `qr-url`, a URL in a Standard QR code, which every library reads and writes. It names the entry's version, size, level and payload, and the image's size. A time needs one entry, since a mean over different payloads is not a time any call takes, and it holds for the run's CPU only.
+- A chart per operation gives that ratio for every entry, and FeatherQR's own median per call. Each column names its symbology, payload, version and level.
 - A library is drawn by its first CLI in `clis.tsv`, its default build. The other builds and the wrapper variants stay in the reports.
+- `charts.cs` holds the corpus cases' versions, levels, sizes and payloads, since a run's results keep only the entry's ID. A case's ID names its content, so a changed case takes a new ID and the table holds for every run kept.
 
 `publish-results.sh` draws every run again each time, so a change to the charts reaches every run.
 
