@@ -1067,6 +1067,8 @@ See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Un
 
 The [benchmarks](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR.Benchmark) run on .NET 10 with an AMD Ryzen 9 7950X3D CPU.
 
+The [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) time FeatherQR against libraries in C, C++, Rust, Go, Java, and .NET on Linux x64 and arm64.
+
 Each payload of the corpus:
 
 | ![Encode Performance per payload](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode_net10.png) | ![Decode Performance per payload](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode_net10.png) |
