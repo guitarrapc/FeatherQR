@@ -41,15 +41,15 @@ test('a run reads as the page shows it', () => {
       {
         heading: 'linux-arm64, Neoverse-N2',
         charts: [
-          { src: chart('linux-arm64', 'summary'), alt: 'Time against FeatherQR on linux-arm64, Neoverse-N2: a bar for each library and operation.' },
-          { src: chart('linux-arm64', 'time'), alt: 'Time per call on a URL in a QR code on linux-arm64, Neoverse-N2: a bar for each library and operation.' },
+          { src: chart('linux-arm64', 'summary'), alt: 'Time against FeatherQR on linux-arm64, Neoverse-N2: a bar for each library, operation and symbology.' },
+          { src: chart('linux-arm64', 'time'), alt: 'Time per call on a URL in a Standard QR code on linux-arm64, Neoverse-N2: a bar for each library and operation.' },
         ],
       },
       {
         heading: 'linux-x64, AMD EPYC 9V45 96-Core Processor',
         charts: [
-          { src: chart('linux-x64', 'summary'), alt: 'Time against FeatherQR on linux-x64, AMD EPYC 9V45 96-Core Processor: a bar for each library and operation.' },
-          { src: chart('linux-x64', 'time'), alt: 'Time per call on a URL in a QR code on linux-x64, AMD EPYC 9V45 96-Core Processor: a bar for each library and operation.' },
+          { src: chart('linux-x64', 'summary'), alt: 'Time against FeatherQR on linux-x64, AMD EPYC 9V45 96-Core Processor: a bar for each library, operation and symbology.' },
+          { src: chart('linux-x64', 'time'), alt: 'Time per call on a URL in a Standard QR code on linux-x64, AMD EPYC 9V45 96-Core Processor: a bar for each library and operation.' },
         ],
       },
     ],

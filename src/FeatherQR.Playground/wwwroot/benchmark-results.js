@@ -8,9 +8,10 @@ const RAW = 'https://raw.githubusercontent.com/guitarrapc/FeatherQR/benchmark-re
 export const LATEST_URL = `${RAW}latest.json`;
 export const BRANCH_URL = `${REPOSITORY}/tree/benchmark-results`;
 
+// Each chart's file, its title, and what a bar stands for.
 const CHARTS = [
-  ['summary', 'Time against FeatherQR'],
-  ['time', 'Time per call on a URL in a QR code'],
+  ['summary', 'Time against FeatherQR', 'library, operation and symbology'],
+  ['time', 'Time per call on a URL in a Standard QR code', 'library and operation'],
 ];
 
 const RUN_FOLDER = /^\d{4}-\d{2}-\d{2}-\d+$/;
@@ -41,9 +42,9 @@ export function readRun(meta) {
     const heading = entry.cpu ? `${entry.arch}, ${entry.cpu}` : entry.arch;
     architectures.push({
       heading,
-      charts: CHARTS.map(([name, title]) => ({
+      charts: CHARTS.map(([name, title, bar]) => ({
         src: `${RAW}${dir}/${entry.arch}/charts/${name}.svg`,
-        alt: `${title} on ${heading}: a bar for each library and operation.`,
+        alt: `${title} on ${heading}: a bar for each ${bar}.`,
       })),
     });
   }
