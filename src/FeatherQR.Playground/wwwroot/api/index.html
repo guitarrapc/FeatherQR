@@ -65,7 +65,14 @@
       }
     }
 
+    /* A chosen theme sets the root's color scheme, which outranks the theme script's meta tag.
+       Form controls and SVG images in img elements draw in it. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+    }
+
     :root[data-theme="dark"] {
+      color-scheme: dark;
       --bg: #12141c;
       --panel-bg: #1a1d28;
       --panel-border: #2a2f40;
@@ -465,6 +472,7 @@
       href="https://github.com/guitarrapc/FeatherQR/releases/tag/2.0.0-rc.2"
       aria-label="Release 2.0.0-rc.2, open on GitHub">v2.0.0-rc.2</a>
     <a class="nav-link" href="../">Playground</a>
+    <a class="nav-link" href="../benchmarks.html" aria-label="Benchmarks against other QR code libraries">Benchmarks</a>
     <span class="meta"><span id="count">92 types</span></span>
   </header>
 

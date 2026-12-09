@@ -10,6 +10,7 @@
 #   GH_REPO names the repository. charts.cs runs with `dotnet run`.
 #
 # A run lands in <date>-<run-id>/: README.md, meta.json, and per architecture every report's .md, its .json gzipped and charts/.
+# The branch's README.md is the index, and latest.json is the meta.json of the run the index shows.
 set -euo pipefail
 shopt -s nullglob
 
@@ -134,6 +135,8 @@ done
 
 # The index shows the newest run on main, or the newest run when none is on main, then lists every run, newest first.
 latest=$(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main")) + .)[0].dir' "${metas[@]}")
+# The Playground's Benchmarks page reads it to show the same run.
+cp "$results/$latest/meta.json" "$results/latest.json"
 {
   jq -rn --arg spec "$spec" '
     "# Cross-language benchmark results",
