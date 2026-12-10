@@ -50,6 +50,7 @@ Every reader gets the same grey pixels. SkiaSharp decodes the file and draws it 
 | Java | ZXing | 3.5.4 |
 | Go | gozxing | 0.1.1 |
 | Go | go-qrcode (skip2) | Its last commit, da1b656 |
+| Go | go-qr (piglig) | v2.7.0 |
 
 The .NET packages are the versions `Directory.Packages.props` pins for the whole repository, so the benchmark project measures the same ones.
 
@@ -63,7 +64,7 @@ Each library answers a question:
 - zbar and libqrencode are the reader and writer Linux distributions ship, so they are linked against Ubuntu's packages rather than built here.
 - fast_qr is a speed-focused writer, and qrcode is the most downloaded Rust QR crate.
 - BoofCV is a strong reader, and ZXing is the original, widely deployed one. Both run on a JIT, as this library does.
-- Go is garbage collected and compiled ahead of time. gozxing ports ZXing, so against ZXing it separates the language from the code, and go-qrcode is a widely used Go writer.
+- Go is garbage collected and compiled ahead of time. gozxing ports ZXing, so against ZXing it separates the language from the code, and go-qrcode is a widely used Go writer. go-qr is a Go reader built for photographs, whose documentation puts it beside zxing-cpp on real photographs.
 - ZXing.Net, QRCoder, QR Code generator for .NET and CodeGlyphX are the .NET libraries the benchmark project compares, here on the same machine, loop and inputs as the rest. ZXing.Net ports ZXing, so against ZXing it separates the runtime from the code.
 
 Each library is called as its own documentation or tests call it, at default options:
@@ -71,9 +72,10 @@ Each library is called as its own documentation or tests call it, at default opt
 - Multi-format readers are restricted to the symbology under test, as this library's decoders are per symbology. The ZXingCpp package's reader is also held to one symbol, as the native single-symbol call is.
 - zxing-cpp decodes a matrix through `QRCode::Decode`, the decoder behind its image reader, because its public API reads only images.
 - BoofCV's detector, zbar's image scanner and quirc's `struct quirc` are made once and reused, as a caller reading frames reuses them. quirc takes no caller buffer, so each call copies the pixels into quirc's.
-- ZXing and ZXing.Net write text that ISO-8859-1 cannot hold as UTF-8 with an ECI, as a caller sets it. libzint, QR Code generator for .NET and CodeGlyphX insert an ECI where the text needs one. gozxing, libqrencode, fast_qr, qrcode, go-qrcode and QRCoder write the UTF-8 bytes with no ECI.
+- ZXing and ZXing.Net write text that ISO-8859-1 cannot hold as UTF-8 with an ECI, as a caller sets it. libzint, QR Code generator for .NET and CodeGlyphX insert an ECI where the text needs one. gozxing, libqrencode, fast_qr, qrcode, go-qrcode, go-qr and QRCoder write the UTF-8 bytes with no ECI.
 - ZXing's, ZXing.Net's and gozxing's matrix decoders unmask the matrix they are given in place, so each call decodes its own copy.
 - QR Code generator for .NET's `EncodeText` only calls `EncodeTextAdvanced`, which raises the level where the version has room. Its CLI calls `EncodeTextAdvanced` with the level kept and the version as both bounds.
+- go-qr's `Encode` also raises the level into spare room, so its CLI passes `WithoutECCBoost` and the version as both bounds of `WithVersionRange`, as its encoding guide pins both. Its public API decodes only images, so it has no matrix decode entry.
 - CodeGlyphX's Micro QR encoder has an entry per mode, so its CLI picks numeric, alphanumeric or text, as a caller would for the payload. Its pixel decoders reject every pixel format narrower than 4 bytes, Gray8 included, so its CLI expands the grey image to RGBA before timing.
 - QRCoder's data object is disposed in every call, as its README does.
 - A writer's whole call is timed as a caller writes it, such as libzint's create, encode and delete, or go-qrcode's constructor and `Bitmap`, where it adds the error correction and picks the mask.
@@ -170,7 +172,7 @@ A JVM library's warmup is a property of the library, not of the JVM, and some li
 | CI workflow | Manual dispatch only, the outside check off by default, the accuracy pass on by default, a failed verification a warning, and only a failure to measure fails the job. A full run takes hours, a run answers a question rather than gating a change, and the ZXingCpp package's Unicode encode always fails verification. The accuracy pass adds about half an hour on two CPUs, most of it one library running out of memory on large photographs | - |
 | Comparisons with other libraries | Kept on the `benchmark-results` branch. The README links to it and shows none of its ratios, since the README states what the library does and a ratio holds for one CPU model. It shows the accuracy chart from `latest/`, since how many real images a decoder reads is what it does, and a count does not depend on the CPU's speed. The Playground's Benchmarks page shows the newest run on main from the branch, with its date, commit and CPU model. What NativeAOT's target costs this library is in the README, since the application chooses the target | - |
 | Accuracy image sets | zxing-cpp's sample sets and BoofCV's photographs, photographs rather than renders, so no library's own drawing is read. ZXing's 179 photographs are left out, because 115 of them are zxing-cpp samples under the same names. Generated renders stay with the image decode sweep, which already reads them by the thousand | A new set of real photographs is published |
-| Developed against the sets | Said in the chart. This library's tests read the sample sets and its development measured both. zxing-cpp tests against its sample sets, and BoofCV against its photographs. The sets are what the readers had to read, not a draw from the images users take | - |
+| Developed against the sets | Said in the chart. This library's tests read the sample sets and its development measured both. zxing-cpp tests against its sample sets, BoofCV against its photographs, and go-qr tuned its decoder's thresholds on BoofCV's photographs. The sets are what the readers had to read, not a draw from the images users take | - |
 | Reads by the timed call | A library is counted on the call the run times, with the same options. A harder mode, such as ZXing's `TRY_HARDER`, reads more for more time, and a count without its time would compare a slower call | A library's documentation makes a harder mode its default call |
 | BoofCV's labels | Corners, not texts, so a read counts by agreement: two reads in the set with the same text. A read nothing confirms is left out: a library that alone reads a photograph is counted only when another photograph holds the same text. The rule needs no text this harness would have to invent and publish | BoofCV's set gains texts |
 | BoofCV's set in the image | Downloaded when the image is built, checked against a pinned SHA-256 and never committed, since the set states no licence. Results keep outcomes and file names, never a decoded text | The set states a licence |
