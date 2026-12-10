@@ -12,6 +12,12 @@
     <ProjectReference Include="..\..\..\src\FeatherQR\FeatherQR.csproj" />
   </ItemGroup>
 
+  <!-- The accuracy pass turns photographs into grey pixels as the image decode sweep does. -->
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
   <!-- The corpus is checked through the CLI's own calls, and drawn by the test suite's renderer. -->
   <ItemGroup>
     <Compile Include="..\dotnet\cli\Operations.cs" Link="Shared\Operations.cs" />

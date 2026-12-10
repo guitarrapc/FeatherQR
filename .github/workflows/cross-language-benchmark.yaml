@@ -29,6 +29,10 @@ on:
         description: "Also run the outside check, which takes hours with every CLI, so narrow it with clis or filter"
         type: boolean
         default: false
+      accuracy:
+        description: "Also count the images each library reads; clis narrows it, filter does not"
+        type: boolean
+        default: true
 
 jobs:
   benchmark:
@@ -62,6 +66,7 @@ jobs:
           ROUNDS: ${{ inputs.rounds }}
           COLD: ${{ inputs.cold }}
           OUTSIDE: ${{ inputs.outside }}
+          ACCURACY: ${{ inputs.accuracy }}
         run: |
           set -uo pipefail
           out="${RUNNER_TEMP}/xlang"
@@ -84,11 +89,17 @@ jobs:
           }
           step run "${select[@]}" --rounds "$ROUNDS" --out /out/run 2> "${out}/run.log"
           if [ "$COLD" = "true" ]; then step cold "${select[@]}" --out /out/cold 2> "${out}/cold.log"; fi
+          if [ "$ACCURACY" = "true" ]; then
+            readers=()
+            if [ -n "$CLIS" ]; then readers+=(--cli "$CLIS"); fi
+            step accuracy "${readers[@]}" --out /out/accuracy 2> "${out}/accuracy.log"
+          fi
           if [ "$OUTSIDE" = "true" ]; then
             step outside "${select[@]}" --run /out/run/run.json --out /out/outside 2> "${out}/outside.log"
             step compare --run /out/run/run.json --outside /out/outside/outside.json --out /out/compare > /dev/null
           fi
           if [ -f "${out}/run/run.md" ]; then cat "${out}/run/run.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "${out}/accuracy/accuracy.md" ]; then cat "${out}/accuracy/accuracy.md" >> "$GITHUB_STEP_SUMMARY"; fi
           if [ "$worst" -gt 1 ]; then exit "$worst"; fi
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         if: ${{ always() }}

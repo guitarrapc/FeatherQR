@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -56,6 +57,8 @@ public final class Protocol {
         if (args.length < 4)
             return usage();
         String mode = args[0], op = args[1], symbology = args[2], input = args[3];
+        if (mode.equals("read"))
+            return read(op, symbology, input, loader);
         String runtime = "Java " + Runtime.version() + " " + System.getProperty("java.vm.name");
         // The flags the JVM was started with (GC and heap), as the protocol's build member.
         String build = "hotspot " + String.join(" ", ManagementFactory.getRuntimeMXBean().getInputArguments());
@@ -253,8 +256,41 @@ public final class Protocol {
         return value != null ? value : fallback;
     }
 
+    /**
+     * The read mode: one untimed call on each input the list file names, each printed as a line of JSON once it returns. A process that
+     * crashes or hangs has printed every input before the one it stopped on, so the collector starts a new one after it. A call that
+     * throws, an OutOfMemoryError included, is reported as that input's error, and the next input is still read.
+     */
+    private static int read(String op, String symbology, String list, Loader loader) {
+        List<String> inputs;
+        try {
+            inputs = Files.readAllLines(Path.of(list), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            System.err.println(e);
+            return 2;
+        }
+        for (int index = 0; index < inputs.size(); index++) {
+            String described;
+            try {
+                Operation operation = loader.load(op, symbology, inputs.get(index), null, null);
+                if (operation == null) {
+                    System.out.print("{\"protocol\":1,\"mode\":\"read\",\"status\":\"unsupported\"}\n");
+                    System.out.flush();
+                    return 0;
+                }
+                described = operation.describe().get();
+            } catch (Exception | OutOfMemoryError e) {
+                System.err.println(inputs.get(index) + ": " + e);
+                described = "\"status\":\"error\"";
+            }
+            System.out.print("{\"protocol\":1,\"mode\":\"read\",\"index\":" + index + "," + described + "}\n");
+            System.out.flush();
+        }
+        return 0;
+    }
+
     private static int usage() {
-        System.err.println("usage: <cli> <run|fixed|cold|noop> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]");
+        System.err.println("usage: <cli> <run|fixed|cold|noop|read> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]");
         return 2;
     }
 }

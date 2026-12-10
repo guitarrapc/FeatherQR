@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <title>FeatherQR Benchmarks</title>
-  <meta name="description" content="FeatherQR timed against QR code libraries in C, C++, Rust, Go, Java and .NET">
+  <meta name="description" content="FeatherQR measured against QR code libraries in C, C++, Rust, Go, Java and .NET">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" id="meta-color-scheme" content="light dark" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -51,7 +51,7 @@
         <a class="nav-link" href="./">Playground</a>
         <a class="nav-link" href="api/index.html" aria-label="Public API listing">API</a>
       </div>
-      <p class="tagline">FeatherQR timed against QR code libraries in C, C++, Rust, Go, Java and .NET</p>
+      <p class="tagline">FeatherQR measured against QR code libraries in C, C++, Rust, Go, Java and .NET</p>
     </header>
   </nav>
   <main class="benchmarks">
@@ -64,6 +64,9 @@
           FeatherQR's bar is 1×.</li>
         <li>A runner's CPU model changes between runs, so compare ratios within one run. A time holds for its run's
           CPU only.</li>
+        <li>The images read chart counts the photographs and sample images each library reads. Every library gets the
+          same gray pixels and is told the symbology. FeatherQR's tests read the sample sets, and its development
+          measured both sets.</li>
         <li>This page shows the newest run on main. The
           <a href="https://github.com/guitarrapc/FeatherQR/tree/benchmark-results" target="_blank"
             rel="noopener noreferrer">benchmark-results branch</a> has every run, a chart for every entry and the

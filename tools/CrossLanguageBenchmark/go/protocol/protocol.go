@@ -54,6 +54,9 @@ func Run(library, module string, load func(*Args) (*Operation, error)) int {
 	args := &Args{Mode: raw[0], Op: raw[1], Symbology: raw[2], Input: raw[3], options: raw[4:]}
 	args.Ecc, _ = args.option("--ecc")
 	args.Version, _ = args.option("--version")
+	if args.Mode == "read" {
+		return read(args, load)
+	}
 
 	version, build := identity(module)
 	var json strings.Builder
@@ -192,8 +195,54 @@ func number(args *Args, name string, fallback float64) float64 {
 	return fallback
 }
 
+// read is the read mode: one untimed call on each input the list file names, each printed as a line of JSON once it returns.
+// A process that crashes or hangs has printed every input before the one it stopped on, so the collector starts a new one after it.
+func read(list *Args, load func(*Args) (*Operation, error)) int {
+	data, err := os.ReadFile(list.Input)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	index := 0
+	for _, input := range strings.Split(string(data), "\n") {
+		if input == "" {
+			continue
+		}
+		args := *list
+		args.Input = input
+		described, unsupported := describeOne(&args, load)
+		if unsupported {
+			fmt.Print(`{"protocol":1,"mode":"read","status":"unsupported"}` + "\n")
+			return 0
+		}
+		// os.Stdout is not buffered, so the line leaves now.
+		fmt.Printf(`{"protocol":1,"mode":"read","index":%d,%s}`+"\n", index, described)
+		index++
+	}
+	return 0
+}
+
+// describeOne makes one call on one input. An error or a panic is that input's status, so the next input is still read.
+func describeOne(args *Args, load func(*Args) (*Operation, error)) (described string, unsupported bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", args.Input, r)
+			described = `"status":"error"`
+		}
+	}()
+	operation, err := load(args)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", args.Input, err)
+		return `"status":"error"`, false
+	}
+	if operation == nil {
+		return "", true
+	}
+	return operation.Describe(), false
+}
+
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: <cli> <run|fixed|cold|noop> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]")
+	fmt.Fprintln(os.Stderr, "usage: <cli> <run|fixed|cold|noop|read> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]")
 	return 2
 }
 

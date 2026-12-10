@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# The cross-language benchmark's image: every CLI, the collector and the corpus, built once from pinned toolchains,
-# for linux/amd64 and linux/arm64. See .github/docs/specs/qrcode-cross-language-benchmark.md.
+# The cross-language benchmark's image: every CLI, the collector, the corpus and the accuracy pass's image sets, built once from
+# pinned toolchains, for linux/amd64 and linux/arm64. See .github/docs/specs/qrcode-cross-language-benchmark.md.
 #
 #   docker build -f tools/CrossLanguageBenchmark/Dockerfile --build-arg XLANG_COMMIT=$(git rev-parse HEAD) -t featherqr-xlang .
 #   docker run --rm --cpuset-cpus 2,3 --memory 4g -e XLANG_IMAGE=$(docker image inspect -f '{{.Id}}' featherqr-xlang) -v xlang-out:/out featherqr-xlang run
@@ -8,6 +8,13 @@
 # On Docker Desktop for Windows, /out is a named volume rather than a host folder: through the Windows bind mount, a file written
 # a moment before was read back as zero bytes, and a copied file arrived with bytes changed. Results leave through standard output:
 #   docker run --rm -v xlang-out:/out --entrypoint tar featherqr-xlang cf - -C /out . > results.tar
+
+# BoofCV's QR photographs, which the accuracy pass reads. The set states no licence, so it is downloaded here, checked against its
+# SHA-256, and never committed. The final stage unpacks the photographs from it.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS photos
+RUN mkdir /photos \
+    && curl -fsSL --retry 3 -o /photos/qrcodes_v3.zip https://boofcv.org/notwiki/regression/fiducial/qrcodes_v3.zip \
+    && echo "a136c676448e9bafbe5c2fe9487728b0da3c823aeace6bc74d1c7fb2f86fe7be  /photos/qrcodes_v3.zip" | sha256sum -c -
 
 # Rust: the shipped default target, plus x86-64-v3 on x64. The binaries run on the final stage's newer glibc.
 FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS rust
@@ -86,7 +93,12 @@ RUN for build in default x86-64-v3; do \
 FROM maven:3-eclipse-temurin-25-noble@sha256:81191d66cd7d23bc18c6b7b56d80f59ae9966edfdd8ee52a9b2cdb880a0aa901 AS jvm
 WORKDIR /src
 COPY tools/CrossLanguageBenchmark/jvm/ ./
-RUN mvn -q -B package \
+# Maven Central answers hosted runners with HTTP 429 at times, so a failed build waits and tries again with what it fetched.
+RUN for attempt in 1 2 3; do \
+        mvn -q -B package && break; \
+        if [ "$attempt" = 3 ]; then exit 1; fi; \
+        sleep $((attempt * 60)); \
+    done \
     && mkdir -p /opt/xlang/jvm && cp target/xlang-jvm.jar /opt/xlang/jvm/
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
@@ -116,6 +128,11 @@ RUN dotnet publish tools/CrossLanguageBenchmark/dotnet/cli -c Release -o /opt/xl
     && dotnet build tools/CrossLanguageBenchmark/dotnet/reference -c Release \
     && dotnet /opt/xlang/collector/collector.dll corpus --out /opt/xlang/corpus \
     && cp tools/CrossLanguageBenchmark/clis.tsv /opt/xlang/clis.tsv
+
+# The accuracy pass's image sets: zxing-cpp's sample sets as the test fixtures hold them, and BoofCV's photographs.
+COPY tests/FeatherQR.Tests/Fixtures/RealImages/zxing-cpp-samples/ /opt/xlang/sets/zxing-cpp-samples/
+RUN --mount=type=bind,from=photos,source=/photos,target=/photos \
+    dotnet /opt/xlang/collector/collector.dll photos --zip /photos/qrcodes_v3.zip --out /opt/xlang/sets/boofcv
 
 COPY --from=rust /opt/xlang/rust/ /opt/xlang/rust/
 COPY --from=go /opt/xlang/go/ /opt/xlang/go/

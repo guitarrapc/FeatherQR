@@ -8,6 +8,7 @@
 !LICENSE
 !src/FeatherQR/
 !tests/FeatherQR.Tests/Shared/NearestNeighbourRenderer.cs
+!tests/FeatherQR.Tests/Fixtures/RealImages/zxing-cpp-samples/
 !tools/CrossLanguageBenchmark/
 # Build output of the .NET projects and Cargo. Not **/bin: Cargo keeps sources in src/bin.
 **/obj/

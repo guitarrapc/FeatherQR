@@ -21,11 +21,12 @@ internal sealed class Operation(Func<ulong> call, Func<string> describe)
 /// </summary>
 /// <remarks>
 ///   &lt;cli&gt; &lt;mode&gt; &lt;op&gt; &lt;symbology&gt; &lt;input&gt; [--ecc E] [--version V] [options]
-///     mode       run | fixed | cold | noop
+///     mode       run | fixed | cold | noop | read
 ///     op         encode | decode-matrix | decode-image
 ///     symbology  qr | microqr | rmqr
 ///   run:   --warmup-ms 3000 --batch-ms 20 --batches 30
 ///   fixed: --iterations N
+///   read:  the input is a file of input paths, one a line
 /// </remarks>
 internal static class Protocol
 {
@@ -67,6 +68,8 @@ internal static class Protocol
             return Usage();
 
         var (mode, op, symbology, input) = (args[0], args[1], args[2], args[3]);
+        if (mode == "read")
+            return Read(op, symbology, input, load);
         var json = new StringBuilder("{\"protocol\":1,").Append(identity);
         json.Append(CultureInfo.InvariantCulture, $",\"mode\":\"{mode}\"");
 
@@ -171,11 +174,45 @@ internal static class Protocol
         }
     }
 
+    /// <summary>
+    /// One untimed call on each input the list names, each printed as a line of JSON once it returns. A process that crashes or hangs has
+    /// printed every input before the one it stopped on, so the collector starts a new one after it. A call that throws is reported as
+    /// that input's error, and the next input is still read.
+    /// </summary>
+    private static int Read(string op, string symbology, string list, Func<string, string, string, string?, string?, Operation> load)
+    {
+        var inputs = File.ReadAllLines(list);
+        for (var index = 0; index < inputs.Length; index++)
+        {
+            string described;
+            try
+            {
+                described = load(op, symbology, inputs[index], null, null).Describe();
+            }
+            catch (NotSupportedException)
+            {
+                Console.Out.Write("{\"protocol\":1,\"mode\":\"read\",\"status\":\"unsupported\"}\n");
+                return 0;
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"{inputs[index]}: {e.GetType().Name}: {e.Message}");
+                described = Error;
+            }
+            Console.Out.Write(string.Create(CultureInfo.InvariantCulture, $"{{\"protocol\":1,\"mode\":\"read\",\"index\":{index},{described}}}\n"));
+            Console.Out.Flush();
+        }
+        return 0;
+    }
+
+    /// <summary>The status of a read call that threw.</summary>
+    private const string Error = "\"status\":\"error\"";
+
     private static long Nanoseconds(long ticks) => (long)(ticks * (1e9 / Stopwatch.Frequency));
 
     private static int Usage()
     {
-        Console.Error.WriteLine("usage: <cli> <run|fixed|cold|noop> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]");
+        Console.Error.WriteLine("usage: <cli> <run|fixed|cold|noop|read> <encode|decode-matrix|decode-image> <qr|microqr|rmqr> <input> [--ecc E] [--version V] [--warmup-ms 3000 --batch-ms 20 --batches 30 | --iterations N]");
         return 2;
     }
 }

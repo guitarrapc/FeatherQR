@@ -10,17 +10,25 @@ using System.Text.Json;
 //   cold     [--corpus DIR] [--clis FILE] [--cli a,b] [--filter text,text] [--runs 10] [--rounds 5] [--warmup 3] [--out /out]
 //   compare  [--run FILE] [--outside FILE,FILE] [--bdn FILE,FILE] [--bdn-cli featherqr-jit] [--out /out]
 //   agree    --runs FIRST,SECOND [--baseline featherqr-jit] [--out /out]   two runs of one commit held against each other on ratios
+//   photos   --zip FILE [--out /opt/xlang/sets/boofcv]   BoofCV's QR photographs, unpacked from the set's zip
+//   accuracy [--corpus DIR] [--sets /opt/xlang/sets] [--clis FILE] [--cli a,b] [--image-timeout-s 60] [--set-budget-min 60] [--parallel N] [--scratch /tmp/xlang-accuracy] [--out /out]
 //
 // --filter keeps the manifest entries whose key contains any of the texts, such as decode-image or qr-url.
+// accuracy reads through each library's first CLI, or through every CLI --cli names.
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("usage: collector <corpus|run|outside|cold|compare|agree> [options]; see Program.cs");
+    Console.Error.WriteLine("usage: collector <corpus|run|outside|cold|compare|agree|photos|accuracy> [options]; see Program.cs");
     return 2;
 }
 
 var corpus = Option("--corpus") ?? "/opt/xlang/corpus";
-var outDir = Option("--out") ?? (args[0] == "corpus" ? "/opt/xlang/corpus" : "/out");
+var outDir = Option("--out") ?? args[0] switch
+{
+    "corpus" => "/opt/xlang/corpus",
+    "photos" => "/opt/xlang/sets/boofcv",
+    _ => "/out",
+};
 
 switch (args[0])
 {
@@ -28,6 +36,12 @@ switch (args[0])
         Corpus.Write(outDir);
         Console.Error.WriteLine($"wrote {ManifestEntry.Read(outDir).Length} entries to {outDir}");
         return 0;
+    case "photos":
+        return AccuracyCommand.Unpack(Option("--zip") ?? throw new ArgumentException("photos needs --zip FILE."), outDir);
+    case "accuracy":
+        return AccuracyCommand.Execute(corpus, Option("--sets") ?? "/opt/xlang/sets", Clis(), everyCli: Option("--cli") is not null,
+            new AccuracySettings(TimeSpan.FromSeconds(Double("--image-timeout-s", 60)), TimeSpan.FromMinutes(Double("--set-budget-min", 60)),
+                Int("--parallel", Environment.ProcessorCount), Option("--scratch") ?? "/tmp/xlang-accuracy"), outDir);
     case "run":
         return RunCommand.Execute(corpus, Clis(), Entries(),
             new RunSettings(Int("--rounds", 5), Double("--warmup-ms", 3000), Double("--batch-ms", 20), Int("--batches", 30)), outDir);
