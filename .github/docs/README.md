@@ -34,4 +34,6 @@ This folder holds design records and spec-to-code maps for shipped behavior, org
 
 Plans hold forward-looking strategy. After implementation, durable decisions move into `specs/` and the plan is deleted, not kept as a parallel history.
 
-No plan is open.
+| Document | Covers |
+|---|---|
+| [image-read-gap-plan.md](plans/image-read-gap-plan.md) | The images other readers read and this library does not: a regional contrast floor, a threshold from the symbol's own finders, dark modules broken by light gaps, a version 25 symbol read as 24, erasures from module levels in the error correction. Its research is in [plans/references/image-read-gap-probes.md](plans/references/image-read-gap-probes.md) |
