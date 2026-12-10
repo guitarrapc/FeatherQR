@@ -61,11 +61,14 @@ public class CandidateScanTest
         public List<int> ModuleBufferRequests { get; } = [];
         public int ModuleBufferLength { get; init; } = 64;
 
+        /// <summary>The candidates confirmed on one row of the sweep, which the gate refuses.</summary>
+        public HashSet<int> Unconfirmed { get; } = [];
+
         public (DecodeStatus Status, int CharsWritten, ScriptedInfo Info, int[] Tried) Run(int candidateCount, params int[] skip)
         {
             // Candidate i sits at (i, 0), ranked in index order
-            var ranked = Enumerable.Range(0, candidateCount).Select(static i => Candidate(i)).ToArray();
-            var skipped = skip.Select(static i => Candidate(i)).ToArray();
+            var ranked = Enumerable.Range(0, candidateCount).Select(Candidate).ToArray();
+            var skipped = skip.Select(Candidate).ToArray();
             var tried = new FinderPattern[CandidateScan.MaxCandidatesToTry];
             var decoder = new ScriptedDecoder(Outcomes, Calls, FreshResults, ModuleBufferLength, ModuleLengths, ModuleBufferRequests);
             var destination = new char[16];
@@ -73,7 +76,7 @@ public class CandidateScanTest
             return (status, charsWritten, info, tried.Take(triedCount).Select(static c => (int)c.X).ToArray());
         }
 
-        private static FinderPattern Candidate(int index) => new() { X = index, Y = 0, ModuleSize = 1, Count = 10 };
+        private FinderPattern Candidate(int index) => new() { X = index, Y = 0, ModuleSize = 1, Count = Unconfirmed.Contains(index) ? 1 : 10 };
     }
 
     /// <summary>A square around candidates <paramref name="first"/> to <paramref name="last"/>, strictly containing them.</summary>
@@ -155,6 +158,46 @@ public class CandidateScanTest
         await Assert.That(scan.Calls).IsEquivalentTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, CollectionOrdering.Matching);
     }
 
+    /// <summary>A candidate the sweep confirmed on fewer rows than a finder is not decoded, and the next in rank takes its place among the eight.</summary>
+    [Test]
+    public async Task DecodeRanked_UnconfirmedCandidates_TakeNoPlaceAmongTheEight()
+    {
+        var scan = new Scan();
+        scan.Unconfirmed.UnionWith([1, 3]);
+
+        var (_, _, _, tried) = scan.Run(11);
+
+        await Assert.That(scan.Calls).IsEquivalentTo(new[] { 0, 2, 4, 5, 6, 7, 8, 9 }, CollectionOrdering.Matching);
+        await Assert.That(tried).IsEquivalentTo(new[] { 0, 2, 4, 5, 6, 7, 8, 9 }, CollectionOrdering.Matching);
+    }
+
+    /// <summary>Two unconfirmed candidates are texture as far as rows tell, so neither is decoded.</summary>
+    [Test]
+    [Arguments(2)]
+    [Arguments(3)]
+    public async Task DecodeRanked_OnlyUnconfirmedCandidates_ReportsNotDetected(int candidates)
+    {
+        var scan = new Scan();
+        scan.Unconfirmed.UnionWith(Enumerable.Range(0, candidates));
+
+        var (status, written, info, tried) = scan.Run(candidates);
+
+        await Assert.That((status, written, info.Candidate, tried.Length, scan.Calls.Count)).IsEqualTo((DecodeStatus.NotDetected, 0, -1, 0, 0));
+    }
+
+    /// <summary>The only candidate of its scan is decoded however few rows confirm it: texture gives many, and noise, blur or a bent lens can leave a real finder one row.</summary>
+    [Test]
+    public async Task DecodeRanked_ALoneUnconfirmedCandidate_IsDecoded()
+    {
+        var scan = new Scan();
+        scan.Unconfirmed.Add(0);
+
+        var (_, _, _, tried) = scan.Run(1);
+
+        await Assert.That(scan.Calls).IsEquivalentTo(new[] { 0 }, CollectionOrdering.Matching);
+        await Assert.That(tried).IsEquivalentTo(new[] { 0 }, CollectionOrdering.Matching);
+    }
+
     /// <summary>A candidate skipped, as one a strided scan already tried, or one inside a read, is not replaced by the next in rank.</summary>
     [Test]
     public async Task DecodeRanked_SkippedCandidates_AreNotReplacedByTheNextInRank()
@@ -221,14 +264,18 @@ public class CandidateScanTest
     /// <summary>
     /// A scan that found no candidate takes no module buffer, as each decoder returned before taking one when the scan was its
     /// own: rMQR's is rented from the pool, and the strided scan and the sweep of an image with no finder would each rent one for
-    /// nothing. A scan with candidates takes one for all of them. The decoder is asked the buffer's length when one is taken.
+    /// nothing. Nor does one of two or more candidates, all unconfirmed. A scan with a candidate to decode takes one for all of them. The decoder is asked the buffer's length when one is taken.
     /// </summary>
     [Test]
-    [Arguments(0, 0)]
-    [Arguments(3, 1)]
-    public async Task DecodeRanked_TakesAModuleBuffer_OnlyWithACandidate(int candidates, int buffers)
+    [Arguments(0, 0, 0)]
+    [Arguments(3, 0, 1)]
+    [Arguments(3, 3, 0)]
+    [Arguments(3, 2, 1)]
+    [Arguments(1, 1, 1)]
+    public async Task DecodeRanked_TakesAModuleBuffer_OnlyWithACandidate(int candidates, int unconfirmed, int buffers)
     {
         var scan = new Scan { ModuleBufferLength = 17 * 139 };
+        scan.Unconfirmed.UnionWith(Enumerable.Range(0, unconfirmed));
 
         scan.Run(candidates);
 

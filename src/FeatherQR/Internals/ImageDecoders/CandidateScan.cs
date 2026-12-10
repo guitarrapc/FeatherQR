@@ -31,8 +31,8 @@ internal interface ICandidateDecoder<TInfo>
 
 /// <summary>
 /// The scan of the decoders that read around a single finder: a strided finder scan, then a full sweep unless it read a symbol
-/// or read one too long for the destination. In each, the first eight candidates, most confirmed first, less any inside a symbol
-/// that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
+/// or read one too long for the destination. In each, the first eight candidates its rows confirm, most confirmed first, or its
+/// only candidate, less any inside a symbol that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
 /// and each candidate's grids see only its own results. Otherwise each finder scan reports the result that went furthest, and
 /// the scan the sweep's if it settled, the strided scan's if not.
 /// </summary>
@@ -105,11 +105,11 @@ internal static partial class CandidateScan
             ? FinderPatternFinder.FindCandidatesFullSweep(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey)
             : FinderPatternFinder.FindCandidates(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, found));
-        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount);
+        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount, strided: !fullSweep);
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates, less those equal to one in <paramref name="skip"/> and those
+    /// The first eight of the <paramref name="ranked"/> candidates that are confirmed or alone (<see cref="IsDecoded"/>), less those equal to one in <paramref name="skip"/> and those
     /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
@@ -117,7 +117,7 @@ internal static partial class CandidateScan
     /// scan that settled on nothing settles on nothing again, and skipping it changes only a failure the caller does not report.
     /// A candidate inside a symbol that read is a finder-like pattern in that symbol's own data: symbols do not overlap.
     /// </remarks>
-    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount)
+    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, bool strided = false)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         triedCount = 0;
@@ -126,8 +126,11 @@ internal static partial class CandidateScan
         // says more than "not detected"
         var best = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
 
-        // No candidate, no module buffer: rMQR's is rented, and an image with no finder scans twice
-        if (ranked.IsEmpty)
+        // No candidate to decode, no module buffer: rMQR's is rented, and an image with no finder scans twice
+        var first = 0;
+        while (first < ranked.Length && !IsDecoded(image, ranked, first, strided))
+            first++;
+        if (first == ranked.Length)
             return best.Report(out charsWritten, out info);
 
         var moduleLength = decoder.ModuleBufferLength;
@@ -140,9 +143,13 @@ internal static partial class CandidateScan
             // Where each read that did not fit lies: a later candidate inside one is a finder-like pattern in that symbol's own data, not another symbol
             Span<SymbolCorners> readSymbols = stackalloc SymbolCorners[MaxCandidatesToTry];
             var readCount = 0;
-            var count = Math.Min(ranked.Length, MaxCandidatesToTry);
-            for (var c = 0; c < count; c++)
+            var placed = 0;
+            for (var c = first; c < ranked.Length && placed < MaxCandidatesToTry; c++)
             {
+                // Texture is no candidate, so it takes none of the eight places
+                if (c != first && !IsDecoded(image, ranked, c, strided))
+                    continue;
+                placed++;
                 // Not replaced by the next in rank: the candidates tried stay the first eight
                 if (FinderPatternFinder.ContainsCandidate(skip, ranked[c]))
                     continue;
@@ -171,4 +178,20 @@ internal static partial class CandidateScan
 
         return best.Report(out charsWritten, out info);
     }
+
+    /// <summary>
+    /// Whether candidate <paramref name="index"/> of the <paramref name="ranked"/> ones is decoded: confirmed on the rows a finder's centre square gives (<see cref="FinderPatternFinder.IsConfirmed"/>), or the scan's only candidate.
+    /// A <paramref name="strided"/> scan's candidate is counted on the rows around it, as a sweep would count it.
+    /// </summary>
+    /// <remarks>
+    /// Most of the time an image of texture takes goes to decoding its candidates, and texture reads 1:1:3:1:1 on the rows of one grain.
+    /// Texture gives many candidates, while noise, blur or a bent lens can leave a lone real finder a single row.
+    /// </remarks>
+    private static bool IsDecoded(in ImageView image, ReadOnlySpan<FinderPattern> ranked, int index, bool strided)
+        => ranked.Length == 1 || IsConfirmed(image, ranked[index], strided);
+
+    private static bool IsConfirmed(in ImageView image, in FinderPattern candidate, bool strided)
+        => strided
+            ? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate)
+            : FinderPatternFinder.IsConfirmed(candidate.Count, candidate.ModuleSize);
 }

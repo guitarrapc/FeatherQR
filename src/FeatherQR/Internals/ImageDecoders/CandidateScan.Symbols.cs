@@ -324,7 +324,7 @@ internal static partial class CandidateScan
             else
                 FinderPatternFinder.FindCandidatesKeepingRowHits(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, strided, out stridedCount, search.Kept, search.RowEnds, FinderPatternFinder.CandidateRowStride, given);
             FinderPatternFinder.RankByConfirmation(strided.Slice(0, stridedCount));
-            DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, strided.Slice(0, stridedCount), skip: default);
+            DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, strided.Slice(0, stridedCount), skip: default, isStrided: true);
             if (search.IsFull)
                 return false;
             if (!onePass)
@@ -337,24 +337,25 @@ internal static partial class CandidateScan
 
         FinderPatternFinder.RankByConfirmation(swept.Slice(0, sweptCount));
         // A candidate equal to one the strided scan found decodes the same way: read, it lies inside its symbol, and otherwise it fails again
-        DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, swept.Slice(0, sweptCount), strided.Slice(0, stridedCount));
+        DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, swept.Slice(0, sweptCount), strided.Slice(0, stridedCount), isStrided: false);
         return stridedCount == 0 && sweptCount == 0;
     }
 
     /// <summary>
-    /// Decodes the <paramref name="ranked"/> candidates in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
+    /// Decodes the <paramref name="ranked"/> candidates that are confirmed or alone (<see cref="IsDecoded"/>) in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
     /// </summary>
     /// <remarks>
     /// A symbol's own finder lies inside its outline, so the skip is also what keeps a symbol from being read again by a later scan or pass.
     /// </remarks>
-    private static void DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref TDecoder decoder, ref SymbolSearch<TResult> search, scoped ImageView image, scoped ReadOnlySpan<FinderPattern> ranked, scoped ReadOnlySpan<FinderPattern> skip)
+    private static void DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref TDecoder decoder, ref SymbolSearch<TResult> search, scoped ImageView image, scoped ReadOnlySpan<FinderPattern> ranked, scoped ReadOnlySpan<FinderPattern> skip, bool isStrided)
         where TDecoder : struct, ISymbolsDecoder<TInfo, TResult>
     {
-        foreach (var candidate in ranked)
+        for (var c = 0; c < ranked.Length; c++)
         {
+            var candidate = ranked[c];
             if (search.IsFull)
                 return;
-            if (FinderPatternFinder.ContainsCandidate(skip, candidate) || IsInsideRead<TDecoder, TInfo, TResult>(ref decoder, search.Symbols.Slice(0, search.Count), candidate))
+            if (FinderPatternFinder.ContainsCandidate(skip, candidate) || IsInsideRead<TDecoder, TInfo, TResult>(ref decoder, search.Symbols.Slice(0, search.Count), candidate) || !IsDecoded(image, ranked, c, isStrided))
                 continue;
             search.Token.ThrowIfCancellationRequested();
 
