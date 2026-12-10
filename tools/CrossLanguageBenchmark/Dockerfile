@@ -93,7 +93,12 @@ RUN for build in default x86-64-v3; do \
 FROM maven:3-eclipse-temurin-25-noble@sha256:81191d66cd7d23bc18c6b7b56d80f59ae9966edfdd8ee52a9b2cdb880a0aa901 AS jvm
 WORKDIR /src
 COPY tools/CrossLanguageBenchmark/jvm/ ./
-RUN mvn -q -B package \
+# Maven Central answers hosted runners with HTTP 429 at times, so a failed build waits and tries again with what it fetched.
+RUN for attempt in 1 2 3; do \
+        mvn -q -B package && break; \
+        if [ "$attempt" = 3 ]; then exit 1; fi; \
+        sleep $((attempt * 60)); \
+    done \
     && mkdir -p /opt/xlang/jvm && cp target/xlang-jvm.jar /opt/xlang/jvm/
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
