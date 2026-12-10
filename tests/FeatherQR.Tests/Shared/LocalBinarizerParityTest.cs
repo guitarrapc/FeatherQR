@@ -11,7 +11,7 @@ namespace FeatherQR.Tests;
 /// </summary>
 public class LocalBinarizerParityTest
 {
-    private static readonly string[] Contents = ["noise", "blurred noise", "ramp", "symbol under a shadow", "two levels", "flat grey", "flat black", "flat white", "flat block edges", "levels 24 apart", "levels 25 apart", "flat at its neighbours' level", "one pixel apart"];
+    private static readonly string[] Contents = ["noise", "blurred noise", "ramp", "symbol under a shadow", "two levels", "flat grey", "flat black", "flat white", "flat block edges", "levels 24 apart beside noise", "levels 25 apart beside noise", "levels 16 apart", "levels 17 apart", "neighbourhood 40 apart", "neighbourhood 41 apart", "dim at 64", "past 64", "dim levels 24 apart", "dim beside 65", "lighter dim corner", "flat at its neighbours' level", "one pixel apart"];
 
     // Rows of 4 to 37 blocks on their own columns, so the four-block and two-block steps end on every remainder, and each width's last step overlaps by another count
     private static readonly (int Width, int Height)[] Sizes =
@@ -61,7 +61,7 @@ public class LocalBinarizerParityTest
     {
         var luminance = Render(content, width, height);
         var seen = negative ? Negated(luminance) : luminance;
-        var expected = Reference(seen, seen, width, height, globalThreshold);
+        var expected = Reference(seen, seen, width, height, globalThreshold, negative);
 
         foreach (var kernel in Kernels())
         {
@@ -98,7 +98,7 @@ public class LocalBinarizerParityTest
     {
         foreach (var (width, height) in new[] { (40, 40), (41, 43), (97, 49), (129, 131), (300, 44) })
         {
-            foreach (var content in new[] { "noise", "blurred noise", "symbol under a shadow", "flat block edges", "levels 24 apart", "levels 25 apart", "flat at its neighbours' level" })
+            foreach (var content in new[] { "noise", "blurred noise", "symbol under a shadow", "flat block edges", "levels 24 apart beside noise", "levels 25 apart beside noise", "levels 17 apart", "neighbourhood 41 apart", "dim at 64", "flat at its neighbours' level" })
             {
                 yield return (width, height, content, false);
                 yield return (width, height, content, true);
@@ -121,7 +121,7 @@ public class LocalBinarizerParityTest
             foreach (var negative in new[] { negativeFirst, !negativeFirst })
             {
                 var seen = negative ? negated : luminance;
-                var expected = Reference(seen, seen, width, height, 128);
+                var expected = Reference(seen, seen, width, height, 128, negative);
                 var differs = LocalBinarizer.TryBinarizeWith(kernel, luminance, width, height, negative, 128, binarized, scratch, ref measured, out var dark);
 
                 await Assert.That(FirstDifference(binarized, expected.Binarized)).IsEqualTo(-1).Because($"{kernel}, negative {negative}: the first pixel that differs");
@@ -145,10 +145,10 @@ public class LocalBinarizerParityTest
         var measuredImage = Render("symbol under a shadow", width, height);
         var otherImage = Render("noise", width, height);
         var expected = negative
-            ? Reference(Negated(measuredImage), Negated(otherImage), width, height, 128)
-            : Reference(measuredImage, otherImage, width, height, 128);
+            ? Reference(Negated(measuredImage), Negated(otherImage), width, height, 128, negative: true)
+            : Reference(measuredImage, otherImage, width, height, 128, negative: false);
         // A premise: the other image's own blocks give another output
-        await Assert.That(FirstDifference(expected.Binarized, Reference(negative ? Negated(otherImage) : otherImage, negative ? Negated(otherImage) : otherImage, width, height, 128).Binarized)).IsNotEqualTo(-1);
+        await Assert.That(FirstDifference(expected.Binarized, Reference(negative ? Negated(otherImage) : otherImage, negative ? Negated(otherImage) : otherImage, width, height, 128, negative).Binarized)).IsNotEqualTo(-1);
 
         foreach (var kernel in Kernels())
         {
@@ -248,9 +248,21 @@ public class LocalBinarizerParityTest
                     "flat grey" => 150,
                     "flat black" => 0,
                     "flat white" => 255,
-                    // Both sides of the flat bound: a block holding both levels has a range of exactly 24, or 25
-                    "levels 24 apart" => random.Next(2) == 0 ? (byte)100 : (byte)124,
-                    "levels 25 apart" => random.Next(2) == 0 ? (byte)100 : (byte)125,
+                    // Both sides of each flat bound. A block holding both levels has a range of exactly 24 or 25 among noise blocks, of 16 or 17 among its own dim kind, or of 24 among its own dim kind.
+                    // Dim blocks of range 20 beside a flat block 40 or 41 above their minimum, one, two or three blocks away, sit on the bound of the range around them.
+                    // Blocks of range 20 whose maximum is 64 or 65, or beside a flat block at 65, sit on the bound of a dim neighbourhood. The flat blocks also share a vector of blocks with dim ones.
+                    "levels 24 apart beside noise" => (x / 8 + y / 8) % 3 == 0 ? (byte)random.Next(256) : random.Next(2) == 0 ? (byte)100 : (byte)124,
+                    "levels 25 apart beside noise" => (x / 8 + y / 8) % 3 == 0 ? (byte)random.Next(256) : random.Next(2) == 0 ? (byte)100 : (byte)125,
+                    "levels 16 apart" => random.Next(2) == 0 ? (byte)20 : (byte)36,
+                    "levels 17 apart" => random.Next(2) == 0 ? (byte)20 : (byte)37,
+                    "neighbourhood 40 apart" => (x / 8) % 6 == 0 && (y / 8) % 6 == 0 ? (byte)50 : random.Next(2) == 0 ? (byte)10 : (byte)30,
+                    "neighbourhood 41 apart" => (x / 8) % 6 == 0 && (y / 8) % 6 == 0 ? (byte)51 : random.Next(2) == 0 ? (byte)10 : (byte)30,
+                    "dim at 64" => random.Next(2) == 0 ? (byte)44 : (byte)64,
+                    "past 64" => random.Next(2) == 0 ? (byte)45 : (byte)65,
+                    "dim levels 24 apart" => random.Next(2) == 0 ? (byte)20 : (byte)44,
+                    "dim beside 65" => (x / 8) % 6 == 0 && (y / 8) % 6 == 0 ? (byte)65 : random.Next(2) == 0 ? (byte)30 : (byte)50,
+                    // Dim noise with its last block lighter than those before it, so that block's black point as flat lies far from its mean. The search reaches it after its whole vector steps.
+                    "lighter dim corner" => x >= width - 8 && y >= height - 8 ? (byte)(44 + random.Next(21)) : (byte)(30 + random.Next(21)),
                     // A block's minimum or maximum in one pixel, at every place in a block in turn: 140 with one pixel at 120 is flat with a minimum of 120, and with one at 170 it is not flat.
                     // A fold that passes a pixel over reads the first as 140 and the second as flat. The noise blocks between them hold the pixels those thresholds move.
                     "one pixel apart" => OnePixelApart(x, y, random),
@@ -275,13 +287,16 @@ public class LocalBinarizerParityTest
         return kind == 1 ? (byte)120 : (byte)170;
     }
 
-    /// <summary>The scheme, block by block: the black points of <paramref name="measured"/>, and <paramref name="luminance"/> read against the thresholds they give. The two are one image but where a test hands a call another image's statistics.</summary>
-    private static (byte[] Binarized, int Dark, bool Differs) Reference(byte[] measured, byte[] luminance, int width, int height, byte globalThreshold)
+    /// <summary>The scheme, block by block: the black points of <paramref name="measured"/>, and <paramref name="luminance"/> read against the thresholds they give. The two are one image but where a test hands a call another image's statistics. Both are the image as <paramref name="negative"/> reads it, already negated for the negative.</summary>
+    private static (byte[] Binarized, int Dark, bool Differs) Reference(byte[] measured, byte[] luminance, int width, int height, byte globalThreshold, bool negative)
     {
         const int block = 8;
+        const int flatRadius = 2;
         var columns = (width + block - 1) / block;
         var rows = (height + block - 1) / block;
-        var blackPoints = new int[rows, columns];
+        var sums = new int[rows, columns];
+        var mins = new int[rows, columns];
+        var maxes = new int[rows, columns];
         for (var by = 0; by < rows; by++)
         {
             for (var bx = 0; bx < columns; bx++)
@@ -299,8 +314,33 @@ public class LocalBinarizerParityTest
                         max = Math.Max(max, v);
                     }
                 }
+                (sums[by, bx], mins[by, bx], maxes[by, bx]) = (sum, min, max);
+            }
+        }
+
+        var blackPoints = new int[rows, columns];
+        for (var by = 0; by < rows; by++)
+        {
+            for (var bx = 0; bx < columns; bx++)
+            {
+                int sum = sums[by, bx], min = mins[by, bx], max = maxes[by, bx];
+                // The blocks around, those past the image's edge left out
+                int aroundMin = 255, aroundMax = 0;
+                for (var ny = by - flatRadius; ny <= by + flatRadius; ny++)
+                {
+                    for (var nx = bx - flatRadius; nx <= bx + flatRadius; nx++)
+                    {
+                        if (ny < 0 || nx < 0 || ny >= rows || nx >= columns)
+                            continue;
+                        aroundMin = Math.Min(aroundMin, mins[ny, nx]);
+                        aroundMax = Math.Max(aroundMax, maxes[ny, nx]);
+                    }
+                }
+                // A dim neighbourhood is one whose levels are 64 or less on the positive
+                var positiveMax = negative ? 255 - aroundMin : aroundMax;
+                var flatRange = aroundMax - aroundMin <= 40 && positiveMax <= 64 ? 16 : 24;
                 var blackPoint = sum / 64;
-                if (max - min <= 24)
+                if (max - min <= flatRange)
                 {
                     blackPoint = min / 2;
                     if (by > 0 && bx > 0)
