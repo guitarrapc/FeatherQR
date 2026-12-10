@@ -9,7 +9,7 @@ namespace FeatherQR;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each symbol is returned once, as its own symbology, with where it sits in the image. Only symbols that decode are returned, and one that lies inside a symbol already read is left out.
+/// Each symbol is returned once, as its own symbology, with where it sits in the image. Only symbols that decode are returned, and one that lies inside a symbol already read is left out, except a Standard QR code drawn inside another (<see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/>).
 /// The Standard QR codes come first, then the Micro QR and rMQR symbols as found, then any Standard QR code that reads once those are taken out of its way.
 /// </para>
 /// <para>

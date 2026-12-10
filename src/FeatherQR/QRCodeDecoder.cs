@@ -196,7 +196,8 @@ public static class QRCodeDecoder
     /// <remarks>
     /// <para>
     /// Each symbol is returned once, in the order found, with where it sits in the image in <see cref="QRCodeDecodeInfo.Corners"/>.
-    /// Only symbols that decode are returned. One whose content cannot be given as text (<see cref="DecodeStatus.UnmappedCharacter"/>, <see cref="DecodeStatus.UnsupportedContent"/>) is left out, and so is one that lies inside a symbol already read.
+    /// Only symbols that decode are returned. One whose content cannot be given as text (<see cref="DecodeStatus.UnmappedCharacter"/>, <see cref="DecodeStatus.UnsupportedContent"/>) is left out.
+    /// A QR code drawn inside another is returned too when its modules measure from 0.15 to under 0.6 times the outer one's in the image. One outside that range can be left out, and so is any other symbol inside a symbol already read.
     /// </para>
     /// <para>
     /// The search goes on past the first symbol it reads, so it takes longer than <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo)"/> on an image of one symbol.
