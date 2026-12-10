@@ -1,4 +1,5 @@
 #if NET8_0_OR_GREATER
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -115,6 +116,60 @@ internal static partial class LocalBinarizer
 
         light += (bottom - top) * width - darkCount;
         differs |= mismatch != Vector128<byte>.Zero;
+    }
+
+    /// <summary><see cref="FindDimBlocksScalar"/> four blocks a step, lane-wise, the last step overlapping the one before with the lanes already searched left out. Needs at least four block columns.</summary>
+    private static int FindDimBlocksVector128(ReadOnlySpan<int> statistics, Span<int> found, Span<int> spans, int columns, int rows, int blockY, int count)
+    {
+        ref var row = ref Unsafe.Add(ref MemoryMarshal.GetReference(statistics), blockY * columns);
+        ref var around = ref MemoryMarshal.GetReference(spans);
+        var measured = false;
+        for (var next = 0; next < columns; next += Vector128<int>.Count)
+        {
+            var start = Math.Min(next, columns - Vector128<int>.Count);
+            var blocks = Vector128.LoadUnsafe(ref row, (nuint)start);
+            var range = Vector128.ShiftRightLogical(blocks, MaxShift) - (Vector128.ShiftRightLogical(blocks, MinShift) & Vector128.Create(0xFF));
+            var candidates = Vector128.GreaterThan(range, Vector128.Create(LowContrastRange)) & Vector128.LessThanOrEqual(range, Vector128.Create(MinDynamicRange))
+                & Vector128.LessThan(blocks, Vector128.Create(Bright)) & Vector128.GreaterThanOrEqual(Vector128<int>.Indices + Vector128.Create(start), Vector128.Create(next));
+            if (candidates == Vector128<int>.Zero)
+                continue;
+            if (!measured)
+            {
+                MeasureColumnSpansVector128(statistics, spans, columns, rows, blockY);
+                measured = true;
+            }
+            var span = Vector128.LoadUnsafe(ref around, (nuint)start).AsUInt16();
+            for (var offset = 1; offset <= 2 * FlatRadius; offset++)
+                span = Vector128.Min(span, Vector128.LoadUnsafe(ref around, (nuint)(start + offset)).AsUInt16());
+            var min = span.AsInt32() & Vector128.Create(0xFF);
+            var max = Vector128.ShiftRightLogical(span.AsInt32(), 16) ^ Vector128.Create(0xFF);
+            var widened = candidates & Vector128.LessThanOrEqual(max, Vector128.Create(DimLevel)) & Vector128.LessThanOrEqual(max - min, Vector128.Create(QuietRange));
+            for (var lanes = widened.ExtractMostSignificantBits(); lanes != 0; lanes &= lanes - 1)
+                found[count++] = blockY * columns + start + BitOperations.TrailingZeroCount(lanes);
+        }
+        return count;
+    }
+
+    /// <summary><see cref="MeasureColumnSpansScalar"/> four block columns a step, the last step overlapping the one before. Needs at least four block columns.</summary>
+    private static void MeasureColumnSpansVector128(ReadOnlySpan<int> statistics, Span<int> spans, int columns, int rows, int blockY)
+    {
+        ref var first = ref MemoryMarshal.GetReference(statistics);
+        ref var output = ref MemoryMarshal.GetReference(spans);
+        var top = Math.Max(blockY - FlatRadius, 0);
+        var bottom = Math.Min(blockY + FlatRadius, rows - 1);
+        for (var next = 0; next < columns; next += Vector128<int>.Count)
+        {
+            var start = Math.Min(next, columns - Vector128<int>.Count);
+            var min = Vector128.Create(255);
+            var max = Vector128<int>.Zero;
+            for (var y = top; y <= bottom; y++)
+            {
+                var blocks = Vector128.LoadUnsafe(ref first, (nuint)(y * columns + start));
+                min = Vector128.Min(min, Vector128.ShiftRightLogical(blocks, MinShift) & Vector128.Create(0xFF));
+                max = Vector128.Max(max, Vector128.ShiftRightLogical(blocks, MaxShift));
+            }
+            (min | Vector128.ShiftLeft(max ^ Vector128.Create(0xFF), 16)).StoreUnsafe(ref output, (nuint)(FlatRadius + start));
+        }
     }
 }
 #endif

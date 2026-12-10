@@ -12,10 +12,14 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// </summary>
 /// <remarks>
 /// <para>
-/// An 8 × 8 block's black point is its mean, or for a flat block (range at most <see cref="MinDynamicRange"/>) half its minimum, raised to the 1:2:1 mean of its top, left and top-left neighbours when its minimum is below that mean (off the first block row and column). Each pixel is read against the mean black point of the 5 × 5 blocks around its block.
+/// An 8 × 8 block's black point is its mean, or for a flat block half its minimum, raised to the 1:2:1 mean of its top, left and top-left neighbours when its minimum is below that mean (off the first block row and column). Each pixel is read against the mean black point of the 5 × 5 blocks around its block.
 /// </para>
 /// <para>
-/// The pixels are read twice. The first pass takes each block's sum, minimum and maximum, which hold for both polarities: the negative's are 255 less the positive's, exchanged. The second writes a row at a time against one threshold a pixel, and counts as it writes.
+/// A block is flat by its range, and by the levels of the 5 × 5 blocks around it. A block of up to <see cref="MinDynamicRange"/> is flat: its levels are noise beside the contrast nearby, which its neighbours' black points carry.
+/// Where the blocks around are dim, at or below <see cref="DimLevel"/>, and span no more than <see cref="QuietRange"/>, as around a symbol whose ink and paper lie close in a dim part of the image, only a block of up to <see cref="LowContrastRange"/> is flat, so the symbol's modules are read against their own mean.
+/// </para>
+/// <para>
+/// The pixels are read twice. The first pass takes each block's sum, minimum and maximum, which hold for both polarities: the negative's are 255 less the positive's, exchanged. The second pass writes a row at a time against one threshold a pixel, and counts as it writes.
 /// A caller that binarizes both polarities of one image keeps the statistics between the two calls, so the second reads the pixels once.
 /// </para>
 /// </remarks>
@@ -23,8 +27,20 @@ internal static partial class LocalBinarizer
 {
     internal const int BlockSize = 8;
 
-    /// <summary>A block's range at or below this is read as flat.</summary>
+    /// <summary>A block's range at or below this is read as flat, except among dim blocks (<see cref="WidenDimBlocks"/>).</summary>
     internal const int MinDynamicRange = 24;
+
+    /// <summary>A block's range at or below this is read as flat among blocks at or below <see cref="DimLevel"/> that span no more than <see cref="QuietRange"/>.</summary>
+    internal const int LowContrastRange = 16;
+
+    /// <summary>The highest level of the blocks around a block, on the positive, for it to be read at <see cref="LowContrastRange"/>.</summary>
+    internal const int DimLevel = 64;
+
+    /// <summary>The most the blocks around a block may span for it to be read at <see cref="LowContrastRange"/>.</summary>
+    internal const int QuietRange = 40;
+
+    /// <summary>Blocks each side of a block whose levels decide which floor it is read at.</summary>
+    private const int FlatRadius = 2;
 
     /// <summary>Blocks each side of a block that its threshold averages over.</summary>
     private const int Radius = 2;
@@ -149,6 +165,8 @@ internal static partial class LocalBinarizer
 #endif
                     MeasureBlocksScalar(luminance, width, top, packed);
             }
+            // The black points, column sums and thresholds are not written yet, so their space holds the blocks found and a block row's column spans
+            WidenDimBlocks(statistics, blackPoints, scratch.Slice(2 * blocks, columns + 2 * FlatRadius), columns, rows, kernel);
             measured = true;
         }
 
@@ -251,6 +269,112 @@ internal static partial class LocalBinarizer
                 current[blockX] = left;
             }
         }
+    }
+
+    /// <summary>
+    /// Gives each dim block between the floors that sits among dim blocks (<see cref="AmongDimBlocks"/>) the full range, so neither polarity reads it as flat. A block that is not flat takes its mean, which the range leaves alone.
+    /// <paramref name="found"/>, an int a block, holds the blocks found until all are, so each is judged by the ranges as measured. <paramref name="spans"/>, an int a block column and <see cref="FlatRadius"/> more each side, holds the column spans of the block row searched (<see cref="MeasureColumnSpansScalar"/>), measured only for a row that holds a dim block between the floors.
+    /// </summary>
+    private static void WidenDimBlocks(Span<int> statistics, Span<int> found, Span<int> spans, int columns, int rows, Kernel kernel)
+    {
+        spans.Slice(0, FlatRadius).Fill(Unspanned);
+        spans.Slice(FlatRadius + columns).Fill(Unspanned);
+        var count = 0;
+        for (var blockY = 0; blockY < rows; blockY++)
+        {
+#if NET8_0_OR_GREATER
+            if (kernel == Kernel.Vector256 && columns >= Vector256<int>.Count)
+                count = FindDimBlocksVector256(statistics, found, spans, columns, rows, blockY, count);
+            else if (kernel == Kernel.Vector128 && columns >= Vector128<int>.Count)
+                count = FindDimBlocksVector128(statistics, found, spans, columns, rows, blockY, count);
+            else
+#endif
+                count = FindDimBlocksScalar(statistics, found, spans, columns, rows, blockY, count);
+        }
+        foreach (var i in found.Slice(0, count))
+            statistics[i] = (statistics[i] & SumMask) | 0xFF << MaxShift;
+    }
+
+    // The maximum is the top field, so a block's statistics below this are a dim block's
+    private const int Bright = (DimLevel + 1) << MaxShift;
+
+    // A span in one int: the lowest minimum in the low 16 bits and 255 less the highest maximum in the high 16, so that one minimum a field takes both.
+    // Past the image's edge a span is 255 in both fields, which leaves a window's span as it is.
+    private const int Unspanned = 0x00FF_00FF;
+
+    /// <summary>Adds to <paramref name="found"/>, after its first <paramref name="count"/>, the blocks of block row <paramref name="blockY"/> that <see cref="WidenDimBlocks"/> widens, and returns the new count. The row's first dim block between the floors measures its column spans.</summary>
+    private static int FindDimBlocksScalar(ReadOnlySpan<int> statistics, Span<int> found, Span<int> spans, int columns, int rows, int blockY, int count)
+    {
+        var row = statistics.Slice(blockY * columns, columns);
+        var measured = false;
+        for (var blockX = 0; blockX < row.Length; blockX++)
+        {
+            var block = row[blockX];
+            var range = (block >> MaxShift) - ((block >> MinShift) & 0xFF);
+            if (block >= Bright || range <= LowContrastRange || range > MinDynamicRange)
+                continue;
+            if (!measured)
+            {
+                MeasureColumnSpansScalar(statistics, spans, columns, rows, blockY);
+                measured = true;
+            }
+            if (AmongDimBlocks(spans.Slice(blockX, 2 * FlatRadius + 1)))
+                found[count++] = blockY * columns + blockX;
+        }
+        return count;
+    }
+
+    /// <summary>Writes from <see cref="FlatRadius"/> on in <paramref name="spans"/> each block column's span (<see cref="Unspanned"/>) over the blocks from <see cref="FlatRadius"/> rows above block row <paramref name="blockY"/> to as many below, those past the image's edge left out. Two columns a word.</summary>
+    private static void MeasureColumnSpansScalar(ReadOnlySpan<int> statistics, Span<int> spans, int columns, int rows, int blockY)
+    {
+        var first = Math.Max(blockY - FlatRadius, 0);
+        var last = Math.Min(blockY + FlatRadius, rows - 1);
+        var pairs = columns / 2;
+        var output = MemoryMarshal.Cast<int, ulong>(spans.Slice(FlatRadius, 2 * pairs));
+        var row = MemoryMarshal.Cast<int, ulong>(statistics.Slice(first * columns, 2 * pairs));
+        for (var pair = 0; pair < row.Length; pair++)
+            output[pair] = Spans(row[pair]);
+        for (var y = first + 1; y <= last; y++)
+        {
+            row = MemoryMarshal.Cast<int, ulong>(statistics.Slice(y * columns, 2 * pairs));
+            for (var pair = 0; pair < row.Length; pair++)
+                output[pair] = FieldMin(output[pair], Spans(row[pair]));
+        }
+
+        if (columns % 2 == 0)
+            return;
+        var span = (ulong)Unspanned;
+        for (var y = first; y <= last; y++)
+            span = FieldMin(span, Spans((uint)statistics[y * columns + columns - 1]));
+        spans[FlatRadius + columns - 1] = (int)span;
+    }
+
+    /// <summary>The spans (<see cref="Unspanned"/>) of the one or two blocks in <paramref name="blocks"/>, each in its own 32 bits.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ulong Spans(ulong blocks)
+    {
+        const ulong Low = 0x0000_00FF_0000_00FF;
+        return ((blocks >> MinShift) & Low) | (((blocks >> MaxShift) & Low) ^ Low) << 16;
+    }
+
+    /// <summary>The smaller of each pair of 16-bit fields, each at most 255.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ulong FieldMin(ulong left, ulong right)
+    {
+        // The guard bit above each field stays set where the left field is not below the right
+        var takeRight = ((((left | 0x0100_0100_0100_0100) - right) >> 8) & 0x0001_0001_0001_0001) * 0xFF;
+        return left ^ ((left ^ right) & takeRight);
+    }
+
+    /// <summary>Whether the 5 × 5 blocks around a block, read from the column spans of its row from <see cref="FlatRadius"/> columns before it to as many after, are all at or below <see cref="DimLevel"/> and span no more than <see cref="QuietRange"/>.</summary>
+    private static bool AmongDimBlocks(ReadOnlySpan<int> window)
+    {
+        var span = (ulong)Unspanned;
+        foreach (var column in window)
+            span = FieldMin(span, (uint)column);
+        var min = (int)span & 0xFF;
+        var max = 0xFF ^ (int)(span >> 16);
+        return max <= DimLevel && max - min <= QuietRange;
     }
 
     /// <summary>One block's black point from its statistics. <paramref name="above"/> is the block row above, empty for the first, and <paramref name="left"/> the black point of the block before it.</summary>

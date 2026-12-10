@@ -1,4 +1,5 @@
 #if NET8_0_OR_GREATER
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -164,6 +165,60 @@ internal static partial class LocalBinarizer
 
         light += lightCount;
         differs |= globalThreshold == 0 ? lightCount != (bottom - top) * width : mismatch != Vector256<byte>.Zero;
+    }
+
+    /// <summary><see cref="FindDimBlocksScalar"/> eight blocks a step, lane-wise, the last step overlapping the one before with the lanes already searched left out. Needs at least eight block columns.</summary>
+    private static int FindDimBlocksVector256(ReadOnlySpan<int> statistics, Span<int> found, Span<int> spans, int columns, int rows, int blockY, int count)
+    {
+        ref var row = ref Unsafe.Add(ref MemoryMarshal.GetReference(statistics), blockY * columns);
+        ref var around = ref MemoryMarshal.GetReference(spans);
+        var measured = false;
+        for (var next = 0; next < columns; next += Vector256<int>.Count)
+        {
+            var start = Math.Min(next, columns - Vector256<int>.Count);
+            var blocks = Vector256.LoadUnsafe(ref row, (nuint)start);
+            var range = Vector256.ShiftRightLogical(blocks, MaxShift) - (Vector256.ShiftRightLogical(blocks, MinShift) & Vector256.Create(0xFF));
+            var candidates = Vector256.GreaterThan(range, Vector256.Create(LowContrastRange)) & Vector256.LessThanOrEqual(range, Vector256.Create(MinDynamicRange))
+                & Vector256.LessThan(blocks, Vector256.Create(Bright)) & Vector256.GreaterThanOrEqual(Vector256<int>.Indices + Vector256.Create(start), Vector256.Create(next));
+            if (candidates == Vector256<int>.Zero)
+                continue;
+            if (!measured)
+            {
+                MeasureColumnSpansVector256(statistics, spans, columns, rows, blockY);
+                measured = true;
+            }
+            var span = Vector256.LoadUnsafe(ref around, (nuint)start).AsUInt16();
+            for (var offset = 1; offset <= 2 * FlatRadius; offset++)
+                span = Vector256.Min(span, Vector256.LoadUnsafe(ref around, (nuint)(start + offset)).AsUInt16());
+            var min = span.AsInt32() & Vector256.Create(0xFF);
+            var max = Vector256.ShiftRightLogical(span.AsInt32(), 16) ^ Vector256.Create(0xFF);
+            var widened = candidates & Vector256.LessThanOrEqual(max, Vector256.Create(DimLevel)) & Vector256.LessThanOrEqual(max - min, Vector256.Create(QuietRange));
+            for (var lanes = widened.ExtractMostSignificantBits(); lanes != 0; lanes &= lanes - 1)
+                found[count++] = blockY * columns + start + BitOperations.TrailingZeroCount(lanes);
+        }
+        return count;
+    }
+
+    /// <summary><see cref="MeasureColumnSpansScalar"/> eight block columns a step, the last step overlapping the one before. Needs at least eight block columns.</summary>
+    private static void MeasureColumnSpansVector256(ReadOnlySpan<int> statistics, Span<int> spans, int columns, int rows, int blockY)
+    {
+        ref var first = ref MemoryMarshal.GetReference(statistics);
+        ref var output = ref MemoryMarshal.GetReference(spans);
+        var top = Math.Max(blockY - FlatRadius, 0);
+        var bottom = Math.Min(blockY + FlatRadius, rows - 1);
+        for (var next = 0; next < columns; next += Vector256<int>.Count)
+        {
+            var start = Math.Min(next, columns - Vector256<int>.Count);
+            var min = Vector256.Create(255);
+            var max = Vector256<int>.Zero;
+            for (var y = top; y <= bottom; y++)
+            {
+                var blocks = Vector256.LoadUnsafe(ref first, (nuint)(y * columns + start));
+                min = Vector256.Min(min, Vector256.ShiftRightLogical(blocks, MinShift) & Vector256.Create(0xFF));
+                max = Vector256.Max(max, Vector256.ShiftRightLogical(blocks, MaxShift));
+            }
+            (min | Vector256.ShiftLeft(max ^ Vector256.Create(0xFF), 16)).StoreUnsafe(ref output, (nuint)(FlatRadius + start));
+        }
     }
 }
 #endif
