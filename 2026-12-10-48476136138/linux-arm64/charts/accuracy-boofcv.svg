@@ -1,0 +1,447 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1018" height="598" viewBox="0 0 1018 598">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
+.bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.s{font-size:11px}
+.gr{stroke:#d1d9e0;stroke-width:1}.base{fill:#257de0}.oth{fill:#8c959f}.rej{fill:#d1242f}.nb{fill:#f6f8fa}
+.b0{fill:#e6f1fb}.b1{fill:#b5d4f4}.b2{fill:#85b7eb}.b3{fill:#378add}.b4{fill:#185fa5}.b5{fill:#0c447c}.b6{fill:#042c53}
+.k0,.k1,.k2{fill:#1f2328}.k3,.k4,.k5,.k6{fill:#ffffff}
+@media (prefers-color-scheme:dark){
+text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}.rej{fill:#f85149}.nb{fill:#151b23}
+.b0{fill:#0c2340}.b1{fill:#0c447c}.b2{fill:#185fa5}.b3{fill:#378add}.b4{fill:#85b7eb}.b5{fill:#b5d4f4}.b6{fill:#e6f1fb}
+.k0,.k1,.k2,.k3{fill:#ffffff}.k4,.k5,.k6{fill:#0d1117}
+}
+</style>
+<rect class="bg" width="1018" height="598"/>
+<text x="16" y="30" class="h1">BoofCV's photographs by category, linux-arm64, Neoverse-N2</text>
+<text x="16" y="50" class="mu">2026-12-10, FeatherQR 2.0.0-rc.2 at f9b7ab8 on cross-language-accuracy, run 48476136138</text>
+<text x="16" y="68" class="mu s">Each cell is how many of a category's photographs a library read, shaded by their share.</text>
+<text x="16" y="84" class="mu s">A text counts only when another read in the set gives it too. Every library is handed the same grey pixels.</text>
+<text x="204" y="118" class="h2" text-anchor="middle">FeatherQR</text>
+<text x="204" y="132" class="mu s" text-anchor="middle">.NET</text>
+<text x="280" y="118" text-anchor="middle">zxing-cpp</text>
+<text x="280" y="132" class="mu s" text-anchor="middle">C++</text>
+<text x="356" y="118" text-anchor="middle">ZXingCpp</text>
+<text x="356" y="132" class="mu s" text-anchor="middle">.NET</text>
+<text x="432" y="118" text-anchor="middle">CodeGlyphX</text>
+<text x="432" y="132" class="mu s" text-anchor="middle">.NET</text>
+<text x="508" y="118" text-anchor="middle">BoofCV</text>
+<text x="508" y="132" class="mu s" text-anchor="middle">Java</text>
+<text x="584" y="118" text-anchor="middle">quirc</text>
+<text x="584" y="132" class="mu s" text-anchor="middle">C</text>
+<text x="660" y="118" text-anchor="middle">rqrr</text>
+<text x="660" y="132" class="mu s" text-anchor="middle">Rust</text>
+<text x="736" y="118" text-anchor="middle">zbar</text>
+<text x="736" y="132" class="mu s" text-anchor="middle">C</text>
+<text x="812" y="118" text-anchor="middle">ZXing.Net</text>
+<text x="812" y="132" class="mu s" text-anchor="middle">.NET</text>
+<text x="888" y="118" text-anchor="middle">ZXing</text>
+<text x="888" y="132" class="mu s" text-anchor="middle">Java</text>
+<text x="964" y="118" text-anchor="middle">gozxing</text>
+<text x="964" y="132" class="mu s" text-anchor="middle">Go</text>
+<text x="16" y="157">blurred (45)</text>
+<rect class="b3" x="167" y="142" width="74" height="22" rx="3"/>
+<text x="204" y="157" class="k3 s" text-anchor="middle">34</text>
+<rect class="b3" x="243" y="142" width="74" height="22" rx="3"/>
+<text x="280" y="157" class="k3 s" text-anchor="middle">31</text>
+<rect class="b3" x="319" y="142" width="74" height="22" rx="3"/>
+<text x="356" y="157" class="k3 s" text-anchor="middle">31</text>
+<rect class="b3" x="395" y="142" width="74" height="22" rx="3"/>
+<text x="432" y="157" class="k3 s" text-anchor="middle">34</text>
+<rect class="b4" x="471" y="142" width="74" height="22" rx="3"/>
+<text x="508" y="157" class="k4 s" text-anchor="middle">22</text>
+<rect class="b5" x="547" y="142" width="74" height="22" rx="3"/>
+<text x="584" y="157" class="k5 s" text-anchor="middle">16</text>
+<rect class="b5" x="623" y="142" width="74" height="22" rx="3"/>
+<text x="660" y="157" class="k5 s" text-anchor="middle">13</text>
+<rect class="b4" x="699" y="142" width="74" height="22" rx="3"/>
+<text x="736" y="157" class="k4 s" text-anchor="middle">20</text>
+<rect class="b5" x="775" y="142" width="74" height="22" rx="3"/>
+<text x="812" y="157" class="k5 s" text-anchor="middle">12</text>
+<rect class="b5" x="851" y="142" width="74" height="22" rx="3"/>
+<text x="888" y="157" class="k5 s" text-anchor="middle">12</text>
+<rect class="b5" x="927" y="142" width="74" height="22" rx="3"/>
+<text x="964" y="157" class="k5 s" text-anchor="middle">12</text>
+<text x="16" y="181">bright spots (32)</text>
+<rect class="b3" x="167" y="166" width="74" height="22" rx="3"/>
+<text x="204" y="181" class="k3 s" text-anchor="middle">25</text>
+<rect class="b4" x="243" y="166" width="74" height="22" rx="3"/>
+<text x="280" y="181" class="k4 s" text-anchor="middle">13</text>
+<rect class="b4" x="319" y="166" width="74" height="22" rx="3"/>
+<text x="356" y="181" class="k4 s" text-anchor="middle">13</text>
+<rect class="b2" x="395" y="166" width="74" height="22" rx="3"/>
+<text x="432" y="181" class="k2 s" text-anchor="middle">26</text>
+<rect class="b4" x="471" y="166" width="74" height="22" rx="3"/>
+<text x="508" y="181" class="k4 s" text-anchor="middle">17</text>
+<rect class="b6" x="547" y="166" width="74" height="22" rx="3"/>
+<text x="584" y="181" class="k6 s" text-anchor="middle">0</text>
+<rect class="b5" x="623" y="166" width="74" height="22" rx="3"/>
+<text x="660" y="181" class="k5 s" text-anchor="middle">11</text>
+<rect class="b5" x="699" y="166" width="74" height="22" rx="3"/>
+<text x="736" y="181" class="k5 s" text-anchor="middle">11</text>
+<rect class="b6" x="775" y="166" width="74" height="22" rx="3"/>
+<text x="812" y="181" class="k6 s" text-anchor="middle">6</text>
+<rect class="b6" x="851" y="166" width="74" height="22" rx="3"/>
+<text x="888" y="181" class="k6 s" text-anchor="middle">6</text>
+<rect class="b6" x="927" y="166" width="74" height="22" rx="3"/>
+<text x="964" y="181" class="k6 s" text-anchor="middle">6</text>
+<text x="16" y="205">brightness (28)</text>
+<rect class="b1" x="167" y="190" width="74" height="22" rx="3"/>
+<text x="204" y="205" class="k1 s" text-anchor="middle">27</text>
+<rect class="b1" x="243" y="190" width="74" height="22" rx="3"/>
+<text x="280" y="205" class="k1 s" text-anchor="middle">27</text>
+<rect class="b1" x="319" y="190" width="74" height="22" rx="3"/>
+<text x="356" y="205" class="k1 s" text-anchor="middle">27</text>
+<rect class="b3" x="395" y="190" width="74" height="22" rx="3"/>
+<text x="432" y="205" class="k3 s" text-anchor="middle">22</text>
+<rect class="b2" x="471" y="190" width="74" height="22" rx="3"/>
+<text x="508" y="205" class="k2 s" text-anchor="middle">25</text>
+<rect class="b5" x="547" y="190" width="74" height="22" rx="3"/>
+<text x="584" y="205" class="k5 s" text-anchor="middle">10</text>
+<rect class="b4" x="623" y="190" width="74" height="22" rx="3"/>
+<text x="660" y="205" class="k4 s" text-anchor="middle">13</text>
+<rect class="b3" x="699" y="190" width="74" height="22" rx="3"/>
+<text x="736" y="205" class="k3 s" text-anchor="middle">18</text>
+<rect class="b5" x="775" y="190" width="74" height="22" rx="3"/>
+<text x="812" y="205" class="k5 s" text-anchor="middle">8</text>
+<rect class="b5" x="851" y="190" width="74" height="22" rx="3"/>
+<text x="888" y="205" class="k5 s" text-anchor="middle">8</text>
+<rect class="b5" x="927" y="190" width="74" height="22" rx="3"/>
+<text x="964" y="205" class="k5 s" text-anchor="middle">9</text>
+<text x="16" y="229">close (40)</text>
+<rect class="b0" x="167" y="214" width="74" height="22" rx="3"/>
+<text x="204" y="229" class="k0 s" text-anchor="middle">40</text>
+<rect class="b2" x="243" y="214" width="74" height="22" rx="3"/>
+<text x="280" y="229" class="k2 s" text-anchor="middle">35</text>
+<rect class="b2" x="319" y="214" width="74" height="22" rx="3"/>
+<text x="356" y="229" class="k2 s" text-anchor="middle">35</text>
+<rect class="b4" x="395" y="214" width="74" height="22" rx="3"/>
+<text x="432" y="229" class="k4 s" text-anchor="middle">20</text>
+<rect class="b0" x="471" y="214" width="74" height="22" rx="3"/>
+<text x="508" y="229" class="k0 s" text-anchor="middle">40</text>
+<rect class="b1" x="547" y="214" width="74" height="22" rx="3"/>
+<text x="584" y="229" class="k1 s" text-anchor="middle">38</text>
+<rect class="b3" x="623" y="214" width="74" height="22" rx="3"/>
+<text x="660" y="229" class="k3 s" text-anchor="middle">27</text>
+<rect class="b6" x="699" y="214" width="74" height="22" rx="3"/>
+<text x="736" y="229" class="k6 s" text-anchor="middle">5</text>
+<rect class="b6" x="775" y="214" width="74" height="22" rx="3"/>
+<text x="812" y="229" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="851" y="214" width="74" height="22" rx="3"/>
+<text x="888" y="229" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="927" y="214" width="74" height="22" rx="3"/>
+<text x="964" y="229" class="k6 s" text-anchor="middle">2</text>
+<text x="16" y="253">curved (50)</text>
+<rect class="b3" x="167" y="238" width="74" height="22" rx="3"/>
+<text x="204" y="253" class="k3 s" text-anchor="middle">38</text>
+<rect class="b3" x="243" y="238" width="74" height="22" rx="3"/>
+<text x="280" y="253" class="k3 s" text-anchor="middle">35</text>
+<rect class="b3" x="319" y="238" width="74" height="22" rx="3"/>
+<text x="356" y="253" class="k3 s" text-anchor="middle">35</text>
+<rect class="b3" x="395" y="238" width="74" height="22" rx="3"/>
+<text x="432" y="253" class="k3 s" text-anchor="middle">35</text>
+<rect class="b3" x="471" y="238" width="74" height="22" rx="3"/>
+<text x="508" y="253" class="k3 s" text-anchor="middle">34</text>
+<rect class="b5" x="547" y="238" width="74" height="22" rx="3"/>
+<text x="584" y="253" class="k5 s" text-anchor="middle">14</text>
+<rect class="b5" x="623" y="238" width="74" height="22" rx="3"/>
+<text x="660" y="253" class="k5 s" text-anchor="middle">17</text>
+<rect class="b4" x="699" y="238" width="74" height="22" rx="3"/>
+<text x="736" y="253" class="k4 s" text-anchor="middle">21</text>
+<rect class="b5" x="775" y="238" width="74" height="22" rx="3"/>
+<text x="812" y="253" class="k5 s" text-anchor="middle">18</text>
+<rect class="b5" x="851" y="238" width="74" height="22" rx="3"/>
+<text x="888" y="253" class="k5 s" text-anchor="middle">18</text>
+<rect class="b5" x="927" y="238" width="74" height="22" rx="3"/>
+<text x="964" y="253" class="k5 s" text-anchor="middle">17</text>
+<text x="16" y="277">damaged (37)</text>
+<rect class="b4" x="167" y="262" width="74" height="22" rx="3"/>
+<text x="204" y="277" class="k4 s" text-anchor="middle">22</text>
+<rect class="b5" x="243" y="262" width="74" height="22" rx="3"/>
+<text x="280" y="277" class="k5 s" text-anchor="middle">9</text>
+<rect class="b5" x="319" y="262" width="74" height="22" rx="3"/>
+<text x="356" y="277" class="k5 s" text-anchor="middle">9</text>
+<rect class="b4" x="395" y="262" width="74" height="22" rx="3"/>
+<text x="432" y="277" class="k4 s" text-anchor="middle">19</text>
+<rect class="b6" x="471" y="262" width="74" height="22" rx="3"/>
+<text x="508" y="277" class="k6 s" text-anchor="middle">7</text>
+<rect class="b5" x="547" y="262" width="74" height="22" rx="3"/>
+<text x="584" y="277" class="k5 s" text-anchor="middle">11</text>
+<rect class="b5" x="623" y="262" width="74" height="22" rx="3"/>
+<text x="660" y="277" class="k5 s" text-anchor="middle">9</text>
+<rect class="b5" x="699" y="262" width="74" height="22" rx="3"/>
+<text x="736" y="277" class="k5 s" text-anchor="middle">8</text>
+<rect class="b6" x="775" y="262" width="74" height="22" rx="3"/>
+<text x="812" y="277" class="k6 s" text-anchor="middle">3</text>
+<rect class="b6" x="851" y="262" width="74" height="22" rx="3"/>
+<text x="888" y="277" class="k6 s" text-anchor="middle">3</text>
+<rect class="b6" x="927" y="262" width="74" height="22" rx="3"/>
+<text x="964" y="277" class="k6 s" text-anchor="middle">4</text>
+<text x="16" y="301">glare (50)</text>
+<rect class="b3" x="167" y="286" width="74" height="22" rx="3"/>
+<text x="204" y="301" class="k3 s" text-anchor="middle">33</text>
+<rect class="b4" x="243" y="286" width="74" height="22" rx="3"/>
+<text x="280" y="301" class="k4 s" text-anchor="middle">20</text>
+<rect class="b4" x="319" y="286" width="74" height="22" rx="3"/>
+<text x="356" y="301" class="k4 s" text-anchor="middle">20</text>
+<rect class="b3" x="395" y="286" width="74" height="22" rx="3"/>
+<text x="432" y="301" class="k3 s" text-anchor="middle">36</text>
+<rect class="b5" x="471" y="286" width="74" height="22" rx="3"/>
+<text x="508" y="301" class="k5 s" text-anchor="middle">14</text>
+<rect class="b5" x="547" y="286" width="74" height="22" rx="3"/>
+<text x="584" y="301" class="k5 s" text-anchor="middle">11</text>
+<rect class="b5" x="623" y="286" width="74" height="22" rx="3"/>
+<text x="660" y="301" class="k5 s" text-anchor="middle">12</text>
+<rect class="b5" x="699" y="286" width="74" height="22" rx="3"/>
+<text x="736" y="301" class="k5 s" text-anchor="middle">18</text>
+<rect class="b5" x="775" y="286" width="74" height="22" rx="3"/>
+<text x="812" y="301" class="k5 s" text-anchor="middle">11</text>
+<rect class="b5" x="851" y="286" width="74" height="22" rx="3"/>
+<text x="888" y="301" class="k5 s" text-anchor="middle">11</text>
+<rect class="b5" x="927" y="286" width="74" height="22" rx="3"/>
+<text x="964" y="301" class="k5 s" text-anchor="middle">11</text>
+<text x="16" y="325">high version (33)</text>
+<rect class="b1" x="167" y="310" width="74" height="22" rx="3"/>
+<text x="204" y="325" class="k1 s" text-anchor="middle">32</text>
+<rect class="b1" x="243" y="310" width="74" height="22" rx="3"/>
+<text x="280" y="325" class="k1 s" text-anchor="middle">32</text>
+<rect class="b1" x="319" y="310" width="74" height="22" rx="3"/>
+<text x="356" y="325" class="k1 s" text-anchor="middle">32</text>
+<rect class="b6" x="395" y="310" width="74" height="22" rx="3"/>
+<text x="432" y="325" class="k6 s" text-anchor="middle">6</text>
+<rect class="b4" x="471" y="310" width="74" height="22" rx="3"/>
+<text x="508" y="325" class="k4 s" text-anchor="middle">15</text>
+<rect class="b6" x="547" y="310" width="74" height="22" rx="3"/>
+<text x="584" y="325" class="k6 s" text-anchor="middle">3</text>
+<rect class="b6" x="623" y="310" width="74" height="22" rx="3"/>
+<text x="660" y="325" class="k6 s" text-anchor="middle">2</text>
+<rect class="b5" x="699" y="310" width="74" height="22" rx="3"/>
+<text x="736" y="325" class="k5 s" text-anchor="middle">8</text>
+<rect class="b6" x="775" y="310" width="74" height="22" rx="3"/>
+<text x="812" y="325" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="851" y="310" width="74" height="22" rx="3"/>
+<text x="888" y="325" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="927" y="310" width="74" height="22" rx="3"/>
+<text x="964" y="325" class="k6 s" text-anchor="middle">2</text>
+<text x="16" y="349">lots (7)</text>
+<rect class="b0" x="167" y="334" width="74" height="22" rx="3"/>
+<text x="204" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b0" x="243" y="334" width="74" height="22" rx="3"/>
+<text x="280" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b0" x="319" y="334" width="74" height="22" rx="3"/>
+<text x="356" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b2" x="395" y="334" width="74" height="22" rx="3"/>
+<text x="432" y="349" class="k2 s" text-anchor="middle">6</text>
+<rect class="b0" x="471" y="334" width="74" height="22" rx="3"/>
+<text x="508" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b0" x="547" y="334" width="74" height="22" rx="3"/>
+<text x="584" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b2" x="623" y="334" width="74" height="22" rx="3"/>
+<text x="660" y="349" class="k2 s" text-anchor="middle">6</text>
+<rect class="b0" x="699" y="334" width="74" height="22" rx="3"/>
+<text x="736" y="349" class="k0 s" text-anchor="middle">7</text>
+<rect class="b5" x="775" y="334" width="74" height="22" rx="3"/>
+<text x="812" y="349" class="k5 s" text-anchor="middle">2</text>
+<rect class="b5" x="851" y="334" width="74" height="22" rx="3"/>
+<text x="888" y="349" class="k5 s" text-anchor="middle">2</text>
+<rect class="b5" x="927" y="334" width="74" height="22" rx="3"/>
+<text x="964" y="349" class="k5 s" text-anchor="middle">2</text>
+<text x="16" y="373">monitor (17)</text>
+<rect class="b0" x="167" y="358" width="74" height="22" rx="3"/>
+<text x="204" y="373" class="k0 s" text-anchor="middle">17</text>
+<rect class="b0" x="243" y="358" width="74" height="22" rx="3"/>
+<text x="280" y="373" class="k0 s" text-anchor="middle">17</text>
+<rect class="b0" x="319" y="358" width="74" height="22" rx="3"/>
+<text x="356" y="373" class="k0 s" text-anchor="middle">17</text>
+<rect class="b3" x="395" y="358" width="74" height="22" rx="3"/>
+<text x="432" y="373" class="k3 s" text-anchor="middle">12</text>
+<rect class="b3" x="471" y="358" width="74" height="22" rx="3"/>
+<text x="508" y="373" class="k3 s" text-anchor="middle">13</text>
+<rect class="b3" x="547" y="358" width="74" height="22" rx="3"/>
+<text x="584" y="373" class="k3 s" text-anchor="middle">12</text>
+<rect class="b6" x="623" y="358" width="74" height="22" rx="3"/>
+<text x="660" y="373" class="k6 s" text-anchor="middle">3</text>
+<rect class="b6" x="699" y="358" width="74" height="22" rx="3"/>
+<text x="736" y="373" class="k6 s" text-anchor="middle">0</text>
+<rect class="b6" x="775" y="358" width="74" height="22" rx="3"/>
+<text x="812" y="373" class="k6 s" text-anchor="middle">0</text>
+<rect class="b6" x="851" y="358" width="74" height="22" rx="3"/>
+<text x="888" y="373" class="k6 s" text-anchor="middle">0</text>
+<rect class="b6" x="927" y="358" width="74" height="22" rx="3"/>
+<text x="964" y="373" class="k6 s" text-anchor="middle">0</text>
+<text x="16" y="397">nominal (65)</text>
+<rect class="b1" x="167" y="382" width="74" height="22" rx="3"/>
+<text x="204" y="397" class="k1 s" text-anchor="middle">62</text>
+<rect class="b1" x="243" y="382" width="74" height="22" rx="3"/>
+<text x="280" y="397" class="k1 s" text-anchor="middle">62</text>
+<rect class="b1" x="319" y="382" width="74" height="22" rx="3"/>
+<text x="356" y="397" class="k1 s" text-anchor="middle">62</text>
+<rect class="b2" x="395" y="382" width="74" height="22" rx="3"/>
+<text x="432" y="397" class="k2 s" text-anchor="middle">54</text>
+<rect class="b1" x="471" y="382" width="74" height="22" rx="3"/>
+<text x="508" y="397" class="k1 s" text-anchor="middle">60</text>
+<rect class="b3" x="547" y="382" width="74" height="22" rx="3"/>
+<text x="584" y="397" class="k3 s" text-anchor="middle">46</text>
+<rect class="b3" x="623" y="382" width="74" height="22" rx="3"/>
+<text x="660" y="397" class="k3 s" text-anchor="middle">43</text>
+<rect class="b3" x="699" y="382" width="74" height="22" rx="3"/>
+<text x="736" y="397" class="k3 s" text-anchor="middle">47</text>
+<rect class="b3" x="775" y="382" width="74" height="22" rx="3"/>
+<text x="812" y="397" class="k3 s" text-anchor="middle">41</text>
+<rect class="b3" x="851" y="382" width="74" height="22" rx="3"/>
+<text x="888" y="397" class="k3 s" text-anchor="middle">41</text>
+<rect class="b3" x="927" y="382" width="74" height="22" rx="3"/>
+<text x="964" y="397" class="k3 s" text-anchor="middle">39</text>
+<text x="16" y="421">noncompliant (16)</text>
+<rect class="b0" x="167" y="406" width="74" height="22" rx="3"/>
+<text x="204" y="421" class="k0 s" text-anchor="middle">16</text>
+<rect class="b3" x="243" y="406" width="74" height="22" rx="3"/>
+<text x="280" y="421" class="k3 s" text-anchor="middle">12</text>
+<rect class="b3" x="319" y="406" width="74" height="22" rx="3"/>
+<text x="356" y="421" class="k3 s" text-anchor="middle">12</text>
+<rect class="b0" x="395" y="406" width="74" height="22" rx="3"/>
+<text x="432" y="421" class="k0 s" text-anchor="middle">16</text>
+<rect class="b6" x="471" y="406" width="74" height="22" rx="3"/>
+<text x="508" y="421" class="k6 s" text-anchor="middle">3</text>
+<rect class="b5" x="547" y="406" width="74" height="22" rx="3"/>
+<text x="584" y="421" class="k5 s" text-anchor="middle">5</text>
+<rect class="b6" x="623" y="406" width="74" height="22" rx="3"/>
+<text x="660" y="421" class="k6 s" text-anchor="middle">2</text>
+<rect class="b3" x="699" y="406" width="74" height="22" rx="3"/>
+<text x="736" y="421" class="k3 s" text-anchor="middle">10</text>
+<rect class="b6" x="775" y="406" width="74" height="22" rx="3"/>
+<text x="812" y="421" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="851" y="406" width="74" height="22" rx="3"/>
+<text x="888" y="421" class="k6 s" text-anchor="middle">2</text>
+<rect class="b6" x="927" y="406" width="74" height="22" rx="3"/>
+<text x="964" y="421" class="k6 s" text-anchor="middle">2</text>
+<text x="16" y="445">pathological (23)</text>
+<rect class="b3" x="167" y="430" width="74" height="22" rx="3"/>
+<text x="204" y="445" class="k3 s" text-anchor="middle">18</text>
+<rect class="b4" x="243" y="430" width="74" height="22" rx="3"/>
+<text x="280" y="445" class="k4 s" text-anchor="middle">10</text>
+<rect class="b4" x="319" y="430" width="74" height="22" rx="3"/>
+<text x="356" y="445" class="k4 s" text-anchor="middle">10</text>
+<rect class="b1" x="395" y="430" width="74" height="22" rx="3"/>
+<text x="432" y="445" class="k1 s" text-anchor="middle">22</text>
+<rect class="b4" x="471" y="430" width="74" height="22" rx="3"/>
+<text x="508" y="445" class="k4 s" text-anchor="middle">10</text>
+<rect class="b4" x="547" y="430" width="74" height="22" rx="3"/>
+<text x="584" y="445" class="k4 s" text-anchor="middle">12</text>
+<rect class="b4" x="623" y="430" width="74" height="22" rx="3"/>
+<text x="660" y="445" class="k4 s" text-anchor="middle">10</text>
+<rect class="b3" x="699" y="430" width="74" height="22" rx="3"/>
+<text x="736" y="445" class="k3 s" text-anchor="middle">15</text>
+<rect class="b5" x="775" y="430" width="74" height="22" rx="3"/>
+<text x="812" y="445" class="k5 s" text-anchor="middle">7</text>
+<rect class="b5" x="851" y="430" width="74" height="22" rx="3"/>
+<text x="888" y="445" class="k5 s" text-anchor="middle">7</text>
+<rect class="b5" x="927" y="430" width="74" height="22" rx="3"/>
+<text x="964" y="445" class="k5 s" text-anchor="middle">7</text>
+<text x="16" y="469">perspective (35)</text>
+<rect class="b2" x="167" y="454" width="74" height="22" rx="3"/>
+<text x="204" y="469" class="k2 s" text-anchor="middle">28</text>
+<rect class="b3" x="243" y="454" width="74" height="22" rx="3"/>
+<text x="280" y="469" class="k3 s" text-anchor="middle">22</text>
+<rect class="b3" x="319" y="454" width="74" height="22" rx="3"/>
+<text x="356" y="469" class="k3 s" text-anchor="middle">22</text>
+<rect class="b4" x="395" y="454" width="74" height="22" rx="3"/>
+<text x="432" y="469" class="k4 s" text-anchor="middle">15</text>
+<rect class="b2" x="471" y="454" width="74" height="22" rx="3"/>
+<text x="508" y="469" class="k2 s" text-anchor="middle">28</text>
+<rect class="b3" x="547" y="454" width="74" height="22" rx="3"/>
+<text x="584" y="469" class="k3 s" text-anchor="middle">24</text>
+<rect class="b3" x="623" y="454" width="74" height="22" rx="3"/>
+<text x="660" y="469" class="k3 s" text-anchor="middle">22</text>
+<rect class="b4" x="699" y="454" width="74" height="22" rx="3"/>
+<text x="736" y="469" class="k4 s" text-anchor="middle">14</text>
+<rect class="b5" x="775" y="454" width="74" height="22" rx="3"/>
+<text x="812" y="469" class="k5 s" text-anchor="middle">13</text>
+<rect class="b5" x="851" y="454" width="74" height="22" rx="3"/>
+<text x="888" y="469" class="k5 s" text-anchor="middle">13</text>
+<rect class="b5" x="927" y="454" width="74" height="22" rx="3"/>
+<text x="964" y="469" class="k5 s" text-anchor="middle">13</text>
+<text x="16" y="493">rotations (44)</text>
+<rect class="b0" x="167" y="478" width="74" height="22" rx="3"/>
+<text x="204" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="243" y="478" width="74" height="22" rx="3"/>
+<text x="280" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="319" y="478" width="74" height="22" rx="3"/>
+<text x="356" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="395" y="478" width="74" height="22" rx="3"/>
+<text x="432" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="471" y="478" width="74" height="22" rx="3"/>
+<text x="508" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="547" y="478" width="74" height="22" rx="3"/>
+<text x="584" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b0" x="623" y="478" width="74" height="22" rx="3"/>
+<text x="660" y="493" class="k0 s" text-anchor="middle">44</text>
+<rect class="b3" x="699" y="478" width="74" height="22" rx="3"/>
+<text x="736" y="493" class="k3 s" text-anchor="middle">28</text>
+<rect class="b4" x="775" y="478" width="74" height="22" rx="3"/>
+<text x="812" y="493" class="k4 s" text-anchor="middle">19</text>
+<rect class="b4" x="851" y="478" width="74" height="22" rx="3"/>
+<text x="888" y="493" class="k4 s" text-anchor="middle">19</text>
+<rect class="b4" x="927" y="478" width="74" height="22" rx="3"/>
+<text x="964" y="493" class="k4 s" text-anchor="middle">19</text>
+<text x="16" y="517">shadows (14)</text>
+<rect class="b0" x="167" y="502" width="74" height="22" rx="3"/>
+<text x="204" y="517" class="k0 s" text-anchor="middle">14</text>
+<rect class="b1" x="243" y="502" width="74" height="22" rx="3"/>
+<text x="280" y="517" class="k1 s" text-anchor="middle">13</text>
+<rect class="b1" x="319" y="502" width="74" height="22" rx="3"/>
+<text x="356" y="517" class="k1 s" text-anchor="middle">13</text>
+<rect class="b1" x="395" y="502" width="74" height="22" rx="3"/>
+<text x="432" y="517" class="k1 s" text-anchor="middle">13</text>
+<rect class="b3" x="471" y="502" width="74" height="22" rx="3"/>
+<text x="508" y="517" class="k3 s" text-anchor="middle">11</text>
+<rect class="b3" x="547" y="502" width="74" height="22" rx="3"/>
+<text x="584" y="517" class="k3 s" text-anchor="middle">9</text>
+<rect class="b3" x="623" y="502" width="74" height="22" rx="3"/>
+<text x="660" y="517" class="k3 s" text-anchor="middle">11</text>
+<rect class="b1" x="699" y="502" width="74" height="22" rx="3"/>
+<text x="736" y="517" class="k1 s" text-anchor="middle">13</text>
+<rect class="b4" x="775" y="502" width="74" height="22" rx="3"/>
+<text x="812" y="517" class="k4 s" text-anchor="middle">7</text>
+<rect class="b4" x="851" y="502" width="74" height="22" rx="3"/>
+<text x="888" y="517" class="k4 s" text-anchor="middle">7</text>
+<rect class="b4" x="927" y="502" width="74" height="22" rx="3"/>
+<text x="964" y="517" class="k4 s" text-anchor="middle">7</text>
+<text x="16" y="541" class="h2">all (536)</text>
+<rect class="b2" x="167" y="526" width="74" height="22" rx="3"/>
+<text x="204" y="541" class="k2 s" text-anchor="middle">457</text>
+<rect class="b3" x="243" y="526" width="74" height="22" rx="3"/>
+<text x="280" y="541" class="k3 s" text-anchor="middle">389</text>
+<rect class="b3" x="319" y="526" width="74" height="22" rx="3"/>
+<text x="356" y="541" class="k3 s" text-anchor="middle">389</text>
+<rect class="b3" x="395" y="526" width="74" height="22" rx="3"/>
+<text x="432" y="541" class="k3 s" text-anchor="middle">380</text>
+<rect class="b3" x="471" y="526" width="74" height="22" rx="3"/>
+<text x="508" y="541" class="k3 s" text-anchor="middle">350</text>
+<rect class="b4" x="547" y="526" width="74" height="22" rx="3"/>
+<text x="584" y="541" class="k4 s" text-anchor="middle">262</text>
+<rect class="b4" x="623" y="526" width="74" height="22" rx="3"/>
+<text x="660" y="541" class="k4 s" text-anchor="middle">245</text>
+<rect class="b4" x="699" y="526" width="74" height="22" rx="3"/>
+<text x="736" y="541" class="k4 s" text-anchor="middle">243</text>
+<rect class="b5" x="775" y="526" width="74" height="22" rx="3"/>
+<text x="812" y="541" class="k5 s" text-anchor="middle">153</text>
+<rect class="b5" x="851" y="526" width="74" height="22" rx="3"/>
+<text x="888" y="541" class="k5 s" text-anchor="middle">153</text>
+<rect class="b5" x="927" y="526" width="74" height="22" rx="3"/>
+<text x="964" y="541" class="k5 s" text-anchor="middle">152</text>
+<text x="16" y="579" class="mu s">Share read:</text>
+<rect class="b0" x="90" y="568" width="14" height="14" rx="3"/>
+<text x="109" y="579" class="mu s">all</text>
+<rect class="b1" x="141" y="568" width="14" height="14" rx="3"/>
+<text x="160" y="579" class="mu s">90 % and over</text>
+<rect class="b2" x="252" y="568" width="14" height="14" rx="3"/>
+<text x="271" y="579" class="mu s">80–90 %</text>
+<rect class="b3" x="327" y="568" width="14" height="14" rx="3"/>
+<text x="346" y="579" class="mu s">60–80 %</text>
+<rect class="b4" x="402" y="568" width="14" height="14" rx="3"/>
+<text x="421" y="579" class="mu s">40–60 %</text>
+<rect class="b5" x="477" y="568" width="14" height="14" rx="3"/>
+<text x="496" y="579" class="mu s">20–40 %</text>
+<rect class="b6" x="552" y="568" width="14" height="14" rx="3"/>
+<text x="571" y="579" class="mu s">under 20 %</text>
+</svg>

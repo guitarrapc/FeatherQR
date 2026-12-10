@@ -1,0 +1,41 @@
+{
+  "dir": "2026-12-10-48476136138",
+  "date": "2026-12-10",
+  "runId": 48476136138,
+  "url": "https://github.com/guitarrapc/FeatherQR/actions/runs/48476136138",
+  "branch": "cross-language-accuracy",
+  "commit": "f9b7ab819d43dcaad3842840313b0e1fd931ced4",
+  "featherqr": "2.0.0-rc.2",
+  "archs": [
+    {
+      "arch": "linux-arm64",
+      "cpu": "Neoverse-N2",
+      "kernel": "7.0.0-1020-azure",
+      "runtime": ".NET 10.0.15 linux-arm64",
+      "image": "sha256:565ab27eb22f331b5b7e13df76b42b3ad9daa2034b5f048a3f82a251388a9627",
+      "featherqr": "2.0.0-rc.2",
+      "entries": 33,
+      "clis": 21,
+      "reports": [
+        "accuracy.md",
+        "cold.md",
+        "run.md"
+      ]
+    },
+    {
+      "arch": "linux-x64",
+      "cpu": "Intel(R) Xeon(R) 6975P-C",
+      "kernel": "7.0.0-1018-aws",
+      "runtime": ".NET 10.0.15 linux-x64",
+      "image": "sha256:5f467a0b98cd57ba42c37c4ff9aff46dc247c058efc1f7b8e931c9f22f18c1a6",
+      "featherqr": "2.0.0-rc.2",
+      "entries": 33,
+      "clis": 30,
+      "reports": [
+        "accuracy.md",
+        "cold.md",
+        "run.md"
+      ]
+    }
+  ]
+}
