@@ -1,3 +1,6 @@
+using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.StandardQR;
+
 namespace FeatherQR.Tests;
 
 /// <summary>
@@ -38,7 +41,7 @@ public class DimRegionDecodeTest
         await AssertCorners(info.Corners, scene, pixelsPerModule);
     }
 
-    /// <summary>The same scene with the symbol's data replaced by noise, its finders, timing patterns and format information kept: nothing reads.</summary>
+    /// <summary>The same scene with the symbol's data replaced by noise, its finders, timing patterns and format information kept: nothing reads, and the regional pass finds the symbol and refuses its data.</summary>
     [Test]
     [MethodDataSource(nameof(Shapes))]
     public async Task StandardQR_SymbolInDimRegionDataDestroyed_DoesNotDecode(float pixelsPerModule, float turnDegrees)
@@ -66,6 +69,20 @@ public class DimRegionDecodeTest
         var success = QRCodeDecoder.TryDecodeImage(scene.Luminance, scene.Width, scene.Height, out _, out var info);
 
         await Assert.That(success).IsFalse().Because($"{info.Status}");
+        await Assert.That(RegionalStatus(scene.Luminance, scene.Width, scene.Height)).IsEqualTo(DecodeStatus.DataUncorrectable);
+    }
+
+    /// <summary>The positive regional binarization decoded as the regional pass decodes it, with the grey image it was made from.</summary>
+    private static DecodeStatus RegionalStatus(byte[] luminance, int width, int height)
+    {
+        var binarized = new byte[luminance.Length];
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out _);
+        if (!LocalBinarizer.TryBinarize(luminance, width, height, negative: false, threshold, binarized, new int[LocalBinarizer.ScratchLength(width, height)], out var darkCount))
+            return DecodeStatus.NotDetected;
+        var histogram = new int[Binarizer.HistogramBins];
+        histogram[LocalBinarizer.Dark] = darkCount;
+        histogram[LocalBinarizer.Light] = binarized.Length - darkCount;
+        return QRImageDecoder.DecodeLuminanceCore(binarized, luminance, negative: false, histogram, width, height, new char[QRCodeDecoder.GetMaxDecodedLength(40)], out _, out _);
     }
 
     private static async Task AssertCorners(SymbolCorners actual, Scene scene, float pixelsPerModule)
