@@ -814,7 +814,7 @@ static bool ReadYPlane(byte[] y, int width, int height, int rowBytes, out string
 
 ### Several Symbols in One Image
 
-Each method returns every decodable symbol once. A QR code drawn inside another QR code is returned too. Any other symbol inside a decoded symbol is skipped.
+Each method returns every decodable symbol once. A QR code drawn inside another QR code is returned too when its modules measure from 0.15 to under 0.6 times the outer one's. Any other symbol inside a decoded symbol is skipped.
 
 ```csharp
 using var sheet = SKBitmap.Decode("sheet.jpg");

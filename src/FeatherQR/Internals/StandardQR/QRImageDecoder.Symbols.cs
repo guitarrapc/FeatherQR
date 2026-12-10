@@ -210,7 +210,8 @@ internal static partial class QRImageDecoder
     /// Decodes every QR code of a grayscale image that is not one of the first <paramref name="seeded"/> symbols of <paramref name="symbols"/>, after them, as many as there is room for.
     /// </summary>
     /// <remarks>
-    /// The seeded symbols are taken as read, whatever their symbology, since only their corners are looked at: the candidates inside them leave every list before anything is selected, and a read at their corners is not added.
+    /// The seeded symbols are taken as read, whatever their symbology: their candidates leave every list before anything is selected (<see cref="RemoveCandidatesInside"/>), and a read at their corners is not added.
+    /// A seeded Standard QR code carries its version. One of another symbology is seeded with version 0, and only its corners are looked at.
     /// The finders of other symbologies' symbols can keep the stages from reading a QR code, which they read with those finders out of the lists.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels, row-major, <paramref name="width"/> × <paramref name="height"/> bytes read.</param>
@@ -567,7 +568,7 @@ internal static partial class QRImageDecoder
     /// </summary>
     /// <remarks>
     /// The two are kept apart so that the one-symbol call carries nothing this entry keeps between symbols. A stage added to one is added to the other, and <c>SeveralSymbolsDecodeTest</c> holds the first symbol of this one to that call's read.
-    /// Rows the strided scan skipped are scanned once a reading, into the whole list, and the candidates they add inside a symbol already read leave it at once.
+    /// Rows the strided scan skipped are scanned once a reading, into the whole list, and the candidates they add that a symbol already read takes out leave it at once (<see cref="RemoveCandidatesInside"/>).
     /// <paramref name="tried"/> is the triple whose decode gave a verdict on its content, at whichever stage, for a caller that takes its finders out of the list, and empty otherwise.
     /// </remarks>
     private static DecodeStatus DecodeNextSymbol(in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple tried)
@@ -720,7 +721,7 @@ internal static partial class QRImageDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// One stays when it can be a finder of a symbol drawn inside this one: its module is from <see cref="InnerModuleMinimum"/> to <see cref="InnerModuleMaximum"/> of this symbol's, and it is not where one of this symbol's finders stands.
+    /// One stays when it can be a finder of a symbol drawn inside this one: its module is from <see cref="InnerModuleMinimum"/> to under <see cref="InnerModuleMaximum"/> of this symbol's, and it is not where one of this symbol's finders stands.
     /// A symbol of another symbology, taken as read with version 0, has no module size to hold a candidate to, and every candidate inside it leaves.
     /// </para>
     /// <para>
