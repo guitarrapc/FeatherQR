@@ -868,6 +868,60 @@ public class SeveralSymbolsDecodeTest
         await Assert.That(differing).IsEmpty().Because(string.Join("; ", differing));
     }
 
+    /// <summary>
+    /// A symbol drawn inside another, over the middle of its data, with its own quiet zone: both are read, each once and with its own corners, whichever is read first.
+    /// The outer symbol is at level H, which corrects the codewords the inner one covers.
+    /// </summary>
+    [Test]
+    [Arguments(8, 3, 0)]
+    [Arguments(8, 3, 1)]
+    [Arguments(10, 2, 0)]
+    [Arguments(6, 3, 0)]
+    [Arguments(6, 3, 3)]
+    public async Task SymbolDrawnInsideAnother_BothAreRead(int outerPixels, int innerPixels, int quarterTurns)
+    {
+        const int QuietZone = 4;
+        var outer = QRCodeGenerator.Create("FQR OUTER SYMBOL AROUND ANOTHER", QREccLevel.H, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(6), QuietZoneSize = QuietZone });
+        var inner = Symbol("FQR INNER SYMBOL", 2, QuietZone);
+        var (luminance, width, height) = NearestNeighbourRenderer.Render((row, column) => outer[row, column], outer.Size, outer.Size, outerPixels, 0f, 0f);
+        var (innerLuminance, innerWidth, innerHeight) = NearestNeighbourRenderer.Render((row, column) => inner[row, column], inner.Size, inner.Size, innerPixels, 0f, 0f);
+        int left = (width - innerWidth) / 2, top = (height - innerHeight) / 2;
+        for (var row = 0; row < innerHeight; row++)
+            innerLuminance.AsSpan(row * innerWidth, innerWidth).CopyTo(luminance.AsSpan((top + row) * width + left, innerWidth));
+        (luminance, width, height) = NearestNeighbourRenderer.Turn(luminance, width, height, quarterTurns, mirror: false);
+
+        var read = Read(luminance, width, height);
+
+        await Assert.That(read.Select(static r => r.Text).Order()).IsEquivalentTo(["FQR INNER SYMBOL", "FQR OUTER SYMBOL AROUND ANOTHER"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var outerSide = Side(read.Single(static r => r.Text.StartsWith("FQR OUTER")).Info.Corners);
+        var innerSide = Side(read.Single(static r => r.Text.StartsWith("FQR INNER")).Info.Corners);
+        await Assert.That(MathF.Abs(outerSide - (outer.Size - 2 * QuietZone) * outerPixels)).IsLessThanOrEqualTo(CornerToleranceModules * outerPixels);
+        await Assert.That(MathF.Abs(innerSide - (inner.Size - 2 * QuietZone) * innerPixels)).IsLessThanOrEqualTo(CornerToleranceModules * innerPixels);
+        await AssertFirstIsTheOneSymbolRead(read, luminance, width, height);
+
+        static float Side(SymbolCorners corners) => MathF.Sqrt((corners.TopRight.X - corners.TopLeft.X) * (corners.TopRight.X - corners.TopLeft.X) + (corners.TopRight.Y - corners.TopLeft.Y) * (corners.TopRight.Y - corners.TopLeft.Y));
+    }
+
+    /// <summary>The committed image of a version 4 symbol inside a version 6 one, at each right angle: both are read.</summary>
+    [Test]
+    [Arguments(0)]
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(3)]
+    public async Task RealImageOfASymbolInsideAnother_BothAreRead(int quarterTurns)
+    {
+        using var bitmap = SKBitmap.Decode(Path.Combine(FixtureLoader.FixtureRoot, "RealImages", "zxing-cpp-samples", "qrcode-2", "16.webp"));
+        var upright = new byte[bitmap.Width * bitmap.Height];
+        BitmapLuminanceConverter.Convert(bitmap, upright);
+        var (luminance, width, height) = NearestNeighbourRenderer.Turn(upright, bitmap.Width, bitmap.Height, quarterTurns, mirror: false);
+
+        var read = Read(luminance, width, height);
+
+        await Assert.That(read.Length).IsEqualTo(2).Because($"read {string.Join(", ", read.Select(static r => r.Text))}");
+        await Assert.That(read.Count(static r => r.Info.Version == 6 && r.Text.StartsWith("[外側QRコード]"))).IsEqualTo(1);
+        await Assert.That(read.Count(static r => r.Info.Version == 4 && r.Text.StartsWith("[内側QRコード]"))).IsEqualTo(1);
+    }
+
     private static QRCodeDecodeResult At(float left, float top, float side)
         => new("", new QRCodeDecodeInfo(DecodeStatus.Success, 1, QREccLevel.M, 0, 0).WithCorners(new SymbolCorners(new ImagePoint(left, top), new ImagePoint(left + side, top), new ImagePoint(left + side, top + side), new ImagePoint(left, top + side))));
 
@@ -905,6 +959,71 @@ public class SeveralSymbolsDecodeTest
     }
 
     private static FinderPattern Candidate(float x, float y) => new() { X = x, Y = y, ModuleSize = 4f, Count = 3 };
+
+    /// <summary>
+    /// Which candidates a read symbol takes out of a list. The symbol is version 1 at 4 px a module from (100, 100), its finders at (114, 114), (170, 114) and (114, 170).
+    /// A candidate outside stays. One inside stays only as a finder of a symbol drawn inside: its module from 0.15 to under 0.6 of the symbol's, away from the symbol's own finders.
+    /// A reduced reading's candidate is held to the symbol in the pixels of the image.
+    /// </summary>
+    [Test]
+    [Arguments(300f, 300f, 4f, 1, true)]
+    [Arguments(300f, 300f, 1.6f, 1, true)]
+    [Arguments(142f, 142f, 4f, 1, false)]
+    [Arguments(142f, 142f, 6f, 1, false)]
+    [Arguments(142f, 142f, 2.4f, 1, false)]
+    [Arguments(142f, 142f, 2.36f, 1, true)]
+    [Arguments(142f, 142f, 1.6f, 1, true)]
+    [Arguments(142f, 142f, 0.6f, 1, true)]
+    [Arguments(142f, 142f, 0.56f, 1, false)]
+    [Arguments(142f, 142f, 0.1f, 1, false)]
+    [Arguments(114f, 114f, 4f, 1, false)]
+    [Arguments(116f, 112f, 1.6f, 1, false)]
+    [Arguments(168f, 116f, 1.6f, 1, false)]
+    [Arguments(112f, 172f, 1.6f, 1, false)]
+    [Arguments(170f, 170f, 1.6f, 1, true)]
+    [Arguments(71f, 71f, 0.8f, 2, true)]
+    [Arguments(71f, 71f, 2f, 2, false)]
+    [Arguments(71f, 71f, 1.6f, 2, false)]
+    [Arguments(150f, 150f, 0.8f, 2, true)]
+    public async Task CandidateOfAReadSymbol_StaysOnlyOutsideItOrAsAFinderOfASymbolInside(float x, float y, float moduleSize, int scale, bool stays)
+    {
+        var symbol = At(100f, 100f, 84f).Info;
+        // The same symbol as a mirrored capture gives it, the top-right and bottom-left corners swapped
+        var mirrored = symbol.WithCorners(new SymbolCorners(symbol.Corners.TopLeft, symbol.Corners.BottomLeft, symbol.Corners.BottomRight, symbol.Corners.TopRight));
+        foreach (var info in new[] { symbol, mirrored })
+        {
+            FinderPattern[] candidates = [new() { X = x, Y = y, ModuleSize = moduleSize, Count = 3 }];
+            var count = 1;
+
+            QRImageDecoder.RemoveCandidatesInside(candidates, ref count, info, scale);
+
+            await Assert.That(count).IsEqualTo(stays ? 1 : 0);
+        }
+    }
+
+    /// <summary>
+    /// A symbol of another symbology is taken as read with version 0 and no module size: every candidate inside it leaves, whatever it measures, and those outside stay in their order.
+    /// </summary>
+    [Test]
+    public async Task CandidatesOfASymbolTakenAsRead_AllLeave()
+    {
+        var taken = new QRCodeDecodeInfo(DecodeStatus.NotDetected, 0, default, 0, 0).WithCorners(At(100f, 100f, 84f).Info.Corners);
+        FinderPattern[] candidates =
+        [
+            new() { X = 300f, Y = 300f, ModuleSize = 4f, Count = 3 },
+            new() { X = 142f, Y = 142f, ModuleSize = 4f, Count = 3 },
+            new() { X = 142f, Y = 142f, ModuleSize = 1.6f, Count = 3 },
+            new() { X = 142f, Y = 142f, ModuleSize = 0.1f, Count = 3 },
+            new() { X = 90f, Y = 142f, ModuleSize = 1.6f, Count = 3 },
+        ];
+        var count = candidates.Length;
+
+        QRImageDecoder.RemoveCandidatesInside(candidates, ref count, taken, scale: 1);
+
+        await Assert.That(count).IsEqualTo(2);
+        await Assert.That(candidates[0].X).IsEqualTo(300f);
+        await Assert.That(candidates[1].X).IsEqualTo(90f);
+    }
 
     /// <summary>
     /// The passes are run again only when that can read more: a read took candidates a pass had given up on out of its list and a triple's worth is left, or the passes gave up on more than were kept.

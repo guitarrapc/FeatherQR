@@ -14,6 +14,17 @@ internal static partial class QRImageDecoder
     /// <summary>The room the array form starts with, the smallest array the pool rents, doubled each time it fills.</summary>
     private const int GrowingRoom = 16;
 
+    /// <summary>
+    /// The least a candidate inside a read symbol measures a module, as a share of that symbol's, to stay in the list as a finder of a symbol drawn inside it.
+    /// Smaller is the texture of the surface the symbol is on, such as a screen's pixels.
+    /// </summary>
+    internal const float InnerModuleMinimum = 0.15f;
+
+    /// <summary>
+    /// The share a candidate inside a read symbol measures less than to stay in the list. A finder-like pattern in the symbol's data is made of its modules, and measures about one.
+    /// </summary>
+    internal const float InnerModuleMaximum = 0.6f;
+
     /// <summary>How many times the passes are run over one image at most.</summary>
     private const int MaxSymbolRounds = 2;
 
@@ -81,7 +92,7 @@ internal static partial class QRImageDecoder
     /// A pass gives up where its best triples do not decode, and they can be the finders of a symbol only a later pass reads. With that symbol read its finders are gone from the list, and the pass selects from the others.
     /// A pass whose list no later read touched would give up the same way again.
     /// </remarks>
-    /// <param name="left">The finders the round's passes gave up on, each once, in the pixels of the image. Those inside a symbol of <paramref name="read"/> are taken out.</param>
+    /// <param name="left">The finders the round's passes gave up on, each once, in the pixels of the image. Those a symbol of <paramref name="read"/> takes out of a list are taken out.</param>
     /// <param name="leftOut">Whether the passes gave up on more than <paramref name="left"/> holds.</param>
     /// <param name="read">The symbols read so far.</param>
     internal static bool IsWorthAnotherRound(Span<FinderPattern> left, bool leftOut, ReadOnlySpan<QRCodeDecodeResult> read)
@@ -428,8 +439,8 @@ internal static partial class QRImageDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The rows are scanned once, into one list. After a read the candidates inside the symbol's outline leave the list, and the stages run again on what is left, so each symbol is found as the one-symbol search finds it in an image where the symbols before it are gone.
-    /// The candidates inside a symbol an earlier pass read leave the list before anything is selected, so no pass reads a symbol again.
+    /// The rows are scanned once, into one list. After a read the symbol's candidates leave the list (<see cref="RemoveCandidatesInside"/>), and the stages run again on what is left, so each symbol is found as the one-symbol search finds it in an image where the symbols before it are gone.
+    /// The candidates of a symbol an earlier pass read leave the list before anything is selected, so no pass reads a symbol again.
     /// </para>
     /// <para>
     /// The stages read the head of the list, as many candidates as the one-symbol search holds. When they give up on a head with more of the list behind it, that head leaves the list and the stages go on with the next, so symbols that do not read cannot hide the ones scanned after them.
@@ -479,7 +490,7 @@ internal static partial class QRImageDecoder
                         var read = scale == 1 ? info : info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
                         // The read's finders are inside its outline. Were none removed, the next selection would be this one again
                         var before = candidateCount;
-                        RemoveCandidatesInside(candidates, ref candidateCount, read.Corners, scale);
+                        RemoveCandidatesInside(candidates, ref candidateCount, read, scale);
                         if (!IsReadAlready(search.Read, read.Corners))
                             search.Add(new QRCodeDecodeResult(search.Chars.Slice(0, charsWritten).ToString(), read));
                         if (candidateCount == before)
@@ -695,25 +706,72 @@ internal static partial class QRImageDecoder
         static float DistanceSquared(ImagePoint a, ImagePoint b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
     }
 
-    /// <summary>Takes the candidates inside the outline of any of <paramref name="symbols"/> out of the list, the others keeping their order. True when any was taken out.</summary>
+    /// <summary>Takes the candidates of each of <paramref name="symbols"/> out of the list (<see cref="RemoveCandidatesInside"/>), the others keeping their order. True when any was taken out.</summary>
     private static bool RemoveCandidatesOfSymbols(Span<FinderPattern> candidates, ref int candidateCount, ReadOnlySpan<QRCodeDecodeResult> symbols, int scale)
     {
         var before = candidateCount;
         foreach (var symbol in symbols)
-            RemoveCandidatesInside(candidates, ref candidateCount, symbol.Info.Corners, scale);
+            RemoveCandidatesInside(candidates, ref candidateCount, symbol.Info, scale);
         return candidateCount != before;
     }
 
-    /// <summary>Takes the candidates inside <paramref name="corners"/> out of the list. The corners are in the pixels of the image, and a candidate's centre is <paramref name="scale"/> times as far in them.</summary>
-    private static void RemoveCandidatesInside(Span<FinderPattern> candidates, ref int candidateCount, in SymbolCorners corners, int scale)
+    /// <summary>
+    /// Takes a read symbol's candidates out of the list: those inside its outline, which are its own finders and the finder-like patterns of its data.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One stays when it can be a finder of a symbol drawn inside this one: its module is from <see cref="InnerModuleMinimum"/> to <see cref="InnerModuleMaximum"/> of this symbol's, and it is not where one of this symbol's finders stands.
+    /// A symbol of another symbology, taken as read with version 0, has no module size to hold a candidate to, and every candidate inside it leaves.
+    /// </para>
+    /// <para>
+    /// The corners are in the pixels of the image, and a candidate's centre and module are <paramref name="scale"/> times as large in them.
+    /// </para>
+    /// </remarks>
+    internal static void RemoveCandidatesInside(Span<FinderPattern> candidates, ref int candidateCount, in QRCodeDecodeInfo symbol, int scale)
     {
+        var corners = symbol.Corners;
+        var size = symbol.Version >= 1 ? 17 + 4 * symbol.Version : 0;
+        float module = 0f, finderOffset = 0f;
+        if (size != 0)
+        {
+            module = (Distance(corners.TopLeft, corners.TopRight) + Distance(corners.TopRight, corners.BottomRight) + Distance(corners.BottomRight, corners.BottomLeft) + Distance(corners.BottomLeft, corners.TopLeft)) / (4f * size);
+            finderOffset = 3.5f / size;
+        }
+        // A finder's centre is three and a half modules from two sides. The points are the same three when a mirrored capture swaps two corners
+        var first = Within(corners, finderOffset, finderOffset);
+        var second = Within(corners, 1f - finderOffset, finderOffset);
+        var third = Within(corners, finderOffset, 1f - finderOffset);
+        var near = 3.5f * module;
+        near *= near;
+
         var kept = 0;
         for (var i = 0; i < candidateCount; i++)
         {
-            if (!SymbolGeometry.Contains(corners, candidates[i].X * scale, candidates[i].Y * scale))
-                candidates[kept++] = candidates[i];
+            float x = candidates[i].X * scale, y = candidates[i].Y * scale;
+            if (SymbolGeometry.Contains(corners, x, y))
+            {
+                var share = module > 0f ? candidates[i].ModuleSize * scale / module : 0f;
+                if (!(share >= InnerModuleMinimum && share < InnerModuleMaximum)
+                    || DistanceSquared(first, x, y) <= near || DistanceSquared(second, x, y) <= near || DistanceSquared(third, x, y) <= near)
+                {
+                    continue;
+                }
+            }
+            candidates[kept++] = candidates[i];
         }
         candidateCount = kept;
+
+        static float Distance(ImagePoint a, ImagePoint b) => (float)Math.Sqrt(DistanceSquared(a, b.X, b.Y));
+
+        static float DistanceSquared(ImagePoint a, float x, float y) => (a.X - x) * (a.X - x) + (a.Y - y) * (a.Y - y);
+
+        // The point a share of the way along the top and bottom sides, then down between them
+        static ImagePoint Within(in SymbolCorners corners, float across, float down)
+        {
+            float topX = corners.TopLeft.X + (corners.TopRight.X - corners.TopLeft.X) * across, topY = corners.TopLeft.Y + (corners.TopRight.Y - corners.TopLeft.Y) * across;
+            float bottomX = corners.BottomLeft.X + (corners.BottomRight.X - corners.BottomLeft.X) * across, bottomY = corners.BottomLeft.Y + (corners.BottomRight.Y - corners.BottomLeft.Y) * across;
+            return new ImagePoint(topX + (bottomX - topX) * down, topY + (bottomY - topY) * down);
+        }
     }
 
     /// <summary>Takes a tried triple's finders out of the list. False when there is no triple or none of its finders is in the list.</summary>
