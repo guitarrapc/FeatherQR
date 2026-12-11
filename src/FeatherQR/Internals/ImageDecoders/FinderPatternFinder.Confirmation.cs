@@ -31,12 +31,20 @@ internal static partial class FinderPatternFinder
     }
 
     /// <summary>
-    /// Whether a sweep would confirm a candidate the strided scan found: its strided rows if they are enough, otherwise the rows around its centre scanned as the sweep scans them (<see cref="CountConfirmingRows"/>).
+    /// Whether a sweep would confirm a candidate the strided scan found: its strided rows if they are enough, otherwise the candidate a sweep of the same image (<paramref name="swept"/>) merged its rows into, otherwise the rows around its centre scanned as the sweep scans them (<see cref="CountConfirmingRows"/>).
     /// </summary>
-    internal static bool IsConfirmedByRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, in FinderPattern candidate)
+    /// <remarks>
+    /// The rows are scanned the whole width of the image, hits beside the candidate cross-checked too, so a sweep already run saves that time on a large image of many finders.
+    /// </remarks>
+    internal static bool IsConfirmedByRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, in FinderPattern candidate, ReadOnlySpan<FinderPattern> swept = default)
     {
         if (IsConfirmed(candidate.Count, candidate.ModuleSize))
             return true;
+        foreach (var sweptCandidate in swept)
+        {
+            if (WouldMerge(sweptCandidate, candidate))
+                return IsConfirmed(sweptCandidate.Count, sweptCandidate.ModuleSize);
+        }
         var needed = ConfirmingRowsNeeded(candidate.ModuleSize);
         return CountConfirmingRows(luminance, width, height, threshold, grey, candidate, needed) >= needed;
     }

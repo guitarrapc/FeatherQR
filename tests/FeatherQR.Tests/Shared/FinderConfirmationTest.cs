@@ -1,10 +1,11 @@
 using System.Globalization;
 using FeatherQR.Internals.ImageDecoders;
+using TUnit.Assertions.Enums;
 
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The rows a finder candidate needs before it is decoded (<see cref="FinderPatternFinder.IsConfirmed"/>), the count the strided scan's candidates get from the rows around their centres (<see cref="FinderPatternFinder.CountConfirmingRows"/>), held to a full sweep's, and the scans that decode no candidate the full sweep leaves unconfirmed unless it is their only one.
+/// The rows a finder candidate needs before it is decoded (<see cref="FinderPatternFinder.IsConfirmed"/>), the count the strided scan's candidates get from the rows around their centres (<see cref="FinderPatternFinder.CountConfirmingRows"/>), held to a full sweep's, and the scans that decode no candidate the full sweep leaves unconfirmed unless it is the only unconfirmed one of a sweep, the only one of a strided scan, or a symbol of the image has read.
 /// </summary>
 public class FinderConfirmationTest
 {
@@ -78,6 +79,29 @@ public class FinderConfirmationTest
         }
     }
 
+    /// <summary>
+    /// A row counts for a candidate on the sweep's own merge rule: its hit's module size lies within half the candidate's.
+    /// A finder of 8 px gives all its rows to a candidate of 6 or 14 px at its centre, and none to one of 4.8 or 18 px.
+    /// </summary>
+    [Test]
+    [Arguments(6f, true)]
+    [Arguments(14f, true)]
+    [Arguments(4.8f, false)]
+    [Arguments(18f, false)]
+    public async Task CountConfirmingRows_CountsHitsWithinHalfTheCandidatesModule(float moduleSize, bool counted)
+    {
+        var scene = Render("micro 8 0");
+        var swept = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var sweptCount = FinderPatternFinder.FindCandidatesFullSweep(scene.Luminance, scene.Width, scene.Height, scene.Threshold, swept, scene.Grey);
+        var finder = swept.AsSpan(0, sweptCount).ToArray().MaxBy(static c => c.Count);
+        await Assert.That(finder.ModuleSize).IsBetween(7.75f, 8.25f);
+        await Assert.That(FullCount(scene, finder)).IsEqualTo(finder.Count).Because("the finder's own rows");
+
+        var probe = finder;
+        probe.ModuleSize = moduleSize;
+        await Assert.That(FullCount(scene, probe)).IsEqualTo(counted ? finder.Count : 0);
+    }
+
     /// <summary>Noise confirms most of its candidates on fewer rows than a finder: so the gate has noise to refuse, and refuses it.</summary>
     [Test]
     [Arguments("noise 1 5")]
@@ -92,38 +116,58 @@ public class FinderConfirmationTest
         await Assert.That(confirmed).IsLessThanOrEqualTo(sweptCount / 4);
     }
 
-    /// <summary>The single-symbol scan decodes, of each list, only candidates the full sweep of their image confirms or that are their scan's only one, and still decodes the symbol's finders.</summary>
+    /// <summary>The single-symbol scan decodes, of each list, only candidates the full sweep of their image confirms or that the rule for a lone finder lets through, and still decodes the symbol's finders. Its strided scan decodes the first eight the sweep confirms, in rank.</summary>
     [Test]
     [MethodDataSource(nameof(Scenes))]
     public async Task Scan_DecodesOnlyConfirmedCandidates(string name)
     {
         var scene = Render(name);
-        var decoder = new RecordingDecoder(new List<Decoded>());
+        var decoder = new RecordingDecoder(new List<Decoded>(), FinderPatternFinder.MaxFinderCandidates);
         var destination = new char[64];
         var image = new ImageView(scene.Luminance, scene.Width, scene.Height, scene.Threshold, scene.Grey);
         Span<FinderPattern> tried = stackalloc FinderPattern[CandidateScan.MaxCandidatesToTry];
         CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: false, skip: default, tried, out var triedCount, out _);
+        var stridedCalls = decoder.Calls.Select(static c => c.Candidate).ToArray();
         CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: true, tried.Slice(0, triedCount), tried: default, out _, out _);
 
         await AssertConfirmed(decoder.Calls);
+        await Assert.That(stridedCalls).IsEquivalentTo(StridedDecoded(scene, FinderPatternFinder.MaxFinderCandidates).Take(CandidateScan.MaxCandidatesToTry), CollectionOrdering.Matching);
         if (IsSymbol(name))
             await Assert.That(decoder.Calls.Count).IsGreaterThan(0).Because("a symbol's finders are confirmed");
     }
 
-    /// <summary>The scan that returns every symbol decodes, in every pass, only candidates the full sweep of that pass's image confirms or that are their scan's only one.</summary>
+    /// <summary>
+    /// The scan that returns every symbol decodes, in every pass, only candidates the full sweep of that pass's image confirms or that the rule for a lone finder lets through, since nothing reads.
+    /// Its first pass, over the image as it is, decodes every strided candidate the sweep confirms.
+    /// A caller's room is filled from the strided candidates before the sweep runs, and a room that grows takes both lists from one pass, so each is read.
+    /// </summary>
     [Test]
     [MethodDataSource(nameof(Scenes))]
     public async Task DecodeSymbols_DecodesOnlyConfirmedCandidates(string name)
     {
         var scene = Render(name);
         var source = scene.Source ?? scene.Luminance;
-        var decoder = new RecordingDecoder(new List<Decoded>());
-        var symbols = new RecordedInfo[4];
-        CandidateScan.DecodeSymbols<RecordingDecoder, RecordedInfo, RecordedInfo>(ref decoder, source, scene.Width, scene.Height, symbols);
+        var intoRoom = new RecordingDecoder(new List<Decoded>(), CandidateScan.MaxSymbolCandidates);
+        CandidateScan.DecodeSymbols<RecordingDecoder, RecordedInfo, RecordedInfo>(ref intoRoom, source, scene.Width, scene.Height, new RecordedInfo[4]);
+        var intoArray = new RecordingDecoder(new List<Decoded>(), CandidateScan.MaxSymbolCandidates);
+        CandidateScan.DecodeSymbols<RecordingDecoder, RecordedInfo, RecordedInfo>(ref intoArray, source, scene.Width, scene.Height);
 
-        await AssertConfirmed(decoder.Calls);
+        await AssertConfirmed(intoRoom.Calls);
+        await AssertConfirmed(intoArray.Calls);
+        if (scene.Source is null)
+        {
+            // The array form counts its strided candidates by the sweep of the same pass, the room form on their rows
+            foreach (var calls in new[] { intoRoom.Calls, intoArray.Calls })
+            {
+                var candidates = calls.Select(static c => c.Candidate).ToHashSet();
+                await Assert.That(StridedDecoded(scene, CandidateScan.MaxSymbolCandidates).Where(c => !candidates.Contains(c))).IsEmpty();
+            }
+        }
         if (IsSymbol(name))
-            await Assert.That(decoder.Calls.Count).IsGreaterThan(0).Because("a symbol's finders are confirmed");
+        {
+            await Assert.That(intoRoom.Calls.Count).IsGreaterThan(0).Because("a symbol's finders are confirmed");
+            await Assert.That(intoArray.Calls.Count).IsGreaterThan(0).Because("a symbol's finders are confirmed");
+        }
     }
 
     /// <summary>
@@ -135,7 +179,8 @@ public class FinderConfirmationTest
     public async Task LoneFinder_ConfirmedOnOneRow_IsRead(string symbology)
     {
         const int PixelsPerModule = 4;
-        var (luminance, width, height, expected) = OneRowFinder(symbology, PixelsPerModule);
+        const string Expected = "ROWS 42";
+        var (luminance, width, height) = Symbol(symbology, Expected, PixelsPerModule, oneRow: true);
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
         var swept = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         var sweptCount = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, swept, grey);
@@ -148,29 +193,100 @@ public class FinderConfirmationTest
             : RmQRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
 
         await Assert.That(read).IsTrue();
-        await Assert.That(text).IsEqualTo(expected);
+        await Assert.That(text).IsEqualTo(Expected);
     }
 
-    /// <summary>The symbol drawn crisp, its finder's left light ring holding a dark pixel on every row of the centre square but the middle one.</summary>
-    private static (byte[] Luminance, int Width, int Height, string Text) OneRowFinder(string symbology, int pixelsPerModule)
+    /// <summary>
+    /// A symbol whose finder reads 1:1:3:1:1 on one row only is read beside three of another symbology whose finders their rows confirm, none of which reads first: it is the only unconfirmed candidate of the sweep.
+    /// </summary>
+    [Test]
+    [Arguments("micro", "rmqr")]
+    [Arguments("rmqr", "micro")]
+    public async Task OneRowFinder_TheOnlyUnconfirmedCandidate_IsRead(string symbology, string other)
     {
-        const string Text = "ROWS 42";
+        const int PixelsPerModule = 4;
+        const string Expected = "ROWS 42";
+        var (luminance, width, height) = Sheet([
+            Symbol(other, "ROWS 41", PixelsPerModule, oneRow: false),
+            Symbol(other, "ROWS 43", PixelsPerModule, oneRow: false),
+            Symbol(other, "ROWS 44", PixelsPerModule, oneRow: false),
+            Symbol(symbology, Expected, PixelsPerModule, oneRow: true)]);
+        await Assert.That(Unconfirmed(luminance, width, height)).IsEqualTo(1);
+
+        string? text;
+        var read = symbology == "micro"
+            ? MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _)
+            : RmQRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
+
+        await Assert.That((read, text)).IsEqualTo((true, Expected));
+        await Assert.That(ReadSymbols(symbology, luminance, width, height)).IsEquivalentTo(new[] { Expected }, CollectionOrdering.Matching);
+    }
+
+    /// <summary>
+    /// Two symbols whose finders read 1:1:3:1:1 on one row only are read on a sheet once the two beside them, whose finders their rows confirm, have read: texture reads nothing.
+    /// </summary>
+    [Test]
+    [Arguments("micro")]
+    [Arguments("rmqr")]
+    public async Task OneRowFinders_AfterARead_AreRead(string symbology)
+    {
+        const int PixelsPerModule = 4;
+        string[] texts = ["ROWS 41", "ROWS 42", "ROWS 43", "ROWS 44"];
+        var (luminance, width, height) = Sheet(texts.Select((text, i) => Symbol(symbology, text, PixelsPerModule, oneRow: i >= 2)).ToArray());
+        await Assert.That(Unconfirmed(luminance, width, height)).IsGreaterThanOrEqualTo(2);
+
+        await Assert.That(ReadSymbols(symbology, luminance, width, height)).IsEquivalentTo(texts, CollectionOrdering.Matching);
+    }
+
+    /// <summary>The tiles two by two on white, each at the top left of a cell as large as the largest tile.</summary>
+    private static (byte[] Luminance, int Width, int Height) Sheet((byte[] Luminance, int Width, int Height)[] tiles)
+    {
+        var (cellWidth, cellHeight) = (tiles.Max(static t => t.Width), tiles.Max(static t => t.Height));
+        var (width, height) = (cellWidth * 2, cellHeight * ((tiles.Length + 1) / 2));
+        var luminance = Enumerable.Repeat((byte)255, width * height).ToArray();
+        for (var i = 0; i < tiles.Length; i++)
+        {
+            for (var y = 0; y < tiles[i].Height; y++)
+                tiles[i].Luminance.AsSpan(y * tiles[i].Width, tiles[i].Width).CopyTo(luminance.AsSpan(((i / 2 * cellHeight) + y) * width + (i % 2 * cellWidth)));
+        }
+        return (luminance, width, height);
+    }
+
+    /// <summary>The candidates a full sweep of the image finds on fewer rows than a finder.</summary>
+    private static int Unconfirmed(byte[] luminance, int width, int height)
+    {
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var swept = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var count = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, swept, grey);
+        return swept.AsSpan(0, count).ToArray().Count(static c => !FinderPatternFinder.IsConfirmed(c.Count, c.ModuleSize));
+    }
+
+    private static string[] ReadSymbols(string symbology, byte[] luminance, int width, int height)
+        => (symbology == "micro"
+            ? MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => r.Text)
+            : RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => r.Text)).Order(StringComparer.Ordinal).ToArray();
+
+    /// <summary>The symbol of <paramref name="text"/> drawn crisp, and where <paramref name="oneRow"/>, its finder's left light ring holding a dark pixel on every row of the centre square but the middle one.</summary>
+    private static (byte[] Luminance, int Width, int Height) Symbol(string symbology, string text, int pixelsPerModule, bool oneRow)
+    {
         Func<int, int, bool> isDark;
         int columns, rows;
         if (symbology == "micro")
         {
-            var micro = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.M);
+            var micro = MicroQRCodeGenerator.Create(text, MicroQREccLevel.M);
             (isDark, columns, rows) = ((row, column) => micro[row, column], micro.Size, micro.Size);
         }
         else
         {
-            var rmqr = RmQRCodeGenerator.Create(Text, RmQREccLevel.M);
+            var rmqr = RmQRCodeGenerator.Create(text, RmQREccLevel.M);
             (isDark, columns, rows) = ((row, column) => rmqr[row, column], rmqr.Width, rmqr.Height);
         }
         var quiet = 0;
         while (!isDark(quiet, quiet))
             quiet++;
         var (luminance, width, height) = NearestNeighbourRenderer.Render(isDark, columns, rows, pixelsPerModule, 0f, 0f);
+        if (!oneRow)
+            return (luminance, width, height);
         var ringPixel = (quiet + 1) * pixelsPerModule + pixelsPerModule / 2;
         var middleRow = (quiet + 3) * pixelsPerModule + pixelsPerModule / 2;
         for (var y = (quiet + 2) * pixelsPerModule; y < (quiet + 5) * pixelsPerModule; y++)
@@ -178,7 +294,7 @@ public class FinderConfirmationTest
             if (y != middleRow)
                 luminance[y * width + ringPixel] = 0;
         }
-        return (luminance, width, height, Text);
+        return (luminance, width, height);
     }
 
     private static bool IsSymbol(string name) => !name.StartsWith("noise", StringComparison.Ordinal) && !name.StartsWith("dim", StringComparison.Ordinal);
@@ -186,7 +302,20 @@ public class FinderConfirmationTest
     private static async Task AssertConfirmed(List<Decoded> calls)
     {
         foreach (var call in calls)
-            await Assert.That(call.Confirmed || call.Alone).IsTrue().Because($"{call.Candidate.X},{call.Candidate.Y} m {call.Candidate.ModuleSize} on {call.Rows} rows");
+            await Assert.That(call.Confirmed || call.Only).IsTrue().Because($"{call.Candidate.X},{call.Candidate.Y} m {call.Candidate.ModuleSize} on {call.Rows} rows");
+    }
+
+    /// <summary>The strided scan's candidates in rank that a full sweep of the image confirms, or its only one, its lists holding <paramref name="capacity"/>.</summary>
+    private static FinderPattern[] StridedDecoded(Scene scene, int capacity)
+    {
+        var strided = new FinderPattern[capacity];
+        var stridedCount = FinderPatternFinder.FindCandidates(scene.Luminance, scene.Width, scene.Height, scene.Threshold, strided, scene.Grey);
+        FinderPatternFinder.RankByConfirmation(strided.AsSpan(0, stridedCount));
+        var swept = new FinderPattern[capacity];
+        var sweptCount = FinderPatternFinder.FindCandidatesFullSweep(scene.Luminance, scene.Width, scene.Height, scene.Threshold, swept, scene.Grey);
+        var sweptList = swept.AsSpan(0, sweptCount).ToArray();
+        var ranked = strided.AsSpan(0, stridedCount).ToArray();
+        return stridedCount == 1 ? ranked : ranked.Where(c => SweptMatch(sweptList, c) is { } s && FinderPatternFinder.IsConfirmed(s.Count, s.ModuleSize)).ToArray();
     }
 
     /// <summary>The swept candidate a strided one's rows went into, as the sweep merges a hit: within a module of it, and of a size within half of its.</summary>
@@ -209,13 +338,13 @@ public class FinderConfirmationTest
         return rows;
     }
 
-    /// <summary>A candidate given to the decoder, the rows a full sweep of its image confirmed it on, whether those confirm it, and whether it is the only candidate of a scan of that image.</summary>
-    private sealed record Decoded(FinderPattern Candidate, int Rows, bool Confirmed, bool Alone);
+    /// <summary>A candidate given to the decoder, the rows a full sweep of its image confirmed it on, whether those confirm it, and whether it is the only candidate of a strided scan of that image, or no other candidate of a sweep of it is unconfirmed.</summary>
+    private sealed record Decoded(FinderPattern Candidate, int Rows, bool Confirmed, bool Only);
 
     private readonly record struct RecordedInfo(DecodeStatus Status);
 
-    /// <summary>Fails every candidate, recording each with what a full sweep of the image it came from says of it.</summary>
-    private readonly struct RecordingDecoder(List<Decoded> calls) : ISymbolsDecoder<RecordedInfo, RecordedInfo>
+    /// <summary>Fails every candidate, recording each with what a full sweep of the image it came from says of it, the scans' lists holding <paramref name="capacity"/> candidates.</summary>
+    private readonly struct RecordingDecoder(List<Decoded> calls, int capacity) : ISymbolsDecoder<RecordedInfo, RecordedInfo>
     {
         public List<Decoded> Calls => calls;
 
@@ -237,14 +366,16 @@ public class FinderConfirmationTest
 
         public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out RecordedInfo info, ref SearchResult<RecordedInfo> result)
         {
-            var swept = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+            var swept = new FinderPattern[capacity];
             var sweptCount = FinderPatternFinder.FindCandidatesFullSweep(image.Luminance, image.Width, image.Height, image.Threshold, swept, image.Grey);
-            var match = SweptMatch(swept.AsSpan(0, sweptCount), candidate);
+            var sweptList = swept.AsSpan(0, sweptCount).ToArray();
+            var match = SweptMatch(sweptList, candidate);
             var rows = match?.Count ?? 0;
-            var strided = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+            var strided = new FinderPattern[capacity];
             var stridedCount = FinderPatternFinder.FindCandidates(image.Luminance, image.Width, image.Height, image.Threshold, strided, image.Grey);
-            var alone = (stridedCount == 1 && strided[0].Equals(candidate)) || (sweptCount == 1 && swept[0].Equals(candidate));
-            calls.Add(new Decoded(candidate, rows, match is { } m && FinderPatternFinder.IsConfirmed(m.Count, m.ModuleSize), alone));
+            var only = (stridedCount == 1 && strided[0].Equals(candidate))
+                || (sweptList.Contains(candidate) && sweptList.Count(static c => !FinderPatternFinder.IsConfirmed(c.Count, c.ModuleSize)) <= 1);
+            calls.Add(new Decoded(candidate, rows, match is { } m && FinderPatternFinder.IsConfirmed(m.Count, m.ModuleSize), only));
             charsWritten = 0;
             info = new RecordedInfo(DecodeStatus.FormatInformationInvalid);
             result.Other(info.Status, 0, info);

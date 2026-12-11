@@ -31,8 +31,8 @@ internal interface ICandidateDecoder<TInfo>
 
 /// <summary>
 /// The scan of the decoders that read around a single finder: a strided finder scan, then a full sweep unless it read a symbol
-/// or read one too long for the destination. In each, the first eight candidates its rows confirm, most confirmed first, or its
-/// only candidate, less any inside a symbol that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
+/// or read one too long for the destination. In each, the first eight candidates its rows confirm, most confirmed first, with the
+/// sweep's only unconfirmed candidate and the strided scan's only candidate, less any inside a symbol that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
 /// and each candidate's grids see only its own results. Otherwise each finder scan reports the result that went furthest, and
 /// the scan the sweep's if it settled, the strided scan's if not.
 /// </summary>
@@ -109,7 +109,7 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates that are confirmed or alone (<see cref="IsDecoded"/>), less those equal to one in <paramref name="skip"/> and those
+    /// The first eight of the <paramref name="ranked"/> candidates that are confirmed, or the only unconfirmed one (<see cref="IsDecoded"/>), less those equal to one in <paramref name="skip"/> and those
     /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
@@ -180,18 +180,31 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// Whether candidate <paramref name="index"/> of the <paramref name="ranked"/> ones is decoded: confirmed on the rows a finder's centre square gives (<see cref="FinderPatternFinder.IsConfirmed"/>), or the scan's only candidate.
-    /// A <paramref name="strided"/> scan's candidate is counted on the rows around it, as a sweep would count it.
+    /// Whether candidate <paramref name="index"/> of the <paramref name="ranked"/> ones is decoded: confirmed on the rows a finder's centre square gives (<see cref="FinderPatternFinder.IsConfirmed"/>), or the only one of a sweep's that is not, or the only one of a strided scan's.
+    /// A <paramref name="strided"/> scan's candidate is counted as a sweep would count it: by the candidate of <paramref name="swept"/>, a sweep of the same image, that holds it, or on the rows around it.
     /// </summary>
     /// <remarks>
-    /// Most of the time an image of texture takes goes to decoding its candidates, and texture reads 1:1:3:1:1 on the rows of one grain.
-    /// Texture gives many candidates, while noise, blur or a bent lens can leave a lone real finder a single row.
+    /// Most of the time an image of texture takes goes to decoding its candidates, and texture reads 1:1:3:1:1 on the rows of one grain, so it leaves many candidates unconfirmed.
+    /// Noise, blur or a bent lens can leave a real finder fewer rows, alone or among the confirmed finders of other symbols.
+    /// A swept candidate's count is its rows, so a second unconfirmed one costs nothing to find. A strided one's may need its rows rescanned, and the sweep that follows counts them all.
     /// </remarks>
-    private static bool IsDecoded(in ImageView image, ReadOnlySpan<FinderPattern> ranked, int index, bool strided)
-        => ranked.Length == 1 || IsConfirmed(image, ranked[index], strided);
+    private static bool IsDecoded(in ImageView image, ReadOnlySpan<FinderPattern> ranked, int index, bool strided, ReadOnlySpan<FinderPattern> swept = default)
+    {
+        if (IsConfirmed(image, ranked[index], strided, swept))
+            return true;
+        if (strided)
+            return ranked.Length == 1;
+        // From the end, where the unconfirmed rank: texture gives a second one at once
+        for (var i = ranked.Length - 1; i >= 0; i--)
+        {
+            if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))
+                return false;
+        }
+        return true;
+    }
 
-    private static bool IsConfirmed(in ImageView image, in FinderPattern candidate, bool strided)
+    private static bool IsConfirmed(in ImageView image, in FinderPattern candidate, bool strided, ReadOnlySpan<FinderPattern> swept)
         => strided
-            ? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate)
+            ? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate, swept)
             : FinderPatternFinder.IsConfirmed(candidate.Count, candidate.ModuleSize);
 }

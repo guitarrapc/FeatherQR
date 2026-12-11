@@ -300,7 +300,7 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// One reading of the image: the strided scan's candidates, then the full sweep's less those the strided scan found, each list decoded in turn (<see cref="DecodeSymbolsOfScan"/>). With <paramref name="sweepOnly"/>, the sweep alone, as the midpoint pass scans.
+    /// One reading of the image: the strided scan's candidates, then the full sweep's less those the strided scan decoded, each list decoded in turn (<see cref="DecodeSymbolsOfScan"/>). With <paramref name="sweepOnly"/>, the sweep alone, as the midpoint pass scans.
     /// </summary>
     /// <remarks>
     /// A room that grows never fills, so the sweep runs whatever the strided candidates read, and both lists come from one pass over the rows (<see cref="FinderPatternFinder.FindCandidatesStridedAndFullSweep(ReadOnlySpan{byte}, int, int, byte, in GreyLevels, Span{FinderPattern}, out int, Span{FinderPattern}, out int, FinderPatternFinder.KeptRows)"/>).
@@ -313,6 +313,7 @@ internal static partial class CandidateScan
         // Every reading checks once at least, so an image where nothing is decoded still sees the token
         search.Token.ThrowIfCancellationRequested();
         var stridedCount = 0;
+        var stridedDecoded = 0;
         var sweptCount = 0;
         if (!sweepOnly)
         {
@@ -324,7 +325,8 @@ internal static partial class CandidateScan
             else
                 FinderPatternFinder.FindCandidatesKeepingRowHits(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, strided, out stridedCount, search.Kept, search.RowEnds, FinderPatternFinder.CandidateRowStride, given);
             FinderPatternFinder.RankByConfirmation(strided.Slice(0, stridedCount));
-            DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, strided.Slice(0, stridedCount), skip: default, isStrided: true);
+            // One pass swept the rows already: its candidates say which strided ones a sweep confirms
+            stridedDecoded = DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, strided.Slice(0, stridedCount), skip: default, isStrided: true, onePass ? swept.Slice(0, sweptCount) : default, decoded: strided);
             if (search.IsFull)
                 return false;
             if (!onePass)
@@ -336,28 +338,35 @@ internal static partial class CandidateScan
         }
 
         FinderPatternFinder.RankByConfirmation(swept.Slice(0, sweptCount));
-        // A candidate equal to one the strided scan found decodes the same way: read, it lies inside its symbol, and otherwise it fails again
-        DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, swept.Slice(0, sweptCount), strided.Slice(0, stridedCount), isStrided: false);
+        // A candidate equal to one the strided scan decoded decodes the same way: read, it lies inside its symbol, and otherwise it fails again.
+        // Both find a candidate equal when the sweep saw it on no row the stride skipped, as a finder left one row: one the strided scan passed over gets the sweep's rule.
+        DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref decoder, ref search, image, swept.Slice(0, sweptCount), strided.Slice(0, stridedDecoded), isStrided: false, swept: default, decoded: default);
         return stridedCount == 0 && sweptCount == 0;
     }
 
     /// <summary>
-    /// Decodes the <paramref name="ranked"/> candidates that are confirmed or alone (<see cref="IsDecoded"/>) in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
+    /// Decodes the <paramref name="ranked"/> candidates that are confirmed, or the only unconfirmed one (<see cref="IsDecoded"/>), and every one once a symbol has read, in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
+    /// Returns how many it decoded, written in order to <paramref name="decoded"/> unless that is empty.
     /// </summary>
     /// <remarks>
     /// A symbol's own finder lies inside its outline, so the skip is also what keeps a symbol from being read again by a later scan or pass.
+    /// Texture reads nothing, so an image where a symbol read is one of symbols, and a finder its rows leave unconfirmed there is one that noise, blur or a bent lens left fewer rows.
+    /// A strided scan may write the candidates it decodes over <paramref name="ranked"/> itself: each is written at or before its own place once it is asked about, and the strided rule reads no other.
     /// </remarks>
-    private static void DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref TDecoder decoder, ref SymbolSearch<TResult> search, scoped ImageView image, scoped ReadOnlySpan<FinderPattern> ranked, scoped ReadOnlySpan<FinderPattern> skip, bool isStrided)
+    private static int DecodeSymbolsOfScan<TDecoder, TInfo, TResult>(ref TDecoder decoder, ref SymbolSearch<TResult> search, scoped ImageView image, scoped ReadOnlySpan<FinderPattern> ranked, scoped ReadOnlySpan<FinderPattern> skip, bool isStrided, scoped ReadOnlySpan<FinderPattern> swept, scoped Span<FinderPattern> decoded)
         where TDecoder : struct, ISymbolsDecoder<TInfo, TResult>
     {
+        var decodedCount = 0;
         for (var c = 0; c < ranked.Length; c++)
         {
             var candidate = ranked[c];
             if (search.IsFull)
-                return;
-            if (FinderPatternFinder.ContainsCandidate(skip, candidate) || IsInsideRead<TDecoder, TInfo, TResult>(ref decoder, search.Symbols.Slice(0, search.Count), candidate) || !IsDecoded(image, ranked, c, isStrided))
+                return decodedCount;
+            if (FinderPatternFinder.ContainsCandidate(skip, candidate) || IsInsideRead<TDecoder, TInfo, TResult>(ref decoder, search.Symbols.Slice(0, search.Count), candidate) || (search.Count == 0 && !IsDecoded(image, ranked, c, isStrided, swept)))
                 continue;
             search.Token.ThrowIfCancellationRequested();
+            if (!decoded.IsEmpty)
+                decoded[decodedCount++] = candidate;
 
             // The candidate's attempts see only its own results
             var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
@@ -366,6 +375,7 @@ internal static partial class CandidateScan
                 continue;
             search.Add(decoder.Result(search.Chars.Slice(0, charsWritten).ToString(), info));
         }
+        return decodedCount;
     }
 
     /// <summary>Whether a candidate lies inside a symbol read so far: a finder-like pattern in that symbol's own data, or its own finder found again.</summary>

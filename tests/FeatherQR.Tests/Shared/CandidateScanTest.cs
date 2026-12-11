@@ -158,7 +158,7 @@ public class CandidateScanTest
         await Assert.That(scan.Calls).IsEquivalentTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, CollectionOrdering.Matching);
     }
 
-    /// <summary>A candidate the sweep confirmed on fewer rows than a finder is not decoded, and the next in rank takes its place among the eight.</summary>
+    /// <summary>A candidate the sweep confirmed on fewer rows than a finder, beside another such, is not decoded, and the next in rank takes its place among the eight.</summary>
     [Test]
     public async Task DecodeRanked_UnconfirmedCandidates_TakeNoPlaceAmongTheEight()
     {
@@ -183,6 +183,25 @@ public class CandidateScanTest
         var (status, written, info, tried) = scan.Run(candidates);
 
         await Assert.That((status, written, info.Candidate, tried.Length, scan.Calls.Count)).IsEqualTo((DecodeStatus.NotDetected, 0, -1, 0, 0));
+    }
+
+    /// <summary>
+    /// A sweep's only unconfirmed candidate is decoded in its rank: texture leaves many candidates unconfirmed, while noise, blur or a bent lens can leave a real finder fewer rows among the confirmed finders of other symbols.
+    /// A second unconfirmed candidate leaves both out.
+    /// </summary>
+    [Test]
+    [Arguments(5, new[] { 3 }, new[] { 0, 1, 2, 3, 4 })]
+    [Arguments(3, new[] { 0 }, new[] { 0, 1, 2 })]
+    [Arguments(5, new[] { 1, 3 }, new[] { 0, 2, 4 })]
+    [Arguments(3, new[] { 0, 2 }, new[] { 1 })]
+    public async Task DecodeRanked_TheOnlyUnconfirmedCandidate_IsDecoded(int candidates, int[] unconfirmed, int[] decoded)
+    {
+        var scan = new Scan();
+        scan.Unconfirmed.UnionWith(unconfirmed);
+
+        scan.Run(candidates);
+
+        await Assert.That(scan.Calls).IsEquivalentTo(decoded, CollectionOrdering.Matching);
     }
 
     /// <summary>The only candidate of its scan is decoded however few rows confirm it: texture gives many, and noise, blur or a bent lens can leave a real finder one row.</summary>
