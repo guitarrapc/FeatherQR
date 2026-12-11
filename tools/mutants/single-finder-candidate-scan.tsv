@@ -38,7 +38,7 @@ SC-skip-off	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (SymbolGeo
 SC-corners-reported	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	best.Other(result.Status, 0, decoder.WithoutCorners(result.Info));	best.Other(result.Status, 0, result.Info);
 SC-scan-stops	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	out charsWritten, out info, ref result);	out charsWritten, out info, ref result); if (AttemptStatus.IsTerminal(status)) return status;
 SC-shared-result	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	out charsWritten, out info, ref result);	out charsWritten, out info, ref best);
-SC-first-eight	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	var count = Math.Min(ranked.Length, MaxCandidatesToTry);	var count = ranked.Length;
+SC-first-eight	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	for (var c = first; c < ranked.Length && placed < MaxCandidatesToTry; c++)	for (var c = first; c < ranked.Length; c++)
 SC-tried-again	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (FinderPatternFinder.ContainsCandidate(skip, ranked[c]))	if (false && FinderPatternFinder.ContainsCandidate(skip, ranked[c]))
 GR-coverage-after	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (AttemptStatus.IsTerminal(status) || !image.Grey.IsEnabled	if (!image.Grey.IsEnabled
 GR-gate-grey	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	|| !image.Grey.IsEnabled ||	||

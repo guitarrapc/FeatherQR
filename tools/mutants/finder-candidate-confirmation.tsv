@@ -1,0 +1,34 @@
+# Planted faults for the confirmation of finder candidates before their decode (qrcode-symbologies.md, single-finder candidate scan),
+# in the one-symbol scan and the scan for every symbol: the row floor and the widening each way, the reach, the fewest rows the band
+# rescan stops at, the merge rule's module tolerance each way, a list's only unconfirmed candidate, the read that opens the scan for every
+# symbol, the strided count, each place the gate is asked, and the sweep's list read for the strided candidates where one pass
+# made both lists.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-candidate-confirmation.tsv <out-dir> --filter "/*/*/(FinderConfirmationTest|CandidateScanTest)/*"
+#
+# On 2026-12-11 22 of the 24 are caught. CF-sweep-unread and CF-sweep-not-passed are not: each rescans the rows the sweep's list
+# would have counted, which costs time only.
+CF-min-rows-1	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const int MinConfirmingRows = 2;	internal const int MinConfirmingRows = 1;
+CF-min-rows-3	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const int MinConfirmingRows = 2;	internal const int MinConfirmingRows = 3;
+CF-widening-1.3	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float TurnedRowWidening = 1.41421356f;	internal const float TurnedRowWidening = 1.3f;
+CF-widening-1.5	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float TurnedRowWidening = 1.41421356f;	internal const float TurnedRowWidening = 1.5f;
+CF-reach-2	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float ConfirmingReach = 2.5f;	internal const float ConfirmingReach = 2f;
+CF-needed-rows-exact	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	return rows > MinConfirmingRows && IsConfirmed(rows - 1, moduleSize) ? rows - 1 : rows;	return rows;
+CF-merge-module-quarter	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	&& Math.Abs(existing.ModuleSize - hit.ModuleSize) <= existing.ModuleSize / 2f;	&& Math.Abs(existing.ModuleSize - hit.ModuleSize) <= existing.ModuleSize / 4f;
+CF-only-lone	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))	if (i != index)
+CF-only-search-short	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	for (var i = ranked.Length - 1; i >= 0; i--)	for (var i = ranked.Length - 1; i >= 1; i--)
+CF-only-self	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))	if (!FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))
+CF-strided-lone-of-two	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	            return ranked.Length == 1;	            return ranked.Length <= 2;
+CF-only-dropped	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        return true;␤    }␤␤    private static bool IsConfirmed(in ImageView image	        return false;␤    }␤␤    private static bool IsConfirmed(in ImageView image
+CF-strided-own-rows	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate, swept)	? FinderPatternFinder.IsConfirmed(candidate.Count, candidate.ModuleSize)
+CF-symbols-ungated	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	 || (search.Count == 0 && !IsDecoded(image, ranked, c, isStrided, swept)))	)
+CF-read-ignored	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	(search.Count == 0 && !IsDecoded(image, ranked, c, isStrided, swept))	!IsDecoded(image, ranked, c, isStrided, swept)
+CF-loop-ungated	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (c != first && !IsDecoded(image, ranked, c, strided))	if (c < 0)
+CF-first-ungated	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	while (first < ranked.Length && !IsDecoded(image, ranked, first, strided))	while (first < 0)
+CF-strided-any-row	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	if (IsConfirmed(candidate.Count, candidate.ModuleSize))␤            return true;	if (candidate.Count > 0)␤            return true;
+CF-merge-module-three-quarters	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	<= existing.ModuleSize / 2f;	<= existing.ModuleSize * 0.75f;
+CF-sweep-count-wrong	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	return IsConfirmed(sweptCandidate.Count, sweptCandidate.ModuleSize);	return IsConfirmed(sweptCandidate.Count + 10, sweptCandidate.ModuleSize);
+CF-sweep-unread	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	if (WouldMerge(sweptCandidate, candidate))	if (WouldMerge(sweptCandidate, candidate) && sweptCandidate.Count < 0)
+CF-sweep-not-passed	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	onePass ? swept.Slice(0, sweptCount) : default, decoded: strided);	default, decoded: strided);
+CF-sweep-skips-found	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	strided.Slice(0, stridedDecoded), isStrided: false	strided.Slice(0, stridedCount), isStrided: false
+CF-sweep-strided-count	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	return IsConfirmed(sweptCandidate.Count, sweptCandidate.ModuleSize);	return IsConfirmed(candidate.Count, candidate.ModuleSize);
