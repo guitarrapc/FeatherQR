@@ -145,7 +145,11 @@ internal static partial class MicroQRImageDecoder
     /// A terminal result ends the candidate, a read that does not fit the destination as well as one that does: its grids are
     /// tried in the same order whatever the destination, so the read that does not fit is the one a sized call returns, its content permitting (<see cref="AttemptStatus.Progress"/>), and a
     /// later grid could only read something else.
+    /// In an image without grey levels, a candidate none of whose square frames reads as a finder (<see cref="FinderShapeProbe.SquareFramesFollow"/>) is not decoded.
     /// </summary>
+    /// <remarks>
+    /// With grey levels a tilted symbol's frames can read fewer and still reach its content, so there every candidate is tried.
+    /// </remarks>
     private static DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best)
     {
         Span<int> boundaryColumns = stackalloc int[18];
@@ -155,6 +159,10 @@ internal static partial class MicroQRImageDecoder
             return best.Report(out charsWritten, out info); // below one pixel per module nothing can be sampled reliably
         ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, horizontalModuleSize, 0f, 0f, verticalModuleSize, 2f, 9f, 0.75f, ref candidate.X, ref candidate.Y, out _);
         var samplingSlack = Math.Max(horizontalModuleSize, verticalModuleSize);
+        Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
+        var orientationCount = -1;
+        if (!image.Grey.IsEnabled && !FinderShapeProbe.SquareFramesFollow(image, candidate, horizontalModuleSize, verticalModuleSize, orientations, out orientationCount))
+            return best.Report(out charsWritten, out info);
 
         // Right-angle orientations as grid axis pairs (u = grid column axis,
         // v = grid row axis, in pixels per module).
@@ -220,25 +228,28 @@ internal static partial class MicroQRImageDecoder
 
         // The frames above cover the axis-aligned case. A symbol they do not read
         // may be turned, so the finder's own axes are searched.
-        return TryDecodeArbitraryOrientation(image, candidate, modules, destination, out charsWritten, out info, ref best);
+        return TryDecodeArbitraryOrientation(image, candidate, orientations, orientationCount, modules, destination, out charsWritten, out info, ref best);
     }
 
     /// <summary>
     /// Recovers arbitrary image rotation from the single finder pattern.
     /// For a concentric square finder, a center ray crosses the shortest dark-light-dark span when it follows one of the square's local axes.
     /// An angular sweep therefore supplies the two grid-axis directions without the three finder centers available to Standard QR.
+    /// <paramref name="orientationCount"/> is negative when the sweep has not run for this finder yet.
     /// </summary>
     private static DecodeStatus TryDecodeArbitraryOrientation(
         in ImageView image,
         in FinderPattern finder,
+        Span<OrientationCandidate> orientations,
+        int orientationCount,
         Span<byte> modules,
         Span<char> destination,
         out int charsWritten,
         out MicroQRCodeDecodeInfo info,
         ref SearchResult<MicroQRCodeDecodeInfo> best)
     {
-        Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
-        var orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
+        if (orientationCount < 0)
+            orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
         if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
             return best.Report(out charsWritten, out info);
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;

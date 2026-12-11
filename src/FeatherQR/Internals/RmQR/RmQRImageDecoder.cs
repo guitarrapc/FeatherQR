@@ -174,6 +174,7 @@ internal static partial class RmQRImageDecoder
 
     /// <summary>
     /// One finder candidate within its budget of decodes: the axis-aligned frames, then those of the finder's outline, then those of each axis pair from the angular sweep.
+    /// The square frames, the axis-aligned and the sweep's, are tried only when one of them reads as a finder (<see cref="FinderShapeProbe.SquareFramesFollow"/>). The outline's are tried either way, since a finder under strong perspective is no square.
     /// Ends at a read, or at a read that did not fit, since its symbol was read up to the caller's buffer and no other frame of this finder can change that. A sized call reads it, its content permitting (<see cref="AttemptStatus.Progress"/>).
     /// </summary>
     /// <remarks>
@@ -194,23 +195,30 @@ internal static partial class RmQRImageDecoder
         var attemptsRemaining = MaxDecodeAttemptsPerCandidate;
         // Similar frames share the allowance for bending and for retrying the left trace.
         var perimeterAttempts = PerimeterAttempts.None;
+        var orientationCount = -1;
+        var squareFrames = true;
 
         // Fast path: right-angle frames from the axis-aligned module sizes.
         FinderAxisEstimator.RefineModuleSize(image.Luminance, image.Width, image.Height, image.Threshold, finder, out var horizontalModuleSize, out var verticalModuleSize);
         if (horizontalModuleSize >= 1f && verticalModuleSize >= 1f)
         {
             ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, horizontalModuleSize, 0f, 0f, verticalModuleSize, 2f, 9f, 0.75f, ref finder.X, ref finder.Y, out _);
-            var status = TryFrames(
-                image, finder,
-                horizontalModuleSize, 0f, 0f, verticalModuleSize,
-                modules, destination, out charsWritten, out info,
-                ref best, ref attemptsRemaining, ref perimeterAttempts);
-            if (IsTerminal(status))
-                return status;
+            squareFrames = FinderShapeProbe.SquareFramesFollow(image, finder, horizontalModuleSize, verticalModuleSize, orientations, out orientationCount);
+            if (squareFrames)
+            {
+                var status = TryFrames(
+                    image, finder,
+                    horizontalModuleSize, 0f, 0f, verticalModuleSize,
+                    modules, destination, out charsWritten, out info,
+                    ref best, ref attemptsRemaining, ref perimeterAttempts);
+                if (IsTerminal(status))
+                    return status;
+            }
         }
 
         // Arbitrary rotation: recover the finder's local axes from the angular sweep.
-        var orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
+        if (orientationCount < 0)
+            orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
 
         // The finder's own frame, shear included, before the sweep's square ones: under perspective the finder is not the square they assume, and a rotated one reads through its outline as soon as through them.
         // Seeded from a square frame, the first measurement's chords cross the ring at a slant, but along its own axes they cross it square
@@ -223,7 +231,7 @@ internal static partial class RmQRImageDecoder
                 return status;
         }
 
-        for (var o = 0; o < orientationCount && attemptsRemaining > 0; o++)
+        for (var o = 0; squareFrames && o < orientationCount && attemptsRemaining > 0; o++)
         {
             ref readonly var frame = ref orientations[o];
             // The centre square's window has to lie along the symbol's axes, which only this frame knows

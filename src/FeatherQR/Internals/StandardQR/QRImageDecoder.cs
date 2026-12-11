@@ -372,6 +372,12 @@ internal static partial class QRImageDecoder
         }
 
         var moduleSizes = MeasureModuleSizes(image.Luminance, image.Width, image.Height, image.Threshold, default, topLeft, topRight, bottomLeft);
+        if (!FindersWorthDecoding(image, topLeft, topRight, bottomLeft, moduleSizes))
+        {
+            charsWritten = frameCharsWritten;
+            info = frameInfo;
+            return frameStatus;
+        }
         RefineFinderCentres(image.Luminance, image.Width, image.Height, image.Grey, moduleSizes, ref topLeft, ref topRight, ref bottomLeft);
         // Measured again where there are grey levels: outward from the centres that moved, and to sub-pixel edges
         if (image.Grey.IsEnabled)

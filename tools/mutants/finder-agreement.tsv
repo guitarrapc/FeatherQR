@@ -1,0 +1,39 @@
+# Planted faults for the finder agreement that spares a candidate's frames when they read as texture (qrcode-symbologies.md):
+# the bound and the judged size each way, centres off the image, the light ring, the sweep asked when the image axes do not follow and its
+# refinement, each frame set rMQR gates and the outline it does not, Micro QR's gate and its grey-level exemption, and in Standard QR the triple
+# bound each way, the timing escape, each judged size, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
+# the triple and the inferred hypotheses are gated.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-agreement.tsv <out-dir> --filter "/*/*/(FinderAgreementTest|FinderAgreementDecodeTest|FinderTripleAgreementTest)/*"
+#
+# On 2026-12-11 28 of the 29 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
+# spares ends without a decode, which costs time only.
+FA-agree-38	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 38;
+FA-agree-40	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 40;
+FA-judged-1.4	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const float MinJudgedModuleSize = 1.5f;	internal const float MinJudgedModuleSize = 1.4f;
+FA-judged-1.6	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const float MinJudgedModuleSize = 1.5f;	internal const float MinJudgedModuleSize = 1.6f;
+FA-off-image-for	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	if ((uint)px >= (uint)width || (uint)py >= (uint)height)␤                    continue;	if ((uint)px >= (uint)width || (uint)py >= (uint)height)␤                {␤                    agreeing++;␤                    continue;␤                }
+FA-light-ring-1	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	var lightRing = Math.Max(Math.Abs(row), Math.Abs(column)) == 2;	var lightRing = Math.Max(Math.Abs(row), Math.Abs(column)) == 1;
+FA-sweep-unasked	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	return AnyFrameFollows(image, finder, orientations.Slice(0, orientationCount));	return AnyFrameFollows(image, finder, orientations.Slice(0, 0));
+FA-sweep-unrefined	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	            ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, frame.UX, frame.UY, frame.VX, frame.VY, 2f, 9f, 0.75f, ref candidate.X, ref candidate.Y, out _);␤	
+RA-axis-frames-ungated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	            if (squareFrames)␤	            if (true)␤
+RA-sweep-frames-ungated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	for (var o = 0; squareFrames && o < orientationCount	for (var o = 0; o < orientationCount
+RA-outline-gated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (TryMeasureOutline(	if (squareFrames && TryMeasureOutline(
+MA-ungated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!image.Grey.IsEnabled && !FinderShapeProbe.SquareFramesFollow(	if (false && !FinderShapeProbe.SquareFramesFollow(
+MA-grey-gated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!image.Grey.IsEnabled && !FinderShapeProbe.SquareFramesFollow(	if (!FinderShapeProbe.SquareFramesFollow(
+QA-bound-36	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	internal const int MinTripleAgreeingModules = 37;	internal const int MinTripleAgreeingModules = 36;
+QA-bound-38	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	internal const int MinTripleAgreeingModules = 37;	internal const int MinTripleAgreeingModules = 38;
+QA-timing-unasked	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	␤            || TimingPatternsRead(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, topLeft, topRight, bottomLeft);	;
+QA-mean-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	=> moduleSizes.Mean >= FinderShapeProbe.MinJudgedModuleSize␤            && Math.Min(	=> Math.Min(
+QA-runs-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	␤            && Math.Min(topLeft.ModuleSize, Math.Min(topRight.ModuleSize, bottomLeft.ModuleSize)) >= FinderShapeProbe.MinJudgedModuleSize;	;
+QA-runs-top-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	Math.Min(topLeft.ModuleSize, Math.Min(topRight.ModuleSize, bottomLeft.ModuleSize)) >= FinderShapeProbe.MinJudgedModuleSize	topLeft.ModuleSize >= FinderShapeProbe.MinJudgedModuleSize
+QA-mean-size-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	            if (alongU != alongV)␤                best = Math.Max(best, FinderAgreement(image, topLeft, uX * moduleSizes.TopLeft, uY * moduleSizes.TopLeft, vX * moduleSizes.TopLeft, vY * moduleSizes.TopLeft));␤	
+QA-skip-top-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 0)␤	        if (true)␤
+QA-skip-top-right	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 1)␤	        if (true)␤
+QA-skip-bottom-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 2)␤	        if (true)␤
+QA-no-sides-none	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	            return FinderModuleCentres;	            return 0;
+QA-triple-ungated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	if (!FindersWorthDecoding(image, topLeft, topRight, bottomLeft, moduleSizes))	if (moduleSizes.Mean < 0f)
+QA-inferred-ungated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	if (!(sizes.Mean >= 1f) || !InferredWorthSearching(image, hypothesis.TopLeft, hypothesis.TopRight, hypothesis.BottomLeft, hypothesis.Inferred, sizes))	if (!(sizes.Mean >= 1f))
+QA-inferred-grey-gated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	=> image.Grey.IsEnabled␤            || !IsJudged(topLeft	=> !IsJudged(topLeft
+QA-inferred-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	            || !IsJudged(topLeft, topRight, bottomLeft, sizes)␤	
+QA-inferred-own-finder	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, inferred) >= MinTripleAgreeingModules	TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, -1) >= MinTripleAgreeingModules

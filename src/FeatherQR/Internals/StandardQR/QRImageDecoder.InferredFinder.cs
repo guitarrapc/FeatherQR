@@ -190,12 +190,23 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>
+    /// Whether a hypothesis is worth the search for its inferred centre, <paramref name="inferred"/> naming the inferred finder as <see cref="TripleAgreement"/> does: in an image without grey levels, its finders too fine to judge or one of the two found reading as a finder along the sides the hypothesis gives them.
+    /// </summary>
+    /// <remarks>
+    /// Texture the finder scan accepts pairs into hypotheses too, and each costs a search of some fifty positions. With grey levels a pair of real finders can read fewer, so there every hypothesis is searched.
+    /// </remarks>
+    internal static bool InferredWorthSearching(in ImageView image, in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, int inferred, in FinderModuleSizes sizes)
+        => image.Grey.IsEnabled
+            || !IsJudged(topLeft, topRight, bottomLeft, sizes)
+            || TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, inferred) >= MinTripleAgreeingModules;
+
+    /// <summary>
     /// Moves the inferred centre to the position near its construction whose timing patterns read best, and returns the share of timing modules wrong there, 1 when nothing could be measured.
     /// </summary>
     private static float SearchInferredCentre(in ImageView image, ref Hypothesis hypothesis)
     {
         var sizes = MeasureInferredSizes(image, hypothesis);
-        if (!(sizes.Mean >= 1f))
+        if (!(sizes.Mean >= 1f) || !InferredWorthSearching(image, hypothesis.TopLeft, hypothesis.TopRight, hypothesis.BottomLeft, hypothesis.Inferred, sizes))
             return 1f;
 
         var origin = hypothesis.InferredFinder;
