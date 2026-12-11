@@ -2,11 +2,11 @@
 # the bound and the judged size each way, centres off the image, the light ring, the sweep asked when the image axes do not follow and its
 # refinement, each frame set rMQR gates and the outline it does not, Micro QR's gate and its grey-level exemption, and in Standard QR the triple
 # bound each way, the timing escape, each judged size, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
-# the triple and the inferred hypotheses are gated.
+# the triple and the inferred hypotheses are gated, and the triple read from its finders as found.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-agreement.tsv <out-dir> --filter "/*/*/(FinderAgreementTest|FinderAgreementDecodeTest|FinderTripleAgreementTest)/*"
 #
-# On 2026-12-11 28 of the 29 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
+# On 2026-12-12 29 of the 30 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
 # spares ends without a decode, which costs time only.
 FA-agree-38	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 38;
 FA-agree-40	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 40;
@@ -33,6 +33,7 @@ QA-skip-top-right	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreem
 QA-skip-bottom-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 2)␤	        if (true)␤
 QA-no-sides-none	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	            return FinderModuleCentres;	            return 0;
 QA-triple-ungated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	if (!FindersWorthDecoding(image, topLeft, topRight, bottomLeft, moduleSizes))	if (moduleSizes.Mean < 0f)
+QA-triple-refined	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	        // Before the refine: a centroid of the finder's darkness, it moves a centre under perspective off the module grid the rule samples␤        if (!FindersWorthDecoding(image, topLeft, topRight, bottomLeft, moduleSizes))	        var (refinedTopLeft, refinedTopRight, refinedBottomLeft) = (topLeft, topRight, bottomLeft);␤        RefineFinderCentres(image.Luminance, image.Width, image.Height, image.Grey, moduleSizes, ref refinedTopLeft, ref refinedTopRight, ref refinedBottomLeft);␤        if (!FindersWorthDecoding(image, refinedTopLeft, refinedTopRight, refinedBottomLeft, moduleSizes))
 QA-inferred-ungated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	if (!(sizes.Mean >= 1f) || !InferredWorthSearching(image, hypothesis.TopLeft, hypothesis.TopRight, hypothesis.BottomLeft, hypothesis.Inferred, sizes))	if (!(sizes.Mean >= 1f))
 QA-inferred-grey-gated	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	=> image.Grey.IsEnabled␤            || !IsJudged(topLeft	=> !IsJudged(topLeft
 QA-inferred-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.InferredFinder.cs	            || !IsJudged(topLeft, topRight, bottomLeft, sizes)␤	

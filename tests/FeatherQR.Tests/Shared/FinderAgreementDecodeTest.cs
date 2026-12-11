@@ -1,4 +1,5 @@
 using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.StandardQR;
 
 namespace FeatherQR.Tests;
 
@@ -65,6 +66,59 @@ public class FinderAgreementDecodeTest
     }
 
     /// <summary>The premise: the scan's candidate at the drawn finder reads as texture on the image axes and on every frame of the sweep.</summary>
+    /// <summary>
+    /// A version 3 symbol photographed tilted 47° and 63°, its timing patterns drawn dark so that only the grids from its finders read it. Its triple reads the pattern from the centres the finder scan found, and not from those the grids' refine moves to each finder's darkness, so the rule reads the finders as found and the pass on the photograph's own grey levels reads it. The regional pass would read it either way, since without grey levels the refine moves nothing.
+    /// </summary>
+    [Test]
+    [Arguments(3.4224195f, 46.854637f, 196.90813f, 65.47567f, 1.9291865f, 1976007652)]
+    [Arguments(4.1102314f, 62.793903f, 339.63074f, 338.8456f, 1.518905f, 450381637)]
+    public async Task TiltedStandardQR_ReadsThroughItsFindersAsFound(float pixelsPerModule, float tilt, float axis, float roll, float distance, int seed)
+    {
+        var qr = QRCodeGenerator.Create("FQR TRIPLE AS FOUND", QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = 0 });
+        var dimension = qr.Size;
+        bool IsDark(int row, int column)
+            => (row == 6 && column >= 8 && column < dimension - 8) || (column == 6 && row >= 8 && row < dimension - 8) || qr[row, column];
+        var photograph = CameraRenderer.Render(IsDark, dimension, dimension, 4, new CameraRenderer.Shot(pixelsPerModule, tilt, axis, roll, BlurSigma: 0.5f, NoiseSigma: 3f, Distance: distance, Seed: seed));
+        await AssertTripleReadsOnlyAsFound(photograph, dimension);
+
+        var histogram = new int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(photograph.Luminance, histogram);
+        var destination = new char[QRCodeDecoder.GetMaxDecodedLength(40)];
+
+        var status = QRImageDecoder.DecodeLuminanceCore(photograph.Luminance, histogram, photograph.Width, photograph.Height, destination, out var charsWritten, out _);
+
+        await Assert.That(status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(new string(destination, 0, charsWritten)).IsEqualTo("FQR TRIPLE AS FOUND");
+    }
+
+    /// <summary>The premise: with grey levels, the finder scan's candidates at the three finders read at least the triple bound as found and under it once refined.</summary>
+    private static async Task AssertTripleReadsOnlyAsFound(CameraRenderer.Photograph photograph, int dimension)
+    {
+        var (grey, asFound, refined) = TripleAgreements(photograph, dimension);
+        await Assert.That(grey).IsTrue();
+        await Assert.That(asFound).IsGreaterThanOrEqualTo(QRImageDecoder.MinTripleAgreeingModules);
+        await Assert.That(refined).IsLessThan(QRImageDecoder.MinTripleAgreeingModules);
+    }
+
+    private static (bool Grey, int AsFound, int Refined) TripleAgreements(CameraRenderer.Photograph photograph, int dimension)
+    {
+        var (luminance, width, height) = (photograph.Luminance, photograph.Width, photograph.Height);
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var candidates = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var count = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, candidates, grey);
+        FinderPattern Nearest(double u, double v)
+        {
+            var (x, y) = photograph.ToPixel(u, v);
+            return candidates.AsSpan(0, count).ToArray().MinBy(c => (c.X - x) * (c.X - x) + (c.Y - y) * (c.Y - y));
+        }
+        var (topLeft, topRight, bottomLeft) = (Nearest(3.5, 3.5), Nearest(dimension - 3.5, 3.5), Nearest(3.5, dimension - 3.5));
+        var sizes = QRImageDecoder.MeasureModuleSizes(luminance, width, height, threshold, default, topLeft, topRight, bottomLeft);
+        var image = new ImageView(luminance, width, height, threshold, grey);
+        var asFound = QRImageDecoder.TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, -1);
+        QRImageDecoder.RefineFinderCentres(luminance, width, height, grey, sizes, ref topLeft, ref topRight, ref bottomLeft);
+        return (grey.IsEnabled, asFound, QRImageDecoder.TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, -1));
+    }
+
     private static async Task AssertSquareFramesDoNotFollow(CameraRenderer.Photograph photograph)
     {
         var luminance = photograph.Luminance;

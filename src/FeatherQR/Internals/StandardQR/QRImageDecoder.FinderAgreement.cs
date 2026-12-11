@@ -17,6 +17,7 @@ internal static partial class QRImageDecoder
     /// </summary>
     /// <remarks>
     /// Texture the finder scan accepts makes triples too, and each costs every dimension candidate a sampling and a decode. Its finders read as texture does, and no timing pattern runs between them.
+    /// The finders are read where the finder scan found them. A refine costs most on a close photograph's large modules, and under perspective it moves a centre off the module grid along the sides.
     /// </remarks>
     internal static bool FindersWorthDecoding(in ImageView image, in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, in FinderModuleSizes moduleSizes)
         => !IsJudged(topLeft, topRight, bottomLeft, moduleSizes)
@@ -32,7 +33,7 @@ internal static partial class QRImageDecoder
             && Math.Min(topLeft.ModuleSize, Math.Min(topRight.ModuleSize, bottomLeft.ModuleSize)) >= FinderShapeProbe.MinJudgedModuleSize;
 
     /// <summary>
-    /// The most module centres any finder of a triple reads as the pattern (<see cref="FinderShapeProbe.Agreement"/>) on axes along the triple's sides, each centre refined on them first: the corner finder at its size along each side and at their mean, the other two at their own.
+    /// The most module centres any finder of a triple reads as the pattern (<see cref="FinderShapeProbe.Agreement"/>) on axes along the triple's sides: the corner finder at its size along each side and at their mean, the other two at their own.
     /// <paramref name="skipped"/> leaves one out, 0 top-left, 1 top-right and 2 bottom-left, or none at −1. A triple whose sides are under a pixel reads all 49.
     /// </summary>
     internal static int TripleAgreement(in ImageView image, in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, in FinderModuleSizes moduleSizes, int skipped)
@@ -65,13 +66,12 @@ internal static partial class QRImageDecoder
 
     private const int FinderModuleCentres = 49;
 
-    /// <summary>One finder's agreement on axes of pixels per module, its centre refined on them. None when a size was not measured.</summary>
-    private static int FinderAgreement(in ImageView image, FinderPattern finder, float uX, float uY, float vX, float vY)
+    /// <summary>One finder's agreement on axes of pixels per module. None when a size was not measured.</summary>
+    private static int FinderAgreement(in ImageView image, in FinderPattern finder, float uX, float uY, float vX, float vY)
     {
         // NaN when the measurement left the image
         if (!(uX * uX + uY * uY >= 1f) || !(vX * vX + vY * vY >= 1f))
             return 0;
-        ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, uX, uY, vX, vY, 2f, 9f, 0.75f, ref finder.X, ref finder.Y, out _);
         return FinderShapeProbe.Agreement(image, finder.X, finder.Y, uX, uY, vX, vY);
     }
 }

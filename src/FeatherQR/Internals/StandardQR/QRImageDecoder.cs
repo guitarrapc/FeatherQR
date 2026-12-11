@@ -372,6 +372,7 @@ internal static partial class QRImageDecoder
         }
 
         var moduleSizes = MeasureModuleSizes(image.Luminance, image.Width, image.Height, image.Threshold, default, topLeft, topRight, bottomLeft);
+        // Before the refine: a centroid of the finder's darkness, it moves a centre under perspective off the module grid the rule samples
         if (!FindersWorthDecoding(image, topLeft, topRight, bottomLeft, moduleSizes))
         {
             charsWritten = frameCharsWritten;
