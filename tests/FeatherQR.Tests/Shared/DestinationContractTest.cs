@@ -101,8 +101,9 @@ public class DestinationContractTest
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R11x99-M, top edge 2 % shorter a side: the perimeter traced in a scaled frame", () => RmQRDestinationRenders.RenderKeystone("RMQR IMAGE 123", RmQRVersion.R11x99, 0.02f), "RMQR IMAGE 123", "R11x99", 200, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x59-M, top edge 8 % shorter a side, 30°: the outline's frames", () => RmQRDestinationRenders.RenderKeystone("RMQR IMAGE 123", RmQRVersion.R13x59, 0.08f, 30f), "RMQR IMAGE 123", "R13x59", 200, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R17x77-M at 1.35 px/module, 45°, grey edges: the angular sweep's frames", () => RmQRDestinationRenders.RenderTurnedGrey("RMQR 12", RmQRVersion.R17x77, 1.35f, 45f), "RMQR 12", "R17x77", 200, 3);
-        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R17x99-M at 1.30 px/module, 240°, grey edges: the isotropic grid", () => RmQRDestinationRenders.RenderTurnedGrey("RMQR 12", RmQRVersion.R17x99, 1.30f, 240f), "RMQR 12", "R17x99", 200, 3);
+        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R15x77-M at 1.30 px/module, 320°, grey edges: the isotropic grid", () => RmQRDestinationRenders.RenderTurnedGrey("553640697523883556449140525507169044877928646832488633030211", RmQRVersion.R15x77, 1.30f, 320f), "553640697523883556449140525507169044877928646832488633030211", "R15x77", 200, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x77-M at 1.30 px/module, 180°, grey edges: a frame's scales", () => RmQRDestinationRenders.RenderTurnedGrey("RMQR 12", RmQRVersion.R13x77, 1.30f, 180f), "RMQR 12", "R13x77", 200, 3);
+        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R9x77-M nearest at 1.38 px/module: the first of an axis pair's frames", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("RMQR IMAGE 123", RmQREccLevel.M, RmQRVersion.R9x77), 1.38f), "RMQR IMAGE 123", "R9x77", 500, 3);
         // Micro QR renders that read through the scale search, and through its caller once the search has ended
         yield return () => new TimedImage(SingleFinderDecoder.MicroQR, "M4-M at 3.25 px/module, 145°, noisy: the scale search", () => MicroQRDestinationRenders.RenderTurnedSupersampled(MicroQRVersion.M4, "MICRO QR M4 TEST", MicroQREccLevel.M, 3.25, 145, noise: 24, seed: 3), "MICRO QR M4 TEST", "M4", 200, 3);
         yield return () => new TimedImage(SingleFinderDecoder.MicroQR, "M3-M at 2.0 px/module, 20°, noisy: after the scale search", () => MicroQRDestinationRenders.RenderTurnedSupersampled(MicroQRVersion.M3, "HELLO WORLD", MicroQREccLevel.M, 2.0, 20, noise: 24, seed: 3), "HELLO WORLD", "M3", 200, 3);
@@ -170,7 +171,7 @@ public class DestinationContractTest
 
     public static IEnumerable<Func<TimedImage>> SkipImages()
     {
-        // These renders, and the stacked ones, also hold rMQR's frame loop and module boundaries sites and the corners, which no
+        // These renders, and the stacked ones, also hold rMQR's module boundaries site and the corners, which no
         // other test catches: plant the faults again when they change (tools/mutants/single-finder-candidate-scan.tsv)
         // Micro QR: the pattern at (61,110) and (49,56). Transposed, a mirrored capture read by the transposed grid.
         foreach (var mirrored in new[] { false, true })
@@ -180,8 +181,8 @@ public class DestinationContractTest
         }
 
         // rMQR: one render for each path whose read that does not fit has to keep its corners: a frame's grid (the pattern at
-        // (76,34)), the module boundaries, and the coverage re-read
-        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x27-M nearest at 4 px/module", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("HELLO12345ABCDE", RmQREccLevel.M, RmQRVersion.R13x27), 4f), "HELLO12345ABCDE", "R13x27", 500, 3);
+        // (24,44)), the module boundaries, and the coverage re-read
+        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R17x59-M nearest at 4 px/module", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("355651707845771227103897169902144430682035362400662608056848", RmQREccLevel.M, RmQRVersion.R17x59), 4f), "355651707845771227103897169902144430682035362400662608056848", "R17x59", 500, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x77-M nearest at 1.38 px/module", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("VZA$R9CMKV0T7W.C", RmQREccLevel.M, RmQRVersion.R13x77), 1.38f), "VZA$R9CMKV0T7W.C", "R13x77", 500, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R15x139-M bilinear at 1.31 px/module, mirrored", () =>
         {
@@ -220,11 +221,11 @@ public class DestinationContractTest
             var (single, side, _) = MicroQRDestinationRenders.RenderTurnedSupersampled(MicroQRVersion.M4, "63028458518747710056101171", MicroQREccLevel.M, 5.1, 93.0, mirrored: false);
             return SkipPremise.StackTwice(single, side, side);
         }, "63028458518747710056101171", "M4", 100, 5);
-        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x27-M nearest at 4 px/module, twice", () =>
+        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R17x59-M nearest at 4 px/module, twice", () =>
         {
-            var (single, width, height) = RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("HELLO12345ABCDE", RmQREccLevel.M, RmQRVersion.R13x27), 4f);
+            var (single, width, height) = RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("355651707845771227103897169902144430682035362400662608056848", RmQREccLevel.M, RmQRVersion.R17x59), 4f);
             return SkipPremise.StackTwice(single, width, height);
-        }, "HELLO12345ABCDE", "R13x27", 500, 3);
+        }, "355651707845771227103897169902144430682035362400662608056848", "R17x59", 500, 3);
     }
 
     /// <summary>
