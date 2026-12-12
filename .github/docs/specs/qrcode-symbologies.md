@@ -137,6 +137,7 @@ The scan has these rules:
 - Each candidate keeps its own result, so a read that did not fit on one candidate cannot end a later one early and hide a second symbol that fits.
 - A later candidate inside any symbol that read but did not fit is skipped. Symbols do not overlap, so it is a finder-like pattern in that symbol's data.
 - The full sweep does not decode a candidate bit-equal to one the strided scan already decoded without settling, because the same inputs give the same outcome. Nothing is skipped when the strided scan settled on a verdict.
+- The full sweep takes the strided scan's hits for the rows that scan visited, since a row's hits do not depend on the list they go to. The strided scan has room for a fixed number of hits. The sweep scans a row again when it did not fit there, which costs time and changes no candidate.
 - Only a read is reported with its corners, so the public `Corners` is empty on a failure.
 - Each finder scan reports the result that went furthest, the first on a tie (`SearchResult`). A read too long ranks above a verdict, since a larger destination reads that symbol while a verdict holds at any size. Across the two finder scans, the sweep's result is reported if it settled, else the strided scan's.
 - The segment decoders check the declared character count against the remaining bits before the caller's buffer, so a malformed count cannot pass for a short buffer. They check the content after the buffer, which leaves a residual (below).
