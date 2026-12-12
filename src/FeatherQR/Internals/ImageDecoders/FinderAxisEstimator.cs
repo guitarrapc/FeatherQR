@@ -1,3 +1,7 @@
+#if NET8_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
+
 namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
@@ -23,7 +27,7 @@ internal readonly struct OrientationCandidate(
 /// Local module-scale measurement through a 7×7 finder pattern, shared by all three symbologies, and axis recovery around a single finder for those whose orientation cannot be derived from three finder centers (Micro QR, rMQR).
 /// Measures dark-light-dark runs from the finder center and pairs the dark ring's inner edge on one side with its outer edge on the other (6 modules), so grey edge pixels on either side of the threshold do not scale the result.
 /// </summary>
-internal static class FinderAxisEstimator
+internal static partial class FinderAxisEstimator
 {
     /// <summary>Best local finder-axis estimates retained from the angular sweep.</summary>
     public const int MaxOrientationCandidates = 16;
@@ -34,14 +38,17 @@ internal static class FinderAxisEstimator
     /// </summary>
     private const float MaxAngularSweepRunModules = 8f;
 
+    /// <summary>The directions of the angular sweep: one quadrant at whole degrees.</summary>
+    internal const int SweepDirections = 90;
+
     /// <summary>The cosine and sine of each whole degree the angular sweep measures, computed once rather than on every sweep.</summary>
     private static readonly float[] SweepCos = SweepTable(cosine: true);
     private static readonly float[] SweepSin = SweepTable(cosine: false);
 
     private static float[] SweepTable(bool cosine)
     {
-        var table = new float[90];
-        for (var degrees = 0; degrees < 90; degrees++)
+        var table = new float[SweepDirections];
+        for (var degrees = 0; degrees < table.Length; degrees++)
         {
             var radians = degrees * (Math.PI / 180d);
             table[degrees] = (float)(cosine ? Math.Cos(radians) : Math.Sin(radians));
@@ -85,20 +92,15 @@ internal static class FinderAxisEstimator
         in FinderPattern candidate,
         Span<OrientationCandidate> destination)
     {
-        Span<float> uSizes = stackalloc float[90];
-        Span<float> vSizes = stackalloc float[90];
+        Span<float> uSizes = stackalloc float[SweepDirections];
+        Span<float> vSizes = stackalloc float[SweepDirections];
         var maxRunLength = candidate.ModuleSize * MaxAngularSweepRunModules;
-        for (var degrees = 0; degrees < 90; degrees++)
-        {
-            var cos = SweepCos[degrees];
-            var sin = SweepSin[degrees];
-            var uSize = MeasureAxis(luminance, width, height, threshold, candidate.X, candidate.Y, cos, sin, maxRunLength);
-            var vSize = MeasureAxis(luminance, width, height, threshold, candidate.X, candidate.Y, -sin, cos, maxRunLength);
-            uSizes[degrees] = uSize;
-            vSizes[degrees] = vSize;
-        }
+        Sweep(luminance, width, height, threshold, candidate.X, candidate.Y, maxRunLength, uSizes, vSizes);
 
-        Span<float> selectedDegrees = stackalloc float[MaxOrientationCandidates];
+        // The span of each direction still free to choose, the largest float where there is none
+        Span<float> spans = stackalloc float[SweepDirections];
+        for (var degrees = 0; degrees < spans.Length; degrees++)
+            spans[degrees] = IsMeasured(uSizes[degrees]) && IsMeasured(vSizes[degrees]) ? uSizes[degrees] + vSizes[degrees] : float.MaxValue;
         var count = 0;
 
         // First candidate: the axis fitted to the whole sweep. Near the axis the span
@@ -107,7 +109,10 @@ internal static class FinderAxisEstimator
         if (destination.Length > 0 && TryFitAxis(uSizes, vSizes, out var fittedDegrees, out var fittedSize))
         {
             if (TryMeasureFrame(luminance, width, height, threshold, candidate, fittedDegrees, fittedSize, fittedSize, maxRunLength, out destination[count]))
-                selectedDegrees[count++] = fittedDegrees;
+            {
+                TakeDirection(spans, fittedDegrees);
+                count++;
+            }
         }
 
         // Then separated minima: the pixel-grid minimum can be a few degrees away from
@@ -116,35 +121,20 @@ internal static class FinderAxisEstimator
         while (count < destination.Length && count < MaxOrientationCandidates)
         {
             var bestDegree = -1;
-            var bestScore = float.MaxValue;
-            for (var degrees = 0; degrees < 90; degrees++)
+            var bestSpan = float.MaxValue;
+            for (var degrees = 0; degrees < spans.Length; degrees++)
             {
-                var uSize = uSizes[degrees];
-                var vSize = vSizes[degrees];
-                if (float.IsNaN(uSize) || float.IsNaN(vSize) || uSize < 1f || vSize < 1f)
-                    continue;
-
-                var separated = true;
-                for (var i = 0; i < count; i++)
+                if (spans[degrees] < bestSpan)
                 {
-                    var distance = Math.Abs(degrees - selectedDegrees[i]);
-                    if (Math.Min(distance, 90 - distance) < 2)
-                    {
-                        separated = false;
-                        break;
-                    }
+                    bestSpan = spans[degrees];
+                    bestDegree = degrees;
                 }
-                if (!separated || uSize + vSize >= bestScore)
-                    continue;
-
-                bestDegree = degrees;
-                bestScore = uSize + vSize;
             }
 
             if (bestDegree < 0)
                 break;
 
-            selectedDegrees[count] = bestDegree;
+            TakeDirection(spans, bestDegree);
             if (TryMeasureFrame(luminance, width, height, threshold, candidate, bestDegree, uSizes[bestDegree], vSizes[bestDegree], maxRunLength, out destination[count]))
                 count++;
             else
@@ -153,6 +143,44 @@ internal static class FinderAxisEstimator
 
         return count;
     }
+
+    /// <summary>Takes a chosen direction and those within two degrees of it out of the choice.</summary>
+    private static void TakeDirection(Span<float> spans, float chosen)
+    {
+        for (var degrees = 0; degrees < spans.Length; degrees++)
+        {
+            var distance = Math.Abs(degrees - chosen);
+            if (Math.Min(distance, SweepDirections - distance) < 2)
+                spans[degrees] = float.MaxValue;
+        }
+    }
+
+    /// <summary>The module size along each direction of the sweep (<paramref name="uSizes"/>) and along the one at right angles to it (<paramref name="vSizes"/>), as <see cref="MeasureAxis"/> measures them.</summary>
+    internal static void Sweep(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float centerX, float centerY, float maxRunLength, Span<float> uSizes, Span<float> vSizes)
+    {
+#if NET8_0_OR_GREATER
+        if (Vector128.IsHardwareAccelerated && RaysStayInside(luminance.Length, width, height, centerX, centerY, maxRunLength))
+        {
+            SweepInside(luminance, width, threshold, centerX, centerY, maxRunLength, uSizes, vSizes);
+            return;
+        }
+#endif
+        for (var degrees = 0; degrees < SweepDirections; degrees++)
+        {
+            var cos = SweepCos[degrees];
+            var sin = SweepSin[degrees];
+            uSizes[degrees] = MeasureAxis(luminance, width, height, threshold, centerX, centerY, cos, sin, maxRunLength);
+            vSizes[degrees] = MeasureAxis(luminance, width, height, threshold, centerX, centerY, -sin, cos, maxRunLength);
+        }
+    }
+
+    /// <summary>
+    /// Whether every point within <paramref name="reach"/> of a centre is in the image, so that a walk needs no check a step. The pixel left to every edge is for what a point's coordinates round by. False when any of the three is not a number.
+    /// </summary>
+    internal static bool RaysStayInside(int pixels, int width, int height, float centerX, float centerY, float reach)
+        => (long)width * height <= pixels
+            && centerX - reach >= 1f && centerY - reach >= 1f
+            && centerX + reach <= width - 2 && centerY + reach <= height - 2;
 
     /// <summary>
     /// The grid frame along <paramref name="degrees"/>, with each axis measured on rays that took no part in choosing the direction.
@@ -165,8 +193,19 @@ internal static class FinderAxisEstimator
         var radians = degrees * (Math.PI / 180d);
         var cos = (float)Math.Cos(radians);
         var sin = (float)Math.Sin(radians);
-        var uSize = MeasureAxisOffCenter(luminance, width, height, threshold, candidate.X, candidate.Y, cos, sin, uFallback, maxRunLength);
-        var vSize = MeasureAxisOffCenter(luminance, width, height, threshold, candidate.X, candidate.Y, -sin, cos, vFallback, maxRunLength);
+        float uSize, vSize;
+#if NET8_0_OR_GREATER
+        if (Vector128.IsHardwareAccelerated && RaysStayInside(luminance.Length, width, height, candidate.X, candidate.Y, maxRunLength + Math.Max(uFallback, vFallback)))
+        {
+            uSize = MeasureAxisOffCenterInside(luminance, width, threshold, candidate.X, candidate.Y, cos, sin, uFallback, maxRunLength);
+            vSize = MeasureAxisOffCenterInside(luminance, width, threshold, candidate.X, candidate.Y, -sin, cos, vFallback, maxRunLength);
+        }
+        else
+#endif
+        {
+            uSize = MeasureAxisOffCenter(luminance, width, height, threshold, candidate.X, candidate.Y, cos, sin, uFallback, maxRunLength);
+            vSize = MeasureAxisOffCenter(luminance, width, height, threshold, candidate.X, candidate.Y, -sin, cos, vFallback, maxRunLength);
+        }
         frame = new OrientationCandidate(cos * uSize, sin * uSize, -sin * vSize, cos * vSize, uSize, vSize);
         return uSize >= 1f && vSize >= 1f;
     }
@@ -183,11 +222,14 @@ internal static class FinderAxisEstimator
     {
         var shape = new float[90 * FitStepsPerDegree];
         for (var i = 0; i < shape.Length; i++)
-        {
-            var radians = i * Math.PI / (180d * FitStepsPerDegree);
-            shape[i] = (float)(1d / Math.Max(Math.Abs(Math.Cos(radians)), Math.Abs(Math.Sin(radians))));
-        }
+            shape[i] = SquareSpan(i);
         return shape;
+    }
+
+    private static float SquareSpan(int step)
+    {
+        var radians = step * Math.PI / (180d * FitStepsPerDegree);
+        return (float)(1d / Math.Max(Math.Abs(Math.Cos(radians)), Math.Abs(Math.Sin(radians))));
     }
 
     /// <summary>
@@ -212,8 +254,17 @@ internal static class FinderAxisEstimator
         var bestStep = 0;
         var bestResidual = float.MaxValue;
         var bestSize = 0f;
-        for (var step = 0; step < 90 * FitStepsPerDegree; step += FitStepsPerDegree)
-            Evaluate(uSizes, vSizes, step, ref bestStep, ref bestResidual, ref bestSize);
+#if NET8_0_OR_GREATER
+        if (Vector128.IsHardwareAccelerated)
+        {
+            FitWholeDegrees(uSizes, vSizes, out bestStep, out bestResidual, out bestSize);
+        }
+        else
+#endif
+        {
+            for (var step = 0; step < 90 * FitStepsPerDegree; step += FitStepsPerDegree)
+                Evaluate(uSizes, vSizes, step, ref bestStep, ref bestResidual, ref bestSize);
+        }
 
         var coarse = bestStep;
         for (var offset = -FitStepsPerDegree + 1; offset < FitStepsPerDegree; offset++)

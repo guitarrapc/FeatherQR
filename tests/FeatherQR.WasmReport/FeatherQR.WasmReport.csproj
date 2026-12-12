@@ -24,6 +24,7 @@
     <Compile Include="..\FeatherQR.Tests\Shared\SupersampledRenderer.cs" Link="Renderers\SupersampledRenderer.cs" />
     <Compile Include="..\FeatherQR.Tests\Shared\BowedRenderer.cs" Link="Renderers\BowedRenderer.cs" />
     <Compile Include="..\FeatherQR.Tests\Shared\FinderTextureRenderer.cs" Link="Renderers\FinderTextureRenderer.cs" />
+    <Compile Include="..\FeatherQR.Tests\Shared\FinderAxisReference.cs" Link="FinderAxisReference.cs" />
   </ItemGroup>
 
   <ItemGroup>

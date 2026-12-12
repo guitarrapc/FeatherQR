@@ -35,6 +35,7 @@ internal static class SimdParity
         failures += Report("RmQRImageDecoder.SampleGridSimd128", RmQRSamplerMismatches);
         failures += Report("RmQRImageDecoder.ClassifySubFinderLatticeVector128", LatticeMismatches);
         failures += Report("FinderPatternFinder edge-list kernel", FinderEdgeListMismatches);
+        failures += Report("FinderAxisEstimator angular sweep", FinderAxisSweepMismatches);
         failures += Report("RmQRModulePlacer", RmQRPlacerMismatches);
         failures += Report("ModuleBitPacker", BitPackerMismatches);
         failures += Report("TextAnalyzer", TextAnalyzerMismatches);
@@ -395,6 +396,24 @@ internal static class SimdParity
         // A comparison over next to no candidates would pass whatever the kernel did
         if (compared < 1_000)
             mismatches.Add($"{compared} candidates compared, fewer than expected");
+        return mismatches;
+    }
+
+    /// <summary>The frames around a lone finder through the dispatch against the reference, finders at the image's edges among them, whose lines take the scalar walk.</summary>
+    private static List<string> FinderAxisSweepMismatches()
+    {
+        var mismatches = new List<string>();
+        var actual = new OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
+        var compared = 0;
+        foreach (var (image, width, height, threshold, finder, label) in FinderAxisReference.Finders(scenes: 12))
+        {
+            var count = FinderAxisEstimator.FindOrientationCandidates(image, width, height, threshold, finder, actual);
+            compared += count;
+            if (FinderAxisReference.FrameMismatch(actual.AsSpan(0, count), FinderAxisReference.Frames(image, width, height, threshold, finder)) is { } mismatch)
+                mismatches.Add($"{label}, {mismatch}");
+        }
+        if (compared < 2_000)
+            mismatches.Add($"{compared} frames compared, fewer than expected");
         return mismatches;
     }
 

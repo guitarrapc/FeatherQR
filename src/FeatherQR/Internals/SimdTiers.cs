@@ -210,6 +210,8 @@ internal static class SimdTiers
         new("FinderRowMask", (SimdTier.Vector256, Isa.Vector256), (SimdTier.AdvSimd, Isa.AdvSimd), (SimdTier.Vector128, Isa.Vector128)),
         // FinderPatternFinder.ScanRowEdges: the finder search's edge-list row kernel, sixteen windows a step on 256-bit vectors and eight on 128-bit ones. ARM64 folds its rows into words.
         new("FinderRowEdges", (SimdTier.Vector256, Isa.Vector256), (SimdTier.AdvSimd, Isa.AdvSimd), (SimdTier.Vector128, Isa.Vector128)),
+        // FinderAxisEstimator.FindOrientationCandidates: the angular sweep around a lone finder, four lines walked together, and the fit of its axis, four trial angles together. Coordinates are converted as PerspectiveGridSampler's.
+        new("FinderAxisSweep", (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // PerspectiveGridSampler.Sample: a square grid through one projective transform (Standard QR's four-point, parallelogram and frame grids, Micro QR's perspective search). The 128-bit tier also takes grids too small for the 256-bit one, and converts coordinates with SSE2 on x64 and PackedSimd on WebAssembly (VectorCast).
         new("PerspectiveGridSampler", (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // PngEncoder.MarkStarts: the PNG writer's match-start marks, each byte of a scanline compared with the one before it and with the scanline above, 32 positions a compare on 256-bit vectors and 16 on 128-bit ones, each compare's sign bits gathered into the word.
@@ -300,6 +302,8 @@ internal static class SimdTiers
         new("LocalBinarizer",          [Vector128],     [Vector256],          [Vector128],          [Vector128]),
         new("FinderRowMask",           [Vector128],     [Vector256],          [AdvSimd],            [Vector128]),
         new("FinderRowEdges",          [Vector128],     [Vector256],          [AdvSimd],            [Vector128]),
+        // x64 with AVX2 keeps the 128-bit tier: a 256-bit one, eight lines together, ran no faster
+        new("FinderAxisSweep",         [Sse2],          [Sse2],               [Vector128],          [PackedSimd]),
         new("PerspectiveGridSampler",  [Sse2],          [Vector256],          [Vector128],          [PackedSimd]),
         new("PngStartMarks",           [Vector128],     [Vector256],          [Vector128],          [Vector128]),
 
