@@ -384,6 +384,14 @@ internal static class SimdParity
                 Compare($"notched finder at the right edge, module {module}, {bars} bars", scene, width, height, 128, default, 1);
             }
         }
+        // Fine texture with small finders in it, whose windows are mostly refused before the follow-ups
+        for (var seed = 0; seed < 48; seed++)
+        {
+            var texture = FinderTextureRenderer.Render(seed, out var width, out var height);
+            var threshold = Binarizer.ComputeOtsuThreshold(texture, out var grey);
+            Compare($"texture {seed}, grey on", texture, width, height, threshold, grey, 1);
+            Compare($"texture {seed}, grey off, stride 4", texture, width, height, threshold, default, 4);
+        }
         // A comparison over next to no candidates would pass whatever the kernel did
         if (compared < 1_000)
             mismatches.Add($"{compared} candidates compared, fewer than expected");

@@ -67,5 +67,28 @@ internal static partial class FinderPatternFinder
             & Vector128.LessThanOrEqual((r3 - one).AsUInt16(), oneUnsigned)
             & Vector128.LessThanOrEqual((r4 - one).AsUInt16(), oneUnsigned)).AsInt16();
     }
+
+    /// <summary>Lanes set where one of the eight windows from <paramref name="starts"/> and <paramref name="ends"/> on is at most <see cref="LongestRefusedWindow"/> pixels long.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> ShortWindows8(ref short starts, ref short ends)
+        => Vector128.LessThanOrEqual(Vector128.LoadUnsafe(ref ends, 2) - Vector128.LoadUnsafe(ref starts), Vector128.Create((short)LongestRefusedWindow));
+
+    /// <summary>
+    /// Whether neither the row above nor the row below repeats a small crisp window pixel for pixel (<see cref="IsRepeatedNearFinderRatio"/>). False where the sixteen pixels compared at once would leave the image.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsCertainlyUnrepeated(ref byte pixels, int width, int height, byte threshold, int start, int end, int y)
+    {
+        if (y == 0 || y + 1 >= height || start + Vector128<byte>.Count > width)
+            return false;
+        ref var at = ref Unsafe.Add(ref pixels, (nint)y * width + start);
+        var limit = Vector128.Create(threshold);
+        var row = Vector128.LessThan(Vector128.LoadUnsafe(ref at), limit);
+        var above = (row ^ Vector128.LessThan(Vector128.LoadUnsafe(ref Unsafe.Subtract(ref at, (nint)width)), limit)).ExtractMostSignificantBits();
+        var below = (row ^ Vector128.LessThan(Vector128.LoadUnsafe(ref Unsafe.Add(ref at, (nint)width)), limit)).ExtractMostSignificantBits();
+        // Such a window is 7 to 13 pixels long
+        var window = (1u << (end - start)) - 1;
+        return (above & window) != 0 & (below & window) != 0;
+    }
 }
 #endif

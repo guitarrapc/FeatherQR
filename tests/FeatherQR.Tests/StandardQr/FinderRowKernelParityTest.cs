@@ -234,6 +234,15 @@ public class FinderRowKernelParityTest
             }
         }
 
+        // Fine texture with small finders in it, at heights where a window has its column whole: most of its windows are refused before the follow-ups
+        for (var seed = 0; seed < 48; seed++)
+        {
+            var texture = FinderTextureRenderer.Render(seed, out var width, out var height);
+            var threshold = Binarizer.ComputeOtsuThreshold(texture, out var grey);
+            yield return ($"texture {seed}, grey on", texture, width, height, threshold, grey, 1);
+            yield return ($"texture {seed}, grey off, stride 4", texture, width, height, threshold, default, 4);
+        }
+
         foreach (var pitch in new[] { 2.0f, 2.1f, 2.2f })
         {
             foreach (var (offsetX, offsetY) in new[] { (0.5f, 0.5f), (0.25f, 0.75f), (0f, 0.5f) })

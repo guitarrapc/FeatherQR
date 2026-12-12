@@ -245,6 +245,11 @@ internal static partial class FinderPatternFinder
         return lanes.ExtractMostSignificantBits();
     }
 
+    /// <summary>One bit for each window of a step that is short enough for <see cref="CertainRefusals"/> to read, the first at <paramref name="starts"/> and <paramref name="ends"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint ShortWindows(ref short starts, ref short ends)
+        => Vector256.IsHardwareAccelerated ? ShortWindows16(ref starts, ref ends) : LaneBits(ShortWindows8(ref starts, ref ends));
+
     private static void ScanRowEdges(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
     {
         var half = EdgeHalfLength(width);
@@ -269,6 +274,7 @@ internal static partial class FinderPatternFinder
         var allLanes = (1u << lanes) - 1;
         var greyOn = grey.IsEnabled ? allLanes : 0u;
 
+        ref var pixels = ref MemoryMarshal.GetReference(luminance);
         Span<int> runs = stackalloc int[5];
         for (var k = 0; k < windows; k += lanes)
         {
@@ -293,6 +299,12 @@ internal static partial class FinderPatternFinder
             nearBits &= live & greyOn;
             crispBits &= live;
             var flagged = strictBits | nearBits | crispBits;
+            if (flagged == 0)
+                continue;
+            var shortStrict = strictBits & ShortWindows(ref Unsafe.Add(ref starts, k), ref Unsafe.Add(ref ends, k));
+            var crispOnly = crispBits & ~strictBits & ~nearBits;
+            if ((shortStrict | crispOnly) != 0)
+                flagged &= ~CertainRefusals(ref pixels, width, height, threshold, grey.IsEnabled, ref Unsafe.Add(ref starts, k), ref Unsafe.Add(ref ends, k), y, shortStrict, crispOnly);
             while (flagged != 0)
             {
                 var lane = BitOperations.TrailingZeroCount(flagged);
