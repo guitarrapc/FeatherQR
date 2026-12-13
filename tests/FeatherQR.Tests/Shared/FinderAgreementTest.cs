@@ -236,6 +236,143 @@ public class FinderAgreementTest
         await Assert.That(following).IsEqualTo(0);
     }
 
+    /// <summary>A finder with light past it reads the 49 centres and the 15 of the separator past its right and lower sides.</summary>
+    [Test]
+    [Arguments(2)]
+    [Arguments(3)]
+    [Arguments(5)]
+    public async Task DrawnFinder_ReadsItsCorner(int pixelsPerModule)
+    {
+        var (luminance, x, y) = Draw(pixelsPerModule, 10, flipped: 0);
+
+        await Assert.That(CornerAgreement(luminance, x, y, pixelsPerModule)).IsEqualTo(64);
+    }
+
+    /// <summary>Each finder module drawn the other way is one fewer of the corner's 64.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(11)]
+    [Arguments(49)]
+    public async Task FlippedModules_EachReadOneFewerOfTheCorner(int flipped)
+    {
+        var (luminance, x, y) = Draw(3, 10, flipped);
+
+        await Assert.That(CornerAgreement(luminance, x, y, 3)).IsEqualTo(64 - flipped);
+    }
+
+    /// <summary>Each separator module drawn dark is one fewer: the eight past the right side, the corner's included, then the seven past the lower side.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(8)]
+    [Arguments(9)]
+    [Arguments(15)]
+    public async Task DarkSeparatorModules_EachReadOneFewer(int dark)
+    {
+        var (luminance, x, y) = Draw(3, 10, flipped: 0);
+        for (var i = 0; i < dark; i++)
+        {
+            var (row, column) = i < 8 ? (i - 3, 4) : (4, i - 11);
+            Paint(luminance, 3, 10, row, column);
+        }
+
+        await Assert.That(CornerAgreement(luminance, x, y, 3)).IsEqualTo(64 - dark);
+    }
+
+    /// <summary>Dark modules past the finder's left and upper sides are no part of the corner.</summary>
+    [Test]
+    public async Task DarkModulesPastTheOtherSides_AreNotCounted()
+    {
+        var (luminance, x, y) = Draw(3, 10, flipped: 0);
+        for (var i = -4; i <= 4; i++)
+        {
+            Paint(luminance, 3, 10, i, -4);
+            Paint(luminance, 3, 10, -4, i);
+        }
+        Paint(luminance, 3, 10, 5, 0);
+        Paint(luminance, 3, 10, 0, 5);
+
+        await Assert.That(CornerAgreement(luminance, x, y, 3)).IsEqualTo(64);
+    }
+
+    /// <summary>A separator off the image is the quiet zone a symbol at the image's edge has, and agrees. Finder centres off it count against, as in the 49.</summary>
+    [Test]
+    [Arguments(43, 64)]
+    [Arguments(-3, 51)]
+    public async Task SeparatorOffTheImage_Agrees(int origin, int expected)
+    {
+        var (luminance, x, y) = Draw(3, origin, flipped: 0);
+
+        await Assert.That(CornerAgreement(luminance, x, y, 3)).IsEqualTo(expected);
+    }
+
+    /// <summary>The corner's bound: 40 of the 64 follow and 39 do not, at the size judged first and above. Under it any frame follows.</summary>
+    [Test]
+    [Arguments(24, 1.5f, true)]
+    [Arguments(25, 1.5f, false)]
+    [Arguments(24, 3f, true)]
+    [Arguments(25, 3f, false)]
+    [Arguments(49, 1.49f, true)]
+    public async Task CornerFollows_FromTheBound(int flipped, float moduleSize, bool expected)
+    {
+        var (luminance, x, y) = Draw(3, 10, flipped);
+
+        var follows = FinderShapeProbe.CornerFollows(new ImageView(luminance, Side, Side, Threshold, default), x, y, 3f, 0f, 0f, 3f, moduleSize);
+
+        await Assert.That(follows).IsEqualTo(expected);
+    }
+
+    /// <summary>A frame's corner reads what a plain count of its 64 centres reads, on the image axes and turned, on the image, across its edges and off it.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RandomFrames_AreTheCountOfTheirCorner(bool turned)
+    {
+        const int Width = 80;
+        const int Height = 60;
+        var random = new Random(20261214);
+        var luminance = new byte[Width * Height];
+        for (var i = 0; i < 20_000; i++)
+        {
+            if (i % 500 == 0)
+                random.NextBytes(luminance);
+            var (x, y) = (random.NextSingle() * 100 - 10, random.NextSingle() * 80 - 10);
+            var (uX, vY) = (random.NextSingle() * 6, random.NextSingle() * 6);
+            var (uY, vX) = turned ? (random.NextSingle() * 3, -random.NextSingle() * 3) : (0f, 0f);
+            var threshold = (byte)random.Next(256);
+
+            var expected = 0;
+            for (var row = -3; row <= 4; row++)
+            {
+                for (var column = -3; column <= 4; column++)
+                {
+                    var ring = Math.Max(Math.Abs(row), Math.Abs(column));
+                    var px = (int)Math.Floor(x + column * uX + row * vX);
+                    var py = (int)Math.Floor(y + column * uY + row * vY);
+                    if (px < 0 || py < 0 || px >= Width || py >= Height)
+                        expected += ring == 4 ? 1 : 0;
+                    else if (luminance[py * Width + px] < threshold == (ring <= 1 || ring == 3))
+                        expected++;
+                }
+            }
+            var actual = FinderShapeProbe.CornerAgreement(new ImageView(luminance, Width, Height, threshold, default), x, y, uX, uY, vX, vY);
+            if (actual != expected)
+                await Assert.That(actual).IsEqualTo(expected).Because($"({x}, {y}), u ({uX}, {uY}), v ({vX}, {vY}), threshold {threshold}");
+        }
+    }
+
+    private static int CornerAgreement(byte[] luminance, float x, float y, int pixelsPerModule)
+        => FinderShapeProbe.CornerAgreement(new ImageView(luminance, Side, Side, Threshold, default), x, y, pixelsPerModule, 0f, 0f, pixelsPerModule);
+
+    /// <summary>Draws the module at (<paramref name="row"/>, <paramref name="column"/>) from the finder's centre module dark.</summary>
+    private static void Paint(byte[] luminance, int pixelsPerModule, int origin, int row, int column)
+    {
+        for (var dy = 0; dy < pixelsPerModule; dy++)
+        {
+            for (var dx = 0; dx < pixelsPerModule; dx++)
+                luminance[(origin + (row + 3) * pixelsPerModule + dy) * Side + origin + (column + 3) * pixelsPerModule + dx] = Dark;
+        }
+    }
+
     private static int Agreement(byte[] luminance, float x, float y, float uX, float uY, float vX, float vY)
         => FinderShapeProbe.Agreement(new ImageView(luminance, Side, Side, Threshold, default), x, y, uX, uY, vX, vY);
 

@@ -129,6 +129,39 @@ internal static class FinderShapeProbe
         => moduleSize < MinJudgedModuleSize || Agreement(image, x, y, uX, uY, vX, vY) >= MinAgreeingModules;
 
     /// <summary>
+    /// The fewest of the 64 module centres at a frame's finder corner that read as the pattern (<see cref="CornerAgreement"/>) for the frame to be tried.
+    /// </summary>
+    /// <remarks>
+    /// The frames of one axis pair share the finder's 49 centres and differ in the sides its separator lies on. A symbol's frame reads nearly all 64, and texture's about half.
+    /// </remarks>
+    internal const int MinCornerAgreeingModules = 40;
+
+    /// <summary>
+    /// <see cref="Agreement"/> and, of the 15 centres of the light separator past the finder's right and lower sides, those that read light. A separator centre off the image agrees, as the quiet zone of a symbol at the image's edge.
+    /// </summary>
+    public static int CornerAgreement(in ImageView image, float x, float y, float uX, float uY, float vX, float vY)
+    {
+        var agreeing = Agreement(image, x, y, uX, uY, vX, vY);
+        for (var i = -3; i <= 4; i++)
+            agreeing += Light(image, x + 4 * uX + i * vX, y + 4 * uY + i * vY);
+        for (var i = -3; i <= 3; i++)
+            agreeing += Light(image, x + i * uX + 4 * vX, y + i * uY + 4 * vY);
+        return agreeing;
+
+        static int Light(in ImageView image, float x, float y)
+        {
+            int px = (int)Math.Floor(x), py = (int)Math.Floor(y);
+            return (uint)px >= (uint)image.Width || (uint)py >= (uint)image.Height || image.Luminance[py * image.Width + px] >= image.Threshold ? 1 : 0;
+        }
+    }
+
+    /// <summary>
+    /// Whether a frame reads at least <see cref="MinCornerAgreeingModules"/> centres of its finder corner as the pattern, or is too fine to judge (<see cref="MinJudgedModuleSize"/>).
+    /// </summary>
+    public static bool CornerFollows(in ImageView image, float x, float y, float uX, float uY, float vX, float vY, float moduleSize)
+        => moduleSize < MinJudgedModuleSize || CornerAgreement(image, x, y, uX, uY, vX, vY) >= MinCornerAgreeingModules;
+
+    /// <summary>
     /// Whether a candidate's square frames are worth trying: its frame on the image axes follows the pattern (<see cref="Follows"/>), or one of the angular sweep's does from the candidate refined on it.
     /// <paramref name="finder"/> is refined on the image axes already. The sweep runs only when that frame does not follow, and <paramref name="orientationCount"/> is then its count, else −1.
     /// </summary>

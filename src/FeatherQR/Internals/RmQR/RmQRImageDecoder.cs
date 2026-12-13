@@ -468,6 +468,13 @@ internal static partial class RmQRImageDecoder
         var moduleLength = Math.Max((float)Math.Sqrt(uX * uX + uY * uY), (float)Math.Sqrt(vX * vX + vY * vY));
         var formatRead = false;
 
+        // The eight frames of an axis pair differ in the sides the separator lies on. Texture's read it as they read anything, and every format read on them is a search lost
+        if (!FinderShapeProbe.CornerFollows(image, candidate.X, candidate.Y, uX, uY, vX, vY, moduleLength))
+        {
+            info = best.Info;
+            return DecodeStatus.NotDetected;
+        }
+
         // Module boundaries: under about 1.5 px/module a crisp module is 1 or 2 px wide and a sample has an eighth of a pixel to spare, which no frame scaled from the finder keeps.
         // First, while the attempt budget is whole: the searches below can spend all of it on such a symbol, and two timing lines that do not read cost a few dozen pixels.
         if (moduleLength < ModuleBoundaryReader.MaxModuleSize)

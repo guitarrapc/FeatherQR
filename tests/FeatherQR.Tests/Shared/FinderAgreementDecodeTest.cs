@@ -28,6 +28,24 @@ public class FinderAgreementDecodeTest
     }
 
     /// <summary>
+    /// Dim noise whose candidates one rule alone keeps from rMQR's format searches. On the first, a candidate's square frames follow the finder and the frame that would read a format word does not follow at its corner (<see cref="FinderShapeProbe.CornerFollows"/>).
+    /// On the others no square frame of a candidate follows the finder: on the image axes, on the sweep's, and on both.
+    /// </summary>
+    [Test]
+    [Arguments(215)]
+    [Arguments(109)]
+    [Arguments(100)]
+    [Arguments(110)]
+    public async Task DimNoise_RmQRReachesNoContent(int seed)
+    {
+        var luminance = FinderAgreementTest.DimNoise(640, 480, 2, seed);
+
+        RmQRCodeDecoder.TryDecodeImage(luminance, 640, 480, out _, out var rmqr);
+
+        await Assert.That(rmqr.Status).IsEqualTo(DecodeStatus.NotDetected);
+    }
+
+    /// <summary>
     /// An rMQR symbol tilted 55° from the camera: its finder reads as texture on every square frame, and the symbol reads through the frame of the finder's outline, which is tried either way.
     /// </summary>
     [Test]
