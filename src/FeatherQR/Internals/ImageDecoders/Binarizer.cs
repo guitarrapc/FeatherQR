@@ -55,16 +55,18 @@ internal static partial class Binarizer
         var bestVariance = -1.0;
         var bestThreshold = 128;
 
-        for (var t = 0; t < 256; t++)
+        for (var t = 0; t < histogram.Length; t++)
         {
-            weightBackground += histogram[t];
-            if (weightBackground == 0)
+            // An empty bin splits as the one before it, and the first of equal splits is kept
+            var count = histogram[t];
+            if (count == 0)
                 continue;
+            weightBackground += count;
             var weightForeground = total - weightBackground;
             if (weightForeground == 0)
                 break;
 
-            sumBackground += (long)t * histogram[t];
+            sumBackground += (long)t * count;
             var meanBackground = (double)sumBackground / weightBackground;
             var meanForeground = (double)(sumAll - sumBackground) / weightForeground;
             var diff = meanBackground - meanForeground;

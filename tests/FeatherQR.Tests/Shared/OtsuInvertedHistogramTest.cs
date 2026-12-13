@@ -226,6 +226,25 @@ public class OtsuInvertedHistogramTest
             yield return ($"constant {value}", constant);
         }
 
+        // levels mirrored about their middle: two splits with pixels between them tie, and the first is kept
+        yield return ("three even levels", Enumerable.Range(0, 900).Select(i => (byte)(20 + i % 3 * 80)).ToArray());
+        yield return ("a broad middle level", Enumerable.Range(0, 900).Select(i => (byte)(i % 9 < 2 ? 20 : i % 9 < 7 ? 110 : 200)).ToArray());
+
+        // few levels with empty bins between: every split in a gap ties with the one before it
+        for (var levels = 2; levels <= 24; levels++)
+        {
+            var even = new byte[levels * 100];
+            var uneven = new byte[levels * 100];
+            var values = Enumerable.Range(0, 256).OrderBy(_ => rng.Next()).Take(levels).Select(v => (byte)v).ToArray();
+            for (var i = 0; i < even.Length; i++)
+            {
+                even[i] = values[i % levels];
+                uneven[i] = values[rng.Next(levels) * rng.Next(levels) / levels];
+            }
+            yield return ($"{levels} levels, even", even);
+            yield return ($"{levels} levels, uneven", uneven);
+        }
+
         yield return ("empty", []);
         for (var length = 1; length <= 40; length++)
         {
