@@ -66,6 +66,13 @@ internal static class FinderShapeProbe
     {
         var luminance = image.Luminance;
         int width = image.Width, height = image.Height;
+        if (uY == 0f && vX == 0f)
+        {
+            int left = (int)Math.Floor(x - 3 * uX), right = (int)Math.Floor(x + 3 * uX);
+            if (left >= 0 && left <= right && right < width)
+                return AgreementByRows(image, x, y, uX, vY, left, right);
+        }
+
         var threshold = image.Threshold;
         var agreeing = 0;
         for (var row = -3; row <= 3; row++)
@@ -82,6 +89,37 @@ internal static class FinderShapeProbe
             }
         }
         return agreeing;
+    }
+
+    /// <summary>
+    /// <see cref="Agreement"/> of a frame on the image axes with all its columns on the image, from <paramref name="left"/> to <paramref name="right"/>: each row reads the same seven, so they are located once.
+    /// </summary>
+    private static int AgreementByRows(in ImageView image, float x, float y, float uX, float vY, int left, int right)
+    {
+        int width = image.Width, height = image.Height;
+        var threshold = image.Threshold;
+        int column1 = (int)Math.Floor(x - 2 * uX), column2 = (int)Math.Floor(x - uX), column3 = (int)Math.Floor(x), column4 = (int)Math.Floor(x + uX), column5 = (int)Math.Floor(x + 2 * uX);
+        var agreeing = 0;
+        for (var row = -3; row <= 3; row++)
+        {
+            var py = (int)Math.Floor(y + row * vY);
+            if ((uint)py >= (uint)height)
+                continue;
+            var pixels = image.Luminance.Slice(py * width, width);
+            var sides = Dark(pixels[left], threshold) + Dark(pixels[right], threshold);
+            var ring = Dark(pixels[column1], threshold) + Dark(pixels[column5], threshold);
+            var centre = Dark(pixels[column2], threshold) + Dark(pixels[column3], threshold) + Dark(pixels[column4], threshold);
+            // A dark edge of the pattern, the light ring across, and a row through the centre square
+            agreeing += Math.Abs(row) switch
+            {
+                3 => sides + ring + centre,
+                2 => sides + (2 - ring) + (3 - centre),
+                _ => sides + (2 - ring) + centre,
+            };
+        }
+        return agreeing;
+
+        static int Dark(byte pixel, byte threshold) => pixel < threshold ? 1 : 0;
     }
 
     /// <summary>

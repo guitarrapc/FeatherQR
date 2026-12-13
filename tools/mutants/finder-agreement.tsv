@@ -1,12 +1,12 @@
 # Planted faults for the finder agreement that spares a candidate's frames when they read as texture (qrcode-symbologies.md):
-# the bound and the judged size each way, centres off the image, the light ring, the sweep asked when the image axes do not follow and its
+# the bound and the judged size each way, centres off the image, the light ring, the count by rows on the image axes (FA-rows-*), the sweep asked when the image axes do not follow and its
 # refinement, each frame set rMQR gates and the outline it does not, Micro QR's gate and its grey-level exemption, and in Standard QR the triple
 # bound each way, the timing escape, each judged size, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
 # the triple and the inferred hypotheses are gated, and the triple read from its finders as found.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-agreement.tsv <out-dir> --filter "/*/*/(FinderAgreementTest|FinderAgreementDecodeTest|FinderTripleAgreementTest)/*"
 #
-# On 2026-12-12 29 of the 30 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
+# On 2026-12-13 37 of the 38 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
 # spares ends without a decode, which costs time only.
 FA-agree-38	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 38;
 FA-agree-40	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 40;
@@ -16,6 +16,14 @@ FA-off-image-for	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	if ((
 FA-light-ring-1	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	var lightRing = Math.Max(Math.Abs(row), Math.Abs(column)) == 2;	var lightRing = Math.Max(Math.Abs(row), Math.Abs(column)) == 1;
 FA-sweep-unasked	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	return AnyFrameFollows(image, finder, orientations.Slice(0, orientationCount));	return AnyFrameFollows(image, finder, orientations.Slice(0, 0));
 FA-sweep-unrefined	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	            ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, frame.UX, frame.UY, frame.VX, frame.VY, 2f, 9f, 0.75f, ref candidate.X, ref candidate.Y, out _);␤	
+FA-rows-off-image-for	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	                continue;␤            var pixels = 	            {␤                agreeing += 7;␤                continue;␤            }␤            var pixels = 
+FA-rows-light-row-dark	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	2 => sides + (2 - ring) + (3 - centre),	2 => sides + (2 - ring) + centre,
+FA-rows-light-ring-dark	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	_ => sides + (2 - ring) + centre,	_ => sides + ring + centre,
+FA-rows-column-moved	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	column4 = (int)Math.Floor(x + uX)	column4 = (int)Math.Floor(x + 2 * uX)
+FA-rows-past-the-right-edge	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	left <= right && right < width)	left <= right && right <= width)
+FA-rows-past-the-left-edge	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	if (left >= 0 && left <= right	if (left >= -1 && left <= right
+FA-rows-sheared-u	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	if (uY == 0f && vX == 0f)	if (vX == 0f)
+FA-rows-sheared-v	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	if (uY == 0f && vX == 0f)	if (uY == 0f)
 RA-axis-frames-ungated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	            if (squareFrames)␤	            if (true)␤
 RA-sweep-frames-ungated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	for (var o = 0; squareFrames && o < orientationCount	for (var o = 0; o < orientationCount
 RA-outline-gated	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (TryMeasureOutline(	if (squareFrames && TryMeasureOutline(

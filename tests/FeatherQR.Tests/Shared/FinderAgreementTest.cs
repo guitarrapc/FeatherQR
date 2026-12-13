@@ -57,6 +57,67 @@ public class FinderAgreementTest
         await Assert.That(Agreement(luminance, x, y, 3f, 0f, 0f, 3f)).IsEqualTo(36);
     }
 
+    /// <summary>
+    /// A frame on the image axes reads what a plain count of its 49 centres reads, and so does a turned one, wherever it lies: on the image, across an edge or a corner, and off it, at a whole pixel as between two, with a module under a pixel and one of several.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RandomFrames_AreTheCountOfTheirCentres(bool turned)
+    {
+        const int Width = 80;
+        const int Height = 60;
+        var random = new Random(20261213);
+        var luminance = new byte[Width * Height];
+        int whole = 0, across = 0, off = 0;
+        for (var i = 0; i < 60_000; i++)
+        {
+            if (i % 500 == 0)
+                random.NextBytes(luminance);
+            var (x, y) = (random.NextSingle() * 100 - 10, random.NextSingle() * 80 - 10);
+            var (uX, vY) = (random.NextSingle() * 10, random.NextSingle() * 10);
+            if (i % 3 == 0)
+                (x, y, uX, vY) = (MathF.Round(x), MathF.Round(y), MathF.Round(uX), MathF.Round(vY));
+            // Turned, or with one axis still square to the image
+            var (uY, vX) = turned ? (i % 4 == 1 ? 0f : random.NextSingle() * 3, i % 4 == 2 ? 0f : -random.NextSingle() * 3) : (0f, 0f);
+            var threshold = (byte)random.Next(256);
+
+            var expected = CountCentres(luminance, Width, Height, threshold, x, y, uX, uY, vX, vY, out var onImage);
+            var actual = FinderShapeProbe.Agreement(new ImageView(luminance, Width, Height, threshold, default), x, y, uX, uY, vX, vY);
+            if (actual != expected)
+                await Assert.That(actual).IsEqualTo(expected).Because($"({x}, {y}), u ({uX}, {uY}), v ({vX}, {vY}), threshold {threshold}");
+            if (onImage == 49)
+                whole++;
+            else if (onImage > 0)
+                across++;
+            else
+                off++;
+        }
+
+        await Assert.That(whole).IsGreaterThan(1000);
+        await Assert.That(across).IsGreaterThan(1000);
+        await Assert.That(off).IsGreaterThan(100);
+    }
+
+    /// <summary>The centres on the side of the threshold the pattern puts them, each located and judged on its own.</summary>
+    private static int CountCentres(byte[] luminance, int width, int height, byte threshold, float x, float y, float uX, float uY, float vX, float vY, out int onImage)
+    {
+        var agreeing = 0;
+        onImage = 0;
+        foreach (var (row, column) in Modules)
+        {
+            var px = (int)Math.Floor(x + column * uX + row * vX);
+            var py = (int)Math.Floor(y + column * uY + row * vY);
+            if (px < 0 || py < 0 || px >= width || py >= height)
+                continue;
+            onImage++;
+            var dark = Math.Max(Math.Abs(row), Math.Abs(column)) != 2;
+            if (luminance[py * width + px] < threshold == dark)
+                agreeing++;
+        }
+        return agreeing;
+    }
+
     /// <summary>The bound: 39 centres follow and 38 do not, at the size judged first and above.</summary>
     [Test]
     [Arguments(10, 1.5f, true)]
