@@ -18,7 +18,7 @@ CF-merge-module-quarter	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinde
 CF-only-lone	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))	if (i != index)
 CF-only-search-short	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	for (var i = ranked.Length - 1; i >= 0; i--)	for (var i = ranked.Length - 1; i >= 1; i--)
 CF-only-self	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))	if (!FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))
-CF-strided-lone-of-two	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	            return ranked.Length == 1;	            return ranked.Length <= 2;
+CF-strided-lone-of-two	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (strided && ranked.Length == 1)	if (strided && ranked.Length <= 2)
 CF-only-dropped	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        return true;␤    }␤␤    private static bool IsConfirmed(in ImageView image	        return false;␤    }␤␤    private static bool IsConfirmed(in ImageView image
 CF-strided-own-rows	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate, swept)	? FinderPatternFinder.IsConfirmed(candidate.Count, candidate.ModuleSize)
 CF-symbols-ungated	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	 || (search.Count == 0 && !IsDecoded(image, ranked, c, isStrided, swept)))	)

@@ -181,14 +181,10 @@ public class DestinationContractTest
         }
 
         // rMQR: one render for each path whose read that does not fit has to keep its corners: a frame's grid (the pattern at
-        // (24,44)), the module boundaries, and the coverage re-read
+        // (24,44)) and the module boundaries. No coverage re-read render is here: the pattern inside the one tried reads as
+        // texture, so rMQR tries none of its square frames. DestinationTooSmall_CostsAboutASizedCall holds that path's corners
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R17x59-M nearest at 4 px/module", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("355651707845771227103897169902144430682035362400662608056848", RmQREccLevel.M, RmQRVersion.R17x59), 4f), "355651707845771227103897169902144430682035362400662608056848", "R17x59", 500, 3);
         yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R13x77-M nearest at 1.38 px/module", () => RmQRDestinationRenders.RenderNearest(RmQRCodeDecoderImageTest.Create("VZA$R9CMKV0T7W.C", RmQREccLevel.M, RmQRVersion.R13x77), 1.38f), "VZA$R9CMKV0T7W.C", "R13x77", 500, 3);
-        yield return () => new TimedImage(SingleFinderDecoder.RmQR, "R15x139-M bilinear at 1.31 px/module, mirrored", () =>
-        {
-            var data = RmQRCodeDecoderImageTest.Create("41516104048408666070497882893323", RmQREccLevel.M, RmQRVersion.R15x139);
-            return RmQRDestinationRenders.FlipHorizontally(BilinearUpscaleRenderer.Render((row, column) => data[row, column], data.Width, data.Height, 1.3069739f));
-        }, "41516104048408666070497882893323", "R15x139", 500, 3);
     }
 
     /// <summary>
@@ -208,7 +204,7 @@ public class DestinationContractTest
         var tiny = new char[2];
         var sizedRead = decoder.Decode(luminance, width, height, sized);
         await Assert.That(new string(sized, 0, sizedRead.Written)).IsEqualTo(image.Text);
-        await Assert.That(SkipPremise.RanksAnotherCandidateInsideAfterTheFinder(luminance, width, height, sizedRead.Corners)).IsTrue()
+        await Assert.That(SkipPremise.RanksAnotherCandidateInsideAfterTheFinder(luminance, width, height, sizedRead.Corners, decoder == SingleFinderDecoder.RmQR)).IsTrue()
             .Because("premise: the scan ranks a finder-like pattern inside the symbol after its finder");
 
         await AssertCostsAboutASizedCall(decoder, luminance, width, height, sized, tiny, image.Iterations, image.BoundFactor, image.Version, "a candidate inside the symbol that read is skipped");
@@ -246,7 +242,7 @@ public class DestinationContractTest
         await Assert.That(new string(sized, 0, sizedRead.Written)).IsEqualTo(image.Text);
         foreach (var corners in SkipPremise.BothCopies(sizedRead.Corners, height / 2))
         {
-            await Assert.That(SkipPremise.RanksAnotherCandidateInsideAfterTheFinder(luminance, width, height, corners)).IsTrue()
+            await Assert.That(SkipPremise.RanksAnotherCandidateInsideAfterTheFinder(luminance, width, height, corners, decoder == SingleFinderDecoder.RmQR)).IsTrue()
                 .Because($"premise: the scan ranks a finder-like pattern inside the symbol at {corners.TopLeft} after its finder");
         }
 

@@ -345,7 +345,7 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// Decodes the <paramref name="ranked"/> candidates that are confirmed, or the only unconfirmed one (<see cref="IsDecoded"/>), and every one once a symbol has read, in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
+    /// Decodes the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, and every one once a symbol has read, in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
     /// Returns how many it decoded, written in order to <paramref name="decoded"/> unless that is empty.
     /// </summary>
     /// <remarks>

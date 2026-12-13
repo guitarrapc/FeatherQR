@@ -174,7 +174,7 @@ internal static partial class RmQRImageDecoder
 
     /// <summary>
     /// One finder candidate within its budget of decodes: the axis-aligned frames, then those of the finder's outline, then those of each axis pair from the angular sweep.
-    /// The square frames, the axis-aligned and the sweep's, are tried only when one of them reads as a finder (<see cref="FinderShapeProbe.SquareFramesFollow"/>). The outline's are tried either way, since a finder under strong perspective is no square.
+    /// The square frames, the axis-aligned and the sweep's, are tried only when one of them reads as a finder or is too fine to judge (<see cref="FinderShapeProbe.SquareFramesFollow"/>). The outline's are tried either way, since a finder under strong perspective is no square.
     /// Ends at a read, or at a read that did not fit, since its symbol was read up to the caller's buffer and no other frame of this finder can change that. A sized call reads it, its content permitting (<see cref="AttemptStatus.Progress"/>).
     /// </summary>
     /// <remarks>

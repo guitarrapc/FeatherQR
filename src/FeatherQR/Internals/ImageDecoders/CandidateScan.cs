@@ -120,7 +120,7 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates that are confirmed, or the only unconfirmed one (<see cref="IsDecoded"/>), less those equal to one in <paramref name="skip"/> and those
+    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/> and those
     /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
@@ -201,10 +201,13 @@ internal static partial class CandidateScan
     /// </remarks>
     private static bool IsDecoded(in ImageView image, ReadOnlySpan<FinderPattern> ranked, int index, bool strided, ReadOnlySpan<FinderPattern> swept = default)
     {
+        // A strided scan's only candidate is decoded either way, so its rows are not counted
+        if (strided && ranked.Length == 1)
+            return true;
         if (IsConfirmed(image, ranked[index], strided, swept))
             return true;
         if (strided)
-            return ranked.Length == 1;
+            return false;
         // From the end, where the unconfirmed rank: texture gives a second one at once
         for (var i = ranked.Length - 1; i >= 0; i--)
         {

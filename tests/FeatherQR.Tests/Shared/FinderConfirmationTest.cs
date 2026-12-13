@@ -76,6 +76,9 @@ public class FinderConfirmationTest
             await Assert.That(FullCount(scene, candidate)).IsEqualTo(match!.Value.Count).Because($"rows of {candidate.X},{candidate.Y}");
             var confirmed = FinderPatternFinder.IsConfirmedByRows(scene.Luminance, scene.Width, scene.Height, scene.Threshold, scene.Grey, candidate);
             await Assert.That(confirmed).IsEqualTo(FinderPatternFinder.IsConfirmed(match.Value.Count, match.Value.ModuleSize));
+            // The swept list stands in for the rescan, so it must give the rescan's verdict
+            var bySweep = FinderPatternFinder.IsConfirmedByRows(scene.Luminance, scene.Width, scene.Height, scene.Threshold, scene.Grey, candidate, swept.AsSpan(0, sweptCount));
+            await Assert.That(bySweep).IsEqualTo(confirmed).Because($"swept list at {candidate.X},{candidate.Y}");
         }
     }
 

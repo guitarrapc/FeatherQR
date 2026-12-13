@@ -50,8 +50,8 @@ internal static partial class QRImageDecoder
         var best = 0;
         if (skipped != 0)
         {
-            var alongU = float.IsNaN(moduleSizes.TopLeftAlongU) ? moduleSizes.TopLeft : moduleSizes.TopLeftAlongU;
-            var alongV = float.IsNaN(moduleSizes.TopLeftAlongV) ? moduleSizes.TopLeft : moduleSizes.TopLeftAlongV;
+            var alongU = moduleSizes.TopLeftAlongU;
+            var alongV = moduleSizes.TopLeftAlongV;
             best = Math.Max(best, FinderAgreement(image, topLeft, uX * alongU, uY * alongU, vX * alongV, vY * alongV));
             // One size along a side can be off where the other is not, and their mean then fits the finder better
             if (alongU != alongV)

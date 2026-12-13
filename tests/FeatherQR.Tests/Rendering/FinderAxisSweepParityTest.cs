@@ -64,7 +64,7 @@ public class FinderAxisSweepParityTest
         await Assert.That(frames).IsGreaterThan(10_000);
     }
 
-    /// <summary>The bounds that let a sweep go without a check a step: a ray may end in the image's first or last pixel column or row, and no nearer to leaving it.</summary>
+    /// <summary>The bounds that let a sweep go without a check a step: a ray may end one pixel inside each edge of the image, and no nearer to leaving it.</summary>
     [Test]
     [Arguments(20f, 20f, 18f, true)]
     [Arguments(20f, 20f, 19f, true)]

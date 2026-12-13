@@ -83,7 +83,6 @@ public class FinderAgreementDecodeTest
         await Assert.That(info.Status).IsNotEqualTo(DecodeStatus.NotDetected);
     }
 
-    /// <summary>The premise: the scan's candidate at the drawn finder reads as texture on the image axes and on every frame of the sweep.</summary>
     /// <summary>
     /// A version 3 symbol photographed tilted 47° and 63°, its timing patterns drawn dark so that only the grids from its finders read it. Its triple reads the pattern from the centres the finder scan found, and not from those the grids' refine moves to each finder's darkness, so the rule reads the finders as found and the pass on the photograph's own grey levels reads it. The regional pass would read it either way, since without grey levels the refine moves nothing.
     /// </summary>
@@ -137,6 +136,7 @@ public class FinderAgreementDecodeTest
         return (grey.IsEnabled, asFound, QRImageDecoder.TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, -1));
     }
 
+    /// <summary>The premise: the scan's candidate at the drawn finder reads as texture on the image axes and on every frame of the sweep.</summary>
     private static async Task AssertSquareFramesDoNotFollow(CameraRenderer.Photograph photograph)
     {
         var luminance = photograph.Luminance;

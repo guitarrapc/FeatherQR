@@ -7,15 +7,16 @@ namespace FeatherQR.Tests;
 /// strided scan, in the order the Micro QR and rMQR scans decode (<see cref="FinderPatternFinder.RankByConfirmation"/>), ranks
 /// the symbol's own finder first among the candidates inside its corners and another one inside after it. Without it the skip
 /// has nothing to skip, and the test passes whatever the decoder does: a render a module size away, or a change to how the
-/// finder confirms or ranks candidates, can move the pattern out of the scan or ahead of the finder. In an image without grey
-/// levels the other one also has to read as a finder, since neither decoder tries the square frames of one that does not.
+/// finder confirms or ranks candidates, can move the pattern out of the scan or ahead of the finder. The other one also has to
+/// read as a finder wherever the decoder asks, since neither tries the square frames of one that does not: rMQR asks in every
+/// image, Micro QR only in one without grey levels.
 /// </summary>
 internal static class SkipPremise
 {
     /// <summary>How many candidates a scan decodes, the first eight.</summary>
     private const int CandidatesDecoded = 8;
 
-    public static bool RanksAnotherCandidateInsideAfterTheFinder(byte[] luminance, int width, int height, SymbolCorners corners)
+    public static bool RanksAnotherCandidateInsideAfterTheFinder(byte[] luminance, int width, int height, SymbolCorners corners, bool asksWithGreyLevels)
     {
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
         var candidates = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
@@ -34,7 +35,7 @@ internal static class SkipPremise
         var image = new ImageView(luminance, width, height, threshold, grey);
         foreach (var other in inside.AsSpan(1))
         {
-            if (grey.IsEnabled || ReadsAsFinder(image, other))
+            if ((grey.IsEnabled && !asksWithGreyLevels) || ReadsAsFinder(image, other))
                 return true;
         }
         return false;

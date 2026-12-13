@@ -1,7 +1,7 @@
 # Planted faults for the finder agreement that spares a candidate's frames when they read as texture (qrcode-symbologies.md):
 # the bound and the judged size each way, centres off the image, the light ring, the count by rows on the image axes (FA-rows-*), the sweep asked when the image axes do not follow and its
 # refinement, each frame set rMQR gates and the outline it does not, Micro QR's gate and its grey-level exemption, and in Standard QR the triple
-# bound each way, the timing escape, the triple judged at every size, each judged size of an inferred hypothesis, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
+# bound each way, the timing escape, the triple judged at every size, each judged size of an inferred hypothesis, the corner finder's mean size and its sides' sizes swapped, each skipped finder, sides under a pixel, and each place
 # the triple and the inferred hypotheses are gated, and the triple read from its finders as found.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-agreement.tsv <out-dir> --filter "/*/*/(FinderAgreementTest|FinderAgreementDecodeTest|FinderTripleAgreementTest)/*"
@@ -9,7 +9,7 @@
 # The corner agreement of an rMQR frame (FA-corner-*): the bound each way, the separator off the image and read dark, each of its sides a centre short or long, the judged size, and the rule not asked.
 #
 # On 2026-12-13 46 of the 47 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
-# spares ends without a decode, which costs time only.
+# spares ends without a decode, which costs time only. QA-corner-sides-swapped, added on 2026-12-14, is caught.
 FA-agree-38	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 38;
 FA-agree-40	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 40;
 FA-judged-1.4	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const float MinJudgedModuleSize = 1.5f;	internal const float MinJudgedModuleSize = 1.4f;
@@ -38,6 +38,7 @@ QA-mean-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreeme
 QA-runs-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	␤            && Math.Min(topLeft.ModuleSize, Math.Min(topRight.ModuleSize, bottomLeft.ModuleSize)) >= FinderShapeProbe.MinJudgedModuleSize;	;
 QA-runs-top-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	Math.Min(topLeft.ModuleSize, Math.Min(topRight.ModuleSize, bottomLeft.ModuleSize)) >= FinderShapeProbe.MinJudgedModuleSize	topLeft.ModuleSize >= FinderShapeProbe.MinJudgedModuleSize
 QA-mean-size-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	            if (alongU != alongV)␤                best = Math.Max(best, FinderAgreement(image, topLeft, uX * moduleSizes.TopLeft, uY * moduleSizes.TopLeft, vX * moduleSizes.TopLeft, vY * moduleSizes.TopLeft));␤	
+QA-corner-sides-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	FinderAgreement(image, topLeft, uX * alongU, uY * alongU, vX * alongV, vY * alongV)	FinderAgreement(image, topLeft, uX * alongV, uY * alongV, vX * alongU, vY * alongU)
 QA-skip-top-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 0)␤	        if (true)␤
 QA-skip-top-right	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 1)␤	        if (true)␤
 QA-skip-bottom-left	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        if (skipped != 2)␤	        if (true)␤
