@@ -1,0 +1,16 @@
+# Planted faults for the corner agreement that spares a Micro QR grid's scale and perspective variants when its finder corner reads as texture (microqr-decoder.md):
+# the bound each way, the separator and the light ring read dark, the separator's column left out, a core row read as a ring row, and the rule not asked of the scale variants and of the perspective ones.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/microqr-corner-agreement.tsv <out-dir> --filter "/*/*/MicroQRCornerAgreementTest/*"
+#
+# MC-scale-ungated and MC-perspective-ungated are not caught: a variant the rule spares does not read, so decoding it costs time only.
+MC-bound-47	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	internal const int MinCornerAgreeingModules = 48;	internal const int MinCornerAgreeingModules = 47;
+MC-bound-49	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	internal const int MinCornerAgreeingModules = 48;	internal const int MinCornerAgreeingModules = 49;
+MC-separator-dark	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	+ Differing(modules, 7 * size, 0);	+ Differing(modules, 7 * size, 0x0101_0101_0101_0101);
+MC-ring-dark	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	const ulong Ring = 0x0001_0000_0000_0001;	const ulong Ring = 0x0001_0101_0101_0101;
+MC-seven-columns	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	return (int)((cells * 0x0101_0101_0101_0101) >> 56);	return (int)(((cells & 0x00FF_FFFF_FFFF_FFFF) * 0x0101_0101_0101_0101) >> 56);
+MC-core-row	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	+ Differing(modules, 3 * size, Core)	+ Differing(modules, 3 * size, Ring)
+MC-scale-ungated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	␤                            if (CornerAgreement(corner, CornerSide) < MinCornerAgreeingModules)	␤                            if (CornerAgreement(corner, CornerSide) < 0)
+MC-scale-ungated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	␤                        if (!cornerFirst && CornerAgreement(modules, size) < MinCornerAgreeingModules)	␤                        if (!cornerFirst && CornerAgreement(modules, size) < 0)
+MC-perspective-ungated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	␤                    if (CornerAgreement(corner, CornerSide) < MinCornerAgreeingModules)	␤                    if (CornerAgreement(corner, CornerSide) < 0)
+MC-perspective-ungated	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	␤                if (!cornerFirst && CornerAgreement(modules, size) < MinCornerAgreeingModules)	␤                if (!cornerFirst && CornerAgreement(modules, size) < 0)

@@ -342,6 +342,48 @@ internal static partial class MicroQRImageDecoder
         return best.Report(out charsWritten, out info);
     }
 
+    /// <summary>
+    /// The fewest of the 64 modules at a sampled grid's finder corner that read as the pattern (<see cref="CornerAgreement"/>) for a scale or perspective variant to be decoded.
+    /// </summary>
+    /// <remarks>
+    /// A symbol's grid reads nearly all of them. Texture's reads about half, and its variants are hundreds of decodes that cannot read.
+    /// Each variant is asked, since a scale step moves the separator by half a module. One spared is still charged its attempts.
+    /// </remarks>
+    internal const int MinCornerAgreeingModules = 48;
+
+    /// <summary>The modules a side of a grid's finder corner: the finder's seven and the separator.</summary>
+    internal const int CornerSide = 8;
+
+    /// <summary>
+    /// How many of the first 8 × 8 modules of a sampled grid read as the pattern: the finder, dark but for its light ring, and the light separator along its right and lower sides.
+    /// </summary>
+    internal static int CornerAgreement(ReadOnlySpan<byte> modules, int size)
+    {
+        // A row is eight bytes of 0 or 1, the first column lowest:
+        //   ####### .   Edge
+        //   #.....# .   Ring
+        //   #.###.# .   Core
+        //   #.###.# .
+        //   #.###.# .
+        //   #.....# .
+        //   ####### .
+        //   ........    separator
+        const ulong Edge = 0x0001_0101_0101_0101;
+        const ulong Ring = 0x0001_0000_0000_0001;
+        const ulong Core = 0x0001_0001_0101_0001;
+        var differing = Differing(modules, 0, Edge) + Differing(modules, size, Ring)
+            + Differing(modules, 2 * size, Core) + Differing(modules, 3 * size, Core) + Differing(modules, 4 * size, Core)
+            + Differing(modules, 5 * size, Ring) + Differing(modules, 6 * size, Edge) + Differing(modules, 7 * size, 0);
+        return CornerSide * CornerSide - differing;
+
+        static int Differing(ReadOnlySpan<byte> modules, int start, ulong pattern)
+        {
+            var cells = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(modules.Slice(start, CornerSide)) ^ pattern;
+            // Each byte is 0 or 1, so the product's top byte is their sum
+            return (int)((cells * 0x0101_0101_0101_0101) >> 56);
+        }
+    }
+
     private static bool CanSkipOrientationSearch(in ImageView image, in FinderPattern finder, ReadOnlySpan<OrientationCandidate> orientations)
     {
         if (orientations.Length < 2)
@@ -386,6 +428,8 @@ internal static partial class MicroQRImageDecoder
         ref int attemptsRemaining,
         ref MicroQRFailedGrids failed)
     {
+        Span<byte> corner = stackalloc byte[CornerSide * CornerSide];
+        var cornerFirst = false;
         ReadOnlySpan<float> centerOffsets = stackalloc float[] { 0f, -0.5f, 0.5f };
         ReadOnlySpan<float> factors = stackalloc float[] { 0.94f, 0.97f, 1f, 1.03f, 1.06f };
         var uSize = (float)Math.Sqrt(uX * uX + uY * uY);
@@ -416,8 +460,22 @@ internal static partial class MicroQRImageDecoder
                         if (!SymbolFitsImage(originX, originY, scaledUX, scaledUY, scaledVX, scaledVY, size, image.Width, image.Height, samplingSlack))
                             continue;
 
-                        SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, scaledUX, scaledUY, scaledVX, scaledVY, size, modules);
                         attemptsRemaining -= 2;
+                        // After a variant that read as texture the corner is sampled alone first: a module is sampled where it lies whatever the grid's size, so these are the grid's own.
+                        // After one that followed, the grid is sampled at once and its corner read from it, so a symbol's variants are sampled once
+                        if (cornerFirst)
+                        {
+                            SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, scaledUX, scaledUY, scaledVX, scaledVY, CornerSide, corner);
+                            if (CornerAgreement(corner, CornerSide) < MinCornerAgreeingModules)
+                                continue;
+                        }
+                        SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, scaledUX, scaledUY, scaledVX, scaledVY, size, modules);
+                        if (!cornerFirst && CornerAgreement(modules, size) < MinCornerAgreeingModules)
+                        {
+                            cornerFirst = true;
+                            continue;
+                        }
+                        cornerFirst = false;
                         if (failed.Seen(modules, size))
                             continue;
                         var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, scaledUX, scaledUY, scaledVX, scaledVY), size);
@@ -457,6 +515,8 @@ internal static partial class MicroQRImageDecoder
         ref int attemptsRemaining,
         ref MicroQRFailedGrids failed)
     {
+        Span<byte> corner = stackalloc byte[CornerSide * CornerSide];
+        var cornerFirst = false;
         ReadOnlySpan<float> strengths = stackalloc float[] { -0.12f, -0.08f, -0.04f, -0.02f, 0f, 0.02f, 0.04f, 0.08f, 0.12f };
         for (var pyIndex = 0; pyIndex < strengths.Length; pyIndex++)
         {
@@ -484,8 +544,21 @@ internal static partial class MicroQRImageDecoder
                 if (!ProjectiveSymbolFitsImage(transform, size, image.Width, image.Height, samplingSlack))
                     continue;
 
-                PerspectiveGridSampler.Sample(image.Luminance, image.Width, image.Height, image.Threshold, transform, size, modules);
                 attemptsRemaining -= 2;
+                // As the scale variants: the corner alone first after a variant that read as texture
+                if (cornerFirst)
+                {
+                    PerspectiveGridSampler.Sample(image.Luminance, image.Width, image.Height, image.Threshold, transform, CornerSide, corner);
+                    if (CornerAgreement(corner, CornerSide) < MinCornerAgreeingModules)
+                        continue;
+                }
+                PerspectiveGridSampler.Sample(image.Luminance, image.Width, image.Height, image.Threshold, transform, size, modules);
+                if (!cornerFirst && CornerAgreement(modules, size) < MinCornerAgreeingModules)
+                {
+                    cornerFirst = true;
+                    continue;
+                }
+                cornerFirst = false;
                 if (failed.Seen(modules, size))
                     continue;
                 var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size);
