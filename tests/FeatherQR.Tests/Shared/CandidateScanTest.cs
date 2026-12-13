@@ -384,57 +384,42 @@ public class CandidateScanTest
     }
 
     /// <summary>
-    /// The sweep takes the strided rows' hits from the strided scan and has to find what a sweep of its own would: the candidates decoded, their order and the report are those of the two scans run apart.
-    /// The images are texture with small finders in it, a sheet with more finders in a row than a row's hits are gathered for, and one with more hits than are kept.
+    /// The sweep leaves out the strided rows the strided scan found nothing on and has to find what a sweep of every row would: the candidates decoded, their order and the report are those of the two scans run apart.
+    /// The images are texture with small finders in it, and the same below more strided rows than the scan marks.
     /// </summary>
     [Test]
     [Arguments(DecodeStatus.DataUncorrectable)]
     [Arguments(DecodeStatus.UnmappedCharacter)]
     public async Task Decode_DecodesTheCandidatesOfTheTwoScansRunApart(DecodeStatus outcome)
     {
-        int sweptAfterStrided = 0, pastTheKept = 0, pastARow = 0;
+        // The rows a scan has marks for, and a few more
+        const int RowsMarked = 64 * CandidateScan.HitRowWords * FinderPatternFinder.CandidateRowStride;
+        var sweptAfterStrided = 0;
         for (var seed = 0; seed < 80; seed++)
         {
-            var image = seed switch { 78 => FinderSheet(columns: 80, rows: 2), 79 => FinderSheet(columns: 40, rows: 12), _ => TextureScene(seed) };
+            var image = TextureScene(seed, rowsAbove: seed % 20 == 0 ? RowsMarked : 0);
             var outcomes = Enumerable.Repeat(outcome, 2 * CandidateScan.MaxCandidatesToTry).ToArray();
             var (status, info, noFinder, calls) = Decode(image, outcomes);
 
-            var (expected, expectedInfo, expectedNoFinder, stridedCalls, expectedCalls, hits, rowLeftOut) = ScansRunApart(image, outcomes);
+            var (expected, expectedInfo, expectedNoFinder, stridedCalls, expectedCalls) = ScansRunApart(image, outcomes);
             await Assert.That(calls).IsEquivalentTo(expectedCalls, CollectionOrdering.Matching).Because($"scene {seed}");
             await Assert.That((status, info, noFinder)).IsEqualTo((expected, expectedInfo, expectedNoFinder)).Because($"scene {seed}");
             if (stridedCalls > 0 && expectedCalls.Count > stridedCalls)
                 sweptAfterStrided++;
-            if (hits > CandidateScan.KeptHits)
-                pastTheKept++;
-            if (rowLeftOut)
-                pastARow++;
         }
 
         await Assert.That(sweptAfterStrided).IsGreaterThan(20);
-        await Assert.That(pastTheKept).IsGreaterThan(0);
-        await Assert.That(pastARow).IsGreaterThan(0);
 
-        static (byte[] Luminance, int Width, int Height) TextureScene(int seed)
+        static (byte[] Luminance, int Width, int Height) TextureScene(int seed, int rowsAbove)
         {
-            var luminance = FinderTextureRenderer.Render(seed, out var width, out var height);
-            return (luminance, width, height);
+            var texture = FinderTextureRenderer.Render(seed, out var width, out var height);
+            var luminance = new byte[width * (rowsAbove + height)];
+            luminance.AsSpan().Fill(255);
+            texture.CopyTo(luminance, width * rowsAbove);
+            return (luminance, width, rowsAbove + height);
         }
 
-        static (byte[] Luminance, int Width, int Height) FinderSheet(int columns, int rows)
-        {
-            const int Cell = 18;
-            var luminance = new byte[columns * Cell * rows * Cell];
-            for (var i = 0; i < columns * rows; i++)
-            {
-                var finder = FinderImage(Cell, Cell, 2, 2, 2);
-                for (var y = 0; y < Cell; y++)
-                    finder.AsSpan(y * Cell, Cell).CopyTo(luminance.AsSpan((i / columns * Cell + y) * columns * Cell + i % columns * Cell));
-            }
-            return (luminance, columns * Cell, rows * Cell);
-        }
-
-        // Hits: what the strided rows hold. RowLeftOut: one of them holds more than a row's list gathers, or the same hit twice
-        static (DecodeStatus Status, ScriptedInfo Info, bool NoFinder, int StridedCalls, List<(float X, float Y)> Calls, int Hits, bool RowLeftOut) ScansRunApart((byte[] Luminance, int Width, int Height) image, DecodeStatus[] outcomes)
+        static (DecodeStatus Status, ScriptedInfo Info, bool NoFinder, int StridedCalls, List<(float X, float Y)> Calls) ScansRunApart((byte[] Luminance, int Width, int Height) image, DecodeStatus[] outcomes)
         {
             var (luminance, width, height) = image;
             var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
@@ -448,10 +433,7 @@ public class CandidateScanTest
             var sweptStatus = CandidateScan.Scan<QueuedDecoder, ScriptedInfo>(ref decoder, view, new char[16], out _, out var sweptInfo, fullSweep: true, skip, tried: default, out _, out var swept);
             if (sweptStatus == DecodeStatus.UnmappedCharacter)
                 (status, info) = (sweptStatus, sweptInfo);
-
-            var rowEnds = new int[FinderPatternFinder.StridedRowCount(height)];
-            FinderPatternFinder.FindCandidatesKeepingRowHits(luminance, width, height, threshold, grey, new FinderPattern[FinderPatternFinder.MaxFinderCandidates], out _, new FinderPattern[4096], rowEnds);
-            return (status, info, strided == 0 && swept == 0, stridedCalls, calls, rowEnds.Max(), rowEnds.Contains(-1));
+            return (status, info, strided == 0 && swept == 0, stridedCalls, calls);
         }
     }
 

@@ -267,7 +267,7 @@ internal static class SimdParity
     }
 
     /// <summary>
-    /// The finder search's candidates with the edge-list row kernel against the scalar walk's, bit for bit and in order: symbols from
+    /// The finder search's candidates and the rows that gave them, with the edge-list row kernel against the scalar walk's, bit for bit and in order: symbols from
     /// under two pixels a module up, crisp and blurred, every row and strided. Noise at widths around the 16-pixel compares, the
     /// 64-pixel words and the eight-window steps, thresholds at the extremes, the grey second look on and off. A finder flush
     /// against the right edge behind bars that move a row's last window across every lane of a step.
@@ -282,10 +282,12 @@ internal static class SimdParity
         {
             Array.Clear(reference);
             Array.Clear(actual);
-            var expected = FinderPatternFinder.FindCandidatesWith(luminance, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar);
-            var count = FinderPatternFinder.FindCandidatesWith(luminance, width, height, threshold, actual, grey, stride, FinderRowKernel.EdgeList);
+            var referenceRows = new ulong[height / 64 + 1];
+            var actualRows = new ulong[height / 64 + 1];
+            var expected = FinderPatternFinder.FindCandidatesWith(luminance, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar, referenceRows);
+            var count = FinderPatternFinder.FindCandidatesWith(luminance, width, height, threshold, actual, grey, stride, FinderRowKernel.EdgeList, actualRows);
             compared += expected;
-            var same = count == expected;
+            var same = count == expected && actualRows.AsSpan().SequenceEqual(referenceRows);
             for (var i = 0; same && i < expected; i++)
             {
                 same = BitConverter.SingleToInt32Bits(actual[i].X) == BitConverter.SingleToInt32Bits(reference[i].X)

@@ -111,8 +111,10 @@ public class FinderRowKernelParityTest
         {
             Array.Clear(reference);
             Array.Clear(actual);
-            var expected = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar);
-            var count = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, actual, grey, stride, kernel);
+            var referenceRows = new ulong[height / 64 + 1];
+            var actualRows = new ulong[height / 64 + 1];
+            var expected = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar, referenceRows);
+            var count = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, actual, grey, stride, kernel, actualRows);
             scenes++;
             total += expected;
             if (name.StartsWith("wide", StringComparison.Ordinal))
@@ -127,6 +129,9 @@ public class FinderRowKernelParityTest
                 if (!Same(actual[i], reference[i]))
                     mismatch = $"candidate {i}: ({actual[i].X}, {actual[i].Y}, {actual[i].ModuleSize}, {actual[i].Count}), reference ({reference[i].X}, {reference[i].Y}, {reference[i].ModuleSize}, {reference[i].Count})";
             }
+            // The rows that gave a hit are the same ones too
+            if (mismatch is null && !actualRows.AsSpan().SequenceEqual(referenceRows))
+                mismatch = "other rows marked";
             await Assert.That(mismatch).IsNull().Because($"{name}, kernel={kernel}");
         }
         return (scenes, total, widthLimitScenes, fewestAtWidthLimit);

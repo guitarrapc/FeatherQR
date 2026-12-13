@@ -250,7 +250,7 @@ internal static partial class FinderPatternFinder
     private static uint ShortWindows(ref short starts, ref short ends)
         => Vector256.IsHardwareAccelerated ? ShortWindows16(ref starts, ref ends) : LaneBits(ShortWindows8(ref starts, ref ends));
 
-    private static void ScanRowEdges(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
+    private static bool ScanRowEdges(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
     {
         var half = EdgeHalfLength(width);
         if (edges.Length < 2 * half || (uint)y >= (uint)height || (long)width * height > luminance.Length)
@@ -268,7 +268,7 @@ internal static partial class FinderPatternFinder
         // A window is judged where the mask walk judges it: at the end of its third dark run
         var windows = endCount - 2;
         if (windows <= 0)
-            return;
+            return false;
 
         var lanes = ClassifyWindowLanes;
         var allLanes = (1u << lanes) - 1;
@@ -276,6 +276,7 @@ internal static partial class FinderPatternFinder
 
         ref var pixels = ref MemoryMarshal.GetReference(luminance);
         Span<int> runs = stackalloc int[5];
+        var hit = false;
         for (var k = 0; k < windows; k += lanes)
         {
             // Lanes past the last window hold whatever the buffer held
@@ -329,10 +330,11 @@ internal static partial class FinderPatternFinder
                     runs[2] = q2;
                     runs[3] = q3;
                     runs[4] = q4;
-                    TryAddCandidate(luminance, width, height, threshold, grey, runs, end, y, referenceWalk: false, candidates, ref candidateCount);
+                    hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, end, y, referenceWalk: false, candidates, ref candidateCount);
                 }
             }
         }
+        return hit;
     }
 }
 #endif

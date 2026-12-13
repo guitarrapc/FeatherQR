@@ -1,14 +1,15 @@
 # Planted faults for the shared single-finder candidate scan (qrcode-symbologies.md, single-finder candidate scan).
 # One fault at each place a decoder returns on a terminal result, made to go on (MQ-site-*, RQ-site-*, MQ-transposed-after), but for the
-# three returns inside rMQR's perimeter trace, which have none. Then the scan's, the grid read's, the corners' rules, each decoder's coverage condition and rMQR's re-read budget.
+# three returns inside rMQR's perimeter trace, which have none. Then the scan's, the grid read's, the corners' rules, each decoder's coverage condition, rMQR's re-read budget and the marks
+# of the strided rows with a hit (RM-*), one for each row kernel that reports them.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/single-finder-candidate-scan.tsv <out-dir>
 #
-# Against the full suite (2026-12-13) 49 of the 55 are caught. Six are not:
+# Against the full suite (2026-12-13) 59 of the 65 are caught. Six are not:
 # RQ-site-perspective-caller and RQ-site-fallback are equivalent faults: the code after them reports the same read.
 # MQ-site-perspective, MQ-site-perspective-caller and RQ-site-outline-trace change the time only. The candidate's grids left are tried and
 # the same read is reported, at under four times a sized call on tilted and noisy renders, too near the tests' bounds to hold.
-# SC-sweep-without-the-kept scans the strided rows again, which changes the time only.
+# SC-sweep-without-the-marks scans every strided row again, which changes the time only.
 #
 # Plant them again when these rules or the renders that read through a site change: DestinationContractTest's SymbolsToTime, SkipImages
 # and TwoSkipImages. A site can be held by one render alone.
@@ -66,4 +67,14 @@ MQ-condition-straight-off	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs
 SC-sweep-unranked	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));␤	
 SC-strided-unranked	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));␤	
 SC-strided-confirmed-as-swept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	tried, out var triedCount, strided: true);	tried, out var triedCount, strided: false);
-SC-sweep-without-the-kept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	image.Grey, candidates, kept, rowEnds);␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));	image.Grey, candidates, default, rowEnds.Slice(0, 0));␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
+SC-sweep-without-the-marks	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	candidates, grey, hitRows);␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));	candidates, grey, default);␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
+RM-hit-rows-left-out	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	(hitRows[row >> 6] >> (row & 63) & 1) == 0)	(hitRows[row >> 6] >> (row & 63) & 1) != 0)
+RM-rows-past-the-marks-left-out	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	if (row >> 6 < hitRows.Length && (hitRows	if (row >> 6 >= hitRows.Length || (hitRows
+RM-next-rows-mark	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	(hitRows[row >> 6] >> (row & 63) & 1) == 0)	(hitRows[row >> 6] >> (row + 1 & 63) & 1) == 0)
+RM-last-word-unmarked	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	ref candidateCount) && row >> 6 < hitRows.Length)	ref candidateCount) && row >> 6 < hitRows.Length - 1)
+RM-refused-hit-marked	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	out refinedTotal))␤        {␤            return false;␤        }␤␤        MergeHit(	out refinedTotal))␤        {␤            return true;␤        }␤␤        MergeHit(
+RM-edge-list-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Simd.cs	hit |= TryAddCandidate(	hit = TryAddCandidate(
+RM-scalar-edge-list-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Scalar.cs	hit |= TryAddCandidate(	hit = TryAddCandidate(
+RM-mask-walk-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Simd.cs	hit |= TryAddCandidate(	hit = TryAddCandidate(
+RM-pixel-walk-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, x, y,	hit = TryAddCandidate(luminance, width, height, threshold, grey, runs, x, y,
+RM-pixel-walk-row-end	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, width, y,	TryAddCandidate(luminance, width, height, threshold, grey, runs, width, y,

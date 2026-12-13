@@ -17,7 +17,7 @@ internal static partial class FinderPatternFinder
     /// Mask-based row scan: vector compares (32 px AVX2, 64 px NEON fold, 16 px otherwise) produce a dark bitmask, and runs are walked via trailing-zero counts.
     /// The 1:1:3:1:1 window is evaluated at the end of every dark run from the third onward, exactly the positions and order the scalar walk evaluates, so the result is bit-identical.
     /// </summary>
-    private static void ScanRowMask(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<FinderPattern> candidates, ref int candidateCount)
+    private static bool ScanRowMask(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<FinderPattern> candidates, ref int candidateCount)
     {
         // The mask covers a full row, so keep the common case on the stack (512 B covers rows up to ~4000 px) and rent for wider images.
         var maskLength = ((width + 63) >> 6) + 1;
@@ -88,6 +88,7 @@ internal static partial class FinderPatternFinder
             var darkRuns = 0;
 
             Span<int> runs = stackalloc int[5];
+            var hit = false;
             while (darkStart < width)
             {
                 var darkEnd = NextBit(mask, darkStart, width, set: false);
@@ -104,7 +105,7 @@ internal static partial class FinderPatternFinder
                         runs[2] = dPrev1;
                         runs[3] = gCur;
                         runs[4] = dCur;
-                        TryAddCandidate(luminance, width, height, threshold, grey, runs, darkEnd, y, referenceWalk: false, candidates, ref candidateCount);
+                        hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, darkEnd, y, referenceWalk: false, candidates, ref candidateCount);
                     }
                 }
 
@@ -116,6 +117,7 @@ internal static partial class FinderPatternFinder
                 darkRuns++;
                 darkStart = nextDark;
             }
+            return hit;
         }
         finally
         {

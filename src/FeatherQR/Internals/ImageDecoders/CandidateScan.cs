@@ -46,9 +46,9 @@ internal static partial class CandidateScan
     public const int MaxCandidatesToTry = 8;
 
     /// <summary>
-    /// The strided rows' hits the one-symbol scan keeps for its sweep. Past them the sweep scans a row again, so this only decides how much of a texture's strided scan is paid twice.
+    /// The words the one-symbol scan marks its strided rows in, 64 rows a word: those of an image 8,192 pixels tall. A taller one's last strided rows are scanned twice.
     /// </summary>
-    internal const int KeptHits = 256;
+    internal const int HitRowWords = 32;
 
     /// <summary>The largest module buffer taken from the stack. A larger one is rented, since the scan sits under the public image entry point.</summary>
     private const int MaxStackModuleBuffer = 512;
@@ -61,7 +61,7 @@ internal static partial class CandidateScan
     /// The widening trigger has to be a question about the symbol, and "did anything decode" is the only one available.
     /// The scan itself cannot ask it: every signal inside a flat candidate list is a statement about the image, so a second symbol or a noise artefact would answer it in the real symbol's place and suppress the sweep the symbol needed.
     /// Paid only on images the strided scan does not read, and on an image of one symbol it makes the detection envelope a superset of a full sweep's: the symbol is read if either scan reads it.
-    /// The sweep scans the rows the strided scan skipped, and takes that scan's hits for the rows it did not.
+    /// The sweep scans the rows the strided scan skipped, and again only those where it had a hit.
     /// After a read too long for the destination no sweep runs, so a second symbol that fits and that only the sweep finds is not read (a residual: qrcode-symbologies.md, single-finder candidate scan).
     /// </remarks>
     public static DecodeStatus Decode<TDecoder, TInfo>(ref TDecoder decoder, ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
@@ -70,25 +70,9 @@ internal static partial class CandidateScan
         // Hoisted: the two scans binarize the same buffer
         threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out grey);
         var image = new ImageView(luminance, width, height, threshold, grey);
-        var rowCount = FinderPatternFinder.StridedRowCount(height);
-        var rentedRowEnds = ArrayPool<int>.Shared.Rent(rowCount);
-        try
-        {
-            return DecodeInTwoScans<TDecoder, TInfo>(ref decoder, image, destination, out charsWritten, out info, out noFinder, rentedRowEnds.AsSpan(0, rowCount));
-        }
-        finally
-        {
-            ArrayPool<int>.Shared.Return(rentedRowEnds, clearArray: false);
-        }
-    }
-
-    /// <summary><see cref="Decode"/> at the threshold of <paramref name="image"/>, with room in <paramref name="rowEnds"/> for the end of each strided row's kept hits.</summary>
-    private static DecodeStatus DecodeInTwoScans<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, Span<int> rowEnds)
-        where TDecoder : struct, ICandidateDecoder<TInfo>
-    {
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
-        Span<FinderPattern> kept = stackalloc FinderPattern[KeptHits];
-        FinderPatternFinder.FindCandidatesKeepingRowHits(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidates, out var stridedFound, kept, rowEnds);
+        Span<ulong> hitRows = stackalloc ulong[HitRowWords];
+        var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));
         Span<FinderPattern> tried = stackalloc FinderPattern[MaxCandidatesToTry];
         var status = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, stridedFound), destination, out charsWritten, out info, skip: default, tried, out var triedCount, strided: true);
@@ -103,7 +87,7 @@ internal static partial class CandidateScan
         // A candidate equal to one the strided scan tried (same position and module size, to the bit) decodes the same way in the
         // sweep, so it is not tried again, unless that scan settled, when every candidate stays
         var skip = AttemptStatus.IsSettled(status) ? default : tried.Slice(0, triedCount);
-        var sweptFound = FinderPatternFinder.FindCandidatesFullSweepReplaying(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidates, kept, rowEnds);
+        var sweptFound = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, candidates, grey, hitRows);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
         var sweptStatus = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, sweptFound), destination, out var sweptChars, out var sweptInfo, skip, tried: default, out _);
         noFinder = stridedFound == 0 && sweptFound == 0;

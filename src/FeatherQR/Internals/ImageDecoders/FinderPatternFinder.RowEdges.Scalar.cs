@@ -87,7 +87,7 @@ internal static partial class FinderPatternFinder
     }
 
     /// <summary>The row through the edge list without vectors: every window judged at the end of its third dark run by the checks the pixel walk runs, in its order.</summary>
-    private static void ScanRowEdgesScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
+    private static bool ScanRowEdgesScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
     {
         var half = EdgeHalfLength(width);
         if (edges.Length < 2 * half || (uint)y >= (uint)height || (long)width * height > luminance.Length)
@@ -98,6 +98,7 @@ internal static partial class FinderPatternFinder
         ref var ends = ref Unsafe.Add(ref starts, half);
 
         Span<int> runs = stackalloc int[5];
+        var hit = false;
         for (var k = 0; k + 2 < endCount; k++)
         {
             ref var windowStarts = ref Unsafe.Add(ref starts, k);
@@ -121,9 +122,10 @@ internal static partial class FinderPatternFinder
                 runs[2] = q2;
                 runs[3] = q3;
                 runs[4] = q4;
-                TryAddCandidate(luminance, width, height, threshold, grey, runs, end, y, referenceWalk: false, candidates, ref candidateCount);
+                hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, end, y, referenceWalk: false, candidates, ref candidateCount);
             }
         }
+        return hit;
     }
 
     /// <summary>
