@@ -49,14 +49,15 @@ public class FinderTripleAgreementTest
         await Assert.That(worth).IsEqualTo(expected);
     }
 
-    /// <summary>A triple whose mean module or any finder's run is under 1.5 px is not judged, so its grids are decoded however few centres it reads.</summary>
+    /// <summary>A triple is judged at every size: one whose mean module or a finder's run is under 1.5 px, the size a single finder's frame is judged from, is spared as any other.</summary>
     [Test]
-    [Arguments(1.49f, -1, true)]
+    [Arguments(1.49f, -1, false)]
     [Arguments(1.5f, -1, false)]
-    [Arguments(1.5f, 0, true)]
-    [Arguments(1.5f, 1, true)]
-    [Arguments(1.5f, 2, true)]
-    public async Task FindersWorthDecoding_UnderTheJudgedSize_Always(float mean, int fineFinder, bool expected)
+    [Arguments(1.5f, 0, false)]
+    [Arguments(1.5f, 1, false)]
+    [Arguments(1.5f, 2, false)]
+    [Arguments(1f, 0, false)]
+    public async Task FindersWorthDecoding_UnderTheSizeAFrameIsJudgedFrom_IsJudged(float mean, int fineFinder, bool expected)
     {
         var symbol = Render(Finders.All, 13, timingBroken: true);
         var (topLeft, topRight, bottomLeft) = (symbol.TopLeft, symbol.TopRight, symbol.BottomLeft);
@@ -129,6 +130,25 @@ public class FinderTripleAgreementTest
         var symbol = Render(damaged, flipped, timingBroken: false);
 
         var worth = InferredWorth(symbol, default, inferred, symbol.Sizes with { Mean = mean });
+
+        await Assert.That(worth).IsEqualTo(expected);
+    }
+
+    /// <summary>A hypothesis with any finder's run under 1.5 px is too fine to judge and is searched, the inferred finder's included.</summary>
+    [Test]
+    [Arguments(-1, false)]
+    [Arguments(0, true)]
+    [Arguments(1, true)]
+    [Arguments(2, true)]
+    public async Task InferredWorthSearching_WithAFineFinder_Always(int fineFinder, bool expected)
+    {
+        var symbol = Render(Finders.All, 13, timingBroken: false);
+        var (topLeft, topRight, bottomLeft) = (symbol.TopLeft, symbol.TopRight, symbol.BottomLeft);
+        topLeft.ModuleSize = fineFinder == 0 ? 1.49f : 1.5f;
+        topRight.ModuleSize = fineFinder == 1 ? 1.49f : 1.5f;
+        bottomLeft.ModuleSize = fineFinder == 2 ? 1.49f : 1.5f;
+
+        var worth = QRImageDecoder.InferredWorthSearching(View(symbol, default), topLeft, topRight, bottomLeft, 2, symbol.Sizes with { Mean = 1.5f });
 
         await Assert.That(worth).IsEqualTo(expected);
     }

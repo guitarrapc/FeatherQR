@@ -13,19 +13,19 @@ internal static partial class QRImageDecoder
     internal const int MinTripleAgreeingModules = 37;
 
     /// <summary>
-    /// Whether a triple is worth the grids from its finders: its finders are too fine to judge (<see cref="IsJudged"/>), one of them reads as a finder along the triple's sides, or its timing patterns read.
+    /// Whether a triple is worth the grids from its finders: one of them reads as a finder along the triple's sides, or its timing patterns read.
     /// </summary>
     /// <remarks>
     /// Texture the finder scan accepts makes triples too, and each costs every dimension candidate a sampling and a decode. Its finders read as texture does, and no timing pattern runs between them.
     /// The finders are read where the finder scan found them. A refine costs most on a close photograph's large modules, and under perspective it moves a centre off the module grid along the sides.
+    /// A triple is judged at every size, unlike a single finder's frame: of three finders near 1 px per module one still reads nearly every centre, or the timing patterns between them read.
     /// </remarks>
     internal static bool FindersWorthDecoding(in ImageView image, in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, in FinderModuleSizes moduleSizes)
-        => !IsJudged(topLeft, topRight, bottomLeft, moduleSizes)
-            || TripleAgreement(image, topLeft, topRight, bottomLeft, moduleSizes, -1) >= MinTripleAgreeingModules
+        => TripleAgreement(image, topLeft, topRight, bottomLeft, moduleSizes, -1) >= MinTripleAgreeingModules
             || TimingPatternsRead(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, topLeft, topRight, bottomLeft);
 
     /// <summary>
-    /// Whether a triple's finders are coarse enough to judge: the measured mean and each finder's run size at least <see cref="FinderShapeProbe.MinJudgedModuleSize"/>.
+    /// Whether an inferred hypothesis's finders are coarse enough to judge: the measured mean and each finder's run size at least <see cref="FinderShapeProbe.MinJudgedModuleSize"/>.
     /// A render near 1 px/module can measure a wider mean while its runs keep the drawn size.
     /// </summary>
     private static bool IsJudged(in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, in FinderModuleSizes moduleSizes)

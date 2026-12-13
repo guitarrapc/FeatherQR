@@ -1,14 +1,14 @@
 # Planted faults for the finder agreement that spares a candidate's frames when they read as texture (qrcode-symbologies.md):
 # the bound and the judged size each way, centres off the image, the light ring, the count by rows on the image axes (FA-rows-*), the sweep asked when the image axes do not follow and its
 # refinement, each frame set rMQR gates and the outline it does not, Micro QR's gate and its grey-level exemption, and in Standard QR the triple
-# bound each way, the timing escape, each judged size, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
+# bound each way, the timing escape, the triple judged at every size, each judged size of an inferred hypothesis, the corner finder's mean size, each skipped finder, sides under a pixel, and each place
 # the triple and the inferred hypotheses are gated, and the triple read from its finders as found.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-agreement.tsv <out-dir> --filter "/*/*/(FinderAgreementTest|FinderAgreementDecodeTest|FinderTripleAgreementTest)/*"
 #
 # The corner agreement of an rMQR frame (FA-corner-*): the bound each way, the separator off the image and read dark, each of its sides a centre short or long, the judged size, and the rule not asked.
 #
-# On 2026-12-13 45 of the 46 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
+# On 2026-12-13 46 of the 47 are caught. QA-inferred-ungated is not: on texture a hypothesis's timing patterns do not read, so the search it
 # spares ends without a decode, which costs time only.
 FA-agree-38	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 38;
 FA-agree-40	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	internal const int MinAgreeingModules = 39;	internal const int MinAgreeingModules = 40;
@@ -56,3 +56,4 @@ FA-corner-right-seven	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	
 FA-corner-lower-eight	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	for (var i = -3; i <= 3; i++)␤            agreeing += Light(image, x + i * uX + 4 * vX	for (var i = -3; i <= 4; i++)␤            agreeing += Light(image, x + i * uX + 4 * vX
 FA-corner-judged-size	src/FeatherQR/Internals/ImageDecoders/FinderShapeProbe.cs	moduleSize < MinJudgedModuleSize || CornerAgreement(	moduleSize < 0f || CornerAgreement(
 FA-corner-rmqr-ungated	src/FeatherQR/Internals/RMQR/RmQRImageDecoder.cs	if (!FinderShapeProbe.CornerFollows(image, candidate.X, candidate.Y, uX, uY, vX, vY, moduleLength))	if (moduleLength < 0f && !FinderShapeProbe.CornerFollows(image, candidate.X, candidate.Y, uX, uY, vX, vY, moduleLength))
+QA-triple-unjudged	src/FeatherQR/Internals/StandardQR/QRImageDecoder.FinderAgreement.cs	        => TripleAgreement(image, topLeft, topRight, bottomLeft, moduleSizes, -1) >= MinTripleAgreeingModules	        => !IsJudged(topLeft, topRight, bottomLeft, moduleSizes) || TripleAgreement(image, topLeft, topRight, bottomLeft, moduleSizes, -1) >= MinTripleAgreeingModules
