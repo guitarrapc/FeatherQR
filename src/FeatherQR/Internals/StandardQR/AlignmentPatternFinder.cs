@@ -86,7 +86,7 @@ internal static partial class AlignmentPatternFinder
         return true;
     }
 
-    private static float RecenterX(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float x, float y, float rowModule)
+    internal static float RecenterX(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float x, float y, float rowModule)
     {
         var row = (int)y;
         var column = (int)x;
@@ -164,6 +164,17 @@ internal static partial class AlignmentPatternFinder
             return dx * dx < _distanceSquared;
         }
 
+        /// <summary>Where a row needs reading from: a candidate centred under <paramref name="span"/> right of where its light run starts, so one starting farther left lies farther across than the best hit.</summary>
+        public readonly int FirstColumn(int start, float span)
+            => Found ? Math.Max(start, (int)(expectedX - Distance - span) - 1) : start;
+
+        /// <summary>Whether a candidate centred right of <paramref name="x"/> lies farther across than the best hit.</summary>
+        public readonly bool IsPast(float x)
+        {
+            var dx = x - expectedX;
+            return dx >= 0 && dx * dx >= _distanceSquared;
+        }
+
         public void Offer(float x, float y)
         {
             var dx = x - expectedX;
@@ -209,54 +220,50 @@ internal static partial class AlignmentPatternFinder
 
     private static void ScanRowScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
     {
-        // Track the last three completed runs as [light, dark, light]. A window is evaluated whenever a light run completes (light → dark transition).
-        Span<int> runs = stackalloc int[3];
-        var runIndex = -1; // -1: waiting for the first light run
-        var currentDark = false;
+        // The row up to the window's last pixel, so each run's loop bound is the span's length.
+        var row = luminance.Slice(y * width, window.End + 1);
+        // A light run and the centre run after it span under three modules, so a run cut at the first column read yields no candidate nearer than the best hit.
+        var x = best.FirstColumn(window.Start, 3f * expected.Row);
 
-        for (var x = window.Start; x <= window.End; x++)
+        // A window starts with a light run, so dark pixels before the first light one open none.
+        while (x < row.Length && row[x] < threshold)
+            x++;
+        var start = x;
+        while (x < row.Length && row[x] >= threshold)
+            x++;
+        var lightBefore = x - start;
+        start = x;
+        while (x < row.Length && row[x] < threshold)
+            x++;
+        var dark = x - start;
+
+        while (x < row.Length)
         {
-            var dark = luminance[y * width + x] < threshold;
+            start = x;
+            while (x < row.Length && row[x] >= threshold)
+                x++;
+            var lightAfter = x - start;
 
-            if (runIndex == -1)
-            {
-                if (!dark)
-                {
-                    runIndex = 0;
-                    runs[0] = 1;
-                    currentDark = false;
-                }
-                continue;
-            }
+            // The window [light, dark, light] is complete only when a dark pixel follows it.
+            if (x == row.Length)
+                return;
 
-            if (dark == currentDark)
+            if (window.Reaches(x - lightAfter - dark, dark) && IsAlignmentRatio(lightBefore, dark, lightAfter, expected.Row))
             {
-                runs[runIndex]++;
-                continue;
-            }
-
-            currentDark = dark;
-            if (runIndex < 2)
-            {
-                runIndex++;
-                runs[runIndex] = 1;
-                continue;
-            }
-
-            // A window [light, dark, light] just completed (transition to dark)
-            if (window.Reaches(x - runs[2] - runs[1], runs[1]) && IsAlignmentRatio(runs, expected.Row))
-            {
-                // Candidate center = middle of the dark run
-                var candidateX = x - runs[2] - runs[1] / 2f;
-                if (TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY))
+                var candidateX = x - lightAfter - dark / 2f;
+                if (best.CouldTake(candidateX) && TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY))
                     best.Offer(centerX, centerY);
             }
 
-            // Slide by one colour pair: a window starts with a light run, so the light run just completed opens the next one and the incoming dark run is its middle.
-            runs[0] = runs[2];
-            runs[1] = 1; // the incoming dark run
-            runs[2] = 0;
-            runIndex = 1;
+            // Every later candidate is centred right of x.
+            if (best.IsPast(x))
+                return;
+
+            lightBefore = lightAfter;
+            start = x;
+            while (x < row.Length && row[x] < threshold)
+                x++;
+            dark = x - start;
         }
     }
 
@@ -274,13 +281,10 @@ internal static partial class AlignmentPatternFinder
             && lightBefore < pair && dark < pair && lightAfter < pair;
     }
 
-    private static bool IsAlignmentRatio(ReadOnlySpan<int> runs, float run)
-        => IsAlignmentRatio(runs[0], runs[1], runs[2], run);
-
     /// <summary>
     /// Confirms the light-dark-light signature vertically through the candidate center and refines the center's y coordinate.
     /// </summary>
-    private static bool TryCrossCheck(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float candidateX, int candidateY, float columnModule, (float X, float Y) axisX, (float X, float Y) axisY, out float centerX, out float centerY)
+    internal static bool TryCrossCheck(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float candidateX, int candidateY, float columnModule, (float X, float Y) axisX, (float X, float Y) axisY, out float centerX, out float centerY)
     {
         centerX = 0;
         centerY = 0;

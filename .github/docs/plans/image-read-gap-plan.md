@@ -291,3 +291,19 @@ The classes each phase is tested over, with its negative (the same render with i
   - The mask build moved into its own method so a test can reach it, and the corner search took about 25 ns longer until the method was inlined.
 - D1: no failure path and no photograph set moves beyond the spread between runs. The version 40 row and the corner search's 150 ns were put to the maintainer, who accepted them on 2026-12-14. The two levers then cut the corner search's added time from about 150 ns to about 50.
 - Exit: qrcode-2/high-res-1.jpg reads at every turn, and what is left is stated above. D1 ruled.
+
+2026-12-15, the alignment search's scalar walk:
+
+- Done: the scalar row walk, which the netstandard builds take for every row, IL2CPP among them, and the others for rows under 16 px, had kept the whole cost of Phase 1b's wider rows: its corner search took 65 % longer than main's. It now walks a row run by run, and once a hit is held it reads only what could still beat it. It skips the cross check of a candidate farther across, as the vector walk does. It starts each row three module lengths short of the hit's distance left of the prediction, since a light run and the centre run after it span under three modules, and it stops at the first dark run past that distance right of it.
+- Tests:
+  - Both walks match a search without shortcuts, written in the tests, found or not and to the bit: the QR-like scenes at every offset, the noise windows, and 3,000 scenes of one to three patterns at any pixel within ten modules of the prediction, at 2 to 8 px a module.
+  - Two selection cases put the nearer pattern in a row after a farther hit: one left of the prediction with its centre run across the hit's distance, one right of it at 2 px a module with its centre run two pixels short of the stop.
+  - Planted faults fail them: a skip of every candidate half as far across, a stop on either side of the prediction or two pixels early, a start without the three modules, a centre half a pixel off, and the reach taken from the wrong run.
+  - Four go uncaught and cannot change a hit on a real pattern: a stop one pixel early, since a centre run spans two pixels or more; a start two module lengths short, since a run it cuts still passes the ratio; a leading dark run taken for a light one; and a light run closed by the row's end, since the reach holds a real pattern's closing dark pixel.
+- Reads: every set equals the commit before row for row, with vectors on and with them off: the sweep, the corpus, both photograph sets, the sheets and reading again.
+- Price, against main, each built apart:
+  - The version 40 render at 3 px a module, three rounds in turn on two pinned cores. The corner search takes 500 to 502 ns in a Unity 6.7 IL2CPP player, against 615 to 630 on main and 999 to 1,001 before. On CoreCLR with vectors off it takes 444 to 445 ns, against 597 to 604 and 983 to 1,002. With vectors on it takes 473 to 475 ns, as before. The whole read does not move on any of them.
+  - The failure set with vectors off, each input the fastest of three runs in turn on two pinned cores: every input within 1 % of main. The damaged rMQR, which does not search for this pattern, ranges as widely as main's own runs.
+- Lessons:
+  - The walk's state cost more than the pixels it read. The pixel walk with the same shortcuts took main's time; walking run by run took a quarter off it.
+  - On x64 the scalar walk now finds the version 40 corner pattern faster than the vector walk, 445 ns against 473, because the vector walk reads its whole row.

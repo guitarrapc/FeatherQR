@@ -3,14 +3,9 @@ using FeatherQR.Internals.StandardQR;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// Parity test for the alignment-pattern row-scan kernels: the SIMD mask walk
-/// (net8.0+: AVX2, NEON, or any 128-bit acceleration) must agree with the scalar
-/// walk across synthetic QR-like scenes (random data modules with isolated dark
-/// modules as false candidates, pattern present/absent, offset sweep, with center
-/// within 0.01px) plus noise sweeps over window lengths crossing every
-/// mask-build block boundary and threshold extremes (center bit-identical: both
-/// kernels derive it from the same integer run boundaries via the same
-/// cross-check, so exact equality is the property under test).
+/// Both alignment pattern row scans, the vector mask walk (net8.0+: AVX2, NEON, or any 128-bit acceleration) and the scalar walk, against a search without shortcuts.
+/// Each must return what the reference returns, found or not and the same centre to the bit: all three take a hit's centre from the same run boundaries and the same cross check.
+/// The scenes are QR-like data around one pattern at every offset, several patterns around the prediction, and noise over window lengths that cross every block of the mask build.
 /// </summary>
 public class AlignmentPatternFinderParityTest
 {
@@ -18,8 +13,9 @@ public class AlignmentPatternFinderParityTest
     private const byte Threshold = 128;
 
     [Test]
-    public async Task SimdAndScalarRowScans_Agree()
+    public async Task RowScans_MatchTheReference()
     {
+        var mismatches = new List<string>();
         foreach (var seed in new[] { 1, 7, 42, 1234, 20260712 })
         {
             for (var offset = -3; offset <= 4; offset++)
@@ -28,25 +24,78 @@ public class AlignmentPatternFinderParityTest
                 {
                     var scene = BuildScene(Ppm, include, offset, seed, out var size, out var expectedX, out var expectedY);
 
-                    var (simdFound, simdX, simdY) = Sweep(scene, size, expectedX, expectedY, forceScalar: false);
-                    var (scalarFound, scalarX, scalarY) = Sweep(scene, size, expectedX, expectedY, forceScalar: true);
-
-                    await Assert.That(simdFound == scalarFound).IsTrue().Because($"found mismatch (seed={seed}, offset={offset}, include={include}): simd={simdFound}, scalar={scalarFound}");
-                    if (simdFound)
+                    var reference = Sweep(scene, size, expectedX, expectedY, Kernel.Reference);
+                    foreach (var kernel in new[] { Kernel.Vector, Kernel.Scalar })
                     {
-                        await Assert.That(Math.Abs(simdX - scalarX) <= 0.01f && Math.Abs(simdY - scalarY) <= 0.01f).IsTrue().Because($"center mismatch (seed={seed}, offset={offset}): simd=({simdX},{simdY}), scalar=({scalarX},{scalarY})");
+                        var result = Sweep(scene, size, expectedX, expectedY, kernel);
+                        if (result != reference)
+                            mismatches.Add($"seed {seed}, offset {offset}, pattern {include}: {kernel} {result}, reference {reference}");
                     }
-                    if (include)
-                    {
-                        await Assert.That(scalarFound).IsTrue().Because($"pattern not found at all (seed={seed}, offset={offset}), scene generator or finder broken");
-                    }
+                    if (include && !reference.Found)
+                        mismatches.Add($"seed {seed}, offset {offset}: the drawn pattern is not found");
                 }
             }
         }
+
+        await Assert.That(mismatches).IsEmpty();
+    }
+
+    /// <summary>
+    /// One to three patterns at any pixel within ten modules of the prediction, among data modules, at 2 to 8 px a module and each window the corner search widens to.
+    /// The scans drop candidates by their distance from the prediction, so patterns lie on both sides of it and in rows scanned before and after one another.
+    /// </summary>
+    [Test]
+    public async Task RowScans_MatchTheReference_SeveralPatterns()
+    {
+        const int Modules = 60;
+        var random = new Random(20261215);
+        var mismatches = new List<string>();
+        var found = 0;
+        for (var index = 0; index < 3000; index++)
+        {
+            var ppm = random.Next(2, 9);
+            var size = Modules * ppm;
+            var scene = new byte[size * size];
+            scene.AsSpan().Fill(255);
+            for (var my = 0; my < Modules; my++)
+            {
+                for (var mx = 0; mx < Modules; mx++)
+                {
+                    if (random.Next(100) < 30)
+                        FillModule(scene, size, ppm, mx, my, 0);
+                }
+            }
+
+            var expectedX = size / 2f + (float)random.NextDouble() * ppm;
+            var expectedY = size / 2f + (float)random.NextDouble() * ppm;
+            var patterns = random.Next(1, 4);
+            for (var p = 0; p < patterns; p++)
+            {
+                var x = (int)(expectedX + (random.NextDouble() * 2 - 1) * 10 * ppm);
+                var y = (int)(expectedY + (random.NextDouble() * 2 - 1) * 10 * ppm);
+                DrawPattern(scene, size, ppm, x, y);
+            }
+            var allowance = new[] { 4f, 8f, 16f }[random.Next(3)];
+
+            var reference = AlignmentPatternReferenceSearch.Find(scene, size, size, Threshold, expectedX, expectedY, ppm, (ppm, 0f), (0f, ppm), allowance);
+            var vectorFound = AlignmentPatternFinder.TryFind(scene, size, size, Threshold, expectedX, expectedY, ppm, (ppm, 0f), (0f, ppm), allowance, out var vectorX, out var vectorY);
+            var scalarFound = AlignmentPatternFinder.TryFindScalar(scene, size, size, Threshold, expectedX, expectedY, ppm, (ppm, 0f), (0f, ppm), allowance, out var scalarX, out var scalarY);
+            var vector = vectorFound ? (true, vectorX, vectorY) : (false, 0f, 0f);
+            var scalar = scalarFound ? (true, scalarX, scalarY) : (false, 0f, 0f);
+            if (vector != reference)
+                mismatches.Add($"scene {index}: vector {vector}, reference {reference}");
+            if (scalar != reference)
+                mismatches.Add($"scene {index}: scalar {scalar}, reference {reference}");
+            if (reference.Found)
+                found++;
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(found).IsGreaterThan(1500);
     }
 
     [Test]
-    public async Task SimdAndScalarRowScans_Agree_NoiseWindowsAndThresholds()
+    public async Task RowScans_MatchTheReference_NoiseWindowsAndThresholds()
     {
         // Random noise with window lengths crossing every mask-build block boundary
         // (scalar-only < 16, exactly one 16-px step, one 64-px block, 64+tail) and
@@ -54,6 +103,7 @@ public class AlignmentPatternFinderParityTest
         // width IS the window: a huge allowance clamps [minX, maxX] to the full row.
         const float ModuleSize = 4f;
         const int Height = 40;
+        var mismatches = new List<string>();
 
         foreach (var windowLength in new[] { 15, 16, 17, 33, 63, 64, 65, 79, 96, 127, 129 })
         {
@@ -66,16 +116,19 @@ public class AlignmentPatternFinderParityTest
                 var expectedX = windowLength / 2f;
                 var expectedY = Height / 2f;
 
-                var simdFound = AlignmentPatternFinder.TryFind(scene, windowLength, Height, threshold, expectedX, expectedY, ModuleSize, (ModuleSize, 0f), (0f, ModuleSize), allowanceModules: 100f, out var simdX, out var simdY);
+                var reference = AlignmentPatternReferenceSearch.Find(scene, windowLength, Height, threshold, expectedX, expectedY, ModuleSize, (ModuleSize, 0f), (0f, ModuleSize), allowanceModules: 100f);
+                var vectorFound = AlignmentPatternFinder.TryFind(scene, windowLength, Height, threshold, expectedX, expectedY, ModuleSize, (ModuleSize, 0f), (0f, ModuleSize), allowanceModules: 100f, out var vectorX, out var vectorY);
                 var scalarFound = AlignmentPatternFinder.TryFindScalar(scene, windowLength, Height, threshold, expectedX, expectedY, ModuleSize, (ModuleSize, 0f), (0f, ModuleSize), allowanceModules: 100f, out var scalarX, out var scalarY);
-
-                await Assert.That(simdFound == scalarFound).IsTrue().Because($"found mismatch (window={windowLength}, threshold={threshold}): simd={simdFound}, scalar={scalarFound}");
-                if (simdFound)
-                {
-                    await Assert.That(simdX == scalarX && simdY == scalarY).IsTrue().Because($"center mismatch (window={windowLength}, threshold={threshold}): simd=({simdX},{simdY}), scalar=({scalarX},{scalarY})");
-                }
+                var vector = vectorFound ? (true, vectorX, vectorY) : (false, 0f, 0f);
+                var scalar = scalarFound ? (true, scalarX, scalarY) : (false, 0f, 0f);
+                if (vector != reference)
+                    mismatches.Add($"window {windowLength}, threshold {threshold}: vector {vector}, reference {reference}");
+                if (scalar != reference)
+                    mismatches.Add($"window {windowLength}, threshold {threshold}: scalar {scalar}, reference {reference}");
             }
         }
+
+        await Assert.That(mismatches).IsEmpty();
     }
 
     /// <summary>
@@ -111,17 +164,49 @@ public class AlignmentPatternFinderParityTest
         await Assert.That(mismatches).IsEmpty();
     }
 
-    private static (bool Found, float X, float Y) Sweep(byte[] scene, int size, float expectedX, float expectedY, bool forceScalar)
+    private enum Kernel
+    {
+        Reference,
+        Vector,
+        Scalar,
+    }
+
+    private static (bool Found, float X, float Y) Sweep(byte[] scene, int size, float expectedX, float expectedY, Kernel kernel)
     {
         foreach (var allowance in (Span<float>)[4f, 8f, 16f])
         {
-            var found = forceScalar
-                ? AlignmentPatternFinder.TryFindScalar(scene, size, size, Threshold, expectedX, expectedY, Ppm, (Ppm, 0f), (0f, Ppm), allowance, out var x, out var y)
-                : AlignmentPatternFinder.TryFind(scene, size, size, Threshold, expectedX, expectedY, Ppm, (Ppm, 0f), (0f, Ppm), allowance, out x, out y);
+            float x = 0, y = 0;
+            var found = kernel switch
+            {
+                Kernel.Reference => AlignmentPatternReferenceSearch.Find(scene, size, size, Threshold, expectedX, expectedY, Ppm, (Ppm, 0f), (0f, Ppm), allowance) is (true, var rx, var ry) && Take(rx, ry, out x, out y),
+                Kernel.Vector => AlignmentPatternFinder.TryFind(scene, size, size, Threshold, expectedX, expectedY, Ppm, (Ppm, 0f), (0f, Ppm), allowance, out x, out y),
+                _ => AlignmentPatternFinder.TryFindScalar(scene, size, size, Threshold, expectedX, expectedY, Ppm, (Ppm, 0f), (0f, Ppm), allowance, out x, out y),
+            };
             if (found)
                 return (true, x, y);
         }
         return (false, 0, 0);
+
+        static bool Take(float fromX, float fromY, out float x, out float y)
+        {
+            (x, y) = (fromX, fromY);
+            return true;
+        }
+    }
+
+    /// <summary>A 5×5-module alignment pattern centred on pixel (<paramref name="centerX"/>, <paramref name="centerY"/>), clipped to the scene.</summary>
+    private static void DrawPattern(byte[] scene, int size, int ppm, int centerX, int centerY)
+    {
+        var left = centerX - 5 * ppm / 2;
+        var top = centerY - 5 * ppm / 2;
+        for (var y = Math.Max(0, top); y < Math.Min(size, top + 5 * ppm); y++)
+        {
+            for (var x = Math.Max(0, left); x < Math.Min(size, left + 5 * ppm); x++)
+            {
+                var ring = Math.Max(Math.Abs((x - left) / ppm - 2), Math.Abs((y - top) / ppm - 2));
+                scene[y * size + x] = ring == 1 ? (byte)255 : (byte)0;
+            }
+        }
     }
 
     /// <summary>
