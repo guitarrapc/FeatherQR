@@ -134,6 +134,7 @@ public class AlignmentPatternFinderParityTest
     /// <summary>
     /// The dark mask the vector row scan walks, bit for bit against a plain compare, at every row length the vector scan takes up to past four mask words.
     /// Each block width, its last partial block and the mask's word boundaries are crossed, and no bit past the row may be set.
+    /// The mask holds a word for every 64 pixels and no more, so no load may write past it.
     /// </summary>
     [Test]
     public async Task DarkMask_MatchesAPlainCompare()
@@ -146,7 +147,7 @@ public class AlignmentPatternFinderParityTest
             {
                 var row = new byte[length];
                 random.NextBytes(row);
-                var mask = new ulong[((length + 63) >> 6) + 1];
+                var mask = new ulong[(length + 63) >> 6];
                 var expected = new ulong[mask.Length];
                 for (var i = 0; i < length; i++)
                 {
@@ -154,7 +155,15 @@ public class AlignmentPatternFinderParityTest
                         expected[i >> 6] |= 1ul << (i & 63);
                 }
 
-                AlignmentPatternFinder.BuildDarkMask(row, threshold, mask);
+                try
+                {
+                    AlignmentPatternFinder.BuildDarkMask(row, threshold, mask);
+                }
+                catch (IndexOutOfRangeException)
+                {
+                    mismatches.Add($"length {length}, threshold {threshold}: wrote past the mask");
+                    continue;
+                }
 
                 if (!mask.AsSpan().SequenceEqual(expected))
                     mismatches.Add($"length {length}, threshold {threshold}");

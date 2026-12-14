@@ -40,6 +40,40 @@ public class CornerAlignmentSearchTest
     }
 
     /// <summary>
+    /// Turned off the image's axes and foreshortened at the corner, the neighbours lie nearer on the image than a lattice step at the mean module size, and the window stops halfway to where the grid axes at the corner put them.
+    /// The last two are foreshortened more along one grid axis than the other, each a different one, so halfway is measured along the shorter. The corner's own pattern still anchors.
+    /// </summary>
+    private static readonly (float Degrees, float Keystone, float TiltDegrees)[] Perspectives = [(45f, 0.4f, 180f), (30f, 0.5f, 270f), (0f, 0.5f, 225f), (45f, 0.4f, 90f), (45f, 0.4f, 0f)];
+
+    [Test]
+    [MatrixDataSource]
+    public async Task LostCornerPatternInPerspective_DoesNotAnchorOnANeighbour([Matrix(0, 1, 2, 3, 4)] int perspective)
+    {
+        var qr = Symbol(7);
+        var (degrees, keystone, tilt) = Perspectives[perspective];
+
+        var (anchored, _, _, _) = Anchor(LargeVersionGridOrderTest.WithoutBottomRightAlignment(qr), qr.Size, degrees, keystone, tilt);
+
+        await Assert.That(anchored).IsFalse();
+    }
+
+    [Test]
+    [MatrixDataSource]
+    public async Task CornerPatternInPerspective_Anchors([Matrix(0, 1, 2, 3, 4)] int perspective)
+    {
+        var qr = Symbol(7);
+        var (degrees, keystone, tilt) = Perspectives[perspective];
+
+        var (anchored, x, y, truth) = Anchor((row, column) => qr[row, column], qr.Size, degrees, keystone, tilt);
+
+        await Assert.That(anchored).IsTrue();
+        truth.Transform(qr.Size - 6.5f, qr.Size - 6.5f, out var drawnX, out var drawnY);
+        truth.Transform(qr.Size - 5.5f, qr.Size - 6.5f, out var nextX, out var nextY);
+        var module = MathF.Sqrt((nextX - drawnX) * (nextX - drawnX) + (nextY - drawnY) * (nextY - drawnY));
+        await Assert.That(MathF.Sqrt((x - drawnX) * (x - drawnX) + (y - drawnY) * (y - drawnY))).IsLessThan(module / 2f);
+    }
+
+    /// <summary>
     /// The pattern drawn left of where the finders' frame puts it.
     /// Below version 7 it has no neighbour and the widest window reaches 16 modules. From version 7 the window reaches half a lattice step, 8 modules at version 7.
     /// </summary>
@@ -69,10 +103,10 @@ public class CornerAlignmentSearchTest
     }
 
     /// <summary>The grid transform built from the true finder centres, whether the alignment search anchored it, and where it put the anchored corner.</summary>
-    private static (bool Anchored, float X, float Y, PerspectiveTransform Truth) Anchor(Func<int, int, bool> isDark, int size, float degrees)
+    private static (bool Anchored, float X, float Y, PerspectiveTransform Truth) Anchor(Func<int, int, bool> isDark, int size, float degrees, float keystone = 0f, float tiltDegrees = 0f)
     {
-        var (luminance, width, height) = SupersampledRenderer.Render(isDark, size, size, PixelsPerModule, degrees);
-        var truth = SupersampledGeometry.GridToPixel(size, size, PixelsPerModule, degrees, 0f);
+        var (luminance, width, height) = SupersampledRenderer.Render(isDark, size, size, PixelsPerModule, degrees, keystone, tiltDegrees);
+        var truth = SupersampledGeometry.GridToPixel(size, size, PixelsPerModule, degrees, keystone, tiltDegrees);
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
         var topLeft = At(truth, 3.5f, 3.5f);
         var topRight = At(truth, size - 3.5f, 3.5f);

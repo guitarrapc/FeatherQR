@@ -59,10 +59,10 @@ internal static partial class AlignmentPatternFinder
         // A row farther than the best hit plus the cross check's recentering (under a module and a pixel) cannot beat it.
         // Row stride: the pattern's center dark run is ~1 module tall, so scanning every half-run-th row cannot miss it, and the vertical cross-check recenters exactly regardless of which row inside the run was hit.
         var expected = ExpectedRuns.FromAxes(axisX, axisY, moduleSize);
-        // A row hit counts when its centre run reaches the window's columns, as a hit counts when its row lies inside the window, so the reach is the same along both image axes.
-        // The row is read past the window's sides by what the runs around such a run span: a light run and the centre run together are under three modules.
+        // A hit counts when its centre lies within the allowance of the prediction on both image axes, whichever row met it.
+        // The row is read past the window's sides by what the runs around such a centre span: half the centre run and a light run are under three modules.
         var reach = (int)(3f * expected.Row) + 1;
-        var window = new RowWindow(Math.Max(0, minX - reach), Math.Min(width - 1, maxX + reach), minX, maxX);
+        var window = new RowWindow(Math.Max(0, minX - reach), Math.Min(width - 1, maxX + reach), expectedX, expectedY, allowance);
         var best = new NearestHit(expectedX, expectedY);
         var step = Math.Max(1, (int)(expected.Column / 2f));
         var midY = (minY + maxY) / 2;
@@ -131,11 +131,12 @@ internal static partial class AlignmentPatternFinder
         }
     }
 
-    /// <summary>The pixels a row scan reads, and the columns a hit's centre run must reach.</summary>
-    private readonly struct RowWindow(int start, int end, int minX, int maxX)
+    /// <summary>The pixels a row scan reads, and the window a hit's centre must lie in.</summary>
+    private readonly struct RowWindow(int start, int end, float expectedX, float expectedY, float allowance)
     {
-        private readonly int _minX = minX;
-        private readonly int _maxX = maxX;
+        private readonly float _expectedX = expectedX;
+        private readonly float _expectedY = expectedY;
+        private readonly float _allowance = allowance;
 
         /// <summary>First pixel read.</summary>
         public int Start { get; } = start;
@@ -143,8 +144,11 @@ internal static partial class AlignmentPatternFinder
         /// <summary>Last pixel read.</summary>
         public int End { get; } = end;
 
-        /// <summary>Whether a dark run of <paramref name="length"/> pixels from <paramref name="start"/> reaches the window's columns.</summary>
-        public bool Reaches(int start, int length) => start <= _maxX && start + length > _minX;
+        /// <summary>Whether a centre at <paramref name="x"/> lies within the allowance of the prediction across image columns.</summary>
+        public bool HoldsColumn(float x) => Math.Abs(x - _expectedX) <= _allowance;
+
+        /// <summary>Whether a centre at <paramref name="y"/> lies within the allowance of the prediction across image rows.</summary>
+        public bool HoldsRow(float y) => Math.Abs(y - _expectedY) <= _allowance;
     }
 
     /// <summary>The cross-checked hit nearest the predicted center so far.</summary>
@@ -248,12 +252,13 @@ internal static partial class AlignmentPatternFinder
             if (x == row.Length)
                 return;
 
-            if (window.Reaches(x - lightAfter - dark, dark) && IsAlignmentRatio(lightBefore, dark, lightAfter, expected.Row))
-            {
-                var candidateX = x - lightAfter - dark / 2f;
-                if (best.CouldTake(candidateX) && TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY))
-                    best.Offer(centerX, centerY);
-            }
+            var candidateX = x - lightAfter - dark / 2f;
+            if (window.HoldsColumn(candidateX)
+                && IsAlignmentRatio(lightBefore, dark, lightAfter, expected.Row)
+                && best.CouldTake(candidateX)
+                && TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY)
+                && window.HoldsRow(centerY))
+                best.Offer(centerX, centerY);
 
             // Every later candidate is centred right of x.
             if (best.IsPast(x))
@@ -369,11 +374,51 @@ internal static partial class AlignmentPatternFinder
                 var y = (int)(centerY + distance * (stepX * axisX.Y + stepY * axisY.Y));
                 if (x < 0 || x >= width || y < 0 || y >= height)
                     return false;
+                // A sample on a pixel edge can miss by rounding alone, so a miss is checked again in a second pass. A call inside this loop slowed it where nothing inlines.
                 if (luminance[y * width + x] < threshold != dark)
+                    return IsRingOnEdges(luminance, width, height, threshold, centerX, centerY, axisX, axisY, distance, dark);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The ring check again, each sample matching when a pixel within float error of it matches. A sample on a pixel edge belongs to neither pixel, and which one truncation picks depends on rounding error in the axes.
+    /// Off an edge the only such pixel is the one that holds the sample.
+    /// </summary>
+    private static bool IsRingOnEdges(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, float centerX, float centerY, (float X, float Y) axisX, (float X, float Y) axisY, float distance, bool dark)
+    {
+        const float FloatError = 1f / 1024f;
+        for (var stepY = -1; stepY <= 1; stepY++)
+        {
+            for (var stepX = -1; stepX <= 1; stepX++)
+            {
+                if (stepX == 0 && stepY == 0)
+                    continue;
+
+                var sampleX = centerX + distance * (stepX * axisX.X + stepY * axisY.X);
+                var sampleY = centerY + distance * (stepX * axisX.Y + stepY * axisY.Y);
+                if ((int)sampleX < 0 || (int)sampleX >= width || (int)sampleY < 0 || (int)sampleY >= height)
+                    return false;
+                if (!AnyPixelMatches(luminance, width, threshold, (int)(sampleX - FloatError), Math.Min((int)(sampleX + FloatError), width - 1), (int)(sampleY - FloatError), Math.Min((int)(sampleY + FloatError), height - 1), dark))
                     return false;
             }
         }
 
         return true;
+    }
+
+    private static bool AnyPixelMatches(ReadOnlySpan<byte> luminance, int width, byte threshold, int firstX, int lastX, int firstY, int lastY, bool dark)
+    {
+        for (var y = firstY; y <= lastY; y++)
+        {
+            for (var x = firstX; x <= lastX; x++)
+            {
+                if (luminance[y * width + x] < threshold == dark)
+                    return true;
+            }
+        }
+        return false;
     }
 }

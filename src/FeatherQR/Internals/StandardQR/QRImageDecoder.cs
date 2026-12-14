@@ -1359,7 +1359,8 @@ internal static partial class QRImageDecoder
             // Expanding search window, since mild perspective shifts the true position
             // further from the parallelogram prediction as the tilt grows.
             // From version 7 the pattern has neighbours one lattice step left and up, whole patterns that pass every check, so the window stops halfway to them.
-            var widest = dimension >= 45 ? LatticeStep(dimension) / 2f : 16f;
+            // Halfway is measured in the module length the grid axes give at the corner, which foreshortening there shortens. A square half a step wide reaches no point a whole step away at any turn.
+            var widest = dimension >= 45 ? LatticeStep(dimension) / 2f * Math.Min(Length(axisX), Length(axisY)) / moduleSize : 16f;
             foreach (var step in stackalloc float[] { 4f, 8f, 16f })
             {
                 var allowance = Math.Min(step, widest);
@@ -1384,6 +1385,8 @@ internal static partial class QRImageDecoder
         // No alignment pattern (version 1) or not found: parallelogram corner
         return BuildParallelogramTransform(topLeft, topRight, bottomLeft, dimension);
     }
+
+    private static float Length((float X, float Y) vector) => (float)Math.Sqrt(vector.X * vector.X + vector.Y * vector.Y);
 
     /// <summary>Modules between the last two alignment pattern centres of a version 7+ symbol, so between the bottom-right pattern and its neighbours.</summary>
     private static int LatticeStep(int dimension)

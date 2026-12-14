@@ -67,13 +67,15 @@ internal static class AlignmentPatternReferenceSearch
             for (var i = opening; i + 3 < runs.Count; i += 2)
             {
                 var (lightBefore, center, lightAfter) = (runs[i], runs[i + 1], runs[i + 2]);
-                if (center.Start > maxX || center.Start + center.Length <= minX)
+                var candidateX = center.Start + center.Length / 2f;
+                if (Math.Abs(candidateX - expectedX) > allowance)
                     continue;
                 if (!IsRatio(lightBefore.Length, center.Length, lightAfter.Length, rowRun))
                     continue;
 
-                var candidateX = center.Start + center.Length / 2f;
                 if (!AlignmentPatternFinder.TryCrossCheck(luminance, width, height, threshold, candidateX, y, columnRun, axisX, axisY, out var x, out var hitY))
+                    continue;
+                if (Math.Abs(hitY - expectedY) > allowance)
                     continue;
 
                 var dx = x - expectedX;

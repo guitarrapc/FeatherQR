@@ -19,7 +19,7 @@ internal static partial class AlignmentPatternFinder
     private static void ScanRowMask(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
     {
         var length = window.End - window.Start + 1;
-        Span<ulong> mask = stackalloc ulong[((length + 63) >> 6) + 1];
+        Span<ulong> mask = stackalloc ulong[(length + 63) >> 6];
         BuildDarkMask(luminance.Slice(y * width + window.Start, length), threshold, mask);
 
         // Walk dark runs. A leading dark run is skipped (the scalar walk waits for the first light pixel before opening a window).
@@ -37,14 +37,14 @@ internal static partial class AlignmentPatternFinder
 
             var gap = darkStart - lightStart; // light run before this dark run
             var x = window.Start + darkStart;
+            var candidateX = x - gap - previousDarkLength / 2f;
             if (previousDarkLength > 0
-                && window.Reaches(x - gap - previousDarkLength, previousDarkLength)
-                && IsAlignmentRatio(previousGap, previousDarkLength, gap, expected.Row))
-            {
-                var candidateX = x - gap - previousDarkLength / 2f;
-                if (best.CouldTake(candidateX) && TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY))
-                    best.Offer(centerX, centerY);
-            }
+                && window.HoldsColumn(candidateX)
+                && IsAlignmentRatio(previousGap, previousDarkLength, gap, expected.Row)
+                && best.CouldTake(candidateX)
+                && TryCrossCheck(luminance, width, height, threshold, candidateX, y, expected.Column, axisX, axisY, out var centerX, out var centerY)
+                && window.HoldsRow(centerY))
+                best.Offer(centerX, centerY);
 
             previousGap = gap;
             previousDarkLength = darkEnd - darkStart;
@@ -72,10 +72,10 @@ internal static partial class AlignmentPatternFinder
             // x64 has no unsigned byte compare: unsigned v < t ⟺ min(v, t-1) == v
             var thresholdMinus1 = Vector256.Create((byte)(threshold - 1));
             for (; i + 32 <= length; i += 32)
-                OrBits(mask, i, Dark(Vector256.LoadUnsafe(ref rowRef, (nuint)i), thresholdMinus1));
+                OrBits(mask, i, Dark(Vector256.LoadUnsafe(ref rowRef, (nuint)i), thresholdMinus1), 32);
             // The last pixels as one load that ends at the row's end. Bits it shares with the last block are set again, which changes nothing.
             if (i < length)
-                OrBits(mask, length - 32, Dark(Vector256.LoadUnsafe(ref rowRef, (nuint)(length - 32)), thresholdMinus1));
+                OrBits(mask, length - 32, Dark(Vector256.LoadUnsafe(ref rowRef, (nuint)(length - 32)), thresholdMinus1), 32);
             return;
         }
 
@@ -99,9 +99,9 @@ internal static partial class AlignmentPatternFinder
         if (length >= 16)
         {
             for (; i + 16 <= length; i += 16)
-                OrBits(mask, i, Vector128.LessThan(Vector128.LoadUnsafe(ref rowRef, (nuint)i), thr).ExtractMostSignificantBits());
+                OrBits(mask, i, Vector128.LessThan(Vector128.LoadUnsafe(ref rowRef, (nuint)i), thr).ExtractMostSignificantBits(), 16);
             if (i < length)
-                OrBits(mask, length - 16, Vector128.LessThan(Vector128.LoadUnsafe(ref rowRef, (nuint)(length - 16)), thr).ExtractMostSignificantBits());
+                OrBits(mask, length - 16, Vector128.LessThan(Vector128.LoadUnsafe(ref rowRef, (nuint)(length - 16)), thr).ExtractMostSignificantBits(), 16);
             return;
         }
 
@@ -115,12 +115,12 @@ internal static partial class AlignmentPatternFinder
     private static uint Dark(Vector256<byte> v, Vector256<byte> thresholdMinus1)
         => Vector256.Equals(Vector256.Min(v, thresholdMinus1), v).ExtractMostSignificantBits();
 
-    /// <summary>ORs up to 32 bits for the pixels from <paramref name="start"/> into the mask, across a word boundary where they reach it.</summary>
-    private static void OrBits(Span<ulong> mask, int start, uint bits)
+    /// <summary>ORs the <paramref name="count"/> bits for the pixels from <paramref name="start"/> into the mask, into the next word only where those pixels reach it.</summary>
+    private static void OrBits(Span<ulong> mask, int start, uint bits, int count)
     {
         var shift = start & 63;
         mask[start >> 6] |= (ulong)bits << shift;
-        if (shift > 32)
+        if (shift + count > 64)
             mask[(start >> 6) + 1] |= (ulong)bits >> (64 - shift);
     }
 
