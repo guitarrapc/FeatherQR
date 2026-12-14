@@ -370,6 +370,7 @@ One static class serves the three data types, since the output does not differ b
 
 - Strokes along the runs are smaller than filled runs and draw the same in Chromium and Safari. They match the runs `GetModuleRectangles` reports.
 - The root has a `viewBox` in modules, `width` and `height` in pixels and `shape-rendering="crispEdges"`, and no XML declaration, so the text embeds in HTML. At a set size the `viewBox` grows by the light around the symbol.
+- The writer reads the options once, at the call's start. The document is sized from them and written into that size without bounds checks, so a change the caller makes to the options during the call never reaches the document.
 
 #### PNG
 
