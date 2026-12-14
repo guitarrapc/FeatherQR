@@ -53,10 +53,35 @@ The stage is the furthest any reading reached. A finder count is the finders of 
 | No gap | qrcode-2/16 (4 turns) | 260 × 260 | 1.9 | the one-symbol call reads the outer version 6 symbol, the several-symbol call the inner version 4 one too | |
 | No image read | qrcode-2/33 (4 turns) | 87 × 107 | 3.0 | version 1, error correction finds no error, a Hanzi mode segment refused as an invalid bitstream | none |
 
+## The Phase 2 probe
+
+Measured on 2026-12-15 at commit dd57655e, on the eleven images Phase 2 is for, each at 0° only.
+
+- Reading at a chosen threshold: a scratch tree split `QRImageDecoder.DecodeLuminanceCore` so the stages from the finder search run at a threshold and grey levels the caller gives, on the grey image itself. The console above calls it. Nothing of this is in the tree.
+- Levels: three sources were tried at each threshold. The image's histogram split there, the pixels of the found finders split there, and none, which reads whole pixels only.
+- A finder's pixels: those within 3.5 module sizes of a candidate's centre, which a 7 × 7 finder covers at any turn. Their Otsu split gives the finder's threshold, and the mean of each class's outer half its dark and light levels.
+- A share of the range: (threshold − dark) / (light − dark), with the levels of the pooled finders of the first positive pass that found any, global before regional, at the same scale.
+- The median of the data modules: one sample at each module centre of the triple's frame, at the version the failed pass reported or, without one, at an estimate from the finders' spacing, leaving out the finders and their separators.
+- Reads: a text counts when the symbol's centre lies inside a labelled code, or the text equals the sample's text file. A threshold in the table reads with at least one of the three sources of levels. A rule's threshold reads with the levels of the finders' pixels.
+
+| Image | Finders, first positive pass | Thresholds that read, full size | Finders' threshold | Data median | Read by |
+|---|---|---|---|---|---|
+| brightness/image012 | none, at any scale | 200 to 250 | | | Phase 3 |
+| nominal/image003 | 1, global | 145 to 205 | 153 reads | | lone finder |
+| glare/image037 | 1, global; 2 in the regional pass | 190, with grey levels off | 156; the regional pass's second finder, under the reflection, 189 reads | | lone finder |
+| glare/image033 | triple, version 3 | 110 to 115 | 77 | 129 | none |
+| curved/image039 | triple in the regional pass, version 3 | 90 to 100 | 62 | 92 reads | median |
+| curved/image016 | triple, version 1 | 50, 95, 115 to 145 | 87 | 100; 110 at half scale reads | median, at half scale |
+| glare/image026 | 1, regional | 95 to 115 | 97 reads | | lone finder |
+| bright_spots/image016 | triple in the regional pass | 30 to 60 | 43 reads | 44 reads | either |
+| qrcode-2/#258 | none, at any scale | 225 to 235 | | | Phase 3 |
+| qrcode-4/08 | triple, version 3 | 205, with grey levels off; 230 to 235 at half scale | 145 | 180 | none |
+| qrcode-4/29 | triple, version 3 | 145 to 150 | 131; the brightest finder alone, 141 to 144, reads | 151 reads | median |
+
 ## What the probes leave open
 
 - On a flat grid through labelled or reported corners, qrcode-3/03, qrcode-4/30, blurred/image008 and glare/image005 do not read either. Whether this library's own grids hold the wrong modules among their least reliable is the probe Phase 5 starts with.
-- The whole-image changes do not say which part of the decode the change helped. A threshold that reads gives a two-level image, on which no stage that measures grey levels runs. Phase 2 reads the grey image at its threshold instead, so its count can differ.
+- The whole-image changes do not say which part of the decode the change helped. A threshold that reads gives a two-level image, on which no stage that measures grey levels runs. The Phase 2 probe read the grey image at each threshold, and what read moved with the levels given: at full size glare/image037 and qrcode-4/08 read only with none.
 - On the photographs of several symbols, some changes read another symbol of the photograph. Two of those texts are not confirmed by another reader in these probes: one in nominal/image003, and the read at threshold 175 in high_version/image030.
 - Which of the five data-stage images need erasures, and which need the modules classified again from the levels of the function patterns, is not measured on this library's grids.
 - With the row scan widened, the alignment search still misses one interior pattern of qrcode-2/high-res-1 at 270°, 1.4 modules from its prediction, where it finds it at the other three turns. Its runs pass the column cross-check, and one sample of the dark ring, on the diagonal, falls on a light pixel where the pattern's corner is eroded. The cross-check reads the column that holds the hit's centre, the right pixel of a 2-pixel centre run, so the centre it measures moves by half a pixel with the turn, and with it that sample, between a dark and a light row. A later pass reads the symbol at every turn, at 270° with 266 errors corrected where the other turns correct 96. Nothing was changed for it.
