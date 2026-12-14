@@ -12,8 +12,11 @@ internal sealed record AccuracySettings(TimeSpan ImageTimeout, TimeSpan SetBudge
 /// <summary>An image of a set as the readers are handed it. Name is its path under the source, and Group its sample set or category.</summary>
 internal sealed record AccuracyImage(string Name, string Group, int Turn, int Width, int Height);
 
-/// <summary>The images of one symbology from one source. A set with known texts holds each image's text beside it.</summary>
-internal sealed record AccuracySet(string Key, string Source, string Symbology, bool KnownTexts, AccuracyImage[] Images);
+/// <summary>
+/// The images of one symbology from one source. A set with known texts holds each image's text beside it. A held-out set is kept out of
+/// this library's development, so the report gives its counts and no image.
+/// </summary>
+internal sealed record AccuracySet(string Key, string Source, string Symbology, bool KnownTexts, bool HeldOut, AccuracyImage[] Images);
 
 /// <summary>One library's reads: per set, one outcome an image, in the set's order. A set the library does not read is left out.</summary>
 internal sealed record AccuracyReader(string Cli, string? Library, string? LibraryVersion, string? Runtime, string? Build, Dictionary<string, string> Outcomes);
@@ -91,7 +94,8 @@ internal static class AccuracyCommand
     /// <summary>
     /// Writes every image as the grey PGM the readers are handed. The sample sets hold each image beside its text, and each is read upright
     /// and at the three other right angles, as the sets' own test runner reads them. BoofCV's photographs are labelled with corners, not
-    /// texts, and are read as they are.
+    /// texts, and are read as they are. The held-out photographs of codes on surfaces hold each photograph beside its text and are read as
+    /// they are. Only a local build has them.
     /// </summary>
     private static (AccuracySet[] Sets, Dictionary<string, string[]> Inputs, Dictionary<string, string[]?> Expected) Prepare(string setsDir, string scratch)
     {
@@ -118,9 +122,17 @@ internal static class AccuracyCommand
             var images = Directory.EnumerateDirectories(boofcv).Order(StringComparer.Ordinal).SelectMany(Images).Select(p => (Path: p, Turn: 0)).ToArray();
             Add("boofcv", boofcv, "qr", images, null);
         }
+
+        var surfaces = Path.Combine(setsDir, SurfacesSource);
+        if (Directory.Exists(surfaces))
+        {
+            var images = Directory.EnumerateDirectories(surfaces).Order(StringComparer.Ordinal).SelectMany(Images)
+                .Where(p => File.Exists(Path.ChangeExtension(p, ".txt"))).Select(p => (Path: p, Turn: 0)).ToArray();
+            Add(SurfacesSource, surfaces, "qr", images, [.. images.Select(i => File.ReadAllText(Path.ChangeExtension(i.Path, ".txt"), Encoding.UTF8))], heldOut: true);
+        }
         return ([.. sets], inputs, expected);
 
-        void Add(string source, string root, string symbology, (string Path, int Turn)[] images, string[]? texts)
+        void Add(string source, string root, string symbology, (string Path, int Turn)[] images, string[]? texts, bool heldOut = false)
         {
             var key = $"{source}/{symbology}";
             var written = new AccuracyImage[images.Length];
@@ -136,7 +148,7 @@ internal static class AccuracyCommand
                 Pgm.Write(paths[i], luminance, width, height);
                 written[i] = new AccuracyImage(name, name[..name.IndexOf('/')], turn * 90, width, height);
             });
-            sets.Add(new AccuracySet(key, source, symbology, texts is not null, written));
+            sets.Add(new AccuracySet(key, source, symbology, texts is not null, heldOut, written));
             inputs[key] = paths;
             expected[key] = texts;
         }
@@ -325,6 +337,62 @@ internal static class AccuracyCommand
         return count > 0 ? 0 : 2;
     }
 
+    /// <summary>The held-out set's source: photographs of QR codes on flat and bent surfaces.</summary>
+    public const string SurfacesSource = "surfaces";
+
+    /// <summary>
+    /// Unpacks the photographs of QR codes on surfaces from the set's zip: each photograph of its flat and random directories that an
+    /// annotation names, in a directory for the annotation's deformation, beside the text of the symbol the annotation names. The set's
+    /// synthetic images and the photographs no annotation names are left out.
+    /// </summary>
+    public static int UnpackSurfaces(string zip, string outDir)
+    {
+        using var archive = ZipFile.OpenRead(zip);
+        var count = 0;
+        foreach (var dir in (string[])["flat", "random"])
+        {
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var entry in Entries($"{dir}/bitmaps/"))
+            {
+                var symbol = Json(entry);
+                texts[Field(symbol, "id")] = Field(symbol, "data");
+            }
+            foreach (var entry in Entries($"{dir}/annotations/"))
+            {
+                var annotation = Json(entry);
+                var (id, deformation) = (FileName(Field(annotation, "id")), FileName(Field(annotation, "deformation")));
+                var text = texts.GetValueOrDefault(Field(annotation, "id_original")) ?? throw new InvalidDataException($"{entry.FullName} names no symbol of {dir}/bitmaps.");
+                var photograph = archive.GetEntry($"{dir}/images/{id}.jpg") ?? throw new InvalidDataException($"{entry.FullName} names no photograph.");
+                var target = Path.Combine(outDir, deformation, $"{id}.jpg");
+                if (File.Exists(target))
+                    throw new InvalidDataException($"{dir}/images/{id}.jpg is already in {deformation}.");
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                photograph.ExtractToFile(target);
+                File.WriteAllText(Path.ChangeExtension(target, ".txt"), text, new UTF8Encoding(false));
+                count++;
+            }
+        }
+        Console.Error.WriteLine($"wrote {count} photographs to {outDir}");
+        return count > 0 ? 0 : 2;
+
+        IEnumerable<ZipArchiveEntry> Entries(string prefix) => archive.Entries
+            .Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal) && e.FullName.EndsWith(".json", StringComparison.Ordinal))
+            .OrderBy(e => e.FullName, StringComparer.Ordinal);
+
+        static JsonElement Json(ZipArchiveEntry entry)
+        {
+            using var stream = entry.Open();
+            return JsonDocument.Parse(stream).RootElement.Clone();
+        }
+
+        static string Field(JsonElement element, string name) => element.GetProperty(name).GetString() ?? throw new InvalidDataException($"{name} is null.");
+
+        // A name from the set becomes a path here, so it must be a plain file name.
+        static string FileName(string name) => name.Length > 0 && name == Path.GetFileName(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name is not ("." or "..")
+            ? name
+            : throw new InvalidDataException($"'{name}' is not a plain file name.");
+    }
+
     // A wrapper reads through the library it wraps, so the two are one engine and confirm nothing for each other.
     private static readonly Dictionary<string, string> wrapped = new(StringComparer.Ordinal) { ["ZXingCpp"] = "zxing-cpp" };
 
@@ -373,6 +441,8 @@ internal static class AccuracyCommand
         md.AppendLine();
         md.AppendLine("Every library reads every image once, untimed, through its default build. Each is handed the same grey pixels, told the symbology, and makes the call the run times.");
         md.AppendLine("A sample set's image is read upright and at the three other right angles. Its text file names one text, and another text is the symbol in another character set or text format, or another symbol in the image. BoofCV's photographs are labelled with corners, not texts, so a text counts only when the set holds it twice: another library read it from the same photograph, or any library from another one. The ZXingCpp package wraps zxing-cpp, so the two confirm nothing for each other.");
+        if (report.Sets.Any(s => s.HeldOut))
+            md.AppendLine("The photographs of QR codes on surfaces (Benito-Altamirano and Martínez-Carpena, Universitat de Barcelona, CC BY 4.0, doi:10.17632/m6mfwc52vk.1) are read as they are, each against its symbol's text. The set is held out from FeatherQR's development, so only its counts are given.");
         var baseline = report.Readers.FirstOrDefault();
         foreach (var set in report.Sets)
         {
@@ -402,8 +472,8 @@ internal static class AccuracyCommand
                 }
             }
 
-            // What the baseline leaves to another library is where its next reads are.
-            if (baseline is not null && baseline.Outcomes.TryGetValue(set.Key, out var own))
+            // What the baseline leaves to another library is where its next reads are. A held-out set names none of its photographs.
+            if (!set.HeldOut && baseline is not null && baseline.Outcomes.TryGetValue(set.Key, out var own))
             {
                 var gap = Enumerable.Range(0, own.Length)
                     .Where(i => own[i] != Outcome.Read && readers.Any(r => r.Outcomes[set.Key][i] == Outcome.Read))

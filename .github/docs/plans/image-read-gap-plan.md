@@ -31,6 +31,8 @@ The binarization class splits three ways.
 - A threshold away from the global one (8 images): for example, an over-exposed symbol whose dark modules thinned reads at 195 to 245 where the global threshold is 127. The others are a symbol on a phone screen, two under reflections, a curved one, a render whose finders are a disc inside corner marks, and two sample images.
 - Dark modules broken by light gaps (4 images): three are dot-printed, so a finder's centre is nine dots and no row through it reads 1:1:3:1:1. The fourth is a render with its finder centres drawn as stars. All four read with dark spread by one pixel.
 
+A run of 2026-12-14 with more readers names four images more, which the probes have not read: qrcode-2/16.webp, which holds two symbols, qrcode-2/33.png, which only one reader and its port read, qrcode-2/high-res-1.jpg, missed at 90° and 270° only, and curved/image016, which only one reader reads.
+
 On a photograph of one symbol, every text these changes read matched another reader's read of it. On a photograph of several symbols they sometimes read another symbol of it. Two such texts, in the phone-screen photograph and in the version 25 photograph, are not confirmed by another reader in these probes. The changes are probes of where the information is, not repairs. Each one ran on the whole image and paid for a full set of passes.
 
 ## Scope
@@ -63,16 +65,17 @@ Each phase follows the test-first workflow and the rules for a decoder change in
 - The failure paths are timed, and the photograph sets are timed in rounds.
 - A test render of the class has its corners asserted, and its negative is tested beside it. Each fails with the change removed.
 
-Each phase also reports the accuracy pass's counts from a local run and appends a Progress log entry. A phase that adds an attempt adds it to the several-symbol call's passes too (`QRImageDecoder.Symbols.cs`), after checking the open branches that change that file.
+Each phase also reports the accuracy pass's counts from a local run, the held-out set's among them, and appends a Progress log entry. The held-out set is read only for its counts: a phase is chosen and tuned on the other sets, and a held-out photograph looked into for a fix moves to the development sets. A phase that adds an attempt adds it to the several-symbol call's passes too (`QRImageDecoder.Symbols.cs`), after checking the open branches that change that file.
 
 | # | Phase | Contents | Exit |
 |---|---|---|---|
 | 0 | Baseline | The sweep over every set, the corpus, the accuracy pass and the failure-path benchmarks on main, built apart | The numbers in the Progress log |
 | 1 | Regional floor | The floor measured from 8 to 24 over every set. A floor relative to the image's grey range, or to the blocks around each block, replaces the constant only if it measures better | The three low-contrast images read. The finder's candidate counts on the two-level noise set reported, because the floor changes what the finder sees. D1 ruled |
-| 2 | A threshold from the symbol | On a pass that found one or two finders, or a triple whose grid failed past its format information, the levels of those finders' rings and centres give a threshold, and the grey image is read again at it, so the stages that measure grey levels still run. The midpoint pass measured for Standard QR beside it | Reads among the eight threshold images. D1 and D2 ruled |
+| 2 | A threshold from the symbol | First, the four images the 2026-12-14 run named are probed as the others were, and each joins its class. On a pass that found one or two finders, or a triple whose grid failed past its format information, the levels of those finders' rings and centres give a threshold, and the grey image is read again at it, so the stages that measure grey levels still run. The midpoint pass measured for Standard QR beside it | Reads among the eight threshold images. D1 and D2 ruled |
 | 3 | Broken dark modules | A reading with dark spread by one pixel, on a trigger the measurements choose | The four broken-module images read. A crisp render at one pixel a module, which this reading would merge, still reads in the passes before it. D1 and D2 ruled |
 | 4 | Version 25 read as 24 | The dimension stage counted against the truth on that photograph, and a repair only if the cause is a class with a test render of its own | The symbol reads, or its cause is stated |
-| 5 | Erasures | First a probe on this library's own failing grids, each grid known from a corrected read: how many of the wrong codewords are among the least reliable by module level. Built only if the ranking puts them there. A second probe asks whether classifying the modules again, by dark and light levels fitted to the function patterns, leaves fewer wrong codewords. Then erasure decoding in the error correction, with the margin D3 sets | The five data-stage images read, or each one's cause stated. Random grids with intact function patterns read none |
+| 5a | Modules classified again | A probe on this library's own failing grids, each grid known from a corrected read: whether classifying the modules again, by dark and light levels fitted to the function patterns, leaves fewer wrong codewords. Built if it does. The error correction keeps its strength, so a misdecode can only come from the one more attempt on a failed grid | The data-stage images it reads. Random grids with intact function patterns read none |
+| 5b | Erasures | Only for the data-stage images 5a leaves. A probe first: how many of the wrong codewords are among the least reliable by module level. Built only if the ranking puts them there, as erasure decoding in the error correction with the margin D3 sets | The five data-stage images read, or each one's cause stated. Random grids with intact function patterns read none |
 | 6 | Fold | The decisions, lessons and scope rows into the specs, the spec map's diagrams and the decode figures where a stage was added. This file and its reference deleted | Nothing of this plan left only here |
 
 ## Tests
@@ -235,3 +238,10 @@ The classes each phase is tested over, with its negative (the same render with i
 - Price, each of 64 noise images beside a lit region timed alone on two pinned cores, x64 with AVX2, Standard QR, branch to change, two runs in turn: grains of 1 px fail in a mean of 0.80 to 0.81 ms from 1.23, and at most 1.2 ms from 1.9. Grains of 2 px fail in 0.77 to 0.78 from 0.82, and of 3 px in 0.61 on both. `QRCodeImageDecodeEndToEnd`, branch to change, one run each: noise with no symbol fails in 4.23 ms from 6.32, the v25 under a 15° keystone reads in 162 µs from 151, inside the spread of its runs, and the other shapes are within 3 %.
 - Lessons:
   - An exemption written for one rule was carried to the next without its measurement. A single finder near 1 px samples as texture does. The best of three does not, and a symbol has timing patterns besides.
+
+2026-12-14, a held-out set:
+
+- Why: both photograph sets have been measured against since October, and Phase 1's radius and floors were chosen code by code on one of them, so their counts can hold tuning. A set this library was never developed against checks that.
+- Done: 92 photographs of one version 7 symbol on surfaces, from a published set under CC BY 4.0, join the accuracy pass in local builds only. The cross-language spec states the rules: counts only, no photograph named, and a photograph looked into for a fix moves to the development sets.
+- Baseline at main 20bacc9e: this library reads 78 of the 92, all 42 on flat paper under perspective, 26 of 36 rolled into a cylinder and 10 of 14 on bent surfaces. The next two readers read 68 and 64, and the one after them 38. No reader returns a wrong text. The pass takes 8 minutes on two CPUs, nearly all of it one reader running out of memory on the 12-megapixel photographs.
+- Reading: the order the developed sets give holds on a set no reader was developed against, and the lead is widest on bent surfaces. The set is one symbol printed and photographed once, so it says nothing of light, print or blur, where Phases 2 and 3 work.

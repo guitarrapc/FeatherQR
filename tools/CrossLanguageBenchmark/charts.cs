@@ -476,6 +476,7 @@ static class Svg
         return set.Source switch
         {
             "boofcv" => $"BoofCV's photographs, {symbology}: {set.Count.ToString("N0", Inv)} photographs",
+            "surfaces" => $"Held-out photographs of codes on surfaces, {symbology}: {set.Count.ToString("N0", Inv)} photographs",
             "zxing-cpp-samples" when images < set.Count => $"zxing-cpp's sample sets, {symbology}: {images.ToString("N0", Inv)} images, each at four right angles ({set.Count.ToString("N0", Inv)})",
             "zxing-cpp-samples" => $"zxing-cpp's sample sets, {symbology}: {images.ToString("N0", Inv)} images",
             _ => $"{set.Source}, {symbology}: {set.Count.ToString("N0", Inv)} images",
