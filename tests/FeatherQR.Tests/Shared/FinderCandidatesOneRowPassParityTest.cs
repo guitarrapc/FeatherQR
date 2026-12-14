@@ -3,7 +3,7 @@ using FeatherQR.Internals.ImageDecoders;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The strided and full-sweep candidate lists of one pass over the rows (<see cref="FinderPatternFinder.FindCandidatesStridedAndFullSweep"/>), and of a strided scan that keeps its rows' hits and a sweep that merges them in those rows' places (<see cref="FinderPatternFinder.FindCandidatesKeepingRowHits"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepReplaying"/>), against the two scans run apart.
+/// The strided and full-sweep candidate lists of one pass over the rows (<see cref="FinderPatternFinder.FindCandidatesStridedAndFullSweep"/>), and of a strided scan that keeps its rows' hits and a sweep that merges them in those rows' places (<see cref="FinderPatternFinder.FindCandidatesKeepingRowHits"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepReplaying"/>), and of a strided scan that marks the rows with a hit and a sweep that leaves the others out (<see cref="FinderPatternFinder.FindCandidatesMarkingRows"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepSkipping"/>), against the two scans run apart.
 /// </summary>
 /// <remarks>
 /// A candidate is a running average over its hits, so each list has to get the same hits in the same order: every centre, module size and count bit for bit.
@@ -77,6 +77,60 @@ public class FinderCandidatesOneRowPassParityTest
         await Assert.That(scenes).IsGreaterThan(100);
         // Rows with hits have to be given, or nothing was merged from them. The wider strides reach fewer rows of these small scenes
         await Assert.That(rowsGiven).IsGreaterThan(givenRoom < KeptRoom ? 10 : 40);
+    }
+
+    /// <summary>
+    /// A strided scan that marks the rows with a hit, and the sweep that scans no other strided row again: both lists are the two scans', a row is marked when and only when it gives a hit, and a row past the room for marks is scanned again.
+    /// </summary>
+    [Test]
+    [Arguments(false, 32)]
+    [Arguments(true, 32)]
+    [Arguments(false, 1)]
+    [Arguments(false, 0)]
+    public async Task MarkedRows_BothListsAreTheTwoScans(bool negative, int words)
+    {
+        int marked = 0, unmarked = 0, hitPastTheMarks = 0;
+        foreach (var (name, luminance, width, height) in Scenes())
+        {
+            var image = luminance;
+            if (negative)
+            {
+                image = new byte[luminance.Length];
+                LuminanceInverter.Invert(luminance, image);
+            }
+            var threshold = Binarizer.ComputeOtsuThreshold(image, out var grey);
+            var hitRows = new ulong[words];
+            var mismatch = CompareMarked(image, width, height, threshold, grey, hitRows);
+            await Assert.That(mismatch).IsNull().Because($"{name}, negative {negative}, {words} words");
+
+            // The scalar walk's marks are what the other row kernels' are compared with (FinderRowKernelParityTest)
+            var scalarHitRows = new ulong[words];
+            FinderPatternFinder.FindCandidatesWith(image, width, height, threshold, new FinderPattern[4096], grey, FinderPatternFinder.CandidateRowStride, FinderRowKernel.Scalar, scalarHitRows);
+            var gaveAHit = RowsWithAHit(image, width, height, threshold, grey);
+            for (var row = 0; row < gaveAHit.Length; row++)
+            {
+                if (row >= 64 * words)
+                {
+                    hitPastTheMarks += gaveAHit[row] ? 1 : 0;
+                    continue;
+                }
+                await Assert.That((hitRows[row / 64] >> (row % 64) & 1) == 1).IsEqualTo(gaveAHit[row]).Because($"{name}, negative {negative}, strided row {row}");
+                await Assert.That((scalarHitRows[row / 64] >> (row % 64) & 1) == 1).IsEqualTo(gaveAHit[row]).Because($"{name}, negative {negative}, strided row {row}, scalar walk");
+                if (gaveAHit[row])
+                    marked++;
+                else
+                    unmarked++;
+            }
+        }
+
+        // Rows of each kind have to be there: the sweep scans one again and leaves the other out
+        if (words > 0)
+        {
+            await Assert.That(marked).IsGreaterThan(negative ? 10 : 40);
+            await Assert.That(unmarked).IsGreaterThan(1000);
+        }
+        if (words < 32)
+            await Assert.That(hitPastTheMarks).IsGreaterThan(words == 0 ? 40 : 5);
     }
 
     /// <summary>
@@ -197,6 +251,38 @@ public class FinderCandidatesOneRowPassParityTest
             ?? Mismatch("one pass, full sweep", onePassSwept, onePassSweptCount, sweptAlone, sweptAloneCount)
             ?? Mismatch("kept hits, strided", strided, stridedCount, stridedAlone, stridedAloneCount)
             ?? Mismatch("kept hits, full sweep", swept, sweptCount, sweptAlone, sweptAloneCount);
+    }
+
+    private static string? CompareMarked(byte[] luminance, int width, int height, byte threshold, in GreyLevels grey, ulong[] hitRows)
+    {
+        var stridedAlone = new FinderPattern[4096];
+        var sweptAlone = new FinderPattern[4096];
+        var stridedAloneCount = FinderPatternFinder.FindCandidates(luminance, width, height, threshold, stridedAlone, grey);
+        var sweptAloneCount = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, sweptAlone, grey);
+        var strided = new FinderPattern[4096];
+        var swept = new FinderPattern[4096];
+        var stridedCount = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, strided, grey, hitRows);
+        var sweptCount = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, swept, grey, hitRows);
+        return Mismatch("marked rows, strided", strided, stridedCount, stridedAlone, stridedAloneCount)
+            ?? Mismatch("marked rows, full sweep", swept, sweptCount, sweptAlone, sweptAloneCount);
+    }
+
+    /// <summary>Which strided rows give a hit, by the scan that keeps each row's hits: a row whose end moves past the row before's, or one left for the sweep to scan again because its hits merged.</summary>
+    private static bool[] RowsWithAHit(byte[] luminance, int width, int height, byte threshold, in GreyLevels grey)
+    {
+        var rowEnds = new int[FinderPatternFinder.StridedRowCount(height)];
+        // Room for a full list a row, so a row is marked only for its own hits
+        var kept = new FinderPattern[(rowEnds.Length + 1) * FinderPatternFinder.RowHitCapacity];
+        FinderPatternFinder.FindCandidatesKeepingRowHits(luminance, width, height, threshold, grey, new FinderPattern[4096], out _, kept, rowEnds);
+        var gaveAHit = new bool[rowEnds.Length];
+        var start = 0;
+        for (var row = 0; row < rowEnds.Length; row++)
+        {
+            gaveAHit[row] = rowEnds[row] != start;
+            if (rowEnds[row] >= 0)
+                start = rowEnds[row];
+        }
+        return gaveAHit;
     }
 
     /// <remarks><c>rowsWithHits</c> counts the given rows kept with a hit in them.</remarks>

@@ -47,6 +47,7 @@ The image decoders share these primitives in `Internals.ImageDecoders`:
 
 - `ImageDecodePasses`, `Binarizer`, `LocalBinarizer` and `RegionalRetry` run the [image decode passes](#image-decode-passes), so the three decoders share the order and the skips. Each decoder supplies its symbol pass as a struct (`ISymbolPass`), so the calls stay direct.
 - `FinderPatternFinder` is the 1:1:3:1:1 run-ratio scan and its cross-checks. Micro QR and rMQR take ranked candidates, most confirmed first, and Standard QR keeps its best-three selection. A cross-check line the ratio refuses is measured again by the distances between its same-polarity edges, which survive a ring printed or read too thick or too thin.
+- `FinderAxisEstimator` measures a lone finder's axes by an angular sweep of dark-light-dark runs and fits their sizes, and Micro QR and rMQR start every turned grid from its frames. The vector form measures the same floats as the scalar walk, because a difference in the last digit moves sampling points. Its walk runs only where no line of the sweep can leave the image. It is 128-bit on every target, because a 256-bit form ran no faster.
 - `CandidateScan`, `GridRead` and `SymbolGeometry` are the [single-finder candidate scan](#single-finder-candidate-scan). `FinderExtentProbe` and `SharedRowHits` serve the [read of every symbology](#every-symbol-of-any-symbology). `PerspectiveGridSampler` samples square grids only, so rMQR keeps its own sampler.
 - `AttemptStatus` and `SearchResult` choose which result a search of many attempts reports. A read, or a read too long for the destination, is terminal, and a verdict on the content settles the symbol.
   - Micro QR and rMQR report the failure that went furthest, since none of their many grids of one finder comes first. Their format words encode the symbol or the version, so a grid of the wrong size fails at the format information.
@@ -109,7 +110,7 @@ Micro QR and rMQR read around a single finder and share how its candidates are s
 
 ```
 Symbol pass (Micro QR, rMQR)
-├─ Strided finder scan ──> ranked candidates, most confirmed first ──> the first ones
+├─ Strided finder scan ──> ranked candidates, most confirmed first ──> the first confirmed ones
 │  └─ Each, unless a read that did not fit lies around it
 │     └─ A result of its own ──> the decoder's grids, those it reads again by coverage through GridRead
 │        ──> ends at a terminal result
@@ -128,13 +129,15 @@ A one-symbol read whose text is longer than the caller's buffer is a read too lo
 
 The scan has these rules:
 
-- It decodes the first eight candidates, most confirmed first, since repeated row hits separate a finder from texture. The next in rank does not replace a skipped candidate.
+- It decodes the first eight confirmed candidates, most confirmed first. A confirmed candidate reads 1:1:3:1:1 on at least two rows, and on at least its module size over √2 rows, because a row measures a finder turned 45° up to √2 times its module. A finder's centre square reads on the rows across three modules, and texture on the rows of one grain. Decoding texture's candidates is most of the time an image of texture takes to fail, so an unconfirmed candidate takes none of the eight places, unless it is the only unconfirmed one of the sweep, or the strided scan's only candidate. Texture leaves many candidates unconfirmed, while noise, blur or a bent lens can leave a real finder fewer rows than its module asks, alone or among the confirmed finders of other symbols. The strided scan counts its candidates' rows around their centres, as the full sweep would, so finding a second unconfirmed one there can mean rescanning the rows of every candidate, and the sweep that follows counts them all anyway. The next in rank does not replace a skipped candidate.
+- A candidate's square frames, on the image axes and from the angular sweep, are tried only when one of them reads at least 39 of the finder's 49 module centres on the side of the threshold the pattern puts them, from the candidate refined on that frame (`FinderShapeProbe.SquareFramesFollow`). A finder reads nearly all of them on its own frame. Texture the rows confirm mostly reads half to three quarters, and on its frames every format read at every scale is a decode lost. A large frame of texture can still give a few candidates that reach the bound, so the rule thins texture's decodes and does not end them. A frame under 1.5 px/module is not judged, because each centre falls within a pixel of the next module. rMQR asks in every pass and tries the frames of the finder's outline either way, because a finder under strong perspective is no square. Micro QR asks only in an image without grey levels, because with them a tilted symbol's frames can read fewer and still reach its content.
 - A read ends the scan. After a failure, a verdict or a read too long, the other candidates of that finder scan still run, since another symbol in the image may read.
 - After a read too long the full sweep does not run, since a sized call stops at that symbol as a read.
 - A read too long ends its candidate, because a later grid of that candidate could only read something else, at up to hundreds of times a sized call's cost.
 - Each candidate keeps its own result, so a read that did not fit on one candidate cannot end a later one early and hide a second symbol that fits.
 - A later candidate inside any symbol that read but did not fit is skipped. Symbols do not overlap, so it is a finder-like pattern in that symbol's data.
 - The full sweep does not decode a candidate bit-equal to one the strided scan already decoded without settling, because the same inputs give the same outcome. Nothing is skipped when the strided scan settled on a verdict.
+- The full sweep leaves out the strided rows that gave the strided scan no hit, since a row's hits do not depend on the list they go to. The strided scan has marks for the rows of an image 8,192 pixels tall. The sweep scans the rows past them again, which costs time and changes no candidate.
 - Only a read is reported with its corners, so the public `Corners` is empty on a failure.
 - Each finder scan reports the result that went furthest, the first on a tie (`SearchResult`). A read too long ranks above a verdict, since a larger destination reads that symbol while a verdict holds at any size. Across the two finder scans, the sweep's result is reported if it settled, else the strided scan's.
 - The segment decoders check the declared character count against the remaining bits before the caller's buffer, so a malformed count cannot pass for a short buffer. They check the content after the buffer, which leaves a residual (below).
@@ -149,7 +152,7 @@ Standard QR uses neither shared part and keeps its own grid search, re-reads, mi
 
 A decoder's part is instance members on a struct, because a struct cannot hold a span unless it is a `ref struct`, and netstandard2.0 can neither pass a ref struct as a generic argument nor use static abstract members. The scan reads and strips corners through that struct, not through an interface on the public diagnostic records, which would change public types to serve internals.
 
-The rules are held by tests and by planted faults in [`tools/mutants/single-finder-candidate-scan.tsv`](../../../tools/mutants/single-finder-candidate-scan.tsv). The timing tests alternate calls with a 2-character destination and sized calls, with bounds below the cost of the regression each guards. No result reports which grid site a timed render reads through, so the faults are planted again whenever these renders change.
+The rules are held by tests and by planted faults in [`tools/mutants/single-finder-candidate-scan.tsv`](../../../tools/mutants/single-finder-candidate-scan.tsv), and the confirmation of candidates in both scans by those in [`tools/mutants/finder-candidate-confirmation.tsv`](../../../tools/mutants/finder-candidate-confirmation.tsv). The timing tests alternate calls with a 2-character destination and sized calls, with bounds below the cost of the regression each guards. No result reports which grid site a timed render reads through, so the faults are planted again whenever these renders change.
 
 These residuals remain:
 
@@ -166,8 +169,10 @@ The first two are revisited if a caller probing its buffer size meets one.
 `MicroQRCodeDecoder.DecodeImageSymbols` and `RmQRCodeDecoder.DecodeImageSymbols`, and `DecodeSymbols` on a bitmap or a stream, run one scan written beside the one-symbol scan (`CandidateScan.DecodeSymbols`). Its rules differ from the one-symbol scan's:
 
 - The passes run in order. The span form stops when its result span fills.
-- Each reading runs the strided scan and then the full sweep, after a read too, since a symbol beside a read one can be found by the sweep alone. The sweep leaves out a candidate equal to one the strided scan found.
-- Every ranked candidate is decoded, since a sheet of a hundred symbols holds a hundred finders.
+- Each reading runs the strided scan and then the full sweep, after a read too, since a symbol beside a read one can be found by the sweep alone. The sweep leaves out a candidate equal to one the strided scan decoded. Both find a candidate equal when the sweep saw it on no row the stride skipped, as a finder left one row, and the strided scan may have passed over it.
+- Every ranked candidate is decoded, since a sheet of a hundred symbols holds a hundred finders, unless it is unconfirmed and not let through as in the one-symbol scan, while nothing has read.
+- Once a symbol has read, the rows are not asked. Texture reads nothing, so an image where a symbol read is one of symbols, and a candidate its rows leave unconfirmed there is a finder that noise, blur or a bent lens left fewer rows.
+- Where one pass made both lists, as for the array form, a strided candidate takes the count of the swept candidate its rows went into. Rescanning its rows the width of a large image of many finders costs more.
 - A candidate inside a symbol read so far, in any pass, is skipped, which also returns each symbol once.
 - A symbol whose content gives a verdict is left out.
 - The token is checked as each reading starts and before each candidate.

@@ -111,8 +111,10 @@ public class FinderRowKernelParityTest
         {
             Array.Clear(reference);
             Array.Clear(actual);
-            var expected = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar);
-            var count = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, actual, grey, stride, kernel);
+            var referenceRows = new ulong[height / 64 + 1];
+            var actualRows = new ulong[height / 64 + 1];
+            var expected = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, reference, grey, stride, FinderRowKernel.Scalar, referenceRows);
+            var count = FinderPatternFinder.FindCandidatesWith(scene, width, height, threshold, actual, grey, stride, kernel, actualRows);
             scenes++;
             total += expected;
             if (name.StartsWith("wide", StringComparison.Ordinal))
@@ -127,6 +129,9 @@ public class FinderRowKernelParityTest
                 if (!Same(actual[i], reference[i]))
                     mismatch = $"candidate {i}: ({actual[i].X}, {actual[i].Y}, {actual[i].ModuleSize}, {actual[i].Count}), reference ({reference[i].X}, {reference[i].Y}, {reference[i].ModuleSize}, {reference[i].Count})";
             }
+            // The rows that gave a hit are the same ones too
+            if (mismatch is null && !actualRows.AsSpan().SequenceEqual(referenceRows))
+                mismatch = "other rows marked";
             await Assert.That(mismatch).IsNull().Because($"{name}, kernel={kernel}");
         }
         return (scenes, total, widthLimitScenes, fewestAtWidthLimit);
@@ -232,6 +237,15 @@ public class FinderRowKernelParityTest
                 scene.AsSpan((module + 3 * module) * width + x0 + 6 * module, module).Fill(255);
                 yield return ($"notched finder at the right edge, module {module}, {bars} bars", scene, width, height, 128, default, 1);
             }
+        }
+
+        // Fine texture with small finders in it, at heights where a window has its column whole: most of its windows are refused before the follow-ups
+        for (var seed = 0; seed < 48; seed++)
+        {
+            var texture = FinderTextureRenderer.Render(seed, out var width, out var height);
+            var threshold = Binarizer.ComputeOtsuThreshold(texture, out var grey);
+            yield return ($"texture {seed}, grey on", texture, width, height, threshold, grey, 1);
+            yield return ($"texture {seed}, grey off, stride 4", texture, width, height, threshold, default, 4);
         }
 
         foreach (var pitch in new[] { 2.0f, 2.1f, 2.2f })

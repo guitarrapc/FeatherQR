@@ -31,8 +31,8 @@ internal interface ICandidateDecoder<TInfo>
 
 /// <summary>
 /// The scan of the decoders that read around a single finder: a strided finder scan, then a full sweep unless it read a symbol
-/// or read one too long for the destination. In each, the first eight candidates, most confirmed first, less any inside a symbol
-/// that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
+/// or read one too long for the destination. In each, the first eight candidates its rows confirm, most confirmed first, with the
+/// sweep's only unconfirmed candidate and the strided scan's only candidate, less any inside a symbol that read but did not fit the destination. A successful decode ends the scan, a read that did not fit ends its candidate,
 /// and each candidate's grids see only its own results. Otherwise each finder scan reports the result that went furthest, and
 /// the scan the sweep's if it settled, the strided scan's if not.
 /// </summary>
@@ -45,6 +45,11 @@ internal static partial class CandidateScan
     /// <summary>Candidates actually tried, most confirmed first (false hits rank behind).</summary>
     public const int MaxCandidatesToTry = 8;
 
+    /// <summary>
+    /// The words the one-symbol scan marks its strided rows in, 64 rows a word: those of an image 8,192 pixels tall. A taller one's last strided rows are scanned twice.
+    /// </summary>
+    internal const int HitRowWords = 32;
+
     /// <summary>The largest module buffer taken from the stack. A larger one is rented, since the scan sits under the public image entry point.</summary>
     private const int MaxStackModuleBuffer = 512;
 
@@ -56,6 +61,7 @@ internal static partial class CandidateScan
     /// The widening trigger has to be a question about the symbol, and "did anything decode" is the only one available.
     /// The scan itself cannot ask it: every signal inside a flat candidate list is a statement about the image, so a second symbol or a noise artefact would answer it in the real symbol's place and suppress the sweep the symbol needed.
     /// Paid only on images the strided scan does not read, and on an image of one symbol it makes the detection envelope a superset of a full sweep's: the symbol is read if either scan reads it.
+    /// The sweep scans the rows the strided scan skipped, and again only those where it had a hit.
     /// After a read too long for the destination no sweep runs, so a second symbol that fits and that only the sweep finds is not read (a residual: qrcode-symbologies.md, single-finder candidate scan).
     /// </remarks>
     public static DecodeStatus Decode<TDecoder, TInfo>(ref TDecoder decoder, ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
@@ -64,9 +70,12 @@ internal static partial class CandidateScan
         // Hoisted: the two scans binarize the same buffer
         threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out grey);
         var image = new ImageView(luminance, width, height, threshold, grey);
-
+        Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        Span<ulong> hitRows = stackalloc ulong[HitRowWords];
+        var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);
+        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));
         Span<FinderPattern> tried = stackalloc FinderPattern[MaxCandidatesToTry];
-        var status = Scan<TDecoder, TInfo>(ref decoder, image, destination, out charsWritten, out info, fullSweep: false, skip: default, tried, out var triedCount, out var stridedFound);
+        var status = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, stridedFound), destination, out charsWritten, out info, skip: default, tried, out var triedCount, strided: true);
         noFinder = false;
         // Terminal, not just successful: DestinationTooSmall means the symbol was read, so no sweep runs and a probe for the
         // buffer's size costs what a sized call does. That relies on the segment decoders checking the bitstream before the
@@ -78,7 +87,9 @@ internal static partial class CandidateScan
         // A candidate equal to one the strided scan tried (same position and module size, to the bit) decodes the same way in the
         // sweep, so it is not tried again, unless that scan settled, when every candidate stays
         var skip = AttemptStatus.IsSettled(status) ? default : tried.Slice(0, triedCount);
-        var sweptStatus = Scan<TDecoder, TInfo>(ref decoder, image, destination, out var sweptChars, out var sweptInfo, fullSweep: true, skip, tried: default, out _, out var sweptFound);
+        var sweptFound = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, candidates, grey, hitRows);
+        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
+        var sweptStatus = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, sweptFound), destination, out var sweptChars, out var sweptInfo, skip, tried: default, out _);
         noFinder = stridedFound == 0 && sweptFound == 0;
         // Settled, not just successful: when the sweep is the scan that reads the symbol, its DestinationTooSmall or its verdict
         // on the content is the answer
@@ -105,11 +116,11 @@ internal static partial class CandidateScan
             ? FinderPatternFinder.FindCandidatesFullSweep(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey)
             : FinderPatternFinder.FindCandidates(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, found));
-        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount);
+        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount, strided: !fullSweep);
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates, less those equal to one in <paramref name="skip"/> and those
+    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/> and those
     /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
@@ -117,7 +128,7 @@ internal static partial class CandidateScan
     /// scan that settled on nothing settles on nothing again, and skipping it changes only a failure the caller does not report.
     /// A candidate inside a symbol that read is a finder-like pattern in that symbol's own data: symbols do not overlap.
     /// </remarks>
-    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount)
+    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, bool strided = false)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         triedCount = 0;
@@ -126,8 +137,11 @@ internal static partial class CandidateScan
         // says more than "not detected"
         var best = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
 
-        // No candidate, no module buffer: rMQR's is rented, and an image with no finder scans twice
-        if (ranked.IsEmpty)
+        // No candidate to decode, no module buffer: rMQR's is rented, and an image with no finder scans twice
+        var first = 0;
+        while (first < ranked.Length && !IsDecoded(image, ranked, first, strided))
+            first++;
+        if (first == ranked.Length)
             return best.Report(out charsWritten, out info);
 
         var moduleLength = decoder.ModuleBufferLength;
@@ -140,9 +154,13 @@ internal static partial class CandidateScan
             // Where each read that did not fit lies: a later candidate inside one is a finder-like pattern in that symbol's own data, not another symbol
             Span<SymbolCorners> readSymbols = stackalloc SymbolCorners[MaxCandidatesToTry];
             var readCount = 0;
-            var count = Math.Min(ranked.Length, MaxCandidatesToTry);
-            for (var c = 0; c < count; c++)
+            var placed = 0;
+            for (var c = first; c < ranked.Length && placed < MaxCandidatesToTry; c++)
             {
+                // Texture is no candidate, so it takes none of the eight places
+                if (c != first && !IsDecoded(image, ranked, c, strided))
+                    continue;
+                placed++;
                 // Not replaced by the next in rank: the candidates tried stay the first eight
                 if (FinderPatternFinder.ContainsCandidate(skip, ranked[c]))
                     continue;
@@ -171,4 +189,36 @@ internal static partial class CandidateScan
 
         return best.Report(out charsWritten, out info);
     }
+
+    /// <summary>
+    /// Whether candidate <paramref name="index"/> of the <paramref name="ranked"/> ones is decoded: confirmed on the rows a finder's centre square gives (<see cref="FinderPatternFinder.IsConfirmed"/>), or the only one of a sweep's that is not, or the only one of a strided scan's.
+    /// A <paramref name="strided"/> scan's candidate is counted as a sweep would count it: by the candidate of <paramref name="swept"/>, a sweep of the same image, that holds it, or on the rows around it.
+    /// </summary>
+    /// <remarks>
+    /// Most of the time an image of texture takes goes to decoding its candidates, and texture reads 1:1:3:1:1 on the rows of one grain, so it leaves many candidates unconfirmed.
+    /// Noise, blur or a bent lens can leave a real finder fewer rows, alone or among the confirmed finders of other symbols.
+    /// A swept candidate's count is its rows, so a second unconfirmed one costs nothing to find. A strided one's may need its rows rescanned, and the sweep that follows counts them all.
+    /// </remarks>
+    private static bool IsDecoded(in ImageView image, ReadOnlySpan<FinderPattern> ranked, int index, bool strided, ReadOnlySpan<FinderPattern> swept = default)
+    {
+        // A strided scan's only candidate is decoded either way, so its rows are not counted
+        if (strided && ranked.Length == 1)
+            return true;
+        if (IsConfirmed(image, ranked[index], strided, swept))
+            return true;
+        if (strided)
+            return false;
+        // From the end, where the unconfirmed rank: texture gives a second one at once
+        for (var i = ranked.Length - 1; i >= 0; i--)
+        {
+            if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool IsConfirmed(in ImageView image, in FinderPattern candidate, bool strided, ReadOnlySpan<FinderPattern> swept)
+        => strided
+            ? FinderPatternFinder.IsConfirmedByRows(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidate, swept)
+            : FinderPatternFinder.IsConfirmed(candidate.Count, candidate.ModuleSize);
 }

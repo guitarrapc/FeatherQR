@@ -92,5 +92,10 @@ internal static partial class FinderPatternFinder
             & Vector256.LessThanOrEqual((r3 - one).AsUInt16(), oneUnsigned)
             & Vector256.LessThanOrEqual((r4 - one).AsUInt16(), oneUnsigned)).ExtractMostSignificantBits();
     }
+
+    /// <summary>One bit for each of the sixteen windows from <paramref name="starts"/> and <paramref name="ends"/> on that is at most <see cref="LongestRefusedWindow"/> pixels long.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint ShortWindows16(ref short starts, ref short ends)
+        => Vector256.LessThanOrEqual(Vector256.LoadUnsafe(ref ends, 2) - Vector256.LoadUnsafe(ref starts), Vector256.Create((short)LongestRefusedWindow)).ExtractMostSignificantBits();
 }
 #endif

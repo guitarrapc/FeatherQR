@@ -1,0 +1,27 @@
+# Planted faults for the windows the finder's edge-list kernel refuses before its follow-ups (FinderPatternFinder.RowEdges.Refusals.cs):
+# each edge of the image the masks must not cross, a run that goes on past its mask on either side, the column's and the row's total
+# windows, each way the cross-check may still take a line (near miss, like edges, a small crisp pattern, a hole in a tall centre), the row
+# the second mask is read on, and the comparison with the neighbouring rows: both of them, its length, its right edge, and the windows
+# the grey levels still decide.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-early-refusals.tsv <out-dir> --filter "/*/*/(FinderRowRefusalsTest|FinderRowKernelParityTest)/*"
+#
+# On 2026-12-12 all 18 are caught.
+ER-top	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	&& y >= RefusalReach &&	&& y >= RefusalReach - 1 &&
+ER-bottom	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	y + RefusalReach <= height	y + RefusalReach <= height + 1
+ER-left	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	centreX >= RefusalReach &&	centreX >= RefusalReach - 1 &&
+ER-right	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	centreX + RefusalReach <= width	centreX + RefusalReach <= width + 1
+ER-run-past-after	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	after + r3 + r4 < RefusalReach	after + r3 + r4 <= RefusalReach
+ER-run-past-before	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	before + r1 + r0 < RefusalReach	before + r1 + r0 <= RefusalReach
+ER-column-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	if (!IsTotalInWindow(total, expected, acrossAxes: true))	if (!IsTotalInWindow(total, expected, acrossAxes: false))
+ER-strict-equal	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	Abs(6 * total - 14 * r2) < 3 * total	Abs(6 * total - 14 * r2) < 2 * total
+ER-near-miss	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	(greyOn && IsNearFinderRatio(r0, r1, r2, r3, r4))	(greyOn && total < 0)
+ER-like-edges	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	&& IsLikeEdgeLine(r0, r1, r2, r3, r4, rowShiftSign))	&& total < 0)
+ER-like-edges-sign	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	var rowShiftSign = Math.Sign(	var rowShiftSign = -Math.Sign(
+ER-crisp	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	if (!(ratio | crisp))	if (!ratio)
+ER-tall-centre	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	if (r2 >= 12)	if (r2 >= 13)
+ER-row	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Refusals.cs	below - ((r2 + 1) >> 1)	below - (r2 >> 1)
+ER-one-neighbour	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Vector128.cs	(above & window) != 0 & (below & window) != 0	(above & window) != 0 | (below & window) != 0
+ER-neighbour-length	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Vector128.cs	var window = (1u << (end - start)) - 1;	var window = (2u << (end - start)) - 1;
+ER-neighbour-right	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Vector128.cs	start + Vector128<byte>.Count > width	start + Vector128<byte>.Count > width + 16
+ER-near-left-in	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Simd.cs	var crispOnly = crispBits & ~strictBits & ~nearBits;	var crispOnly = crispBits & ~strictBits;

@@ -338,19 +338,57 @@ internal static partial class FinderPatternFinder
         }
     }
 
-    /// <summary>Stride- and kernel-selecting entry for parity tests.</summary>
-    internal static int FindCandidatesWith(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, int stride, FinderRowKernel kernel)
-        => FindCandidatesCore(luminance, width, height, threshold, grey, candidates, stride, kernel);
+    /// <summary>
+    /// <see cref="FindCandidates"/>, setting in <paramref name="hitRows"/> the bit of each strided row that gave a hit, for <see cref="FindCandidatesFullSweepSkipping"/> to leave the others out.
+    /// </summary>
+    /// <remarks>
+    /// Strided row i is bit i % 64 of word i / 64, and the caller clears them. A row past the words is not marked, and the sweep scans it again.
+    /// </remarks>
+    internal static int FindCandidatesMarkingRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, Span<ulong> hitRows)
+        => FindCandidatesCore(luminance, width, height, threshold, grey, candidates, CandidateRowStride, FinderRowKernel.Auto, hitRows);
 
-    private static int FindCandidatesCore(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<FinderPattern> candidates, int stride, FinderRowKernel kernel)
+    /// <summary>
+    /// <see cref="FindCandidatesFullSweep"/> without the strided rows that gave <see cref="FindCandidatesMarkingRows"/> no hit: a row's hits do not depend on the list they go to, so they give the sweep none either.
+    /// </summary>
+    /// <returns>The number of candidates written, bit for bit those of <see cref="FindCandidatesFullSweep"/>.</returns>
+    internal static int FindCandidatesFullSweepSkipping(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, ReadOnlySpan<ulong> hitRows)
+    {
+        var rentedEdges = RentEdgeBuffer(FinderRowKernel.Auto, width);
+        try
+        {
+            var candidateCount = 0;
+            for (var y = 0; y < height; y++)
+            {
+                if (y % CandidateRowStride == 0)
+                {
+                    var row = y / CandidateRowStride;
+                    if (row >> 6 < hitRows.Length && (hitRows[row >> 6] >> (row & 63) & 1) == 0)
+                        continue;
+                }
+                ScanRow(luminance, width, height, threshold, grey, y, FinderRowKernel.Auto, rentedEdges, candidates, ref candidateCount);
+            }
+            return candidateCount;
+        }
+        finally
+        {
+            ReturnEdgeBuffer(rentedEdges);
+        }
+    }
+
+    /// <summary>Stride- and kernel-selecting entry for parity tests.</summary>
+    internal static int FindCandidatesWith(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, int stride, FinderRowKernel kernel, Span<ulong> hitRows = default)
+        => FindCandidatesCore(luminance, width, height, threshold, grey, candidates, stride, kernel, hitRows);
+
+    private static int FindCandidatesCore(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<FinderPattern> candidates, int stride, FinderRowKernel kernel, Span<ulong> hitRows = default)
     {
         var rentedEdges = RentEdgeBuffer(kernel, width);
         try
         {
             var candidateCount = 0;
-            for (var y = 0; y < height; y += stride)
+            for (int y = 0, row = 0; y < height; y += stride, row++)
             {
-                ScanRow(luminance, width, height, threshold, grey, y, kernel, rentedEdges, candidates, ref candidateCount);
+                if (ScanRow(luminance, width, height, threshold, grey, y, kernel, rentedEdges, candidates, ref candidateCount) && row >> 6 < hitRows.Length)
+                    hitRows[row >> 6] |= 1ul << (row & 63);
             }
             return candidateCount;
         }
@@ -527,7 +565,8 @@ internal static partial class FinderPatternFinder
         return modules;
     }
 
-    private static void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, FinderRowKernel kernel, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
+    /// <summary>Merges the hits of row <paramref name="y"/> into the candidates. True when it gave one.</summary>
+    private static bool ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, FinderRowKernel kernel, Span<short> edges, Span<FinderPattern> candidates, ref int candidateCount)
     {
         // A buffer means the search chose an edge-list kernel for this width
         if (!edges.IsEmpty)
@@ -535,31 +574,29 @@ internal static partial class FinderPatternFinder
 #if NET8_0_OR_GREATER
             if (TakesVectorEdges(kernel))
             {
-                ScanRowEdges(luminance, width, height, threshold, grey, y, edges, candidates, ref candidateCount);
-                return;
+                return ScanRowEdges(luminance, width, height, threshold, grey, y, edges, candidates, ref candidateCount);
             }
 #endif
-            ScanRowEdgesScalar(luminance, width, height, threshold, grey, y, edges, candidates, ref candidateCount);
-            return;
+            return ScanRowEdgesScalar(luminance, width, height, threshold, grey, y, edges, candidates, ref candidateCount);
         }
 
 #if NET8_0_OR_GREATER
         // Vector256 acceleration implies Vector128, so one gate covers x64, ARM64 and WASM SIMD.
         if (kernel != FinderRowKernel.Scalar && Vector128.IsHardwareAccelerated && width >= 16)
         {
-            ScanRowMask(luminance, width, height, threshold, grey, y, candidates, ref candidateCount);
-            return;
+            return ScanRowMask(luminance, width, height, threshold, grey, y, candidates, ref candidateCount);
         }
 #endif
-        ScanRowScalar(luminance, width, height, threshold, grey, y, referenceWalk: kernel == FinderRowKernel.Scalar, candidates, ref candidateCount);
+        return ScanRowScalar(luminance, width, height, threshold, grey, y, referenceWalk: kernel == FinderRowKernel.Scalar, candidates, ref candidateCount);
     }
 
-    private static void ScanRowScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, bool referenceWalk, Span<FinderPattern> candidates, ref int candidateCount)
+    private static bool ScanRowScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, int y, bool referenceWalk, Span<FinderPattern> candidates, ref int candidateCount)
     {
         Span<int> runs = stackalloc int[5];
         var row = luminance.Slice(y * width, width);
         var runIndex = 0;
         var currentDark = false;
+        var hit = false;
 
         for (var x = 0; x < width; x++)
         {
@@ -605,7 +642,7 @@ internal static partial class FinderPatternFinder
             // The window is full and its fifth run, a dark one, has just ended
             if (IsFinderRatio(runs) || IsFinderRatioByCoverage(luminance, width, height, grey, runs, x, y, 1, 0) || IsRepeatedNearFinderRatio(luminance, width, height, threshold, runs[0], runs[1], runs[2], runs[3], runs[4], x, y))
             {
-                TryAddCandidate(luminance, width, height, threshold, grey, runs, x, y, referenceWalk, candidates, ref candidateCount);
+                hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, x, y, referenceWalk, candidates, ref candidateCount);
             }
 
             // Shift out the oldest dark/light pair. The window still starts with a dark run, and the incoming light run continues at index 3.
@@ -620,8 +657,9 @@ internal static partial class FinderPatternFinder
         // End of row: evaluate a complete trailing window
         if (runIndex == 4 && (IsFinderRatio(runs) || IsFinderRatioByCoverage(luminance, width, height, grey, runs, width, y, 1, 0) || IsRepeatedNearFinderRatio(luminance, width, height, threshold, runs[0], runs[1], runs[2], runs[3], runs[4], width, y)))
         {
-            TryAddCandidate(luminance, width, height, threshold, grey, runs, width, y, referenceWalk, candidates, ref candidateCount);
+            hit |= TryAddCandidate(luminance, width, height, threshold, grey, runs, width, y, referenceWalk, candidates, ref candidateCount);
         }
+        return hit;
     }
 
     /// <summary>Int-argument twin of the span <see cref="IsFinderRatio(ReadOnlySpan{int})"/> with identical float math.</summary>
@@ -804,7 +842,8 @@ internal static partial class FinderPatternFinder
     /// <summary>
     /// Cross-checks a horizontal hit vertically, then horizontally again, then diagonally, and merges the refined center into the candidate list.
     /// </summary>
-    private static void TryAddCandidate(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, ReadOnlySpan<int> runs, int endX, int y, bool referenceWalk, Span<FinderPattern> candidates, ref int candidateCount)
+    /// <returns>Whether the hit passed the checks.</returns>
+    private static bool TryAddCandidate(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, ReadOnlySpan<int> runs, int endX, int y, bool referenceWalk, Span<FinderPattern> candidates, ref int candidateCount)
     {
         var total = runs[0] + runs[1] + runs[2] + runs[3] + runs[4];
         var rowCenterX = endX - runs[4] - runs[3] - runs[2] / 2f;
@@ -812,10 +851,11 @@ internal static partial class FinderPatternFinder
         if (!TryCrossCheck(luminance, width, height, threshold, grey, rowCenterX, y, total, LikeEdgeShiftSign(runs), referenceWalk, out var centerX, out var centerY, out var refinedTotal)
             && !TryCrossCheckWholePattern(luminance, width, height, threshold, runs, endX, y, referenceWalk, out centerX, out centerY, out refinedTotal))
         {
-            return;
+            return false;
         }
 
         MergeHit(candidates, ref candidateCount, centerX, centerY, refinedTotal / 7f);
+        return true;
     }
 
     /// <summary>

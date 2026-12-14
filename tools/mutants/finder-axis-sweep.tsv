@@ -1,0 +1,27 @@
+# Planted faults for the angular sweep around a lone finder in vectors (FinderAxisEstimator.Vector128.cs) and what picks from it:
+# the bounds a ray must stay inside, the buffer shorter than the image, the reach of the lines beside the centre, a walk's half pixel and
+# its phases, the order the lines beside the centre are added in, the fit's table and its first of equal angles, the last directions and
+# trial angles, and the two degrees a chosen direction takes with it.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-axis-sweep.tsv <out-dir> --filter "/*/*/FinderAxisSweepParityTest/*"
+#
+# On 2026-12-12 18 of 19 are caught. AX-fit-equal needs two trial angles whose residuals are equal to the bit, and no scene has them.
+AX-left	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	centerX - reach >= 1f	centerX - reach >= -1f
+AX-top	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	centerY - reach >= 1f	centerY - reach >= -1f
+AX-right	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	centerX + reach <= width - 2	centerX + reach <= width
+AX-bottom	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	centerY + reach <= height - 2	centerY + reach <= height
+AX-short-buffer	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	=> (long)width * height <= pixels␤            && centerX	=> pixels > 0␤            && centerX
+AX-beside-reach	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	maxRunLength + Math.Max(uFallback, vFallback))	maxRunLength)
+AX-taken-3	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	SweepDirections - distance) < 2)	SweepDirections - distance) <= 2)
+AX-taken-wrap	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	if (Math.Min(distance, SweepDirections - distance) < 2)	if (distance < 2)
+AX-last-span	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	if (spans[degrees] < bestSpan)	if (spans[degrees] <= bestSpan && spans[degrees] < float.MaxValue)
+AX-fitted-kept	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.cs	                TakeDirection(spans, fittedDegrees);␤	
+AX-half-pixel	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	Vector128.Create(step - 0.5f)	Vector128.Create(step)
+AX-light-again	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	light = (light ^ entersRing) | leavesCentre;	light |= leavesCentre;
+AX-last-step	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	step <= maxRunLength; step += 1f	step < maxRunLength - 1f; step += 1f
+AX-threshold	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	Vector128.Create((int)threshold)	Vector128.Create(threshold + 1)
+AX-beside-order	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	Vector128.Create(0.5f, -0.5f, 1f, -1f)	Vector128.Create(1f, -1f, 0.5f, -0.5f)
+AX-last-directions	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	degrees < SweepDirections; degrees += Vector128<float>.Count)	degrees < SweepDirections - 2; degrees += Vector128<float>.Count)
+AX-fit-table	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	(3 * SweepDirections - 1 - i)	(3 * SweepDirections - i)
+AX-fit-equal	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	residuals.GetElement(lane) < bestResidual	residuals.GetElement(lane) <= bestResidual
+AX-fit-last-trials	src/FeatherQR/Internals/ImageDecoders/FinderAxisEstimator.Vector128.cs	trial < SweepDirections; trial += Vector128<float>.Count)	trial < SweepDirections - 2; trial += Vector128<float>.Count)
