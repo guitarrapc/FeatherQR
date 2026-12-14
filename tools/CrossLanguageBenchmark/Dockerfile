@@ -24,7 +24,7 @@ RUN cargo build --release --locked --target-dir /build/default \
     && if [ "$(uname -m)" = x86_64 ]; then RUSTFLAGS="-C target-cpu=x86-64-v3" cargo build --release --locked --target-dir /build/x86-64-v3; fi \
     && for dir in /build/*; do mkdir -p /opt/xlang/rust/$(basename $dir) && cp $dir/release/rqrr-cli $dir/release/fast_qr-cli $dir/release/qrcode-cli /opt/xlang/rust/$(basename $dir)/; done
 
-# Go: gozxing and go-qrcode at the versions go.mod pins, with go.sum checking their content. Without cgo the binaries are static, so
+# Go: gozxing, go-qrcode and go-qr at the versions go.mod pins, with go.sum checking their content. Without cgo the binaries are static, so
 # they run on the final stage's base: the default target (GOAMD64=v1 on x64, GOARM64=v8.0 on arm64), plus GOAMD64=v3 on x64.
 FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS go
 WORKDIR /src

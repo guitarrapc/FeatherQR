@@ -400,7 +400,7 @@ static class Svg
             "A sample set's image is read upright and at the three other right angles. Its text file names one text, and a read with",
             "another text was the symbol in another character set or text format, or another symbol in the image.",
             "BoofCV's photographs are labelled with corners, not texts, so a text counts only when another read in the set gives it too.",
-            "zxing-cpp tests against its sample sets, and BoofCV against its photographs.",
+            "zxing-cpp tests against its sample sets, BoofCV against its photographs, and go-qr tuned its decoder on BoofCV's photographs.",
             $"{run.Baseline}'s tests read the sample sets, and its development measured both.");
         foreach (var set in run.Sets.OrderBy(s => s.Source == "boofcv" ? 0 : 1))
         {

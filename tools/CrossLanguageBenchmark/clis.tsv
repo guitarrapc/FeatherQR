@@ -43,3 +43,5 @@ gozxing-default	/opt/xlang/go/default/gozxing-cli
 gozxing-v3	/opt/xlang/go/x86-64-v3/gozxing-cli
 go-qrcode-default	/opt/xlang/go/default/go-qrcode-cli
 go-qrcode-v3	/opt/xlang/go/x86-64-v3/go-qrcode-cli
+go-qr-default	/opt/xlang/go/default/go-qr-cli
+go-qr-v3	/opt/xlang/go/x86-64-v3/go-qr-cli
