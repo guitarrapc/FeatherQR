@@ -1,6 +1,6 @@
 # Probes behind the image read gap plan
 
-Research for [image-read-gap-plan.md](../image-read-gap-plan.md), measured on 2026-12-10 at commit 66efe8d5. It is deleted with the plan.
+Research for [image-read-gap-plan.md](../image-read-gap-plan.md), measured on 2026-12-10 at commit 66efe8d5, and for four images more on 2026-12-14 at commit 4cc3557d. It is deleted with the plan.
 
 ## How the images were read
 
@@ -14,6 +14,7 @@ Research for [image-read-gap-plan.md](../image-read-gap-plan.md), measured on 20
   - A minimum filter of radius 1, 2 and 3, which spreads dark by that many pixels.
 - Regional floor: `LocalBinarizer.MinDynamicRange` set to 8 and to 16 in a scratch tree, and the public read run again. Its reads were not compared by text.
 - Texts: each text a whole-image change read was compared by hash with other readers' reads of the gap images. No text was written down.
+- The four images of 2026-12-14: the same reads, with corners from another reader's .NET package and the several-symbol call besides. A sample image's texts were compared with its text file, and a photograph's with what this library reads from the other photographs of its folder. Where the stages left the cause open, a scratch tree printed the dimension candidates tried and the mesh's pattern searches, and a second one widened the alignment search's row scan by two modules on each side.
 
 ## Each image
 
@@ -47,6 +48,10 @@ The stage is the furthest any reading reached. A finder count is the finders of 
 | Finders lost | blurred/image040 | 504 × 657 | 4.8 | 0 finders, motion blur | none |
 | Finders lost | blurred/image021 | 3024 × 4032 | 19.0 | candidates on all three finders at half scale in the regional pass, and another triple selected, one of three symbols | none |
 | Wrong version | high_version/image030 | 3345 × 1299 | 6.1 | 3 finders in the regional pass, a grid at version 24 for a version 25 symbol, fails in error correction | threshold 175, which read another symbol of the photograph |
+| Binarization, threshold | curved/image016 | 756 × 1008 | 5.0 | a triple at version 1 at full and half scale, fails in error correction, one of two symbols | threshold 115 |
+| Alignment search | qrcode-2/high-res-1 (90°, 270°) | 350 × 375 | 2.2 | 3 finders, the version information names 34, the grids at 34 fail in error correction, at 90° the four patterns on the top timing line not found | none. With the row scan widened, 90° reads |
+| No gap | qrcode-2/16 (4 turns) | 260 × 260 | 1.9 | the one-symbol call reads the outer version 6 symbol, the several-symbol call the inner version 4 one too | |
+| No image read | qrcode-2/33 (4 turns) | 87 × 107 | 3.0 | version 1, error correction finds no error, a Hanzi mode segment refused as an invalid bitstream | none |
 
 ## What the probes leave open
 
@@ -54,3 +59,4 @@ The stage is the furthest any reading reached. A finder count is the finders of 
 - The whole-image changes do not say which part of the decode the change helped. A threshold that reads gives a two-level image, on which no stage that measures grey levels runs. Phase 2 reads the grey image at its threshold instead, so its count can differ.
 - On the photographs of several symbols, some changes read another symbol of the photograph. Two of those texts are not confirmed by another reader in these probes: one in nominal/image003, and the read at threshold 175 in high_version/image030.
 - Which of the five data-stage images need erasures, and which need the modules classified again from the levels of the function patterns, is not measured on this library's grids.
+- With the row scan widened, the alignment search still misses one interior pattern of qrcode-2/high-res-1 at 270°, 1.4 modules from its prediction, where it finds it at the other three turns. Its runs pass the column cross-check, and one sample of the dark ring, on the diagonal, falls on a light pixel where the pattern's corner is eroded. The cross-check reads the column that holds the hit's centre, the right pixel of a 2-pixel centre run, so the centre it measures moves by half a pixel with the turn, and with it that sample, between a dark and a light row. A later pass reads the symbol at every turn, at 270° with 266 errors corrected where the other turns correct 96. Nothing was changed for it.

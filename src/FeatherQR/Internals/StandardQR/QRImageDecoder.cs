@@ -1358,8 +1358,12 @@ internal static partial class QRImageDecoder
 
             // Expanding search window, since mild perspective shifts the true position
             // further from the parallelogram prediction as the tilt grows.
-            foreach (var allowance in stackalloc float[] { 4f, 8f, 16f })
+            // From version 7 the pattern has neighbours one lattice step left and up, whole patterns that pass every check, so the window stops halfway to them.
+            // Halfway is measured in the module length the grid axes give at the corner, which foreshortening there shortens. A square half a step wide reaches no point a whole step away at any turn.
+            var widest = dimension >= 45 ? LatticeStep(dimension) / 2f * Math.Min(Length(axisX), Length(axisY)) / moduleSize : 16f;
+            foreach (var step in stackalloc float[] { 4f, 8f, 16f })
             {
+                var allowance = Math.Min(step, widest);
                 if (TryFindAlignment(luminance, width, height, threshold, grey, expectedX, expectedY, moduleSize, axisX, axisY, allowance, out var alignmentX, out var alignmentY))
                 {
                     alignmentAnchored = true;
@@ -1373,11 +1377,25 @@ internal static partial class QRImageDecoder
                         alignmentX, alignmentY,
                         bottomLeft.X, bottomLeft.Y);
                 }
+                if (allowance >= widest)
+                    break;
             }
         }
 
         // No alignment pattern (version 1) or not found: parallelogram corner
         return BuildParallelogramTransform(topLeft, topRight, bottomLeft, dimension);
+    }
+
+    private static float Length((float X, float Y) vector) => (float)Math.Sqrt(vector.X * vector.X + vector.Y * vector.Y);
+
+    /// <summary>Modules between the last two alignment pattern centres of a version 7+ symbol, so between the bottom-right pattern and its neighbours.</summary>
+    private static int LatticeStep(int dimension)
+    {
+        var centres = QRCodeConstants.AlignmentPatternBaseValues.Slice(((dimension - 17) / 4 - 1) * 7, 7);
+        var last = centres.Length - 1;
+        while (centres[last] == 0)
+            last--;
+        return centres[last] - centres[last - 1];
     }
 
     /// <summary>The grid transform from the three finder centers alone, the bottom-right corner completing the parallelogram.</summary>
