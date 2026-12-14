@@ -3,6 +3,8 @@
 # pinned toolchains, for linux/amd64 and linux/arm64. See .github/docs/specs/qrcode-cross-language-benchmark.md.
 #
 #   docker build -f tools/CrossLanguageBenchmark/Dockerfile --build-arg XLANG_COMMIT=$(git rev-parse HEAD) -t featherqr-xlang .
+#
+# A local build adds the held-out photographs with --build-context holdout=.references/holdout (see the holdout stage).
 #   docker run --rm --cpuset-cpus 2,3 --memory 4g -e XLANG_IMAGE=$(docker image inspect -f '{{.Id}}' featherqr-xlang) -v xlang-out:/out featherqr-xlang run
 #
 # On Docker Desktop for Windows, /out is a named volume rather than a host folder: through the Windows bind mount, a file written
@@ -15,6 +17,12 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:8c6edfb26c85153f236d26efebd9
 RUN mkdir /photos \
     && curl -fsSL --retry 3 -o /photos/qrcodes_v3.zip https://boofcv.org/notwiki/regression/fiducial/qrcodes_v3.zip \
     && echo "a136c676448e9bafbe5c2fe9487728b0da3c823aeace6bc74d1c7fb2f86fe7be  /photos/qrcodes_v3.zip" | sha256sum -c -
+
+# The held-out photographs: QR codes photographed on flat and bent surfaces (Benito-Altamirano and Martínez-Carpena, Universitat de
+# Barcelona, CC BY 4.0, doi:10.17632/m6mfwc52vk.1). Their host answers a script with a browser check, so they cannot be downloaded here.
+# This stage is empty, and a local build replaces it with a folder that holds qr_codes_in_surfaces.zip, downloaded by hand:
+#   docker build ... --build-context holdout=.references/holdout ...
+FROM scratch AS holdout
 
 # Rust: the shipped default target, plus x86-64-v3 on x64. The binaries run on the final stage's newer glibc.
 FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS rust
@@ -129,10 +137,16 @@ RUN dotnet publish tools/CrossLanguageBenchmark/dotnet/cli -c Release -o /opt/xl
     && dotnet /opt/xlang/collector/collector.dll corpus --out /opt/xlang/corpus \
     && cp tools/CrossLanguageBenchmark/clis.tsv /opt/xlang/clis.tsv
 
-# The accuracy pass's image sets: zxing-cpp's sample sets as the test fixtures hold them, and BoofCV's photographs.
+# The accuracy pass's image sets: zxing-cpp's sample sets as the test fixtures hold them, BoofCV's photographs, and the held-out
+# photographs when the build was handed them.
 COPY tests/FeatherQR.Tests/Fixtures/RealImages/zxing-cpp-samples/ /opt/xlang/sets/zxing-cpp-samples/
 RUN --mount=type=bind,from=photos,source=/photos,target=/photos \
     dotnet /opt/xlang/collector/collector.dll photos --zip /photos/qrcodes_v3.zip --out /opt/xlang/sets/boofcv
+RUN --mount=type=bind,from=holdout,target=/holdout \
+    if [ -f /holdout/qr_codes_in_surfaces.zip ]; then \
+        echo "706352654a744217b6853c77362f4a32cc318d941b715423948ba2108aae7523  /holdout/qr_codes_in_surfaces.zip" | sha256sum -c - \
+        && dotnet /opt/xlang/collector/collector.dll surfaces --zip /holdout/qr_codes_in_surfaces.zip --out /opt/xlang/sets/surfaces; \
+    fi
 
 COPY --from=rust /opt/xlang/rust/ /opt/xlang/rust/
 COPY --from=go /opt/xlang/go/ /opt/xlang/go/

@@ -11,6 +11,7 @@ using System.Text.Json;
 //   compare  [--run FILE] [--outside FILE,FILE] [--bdn FILE,FILE] [--bdn-cli featherqr-jit] [--out /out]
 //   agree    --runs FIRST,SECOND [--baseline featherqr-jit] [--out /out]   two runs of one commit held against each other on ratios
 //   photos   --zip FILE [--out /opt/xlang/sets/boofcv]   BoofCV's QR photographs, unpacked from the set's zip
+//   surfaces --zip FILE [--out /opt/xlang/sets/surfaces]   the held-out photographs of QR codes on surfaces, unpacked from the set's zip
 //   accuracy [--corpus DIR] [--sets /opt/xlang/sets] [--clis FILE] [--cli a,b] [--image-timeout-s 60] [--set-budget-min 60] [--parallel N] [--scratch /tmp/xlang-accuracy] [--out /out]
 //
 // --filter keeps the manifest entries whose key contains any of the texts, such as decode-image or qr-url.
@@ -18,7 +19,7 @@ using System.Text.Json;
 
 if (args.Length == 0)
 {
-    Console.Error.WriteLine("usage: collector <corpus|run|outside|cold|compare|agree|photos|accuracy> [options]; see Program.cs");
+    Console.Error.WriteLine("usage: collector <corpus|run|outside|cold|compare|agree|photos|surfaces|accuracy> [options]; see Program.cs");
     return 2;
 }
 
@@ -27,6 +28,7 @@ var outDir = Option("--out") ?? args[0] switch
 {
     "corpus" => "/opt/xlang/corpus",
     "photos" => "/opt/xlang/sets/boofcv",
+    "surfaces" => $"/opt/xlang/sets/{AccuracyCommand.SurfacesSource}",
     _ => "/out",
 };
 
@@ -38,6 +40,8 @@ switch (args[0])
         return 0;
     case "photos":
         return AccuracyCommand.Unpack(Option("--zip") ?? throw new ArgumentException("photos needs --zip FILE."), outDir);
+    case "surfaces":
+        return AccuracyCommand.UnpackSurfaces(Option("--zip") ?? throw new ArgumentException("surfaces needs --zip FILE."), outDir);
     case "accuracy":
         return AccuracyCommand.Execute(corpus, Option("--sets") ?? "/opt/xlang/sets", Clis(), everyCli: Option("--cli") is not null,
             new AccuracySettings(TimeSpan.FromSeconds(Double("--image-timeout-s", 60)), TimeSpan.FromMinutes(Double("--set-budget-min", 60)),
