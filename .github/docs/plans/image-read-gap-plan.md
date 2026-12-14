@@ -304,6 +304,11 @@ The classes each phase is tested over, with its negative (the same render with i
 - Price, against main, each built apart:
   - The version 40 render at 3 px a module, three rounds in turn on two pinned cores. The corner search takes 500 to 502 ns in a Unity 6.7 IL2CPP player, against 615 to 630 on main and 999 to 1,001 before. On CoreCLR with vectors off it takes 444 to 445 ns, against 597 to 604 and 983 to 1,002. With vectors on it takes 473 to 475 ns, as before. The whole read does not move on any of them.
   - The failure set with vectors off, each input the fastest of three runs in turn on two pinned cores: every input within 1 % of main. The damaged rMQR, which does not search for this pattern, ranges as widely as main's own runs.
+- Not taken: the vector walk with the scalar walk's shortcuts, timed over random scenes of 48 modules at 2 to 8 px a module with one pattern near the prediction or none, and on the version 40 render. None beat the commit at every module size.
+  - The same start and stop: slower at every module size, and 7 to 15 % slower with no pattern in the window, where neither fires.
+  - The same, with the mask built only over the columns that could still win and the scalar walk for spans under 16 px: up to 6 % faster at 5 px a module and up with a pattern near, slower at 2 and 3 px.
+  - The scalar walk once a hit is held: 451 to 476 ns on the version 40 render against 474 to 509, but up to 22 % slower at 6 to 8 px a module.
 - Lessons:
   - The walk's state cost more than the pixels it read. The pixel walk with the same shortcuts took main's time; walking run by run took a quarter off it.
-  - On x64 the scalar walk now finds the version 40 corner pattern faster than the vector walk, 445 ns against 473, because the vector walk reads its whole row.
+  - The scalar walk beats the vector walk on the version 40 render, 445 ns against 473, but not in general. Over the random scenes it is faster at 2 px a module, ties at 3, and is slower from 4 px up.
+  - Shortcuts that pay in the scalar walk need not pay in the vector walk: a check at each dark run costs more there than the runs it skips.
