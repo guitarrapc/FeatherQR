@@ -36,12 +36,15 @@ internal static partial class SvgWriter
     public static string GetString<TView>(in TView view, in SymbolImageOptions options)
         where TView : struct, IModuleMatrixView
     {
-        var layout = ImageLayout.Create(in view, in options);
-        var icon = IconArea.Get(in view, in options);
-        var rented = ArrayPool<byte>.Shared.Rent(MaxLength(in view, in options, in layout));
+        // Every read is of one copy: the buffer is sized from the options, the path is written into it unchecked, and the caller's
+        // storage behind the reference may change meanwhile.
+        var snapshot = options;
+        var layout = ImageLayout.Create(in view, in snapshot);
+        var icon = IconArea.Get(in view, in snapshot);
+        var rented = ArrayPool<byte>.Shared.Rent(MaxLength(in view, in snapshot, in layout));
         try
         {
-            var length = Write(in view, in options, in layout, in icon, rented);
+            var length = Write(in view, in snapshot, in layout, in icon, rented);
             return Encoding.ASCII.GetString(rented, 0, length);
         }
         finally
@@ -53,13 +56,15 @@ internal static partial class SvgWriter
     public static int Write<TView>(in TView view, IBufferWriter<byte> writer, in SymbolImageOptions options)
         where TView : struct, IModuleMatrixView
     {
-        var layout = ImageLayout.Create(in view, in options);
-        var icon = IconArea.Get(in view, in options);
+        // One copy for every read, as in GetString.
+        var snapshot = options;
+        var layout = ImageLayout.Create(in view, in snapshot);
+        var icon = IconArea.Get(in view, in snapshot);
         // Written in full first, so the caller's writer is asked for the exact length and not for the bound.
-        var rented = ArrayPool<byte>.Shared.Rent(MaxLength(in view, in options, in layout));
+        var rented = ArrayPool<byte>.Shared.Rent(MaxLength(in view, in snapshot, in layout));
         try
         {
-            var length = Write(in view, in options, in layout, in icon, rented);
+            var length = Write(in view, in snapshot, in layout, in icon, rented);
             rented.AsSpan(0, length).CopyTo(BufferWriterSpan.Get(writer, length));
             writer.Advance(length);
             return length;

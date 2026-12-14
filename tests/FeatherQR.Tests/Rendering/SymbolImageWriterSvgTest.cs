@@ -356,6 +356,72 @@ public class SymbolImageWriterSvgTest
         }
     }
 
+    /// <summary>
+    /// The buffer is sized from the options and the path is written into it without bounds checks, so the writer reads them once at its
+    /// entry: a second read through the caller's reference could disagree with the size. The view here changes the caller's options when
+    /// its modules are read, during the sizing for shaped modules and during the scan for a finder style.
+    /// </summary>
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    public async Task OptionsChangedDuringTheWrite_DoNotReachTheDocument(bool shapedModules, bool bufferWriter)
+    {
+        var data = QRCodeGenerator.Create("options read once", QREccLevel.M);
+        var original = shapedModules
+            ? new SymbolImageOptions { ModuleStyle = ModuleStyle.RoundedSquare }
+            : new SymbolImageOptions { FinderPatternStyle = FinderPatternStyle.Circle };
+        var changed = shapedModules
+            ? original with { ModuleStyle = ModuleStyle.Square }
+            : original with { FinderPatternStyle = FinderPatternStyle.RoundedSquare };
+        var expected = SvgWriter.GetString(new StandardQrMatrixView(data), original);
+
+        var box = new OptionsBox { Options = original };
+        var view = new ChangingView(new StandardQrMatrixView(data), () => box.Options = changed);
+        string written;
+        if (bufferWriter)
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            SvgWriter.Write(view, writer, in box.Options);
+            written = Encoding.ASCII.GetString(writer.WrittenSpan);
+        }
+        else
+        {
+            written = SvgWriter.GetString(view, in box.Options);
+        }
+
+        await Assert.That(box.Options).IsEqualTo(changed).Because("the view changed the caller's options during the write");
+        await Assert.That(written).IsEqualTo(expected);
+    }
+
+    private sealed class OptionsBox
+    {
+        public SymbolImageOptions Options;
+    }
+
+    /// <summary>A symbol's view that runs an action each time its packed modules are read.</summary>
+    private readonly struct ChangingView(StandardQrMatrixView inner, Action onCoreBits) : IModuleMatrixView
+    {
+        public int Width => inner.Width;
+        public int Height => inner.Height;
+        public int CoreWidth => inner.CoreWidth;
+        public int CoreHeight => inner.CoreHeight;
+        public ReadOnlySpan<byte> CoreBits
+        {
+            get
+            {
+                onCoreBits();
+                return inner.CoreBits;
+            }
+        }
+        public bool GetCoreModule(int coreRow, int coreCol) => inner.GetCoreModule(coreRow, coreCol);
+        public bool IsFinderPattern(int coreRow, int coreCol) => inner.IsFinderPattern(coreRow, coreCol);
+        public int FinderPatternCount => inner.FinderPatternCount;
+        public void GetFinderPatternOrigin(int index, out int coreRow, out int coreCol) => inner.GetFinderPatternOrigin(index, out coreRow, out coreCol);
+        public bool SupportsIcon => inner.SupportsIcon;
+    }
+
     private static SymbolImageWriterPngTest.Grid Build(int width, int height, Func<int, int, Random, bool> dark, int seed)
     {
         var rng = new Random(seed);
