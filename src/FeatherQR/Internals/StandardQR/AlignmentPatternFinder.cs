@@ -59,6 +59,10 @@ internal static partial class AlignmentPatternFinder
         // A row farther than the best hit plus the cross check's recentering (under a module and a pixel) cannot beat it.
         // Row stride: the pattern's center dark run is ~1 module tall, so scanning every half-run-th row cannot miss it, and the vertical cross-check recenters exactly regardless of which row inside the run was hit.
         var expected = ExpectedRuns.FromAxes(axisX, axisY, moduleSize);
+        // A row hit counts when its centre run reaches the window's columns, as a hit counts when its row lies inside the window, so the reach is the same along both image axes.
+        // The row is read past the window's sides by what the runs around such a run span: a light run and the centre run together are under three modules.
+        var reach = (int)(3f * expected.Row) + 1;
+        var window = new RowWindow(Math.Max(0, minX - reach), Math.Min(width - 1, maxX + reach), minX, maxX);
         var best = new NearestHit(expectedX, expectedY);
         var step = Math.Max(1, (int)(expected.Column / 2f));
         var midY = (minY + maxY) / 2;
@@ -68,9 +72,9 @@ internal static partial class AlignmentPatternFinder
                 break;
 
             if (midY + offset <= maxY)
-                scan.ScanRow(luminance, width, height, threshold, midY + offset, minX, maxX, expected, axisX, axisY, ref best);
+                scan.ScanRow(luminance, width, height, threshold, midY + offset, window, expected, axisX, axisY, ref best);
             if (offset != 0 && midY - offset >= minY)
-                scan.ScanRow(luminance, width, height, threshold, midY - offset, minX, maxX, expected, axisX, axisY, ref best);
+                scan.ScanRow(luminance, width, height, threshold, midY - offset, window, expected, axisX, axisY, ref best);
         }
 
         if (!best.Found)
@@ -127,6 +131,22 @@ internal static partial class AlignmentPatternFinder
         }
     }
 
+    /// <summary>The pixels a row scan reads, and the columns a hit's centre run must reach.</summary>
+    private readonly struct RowWindow(int start, int end, int minX, int maxX)
+    {
+        private readonly int _minX = minX;
+        private readonly int _maxX = maxX;
+
+        /// <summary>First pixel read.</summary>
+        public int Start { get; } = start;
+
+        /// <summary>Last pixel read.</summary>
+        public int End { get; } = end;
+
+        /// <summary>Whether a dark run of <paramref name="length"/> pixels from <paramref name="start"/> reaches the window's columns.</summary>
+        public bool Reaches(int start, int length) => start <= _maxX && start + length > _minX;
+    }
+
     /// <summary>The cross-checked hit nearest the predicted center so far.</summary>
     private struct NearestHit(float expectedX, float expectedY)
     {
@@ -136,6 +156,13 @@ internal static partial class AlignmentPatternFinder
         private float _distanceSquared = float.MaxValue;
 
         public readonly float Distance => (float)Math.Sqrt(_distanceSquared);
+
+        /// <summary>Whether a hit at <paramref name="x"/> could be nearer than the best so far. The cross check keeps a candidate's x, so its distance is at least the one across.</summary>
+        public readonly bool CouldTake(float x)
+        {
+            var dx = x - expectedX;
+            return dx * dx < _distanceSquared;
+        }
 
         public void Offer(float x, float y)
         {
@@ -154,40 +181,40 @@ internal static partial class AlignmentPatternFinder
 
     private interface IRowScan
     {
-        void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, int minX, int maxX, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best);
+        void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best);
     }
 
     /// <summary>The shipped row scan: the vector mask walk where a row holds a block, the scalar walk elsewhere.</summary>
     private readonly struct DispatchedRowScan : IRowScan
     {
-        public void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, int minX, int maxX, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
+        public void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
         {
 #if NET8_0_OR_GREATER
             // SIMD path: classify pixels into a dark bitmask with vector compares (32 per AVX2 compare, 64 per NEON fold, 16 per 128-bit compare), then walk RUNS via tzcnt instead of pixels. Vector256 acceleration implies Vector128, so one gate covers x64, ARM64 and WASM SIMD.
-            if (Vector128.IsHardwareAccelerated && maxX - minX + 1 >= 16)
+            if (Vector128.IsHardwareAccelerated && window.End - window.Start + 1 >= 16)
             {
-                ScanRowMask(luminance, width, height, threshold, y, minX, maxX, expected, axisX, axisY, ref best);
+                ScanRowMask(luminance, width, height, threshold, y, window, expected, axisX, axisY, ref best);
                 return;
             }
 #endif
-            ScanRowScalar(luminance, width, height, threshold, y, minX, maxX, expected, axisX, axisY, ref best);
+            ScanRowScalar(luminance, width, height, threshold, y, window, expected, axisX, axisY, ref best);
         }
     }
 
     private readonly struct ScalarRowScan : IRowScan
     {
-        public void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, int minX, int maxX, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
-            => ScanRowScalar(luminance, width, height, threshold, y, minX, maxX, expected, axisX, axisY, ref best);
+        public void ScanRow(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
+            => ScanRowScalar(luminance, width, height, threshold, y, window, expected, axisX, axisY, ref best);
     }
 
-    private static void ScanRowScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, int minX, int maxX, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
+    private static void ScanRowScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, int y, in RowWindow window, ExpectedRuns expected, (float X, float Y) axisX, (float X, float Y) axisY, ref NearestHit best)
     {
         // Track the last three completed runs as [light, dark, light]. A window is evaluated whenever a light run completes (light → dark transition).
         Span<int> runs = stackalloc int[3];
         var runIndex = -1; // -1: waiting for the first light run
         var currentDark = false;
 
-        for (var x = minX; x <= maxX; x++)
+        for (var x = window.Start; x <= window.End; x++)
         {
             var dark = luminance[y * width + x] < threshold;
 
@@ -217,7 +244,7 @@ internal static partial class AlignmentPatternFinder
             }
 
             // A window [light, dark, light] just completed (transition to dark)
-            if (IsAlignmentRatio(runs, expected.Row))
+            if (window.Reaches(x - runs[2] - runs[1], runs[1]) && IsAlignmentRatio(runs, expected.Row))
             {
                 // Candidate center = middle of the dark run
                 var candidateX = x - runs[2] - runs[1] / 2f;

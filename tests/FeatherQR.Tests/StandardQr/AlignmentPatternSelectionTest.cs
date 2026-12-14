@@ -33,6 +33,26 @@ public class AlignmentPatternSelectionTest
     }
 
     /// <summary>
+    /// Two real patterns off the prediction, the farther one on the middle row the scan starts from and the nearer one two rows below.
+    /// The nearer one lies 3 modules across from the prediction, under the farther one's 4, so a search that stops checking candidates that far across returns the wrong one.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Find_NearerPatternMetAfterAFartherOne_ReturnsTheNearer(bool scalar)
+    {
+        var image = Blank();
+        DrawAlignmentPattern(image, 11, 15);
+        DrawAlignmentPattern(image, 18, 17);
+
+        var (found, x, y) = Find(image, 15, 15, scalar);
+
+        await Assert.That(found).IsTrue();
+        await Assert.That(x).IsEqualTo(Center(18)).Within(1f);
+        await Assert.That(y).IsEqualTo(Center(17)).Within(1f);
+    }
+
+    /// <summary>
     /// A pattern on the prediction with one dark module in its light ring passes the
     /// light-dark-light runs through its center and the dark ring, like data can. Only the
     /// light ring tells it apart, and the real pattern five modules away must win.
