@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1072" viewBox="0 0 820 1072">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
+.bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.s{font-size:11px}
+.gr{stroke:#d1d9e0;stroke-width:1}.base{fill:#257de0}.oth{fill:#8c959f}.rej{fill:#d1242f}.nb{fill:#f6f8fa}
+.b0{fill:#e6f1fb}.b1{fill:#b5d4f4}.b2{fill:#85b7eb}.b3{fill:#378add}.b4{fill:#185fa5}.b5{fill:#0c447c}.b6{fill:#042c53}
+.k0,.k1,.k2{fill:#1f2328}.k3,.k4,.k5,.k6{fill:#ffffff}
+@media (prefers-color-scheme:dark){
+text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}.rej{fill:#f85149}.nb{fill:#151b23}
+.b0{fill:#0c2340}.b1{fill:#0c447c}.b2{fill:#185fa5}.b3{fill:#378add}.b4{fill:#85b7eb}.b5{fill:#b5d4f4}.b6{fill:#e6f1fb}
+.k0,.k1,.k2,.k3{fill:#ffffff}.k4,.k5,.k6{fill:#0d1117}
+}
+</style>
+<rect class="bg" width="820" height="1072"/>
+<text x="16" y="30" class="h1">Time per call on one Standard QR code, linux-x64, AMD EPYC 7763 64-Core Processor</text>
+<text x="16" y="50" class="mu">2026-12-14, FeatherQR 2.0.0-rc.2 at 20bacc9 on main, run 49243819183</text>
+<text x="16" y="68" class="mu s">The entry is qr-url: Standard QR version 3, 29 × 29 modules, error correction level L, a 48-character URL.</text>
+<text x="16" y="84" class="mu s">Each bar is a library's median per call, with its time against FeatherQR's. The axis is linear from 0.</text>
+<text x="16" y="100" class="mu s">A time holds for this CPU only, so compare runs by their ratios. The summary beside this chart covers every entry.</text>
+<text x="16" y="142" class="h2">Encode</text>
+<line class="gr" x1="262" y1="152" x2="262" y2="486"/>
+<text x="262" y="500" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="377" y1="152" x2="377" y2="486"/>
+<text x="377" y="500" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="492" y1="152" x2="492" y2="486"/>
+<text x="492" y="500" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="607" y1="152" x2="607" y2="486"/>
+<text x="607" y="500" class="mu s" text-anchor="middle">300 µs</text>
+<line class="gr" x1="722" y1="152" x2="722" y2="486"/>
+<text x="722" y="500" class="mu s" text-anchor="middle">400 µs</text>
+<text x="16" y="169" class="h2">FeatherQR</text>
+<text x="214" y="169" class="mu s">.NET</text>
+<rect class="base" x="262" y="158" width="2.4" height="14" rx="2"/>
+<text x="270.4" y="169">2.12 µs<tspan class="mu s"> (baseline)</tspan></text>
+<text x="16" y="191">Net.Codecrete.QrCodeGenerator</text>
+<text x="214" y="191" class="mu s">.NET</text>
+<rect class="oth" x="262" y="180" width="6.2" height="14" rx="2"/>
+<text x="274.2" y="191">5.42 µs<tspan class="mu s"> (2.55×)</tspan></text>
+<text x="16" y="213">go-qr</text>
+<text x="214" y="213" class="mu s">Go</text>
+<rect class="oth" x="262" y="202" width="27.6" height="14" rx="2"/>
+<text x="295.6" y="213">24.0 µs<tspan class="mu s"> (11.3×)</tspan></text>
+<text x="16" y="235">libqrencode</text>
+<text x="214" y="235" class="mu s">C</text>
+<rect class="oth" x="262" y="224" width="50.2" height="14" rx="2"/>
+<text x="318.2" y="235">43.6 µs<tspan class="mu s"> (20.6×)</tspan></text>
+<text x="16" y="257">libzint</text>
+<text x="214" y="257" class="mu s">C</text>
+<rect class="oth" x="262" y="246" width="53.7" height="14" rx="2"/>
+<text x="321.7" y="257">46.7 µs<tspan class="mu s"> (22.0×)</tspan></text>
+<text x="16" y="279">fast_qr</text>
+<text x="214" y="279" class="mu s">Rust</text>
+<rect class="oth" x="262" y="268" width="72.5" height="14" rx="2"/>
+<text x="340.5" y="279">63.0 µs<tspan class="mu s"> (29.7×)</tspan></text>
+<text x="16" y="301">QRCoder</text>
+<text x="214" y="301" class="mu s">.NET</text>
+<rect class="oth" x="262" y="290" width="84" height="14" rx="2"/>
+<text x="352" y="301">73.1 µs<tspan class="mu s"> (34.4×)</tspan></text>
+<text x="16" y="323">ZXingCpp</text>
+<text x="214" y="323" class="mu s">.NET</text>
+<rect class="oth" x="262" y="312" width="100.7" height="14" rx="2"/>
+<text x="368.7" y="323">87.6 µs<tspan class="mu s"> (41.2×)</tspan></text>
+<text x="16" y="345">ZXing</text>
+<text x="214" y="345" class="mu s">Java</text>
+<rect class="oth" x="262" y="334" width="109.4" height="14" rx="2"/>
+<text x="377.4" y="345">95.1 µs<tspan class="mu s"> (44.8×)</tspan></text>
+<text x="16" y="367">zxing-cpp</text>
+<text x="214" y="367" class="mu s">C++</text>
+<rect class="oth" x="262" y="356" width="113.2" height="14" rx="2"/>
+<text x="381.2" y="367">98.5 µs<tspan class="mu s"> (46.4×)</tspan></text>
+<text x="16" y="389">CodeGlyphX</text>
+<text x="214" y="389" class="mu s">.NET</text>
+<rect class="oth" x="262" y="378" width="196" height="14" rx="2"/>
+<text x="464" y="389">170 µs<tspan class="mu s"> (80.3×)</tspan></text>
+<text x="16" y="411">ZXing.Net</text>
+<text x="214" y="411" class="mu s">.NET</text>
+<rect class="oth" x="262" y="400" width="201.7" height="14" rx="2"/>
+<text x="469.7" y="411">175 µs<tspan class="mu s"> (82.6×)</tspan></text>
+<text x="16" y="433">gozxing</text>
+<text x="214" y="433" class="mu s">Go</text>
+<rect class="oth" x="262" y="422" width="277.1" height="14" rx="2"/>
+<text x="545.1" y="433">241 µs<tspan class="mu s"> (114×)</tspan></text>
+<text x="16" y="455">go-qrcode</text>
+<text x="214" y="455" class="mu s">Go</text>
+<rect class="oth" x="262" y="444" width="310.8" height="14" rx="2"/>
+<text x="578.8" y="455">270 µs<tspan class="mu s"> (127×)</tspan></text>
+<text x="16" y="477">qrcode</text>
+<text x="214" y="477" class="mu s">Rust</text>
+<rect class="oth" x="262" y="466" width="385.2" height="14" rx="2"/>
+<text x="653.2" y="477">335 µs<tspan class="mu s"> (158×)</tspan></text>
+<text x="16" y="530" class="h2">Decode a module matrix</text>
+<line class="gr" x1="262" y1="540" x2="262" y2="720"/>
+<text x="262" y="734" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="377" y1="540" x2="377" y2="720"/>
+<text x="377" y="734" class="mu s" text-anchor="middle">50 µs</text>
+<line class="gr" x1="492" y1="540" x2="492" y2="720"/>
+<text x="492" y="734" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="607" y1="540" x2="607" y2="720"/>
+<text x="607" y="734" class="mu s" text-anchor="middle">150 µs</text>
+<line class="gr" x1="722" y1="540" x2="722" y2="720"/>
+<text x="722" y="734" class="mu s" text-anchor="middle">200 µs</text>
+<text x="16" y="557" class="h2">FeatherQR</text>
+<text x="214" y="557" class="mu s">.NET</text>
+<rect class="base" x="262" y="546" width="1.8" height="14" rx="2"/>
+<text x="269.8" y="557">795 ns<tspan class="mu s"> (baseline)</tspan></text>
+<text x="16" y="579">quirc</text>
+<text x="214" y="579" class="mu s">C</text>
+<rect class="oth" x="262" y="568" width="18.1" height="14" rx="2"/>
+<text x="286.1" y="579">7.88 µs<tspan class="mu s"> (9.91×)</tspan></text>
+<text x="16" y="601">ZXing</text>
+<text x="214" y="601" class="mu s">Java</text>
+<rect class="oth" x="262" y="590" width="21.7" height="14" rx="2"/>
+<text x="289.7" y="601">9.45 µs<tspan class="mu s"> (11.9×)</tspan></text>
+<text x="16" y="623">ZXing.Net</text>
+<text x="214" y="623" class="mu s">.NET</text>
+<rect class="oth" x="262" y="612" width="23.6" height="14" rx="2"/>
+<text x="291.6" y="623">10.2 µs<tspan class="mu s"> (12.9×)</tspan></text>
+<text x="16" y="645">zxing-cpp</text>
+<text x="214" y="645" class="mu s">C++</text>
+<rect class="oth" x="262" y="634" width="24" height="14" rx="2"/>
+<text x="292" y="645">10.5 µs<tspan class="mu s"> (13.1×)</tspan></text>
+<text x="16" y="667">CodeGlyphX</text>
+<text x="214" y="667" class="mu s">.NET</text>
+<rect class="oth" x="262" y="656" width="25.5" height="14" rx="2"/>
+<text x="293.5" y="667">11.1 µs<tspan class="mu s"> (13.9×)</tspan></text>
+<text x="16" y="689">gozxing</text>
+<text x="214" y="689" class="mu s">Go</text>
+<rect class="oth" x="262" y="678" width="32.5" height="14" rx="2"/>
+<text x="300.5" y="689">14.1 µs<tspan class="mu s"> (17.8×)</tspan></text>
+<text x="16" y="711">rqrr</text>
+<text x="214" y="711" class="mu s">Rust</text>
+<rect class="oth" x="262" y="700" width="398.4" height="14" rx="2"/>
+<text x="666.4" y="711">173 µs<tspan class="mu s"> (218×)</tspan></text>
+<text x="16" y="764" class="h2">Decode an image, 296 × 296 grey pixels</text>
+<line class="gr" x1="262" y1="774" x2="262" y2="1042"/>
+<text x="262" y="1056" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="415.3" y1="774" x2="415.3" y2="1042"/>
+<text x="415.3" y="1056" class="mu s" text-anchor="middle">2 ms</text>
+<line class="gr" x1="568.7" y1="774" x2="568.7" y2="1042"/>
+<text x="568.7" y="1056" class="mu s" text-anchor="middle">4 ms</text>
+<line class="gr" x1="722" y1="774" x2="722" y2="1042"/>
+<text x="722" y="1056" class="mu s" text-anchor="middle">6 ms</text>
+<text x="16" y="791" class="h2">FeatherQR</text>
+<text x="214" y="791" class="mu s">.NET</text>
+<rect class="base" x="262" y="780" width="2.1" height="14" rx="2"/>
+<text x="270.1" y="791">27.7 µs<tspan class="mu s"> (baseline)</tspan></text>
+<text x="16" y="813">ZXingCpp</text>
+<text x="214" y="813" class="mu s">.NET</text>
+<rect class="oth" x="262" y="802" width="6.6" height="14" rx="2"/>
+<text x="274.6" y="813">85.7 µs<tspan class="mu s"> (3.09×)</tspan></text>
+<text x="16" y="835">go-qr</text>
+<text x="214" y="835" class="mu s">Go</text>
+<rect class="oth" x="262" y="824" width="7.8" height="14" rx="2"/>
+<text x="275.8" y="835">102 µs<tspan class="mu s"> (3.67×)</tspan></text>
+<text x="16" y="857">zxing-cpp</text>
+<text x="214" y="857" class="mu s">C++</text>
+<rect class="oth" x="262" y="846" width="8.4" height="14" rx="2"/>
+<text x="276.4" y="857">110 µs<tspan class="mu s"> (3.97×)</tspan></text>
+<text x="16" y="879">ZXing</text>
+<text x="214" y="879" class="mu s">Java</text>
+<rect class="oth" x="262" y="868" width="19.1" height="14" rx="2"/>
+<text x="287.1" y="879">249 µs<tspan class="mu s"> (8.97×)</tspan></text>
+<text x="16" y="901">gozxing</text>
+<text x="214" y="901" class="mu s">Go</text>
+<rect class="oth" x="262" y="890" width="25.2" height="14" rx="2"/>
+<text x="293.2" y="901">328 µs<tspan class="mu s"> (11.8×)</tspan></text>
+<text x="16" y="923">ZXing.Net</text>
+<text x="214" y="923" class="mu s">.NET</text>
+<rect class="oth" x="262" y="912" width="28" height="14" rx="2"/>
+<text x="296" y="923">365 µs<tspan class="mu s"> (13.2×)</tspan></text>
+<text x="16" y="945">CodeGlyphX</text>
+<text x="214" y="945" class="mu s">.NET</text>
+<rect class="oth" x="262" y="934" width="52.7" height="14" rx="2"/>
+<text x="320.7" y="945">688 µs<tspan class="mu s"> (24.8×)</tspan></text>
+<text x="16" y="967">BoofCV</text>
+<text x="214" y="967" class="mu s">Java</text>
+<rect class="oth" x="262" y="956" width="53.1" height="14" rx="2"/>
+<text x="321.1" y="967">693 µs<tspan class="mu s"> (25.0×)</tspan></text>
+<text x="16" y="989">quirc</text>
+<text x="214" y="989" class="mu s">C</text>
+<rect class="oth" x="262" y="978" width="70.6" height="14" rx="2"/>
+<text x="338.6" y="989">920 µs<tspan class="mu s"> (33.2×)</tspan></text>
+<text x="16" y="1011">zbar</text>
+<text x="214" y="1011" class="mu s">C</text>
+<rect class="oth" x="262" y="1000" width="108.1" height="14" rx="2"/>
+<text x="376.1" y="1011">1.41 ms<tspan class="mu s"> (50.8×)</tspan></text>
+<text x="16" y="1033">rqrr</text>
+<text x="214" y="1033" class="mu s">Rust</text>
+<rect class="oth" x="262" y="1022" width="417" height="14" rx="2"/>
+<text x="685" y="1033">5.44 ms<tspan class="mu s"> (196×)</tspan></text>
+</svg>

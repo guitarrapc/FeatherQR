@@ -19,7 +19,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="16" y="100" class="mu s">A sample set's image is read upright and at the three other right angles. Its text file names one text, and a read with</text>
 <text x="16" y="116" class="mu s">another text was the symbol in another character set or text format, or another symbol in the image.</text>
 <text x="16" y="132" class="mu s">BoofCV's photographs are labelled with corners, not texts, so a text counts only when another read in the set gives it too.</text>
-<text x="16" y="148" class="mu s">zxing-cpp tests against its sample sets, and BoofCV against its photographs.</text>
+<text x="16" y="148" class="mu s">zxing-cpp tests against its sample sets, BoofCV against its photographs, and go-qr tuned its decoder on BoofCV's photographs.</text>
 <text x="16" y="164" class="mu s">FeatherQR's tests read the sample sets, and its development measured both.</text>
 <text x="16" y="206" class="h2">BoofCV's photographs, Standard QR: 536 photographs</text>
 <line class="gr" x1="262" y1="216" x2="262" y2="462"/>
