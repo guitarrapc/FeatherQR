@@ -128,13 +128,14 @@ for folder in "${dirs[@]}"; do
       {
         echo ""
         echo "## ${arch}${cpu:+, ${cpu}}"
-        charts "$folder" "" "$arch" summary time encode decode-matrix decode-image accuracy accuracy-boofcv
+        charts "$folder" "" "$arch" encode decode-matrix decode-image summary time accuracy accuracy-boofcv
       } >>"$folder/README.md"
     fi
   done < <(jq -r '.archs[] | [.arch, .cpu // ""] | @tsv' "$folder/meta.json")
 done
 
 # The index shows the newest run on main, or the newest run when none is on main, then lists every run, newest first.
+# The per-entry charts come first: they show which entries each library does.
 latest=$(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main")) + .)[0].dir' "${metas[@]}")
 # The Playground's Benchmarks page reads it to show the same run.
 cp "$results/$latest/meta.json" "$results/latest.json"
@@ -157,10 +158,12 @@ done < <(jq -rs 'sort_by(.date, .runId) | reverse | (map(select(.branch == "main
     "# Cross-language benchmark results",
     "",
     "Every run of the `Cross-language benchmark` workflow, newest first. [The spec](\($spec)) describes what is measured and how to read it: only ratios within one run are results, since a hosted runner'"'"'s CPU model changes between jobs."'
-  jq -r '"", "## \(.date): FeatherQR \(.featherqr // "?") on `\(.branch)`", "", "[The run](\(.dir)/README.md) has every entry of every operation."' "$results/$latest/meta.json"
-  while IFS= read -r arch; do
-    charts "$results/$latest" "${latest}/" "$arch" summary time accuracy
-  done < <(jq -r '.archs[].arch' "$results/$latest/meta.json")
+  jq -r '"", "## \(.date): FeatherQR \(.featherqr // "?") on `\(.branch)`", "", "[The run](\(.dir)/README.md) has the reports these charts are drawn from."' "$results/$latest/meta.json"
+  while IFS=$'\t' read -r arch cpu; do
+    echo ""
+    echo "### ${arch}${cpu:+, ${cpu}}"
+    charts "$results/$latest" "${latest}/" "$arch" encode decode-matrix decode-image summary time accuracy
+  done < <(jq -r '.archs[] | [.arch, .cpu // ""] | @tsv' "$results/$latest/meta.json")
   jq -rs --arg repo "$repo" '
     "",
     "## Runs",
