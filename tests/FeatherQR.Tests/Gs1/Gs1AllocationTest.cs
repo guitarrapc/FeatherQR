@@ -100,7 +100,7 @@ public class Gs1AllocationTest
 
     /// <summary>
     /// The destination and size forms of the entry points on data they take, from (AI) text and from an element
-    /// string, under both segmentations, and the size forms on data they refuse, where a destination form throws.
+    /// string, under both segmentations, and the size forms on data that does not fit, where a destination form throws.
     /// The long text is past the stack buffers, where the pool's arrays come back to the thread that returned them.
     /// </summary>
     [Test]
@@ -122,11 +122,12 @@ public class Gs1AllocationTest
         await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), QREccLevel.L, out _))).IsEqualTo(0);
         await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), QREccLevel.L, out _, optimal, "https://brand.example.com/"))).IsEqualTo(0);
 
-        // Refused data: a wrong check digit in the element both forms start with.
-        var refused = text.Replace("09506000134352", "09506000134353");
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1(refused.AsSpan(), QREccLevel.L, out _)).IsFalse();
-        await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(refused.AsSpan(), QREccLevel.L, out _))).IsEqualTo(0);
-        await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(refused.AsSpan(), QREccLevel.L, out _))).IsEqualTo(0);
+        // Data that does not fit: version 1 at H holds less than either carrier of this data.
+        var narrow = new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(1) };
+        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1(text.AsSpan(), QREccLevel.H, out _, narrow)).IsFalse();
+        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), QREccLevel.H, out _, narrow)).IsFalse();
+        await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text.AsSpan(), QREccLevel.H, out _, narrow))).IsEqualTo(0);
+        await Assert.That(SteadyStateBytes(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), QREccLevel.H, out _, narrow))).IsEqualTo(0);
     }
 
     [Test]
@@ -147,10 +148,11 @@ public class Gs1AllocationTest
         await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), RmQREccLevel.M, out _))).IsEqualTo(0);
         await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), RmQREccLevel.M, out _, optimal, "https://brand.example.com/"))).IsEqualTo(0);
 
-        var refused = text.Replace("09506000134352", "09506000134353");
-        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(refused.AsSpan(), RmQREccLevel.M, out _)).IsFalse();
-        await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(refused.AsSpan(), RmQREccLevel.M, out _))).IsEqualTo(0);
-        await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(refused.AsSpan(), RmQREccLevel.M, out _))).IsEqualTo(0);
+        var narrow = new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43 };
+        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text.AsSpan(), RmQREccLevel.H, out _, narrow)).IsFalse();
+        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), RmQREccLevel.H, out _, narrow)).IsFalse();
+        await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text.AsSpan(), RmQREccLevel.H, out _, narrow))).IsEqualTo(0);
+        await Assert.That(SteadyStateBytes(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text.AsSpan(), RmQREccLevel.H, out _, narrow))).IsEqualTo(0);
     }
 
     [Test]
