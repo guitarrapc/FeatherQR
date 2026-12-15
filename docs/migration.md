@@ -13,7 +13,7 @@ Each section covers one release, newest first. Read every section between your c
 
 ## 2.0.0
 
-This guide compares 2.0.0 with 1.2.0. From a 2.0.0 preview, start at [Upgrading from a 2.0.0 preview](#upgrading-from-a-200-preview).
+This guide compares 2.0.0 with 1.2.0. From a 2.0.0 preview or release candidate, start at [Upgrading from a 2.0.0 prerelease](#upgrading-from-a-200-prerelease).
 
 1. Change the package ([Packages](#packages)).
 2. Run the rename script ([Renames](#renames)).
@@ -607,34 +607,34 @@ catch (ArgumentException) { return null; }           // does not fit
 
 No migration needed: [plain images without SkiaSharp](../README.md#plain-images-with-featherqr), [binary data](../README.md#binary-data), [async and stream I/O](../README.md#async-and-stream-io), [several symbols in one image](../README.md#several-symbols-in-one-image), [Kanji mode](../README.md#kanji-mode-for-japanese-text), [Structured Append](../README.md#structured-append-one-message-across-several-symbols) and [GS1 data](../README.md#gs1-data).
 
-### Upgrading from a 2.0.0 preview
+### Upgrading from a 2.0.0 prerelease
 
 1. Update all FeatherQR packages together and recompile. Code compiled against preview.5 or earlier throws `MissingMethodException`.
-2. Fix the [compile errors](#compile-errors) and the rows below from your preview on.
+2. Fix the [compile errors](#compile-errors) and the rows below from your prerelease on.
 3. Read the [behavior changes](#behavior-changes). `Optimal` is the default from preview.6, and whole-pixel modules from preview.9.
-4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the previews. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.
+4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the prereleases. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.
 5. In FeatherQR.Gs1, `TryGetRequiredBufferSizeGs1` and `TryGetRequiredBufferSizeGs1DigitalLink` throw the same `Gs1FormatException` as `CreateGs1` and `CreateGs1DigitalLink` for data that is not valid GS1 data, or that a Digital Link URI cannot carry. `false` now means only that the data does not fit. To test the data without an exception, call `Gs1ElementString.TryFromHri`, `TryValidate` or `TryToDigitalLink` first.
-6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the previews it selected the destination overload and threw for the empty buffer.
+6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the prereleases it selected the destination overload and threw for the empty buffer.
 
-| In previews up to | Preview | 2.0.0 |
+| Up to | Prerelease | 2.0.0 |
 |---|---|---|
-| 9 | `QRCodeGenerator.Create(textSpan: text, ...)` | `QRCodeGenerator.Create(text: text, ...)` |
-| 9 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
-| 9 | `SymbolRenderer.GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
-| 9 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
-| 9 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |
-| 9 | `new RoundedRectangleModuleShape(0.3f)`, also `RoundedRectangleFinderPatternShape` and `RoundedRectangleCircleFinderPatternShape` | `new RoundedRectangleModuleShape(30)` |
-| 9 | `new QRCodeImageBuilder(content: text)`, `GetPngBytes(content: text)`, `GetSvgString(content: text)`, also Micro QR and rMQR | `text: text` |
-| 9 | `new QRCodeImageBuilder(qrCodeData: qr)`, `new MicroQRCodeImageBuilder(microQrCodeData: qr)`, `new RmQRCodeImageBuilder(rmQrCodeData: qr)` | `data: qr` |
-| 9 | `QRCodeImageBuilder.SavePngAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToAsync(stream, token)` |
-| 9 | `QRCodeImageBuilder.SaveSvgAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToSvgAsync(stream, token)` |
-| 9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 80)` |
-| 9 | `WithModuleStyle(ModuleStyle.RoundedSquare, cornerRadiusPercent: 30)` | `WithModuleShape(new RoundedRectangleModuleShape(30))` |
-| 9 | `WithFinderPatternStyle(FinderPatternStyle.Circle)` | `WithFinderPatternShape(CircleFinderPatternShape.Default)` |
-| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquare, 30)` | `WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
-| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquareCircle, 30)` | `WithFinderPatternShape(new RoundedRectangleCircleFinderPatternShape(30))` |
-| 8 | `QRCodeImageDecoder`, `MicroQRCodeImageDecoder`, `RmQRCodeImageDecoder`, `SymbolImageDecoder` | `QRCodeDecoderExtensions`, `MicroQRCodeDecoderExtensions`, `RmQRCodeDecoderExtensions`, `SymbolDecoderExtensions` |
-| 5 | `new QRCodeGeneratorOptions(quietZoneSize: 2)` | `new QRCodeGeneratorOptions { QuietZoneSize = 2 }` |
+| rc.2 | `SymbolRenderer.GetFinderPatternRect(data, i, area)`. In preview.9: `patternIndex:` and `renderArea:` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
+| rc.2 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
+| rc.2 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |
+| rc.2 | `new RoundedRectangleModuleShape(0.3f)`, also `RoundedRectangleFinderPatternShape` and `RoundedRectangleCircleFinderPatternShape` | `new RoundedRectangleModuleShape(30)`. `new RoundedRectangleModuleShape(1)` still compiles and now means 1 %, not 100 % |
+| preview.9 | `QRCodeGenerator.Create(textSpan: text, ...)` | `QRCodeGenerator.Create(text: text, ...)` |
+| preview.9 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
+| preview.9 | `new QRCodeImageBuilder(content: text)`, `GetPngBytes(content: text)`, `GetSvgString(content: text)`, also Micro QR and rMQR | `text: text` |
+| preview.9 | `new QRCodeImageBuilder(qrCodeData: qr)`, `new MicroQRCodeImageBuilder(microQrCodeData: qr)`, `new RmQRCodeImageBuilder(rmQrCodeData: qr)` | `data: qr` |
+| preview.9 | `QRCodeImageBuilder.SavePngAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToAsync(stream, token)` |
+| preview.9 | `QRCodeImageBuilder.SaveSvgAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToSvgAsync(stream, token)` |
+| preview.9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 80)` |
+| preview.9 | `WithModuleStyle(ModuleStyle.RoundedSquare, cornerRadiusPercent: 30)` | `WithModuleShape(new RoundedRectangleModuleShape(30))` |
+| preview.9 | `WithFinderPatternStyle(FinderPatternStyle.Circle)` | `WithFinderPatternShape(CircleFinderPatternShape.Default)` |
+| preview.9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquare, 30)` | `WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
+| preview.9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquareCircle, 30)` | `WithFinderPatternShape(new RoundedRectangleCircleFinderPatternShape(30))` |
+| preview.8 | `QRCodeImageDecoder`, `MicroQRCodeImageDecoder`, `RmQRCodeImageDecoder`, `SymbolImageDecoder` | `QRCodeDecoderExtensions`, `MicroQRCodeDecoderExtensions`, `RmQRCodeDecoderExtensions`, `SymbolDecoderExtensions` |
+| preview.5 | `new QRCodeGeneratorOptions(quietZoneSize: 2)` | `new QRCodeGeneratorOptions { QuietZoneSize = 2 }` |
 
 ## 1.2.0
 

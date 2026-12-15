@@ -202,7 +202,7 @@ internal static partial class QRImageDecoder
 
     /// <summary>
     /// Moves the inferred centre to the position near its construction whose timing patterns read best, and returns the share of timing modules wrong there.
-    /// Returns 1 without a search when the finders' module sizes cannot be measured or <see cref="InferredWorthSearching"/> refuses the hypothesis.
+    /// Returns 1 without a search when the finders' mean module size is not measured or is under one pixel, or when <see cref="InferredWorthSearching"/> refuses the hypothesis.
     /// </summary>
     private static float SearchInferredCentre(in ImageView image, ref Hypothesis hypothesis)
     {
