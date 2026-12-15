@@ -601,6 +601,7 @@ catch (ArgumentException) { return null; }           // does not fit
 | `GradientOptions` with a color position outside 0.0 to 1.0, or `NaN` | Accepted | `ArgumentOutOfRangeException` |
 | `GradientOptions` with a color position below the one before it | Accepted | `ArgumentException` |
 | `ImageTextIconShape` with an undefined `SKTextAlign` or `TextVerticalAlignment` | Accepted | `ArgumentOutOfRangeException` |
+| `new QRCodeData((byte[])null, quietZoneSize)`, also Micro QR and rMQR | `InvalidDataException` | `ArgumentNullException` |
 
 ### New in 2.0.0
 
@@ -611,6 +612,9 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 1. Update all FeatherQR packages together and recompile. Code compiled against preview.5 or earlier throws `MissingMethodException`.
 2. Fix the [compile errors](#compile-errors) and the rows below from your preview on.
 3. Read the [behavior changes](#behavior-changes). `Optimal` is the default from preview.6, and whole-pixel modules from preview.9.
+4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the previews. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.
+5. In FeatherQR.Gs1, `TryGetRequiredBufferSizeGs1` and `TryGetRequiredBufferSizeGs1DigitalLink` throw the same `Gs1FormatException` as `CreateGs1` and `CreateGs1DigitalLink` for data that is not valid GS1 data, or that a Digital Link URI cannot carry. `false` now means only that the data does not fit. To test the data without an exception, call `Gs1ElementString.TryFromHri`, `TryValidate` or `TryToDigitalLink` first.
+6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the previews it selected the destination overload and threw for the empty buffer.
 
 | In previews up to | Preview | 2.0.0 |
 |---|---|---|
