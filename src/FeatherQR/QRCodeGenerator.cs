@@ -1747,9 +1747,9 @@ public static partial class QRCodeGenerator
             return ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits);
         }
 
-        // Boost keeps the single-path contract: the version stays, the level rises
-        // while the stream still fits it. The plan itself is unaffected, since its cost
-        // depends only on the version, so only the capacity side of the compare moves.
+        // Boost keeps the single-path contract: the version stays, and the level rises
+        // while the stream still fits it. A plan's cost depends only on the version,
+        // so the level moves only the capacity side of the compare.
         eccLevel = planLevel;
         while (options.BoostEccLevel)
         {

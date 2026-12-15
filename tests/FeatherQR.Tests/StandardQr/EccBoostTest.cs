@@ -191,42 +191,132 @@ public class EccBoostTest
         foreach (var (text, allowKanji) in OptimalBoostInputs())
         {
             foreach (var requested in new[] { QREccLevel.L, QREccLevel.M, QREccLevel.Q })
+                CheckOptimalBoost(text, requested, new QRCodeGeneratorOptions { AllowKanji = allowKanji }, failures);
+        }
+
+        await Assert.That(failures).IsEmpty();
+    }
+
+    [Test]
+    public async Task Boost_Optimal_UnderFnc1EciOrARange_StopsOnlyWhereNoStreamFitsTheNextLevelAtTheVersion()
+    {
+        // Each option changes the header bits or the versions the scan may take, which the boost must price as the pinned encode does.
+        QRCodeGeneratorOptions[] variants =
+        [
+            new() { Fnc1 = Fnc1Mode.FirstPosition },
+            new() { Fnc1 = Fnc1Mode.SecondPosition('a'), AllowKanji = true },
+            new() { EciMode = EciMode.Utf8 },
+            new() { EciMode = EciMode.Iso8859_1 },
+            new() { Version = QRVersionRange.AtLeast(3), AllowKanji = true },
+        ];
+        var failures = new List<string>();
+        var index = 0;
+        foreach (var (text, _) in OptimalBoostInputs())
+        {
+            // A sample of the inputs keeps the run short. Every variant still sees mixed and Kanji-interleaved text.
+            if (index++ % 4 != 0)
+                continue;
+            foreach (var options in variants)
             {
-                var boostOptions = new QRCodeGeneratorOptions { AllowKanji = allowKanji, BoostEccLevel = true };
-                var boosted = QRCodeGenerator.Create(text, requested, boostOptions);
-                var version = boosted.Version;
-                var level = boosted.EccLevel;
-                var pinned = new QRCodeGeneratorOptions { AllowKanji = allowKanji, Version = QRVersionRange.Exactly(version) };
-
-                if (version != QRCodeGenerator.Create(text, requested, new QRCodeGeneratorOptions { AllowKanji = allowKanji }).Version)
-                    failures.Add($"version moved: {requested} {text}");
-                if (level < QREccLevel.H && FitsPinned(text, level + 1, pinned))
-                    failures.Add($"stopped at {level}: {requested} {text}");
-                if (!boosted.GetRawData().AsSpan().SequenceEqual(QRCodeGenerator.Create(text, level, pinned).GetRawData()))
-                    failures.Add($"differs from the pinned encode: {requested} {text}");
-
-                if (!QRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), requested, out var size, boostOptions) || size.Version != version)
-                {
-                    failures.Add($"sizing disagrees: {requested} {text}");
+                // ISO-8859-1 refuses kanji, so those inputs are left out for that variant only.
+                if (options.EciMode == EciMode.Iso8859_1 && text.Any(c => c > 'ÿ'))
                     continue;
-                }
-                var destination = new byte[size.BufferSize];
-                var pinnedDestination = new byte[size.BufferSize];
-                var written = QRCodeGenerator.Create(text.AsSpan(), requested, destination, boostOptions);
-                var pinnedWritten = QRCodeGenerator.Create(text.AsSpan(), level, pinnedDestination, pinned);
-                if (written != pinnedWritten || !destination.AsSpan().SequenceEqual(pinnedDestination))
-                    failures.Add($"destination differs: {requested} {text}");
+                foreach (var requested in new[] { QREccLevel.L, QREccLevel.M, QREccLevel.Q })
+                    CheckOptimalBoost(text, requested, options, failures);
             }
         }
 
         await Assert.That(failures).IsEmpty();
     }
 
-    private static bool FitsPinned(string text, QREccLevel level, QRCodeGeneratorOptions pinned)
+    [Test]
+    public async Task Boost_Optimal_Bytes_StopsOnlyWhereNoStreamFitsTheNextLevelAtTheVersion()
+    {
+        // The bytes forms plan the bytes as their own text, under no ECI header or the assignment given.
+        var failures = new List<string>();
+        var index = 0;
+        foreach (var (text, _) in OptimalBoostInputs())
+        {
+            if (index++ % 4 != 0)
+                continue;
+            var data = System.Text.Encoding.UTF8.GetBytes(text);
+            foreach (var eci in new int?[] { null, 26 })
+            {
+                foreach (var requested in new[] { QREccLevel.L, QREccLevel.M, QREccLevel.Q })
+                    CheckOptimalBoost(data, eci, requested, failures);
+            }
+        }
+
+        await Assert.That(failures).IsEmpty();
+    }
+
+    /// <summary>
+    /// The boosted symbol keeps the unboosted version, equals the encode pinned to that version at the boosted level, and that pinned encode refuses the next level.
+    /// The sizing and destination forms must agree with it.
+    /// </summary>
+    private static void CheckOptimalBoost(string text, QREccLevel requested, QRCodeGeneratorOptions options, List<string> failures)
+    {
+        var boostOptions = options with { BoostEccLevel = true };
+        var boosted = QRCodeGenerator.Create(text, requested, boostOptions);
+        var version = boosted.Version;
+        var level = boosted.EccLevel;
+        var pinned = options with { Version = QRVersionRange.Exactly(version) };
+        var label = $"{requested} {options.Fnc1} {options.EciMode} {options.Version} {text}";
+
+        if (version != QRCodeGenerator.Create(text, requested, options).Version)
+            failures.Add($"version moved: {label}");
+        if (level < QREccLevel.H && Fits(() => QRCodeGenerator.Create(text, level + 1, pinned)))
+            failures.Add($"stopped at {level}: {label}");
+        if (!boosted.GetRawData().AsSpan().SequenceEqual(QRCodeGenerator.Create(text, level, pinned).GetRawData()))
+            failures.Add($"differs from the pinned encode: {label}");
+
+        if (!QRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), requested, out var size, boostOptions) || size.Version != version)
+        {
+            failures.Add($"sizing disagrees: {label}");
+            return;
+        }
+        var destination = new byte[size.BufferSize];
+        var pinnedDestination = new byte[size.BufferSize];
+        var written = QRCodeGenerator.Create(text.AsSpan(), requested, destination, boostOptions);
+        var pinnedWritten = QRCodeGenerator.Create(text.AsSpan(), level, pinnedDestination, pinned);
+        if (written != pinnedWritten || !destination.AsSpan().SequenceEqual(pinnedDestination))
+            failures.Add($"destination differs: {label}");
+    }
+
+    private static void CheckOptimalBoost(byte[] data, int? eci, QREccLevel requested, List<string> failures)
+    {
+        var boostOptions = new QRCodeGeneratorOptions { BoostEccLevel = true };
+        var boosted = QRCodeGenerator.Create(data, requested, boostOptions, eci);
+        var version = boosted.Version;
+        var level = boosted.EccLevel;
+        var pinned = new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(version) };
+        var label = $"{requested} ECI {eci?.ToString() ?? "none"} {Convert.ToHexString(data)}";
+
+        if (version != QRCodeGenerator.Create(data, requested, new QRCodeGeneratorOptions(), eci).Version)
+            failures.Add($"version moved: {label}");
+        if (level < QREccLevel.H && Fits(() => QRCodeGenerator.Create(data, level + 1, pinned, eci)))
+            failures.Add($"stopped at {level}: {label}");
+        if (!boosted.GetRawData().AsSpan().SequenceEqual(QRCodeGenerator.Create(data, level, pinned, eci).GetRawData()))
+            failures.Add($"differs from the pinned encode: {label}");
+
+        if (!QRCodeGenerator.TryGetRequiredBufferSize(data, requested, out var size, boostOptions, eci) || size.Version != version)
+        {
+            failures.Add($"sizing disagrees: {label}");
+            return;
+        }
+        var destination = new byte[size.BufferSize];
+        var pinnedDestination = new byte[size.BufferSize];
+        var written = QRCodeGenerator.Create(data, requested, destination, boostOptions, eci);
+        var pinnedWritten = QRCodeGenerator.Create(data, level, pinnedDestination, pinned, eci);
+        if (written != pinnedWritten || !destination.AsSpan().SequenceEqual(pinnedDestination))
+            failures.Add($"destination differs: {label}");
+    }
+
+    private static bool Fits(Func<QRCodeData> create)
     {
         try
         {
-            _ = QRCodeGenerator.Create(text, level, pinned);
+            _ = create();
             return true;
         }
         catch (ArgumentException)
