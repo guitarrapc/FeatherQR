@@ -313,11 +313,11 @@ internal static class SimdTiers
         new("ModulePlacerMaskCode",    [Ssse3],         [Avx2],               [AdvSimd],            [PackedSimd]),
         // x64 with AVX2 keeps the SSE4.1 tier: 32 characters a step gain only on long runs, no more than holding the writer in registers gives the sixteen-character loop, and lose on short ones
         new("QRAlphanumericWriter",    [Sse41],         [Sse41],              [AdvSimd],            [PackedSimd]),
-        // x64 with AVX2 keeps the SSSE3 tier (standardqr-encoder.md). WebAssembly stays scalar: twelve digits a step on its SIMD gain little AOT-compiled and lose interpreted, and one flag gates both
+        // x64 with AVX2 keeps the SSSE3 tier: 24 digits a step are no faster than twelve. WebAssembly stays scalar: twelve digits a step on its SIMD gain little AOT-compiled and lose interpreted, and one flag gates both
         new("QRNumericWriter",         [Ssse3],         [Ssse3],              [AdvSimd],            [Scalar]),
         // WebAssembly keeps the 128-bit tier though the interpreter runs it slower than scalar: AOT-compiled it is faster, and the search is a small share of a decode there
         new("AlignmentRowMask",        [Vector128],     [Vector256],          [AdvSimd],            [Vector128]),
-        // ARM64 takes the portable 128-bit tier and declares none of its own (standardqr-decoder.md)
+        // ARM64 takes the portable 128-bit tier: a tier of its own intrinsics is no faster
         new("QRSampleGridPiecewise",   [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
         new("StructuredAppendLanes",   [Sse2],          [Vector256],          [AdvSimd],            [PackedSimd]),
         // x64 and WebAssembly stay scalar: the parity pass is too small a share of a Structured Append encode there

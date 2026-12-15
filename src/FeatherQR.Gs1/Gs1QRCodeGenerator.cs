@@ -98,7 +98,7 @@ public static class Gs1QRCodeGenerator
         /// </summary>
         /// <remarks>
         /// <c>false</c> means that and only that. Data that is not valid GS1 data throws, as <c>CreateGs1</c> throws for it.
-        /// Text longer than any QR Code holds is <c>false</c> before the data is checked, since no data of that length fits.
+        /// An element string longer than any QR Code holds, or (AI) text twice that long, is <c>false</c> before the data is checked, since no data of that length fits.
         /// </remarks>
         /// <param name="text">(AI) text or an element string.</param>
         /// <param name="eccLevel">How much damage the QR code should survive.</param>

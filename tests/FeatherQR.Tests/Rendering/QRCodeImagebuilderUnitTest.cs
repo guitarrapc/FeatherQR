@@ -391,10 +391,10 @@ public class QRCodeImageBuilderTest
     [Arguments(50)]
     [Arguments(80)]
     [Arguments(100)]
-    public async Task WithModuleShape_ValidSizePercent_ReturnsBuilder(int sizePercent)
+    public async Task WithModuleShape_ValidModuleScalePercent_ReturnsBuilder(int moduleScalePercent)
     {
         var builder = new QRCodeImageBuilder(TestContent);
-        var result = builder.WithModuleShape(CircleModuleShape.Default, sizePercent);
+        var result = builder.WithModuleShape(CircleModuleShape.Default, moduleScalePercent);
 
         await Assert.That(result).IsSameReferenceAs(builder);
     }
@@ -402,10 +402,10 @@ public class QRCodeImageBuilderTest
     [Test]
     [Arguments(40)]
     [Arguments(110)]
-    public async Task WithModuleShape_InvalidSizePercent_ThrowsArgumentOutOfRangeException(int sizePercent)
+    public async Task WithModuleShape_InvalidModuleScalePercent_ThrowsArgumentOutOfRangeException(int moduleScalePercent)
     {
         var builder = new QRCodeImageBuilder(TestContent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithModuleShape(CircleModuleShape.Default, sizePercent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithModuleShape(CircleModuleShape.Default, moduleScalePercent));
     }
 
     #endregion

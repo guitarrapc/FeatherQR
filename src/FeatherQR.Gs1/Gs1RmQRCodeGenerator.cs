@@ -98,7 +98,7 @@ public static class Gs1RmQRCodeGenerator
         /// </summary>
         /// <remarks>
         /// <c>false</c> means that and only that. Data that is not valid GS1 data throws, as <c>CreateGs1</c> throws for it.
-        /// Text longer than any rMQR code holds is <c>false</c> before the data is checked, since no data of that length fits.
+        /// An element string longer than any rMQR code holds, or (AI) text twice that long, is <c>false</c> before the data is checked, since no data of that length fits.
         /// </remarks>
         /// <param name="text">(AI) text or an element string.</param>
         /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>

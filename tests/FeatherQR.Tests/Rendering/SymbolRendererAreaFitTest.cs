@@ -245,7 +245,7 @@ public class SymbolRendererAreaFitTest
     [Arguments("modules", 300, 900)]
     [Arguments("percent", 900, 450)]
     [Arguments("percent", 300, 900)]
-    public async Task GetIconRects_NonSquareArea_CentresASquareIconInTheSymbol(string sizing, int width, int height)
+    public async Task GetIconRectangles_NonSquareArea_CentresASquareIconInTheSymbol(string sizing, int width, int height)
     {
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
         using var logo = new SKBitmap(32, 32);
@@ -469,7 +469,7 @@ public class SymbolRendererAreaFitTest
     [Arguments("modules", "zeroHeight")]
     [Arguments("modules", "sliver")]
     [Arguments("modules", "tallSliver")]
-    public async Task GetIconRects_SymbolWithNoSize_GivesEmptyRectsAtTheCentre(string sizing, string areaKind)
+    public async Task GetIconRectangles_SymbolWithNoSize_GivesEmptyRectsAtTheCentre(string sizing, string areaKind)
     {
         var area = EmptyArea(areaKind);
         var data = QRCodeGenerator.Create(Content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 });
