@@ -500,8 +500,11 @@ IEnumerable<(int Rank, string Kind, string Name, string Text, string DocId, stri
         if (!Visible(method.IsPublic, method.IsFamily, method.IsFamilyOrAssembly) || Generated(method) || IsAccessor(method)) continue;
         var modifier = Modifier(method);
         var name = $"{method.Name}{GenericSuffix(method.GetGenericArguments())}({Parameters(method)})";
+        // An override documented by a bare inheritdoc has no entry of its own, so it shows the member it overrides.
+        var docId = DocIdOfMethod(method);
+        if (!docs.ContainsKey(docId) && method.GetBaseDefinition() is var overridden && overridden != method) docId = DocIdOfMethod(overridden);
         lines.Add((4, method.Name.StartsWith("op_", StringComparison.Ordinal) ? "operator" : "method", method.Name, Line(method, Access(method.IsPublic), modifier, null,
-            TypeName(method.ReturnType, ParameterNullability(method.ReturnParameter)), name) + ";", DocIdOfMethod(method), SourceHref(method)));
+            TypeName(method.ReturnType, ParameterNullability(method.ReturnParameter)), name) + ";", docId, SourceHref(method)));
     }
 
     return lines.OrderBy(l => l.Rank).ThenBy(l => l.Text, StringComparer.Ordinal);

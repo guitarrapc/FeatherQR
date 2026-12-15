@@ -4033,7 +4033,7 @@
       </section>
       <section class="ns">
         <h2>namespace FeatherQR.SkiaSharp</h2>
-        <article class="type" id="FeatherQR.SkiaSharp.CircleFinderPatternShape" data-name="featherqr.skiasharp.circlefinderpatternshape" data-text="featherqr.skiasharp.circlefinderpatternshape public sealed class circlefinderpatternshape : finderpatternshape three nested ovals, circles on a square area.  field public static readonly circlefinderpatternshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.CircleFinderPatternShape" data-name="featherqr.skiasharp.circlefinderpatternshape" data-text="featherqr.skiasharp.circlefinderpatternshape public sealed class circlefinderpatternshape : finderpatternshape three nested ovals, circles on a square area.  field public static readonly circlefinderpatternshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.CircleFinderPatternShape" aria-label="Link to FeatherQR.SkiaSharp.CircleFinderPatternShape">#</a><span class="kind">class</span> <span class="name">CircleFinderPatternShape</span></h3>
           <pre class="sig"><code>public sealed class CircleFinderPatternShape : FinderPatternShape</code></pre>
           <p class="doc">Three nested ovals, circles on a square area.</p>
@@ -4048,13 +4048,14 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">On, so the curves do not come out jagged.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws the dark modules of a finder pattern. The light ring is left undrawn.</p>
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.CircleModuleShape" data-name="featherqr.skiasharp.circlemoduleshape" data-text="featherqr.skiasharp.circlemoduleshape public sealed class circlemoduleshape : moduleshape draws modules as circles.  field public static readonly circlemoduleshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.CircleModuleShape" data-name="featherqr.skiasharp.circlemoduleshape" data-text="featherqr.skiasharp.circlemoduleshape public sealed class circlemoduleshape : moduleshape draws modules as circles.  field public static readonly circlemoduleshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.CircleModuleShape" aria-label="Link to FeatherQR.SkiaSharp.CircleModuleShape">#</a><span class="kind">class</span> <span class="name">CircleModuleShape</span></h3>
           <pre class="sig"><code>public sealed class CircleModuleShape : ModuleShape</code></pre>
           <p class="doc">Draws modules as circles.</p>
@@ -4069,9 +4070,10 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">On, so the curves do not come out jagged.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws one module.</p>
             </div>
           </div>
         </article>
@@ -4327,7 +4329,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.ImageIconShape" data-name="featherqr.skiasharp.imageiconshape" data-text="featherqr.skiasharp.imageiconshape public sealed class imageiconshape : iconshape draws an image as the icon.  constructor public imageiconshape(skbitmap image); creates an icon from an image.  method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); ">
+        <article class="type" id="FeatherQR.SkiaSharp.ImageIconShape" data-name="featherqr.skiasharp.imageiconshape" data-text="featherqr.skiasharp.imageiconshape public sealed class imageiconshape : iconshape draws an image as the icon.  constructor public imageiconshape(skbitmap image); creates an icon from an image.  method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); draws the icon. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.ImageIconShape" aria-label="Link to FeatherQR.SkiaSharp.ImageIconShape">#</a><span class="kind">class</span> <span class="name">ImageIconShape</span></h3>
           <pre class="sig"><code>public sealed class ImageIconShape : IconShape</code></pre>
           <p class="doc">Draws an image as the icon.</p>
@@ -4337,9 +4339,10 @@
               <pre class="sig"><code>public ImageIconShape(SKBitmap image);</code></pre>
               <p class="doc">Creates an icon from an image.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); draws the icon. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKRect borderRect, SKColor backgroundColor);</code></pre>
+              <p class="doc">Draws the icon.</p>
             </div>
           </div>
         </article>
@@ -4391,7 +4394,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.ImageTextIconShape" data-name="featherqr.skiasharp.imagetexticonshape" data-text="featherqr.skiasharp.imagetexticonshape public sealed class imagetexticonshape : iconshape draws an image as the icon, with a caption beside it.  constructor public imagetexticonshape(skbitmap image, string text, skcolor textcolor, skfont font, sktextalign horizontalalign = sktextalign.center, textverticalalignment verticalalign = textverticalalignment.bottom, int textpadding = 0); creates the icon from an image and a caption.  method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); ">
+        <article class="type" id="FeatherQR.SkiaSharp.ImageTextIconShape" data-name="featherqr.skiasharp.imagetexticonshape" data-text="featherqr.skiasharp.imagetexticonshape public sealed class imagetexticonshape : iconshape draws an image as the icon, with a caption beside it.  constructor public imagetexticonshape(skbitmap image, string text, skcolor textcolor, skfont font, sktextalign horizontalalign = sktextalign.center, textverticalalignment verticalalign = textverticalalignment.bottom, int textpadding = 0); creates the icon from an image and a caption.  method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); draws the icon. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.ImageTextIconShape" aria-label="Link to FeatherQR.SkiaSharp.ImageTextIconShape">#</a><span class="kind">class</span> <span class="name">ImageTextIconShape</span></h3>
           <pre class="sig"><code>public sealed class ImageTextIconShape : IconShape</code></pre>
           <p class="doc">Draws an image as the icon, with a caption beside it.</p>
@@ -4401,9 +4404,10 @@
               <pre class="sig"><code>public ImageTextIconShape(SKBitmap image, string text, SKColor textColor, SKFont font, SKTextAlign horizontalAlign = SKTextAlign.Center, TextVerticalAlignment verticalAlign = TextVerticalAlignment.Bottom, int textPadding = 0);</code></pre>
               <p class="doc">Creates the icon from an image and a caption.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skrect borderrect, skcolor backgroundcolor); draws the icon. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKRect borderRect, SKColor backgroundColor);</code></pre>
+              <p class="doc">Draws the icon.</p>
             </div>
           </div>
         </article>
@@ -4737,7 +4741,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.RectangleFinderPatternShape" data-name="featherqr.skiasharp.rectanglefinderpatternshape" data-text="featherqr.skiasharp.rectanglefinderpatternshape public sealed class rectanglefinderpatternshape : finderpatternshape the standard finder pattern: three nested squares.  field public static readonly rectanglefinderpatternshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } off: straight edges render cleanly without it.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.RectangleFinderPatternShape" data-name="featherqr.skiasharp.rectanglefinderpatternshape" data-text="featherqr.skiasharp.rectanglefinderpatternshape public sealed class rectanglefinderpatternshape : finderpatternshape the standard finder pattern: three nested squares.  field public static readonly rectanglefinderpatternshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } off: straight edges render cleanly without it.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.RectangleFinderPatternShape" aria-label="Link to FeatherQR.SkiaSharp.RectangleFinderPatternShape">#</a><span class="kind">class</span> <span class="name">RectangleFinderPatternShape</span></h3>
           <pre class="sig"><code>public sealed class RectangleFinderPatternShape : FinderPatternShape</code></pre>
           <p class="doc">The standard finder pattern: three nested squares.</p>
@@ -4752,13 +4756,14 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">Off: straight edges render cleanly without it.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws the dark modules of a finder pattern. The light ring is left undrawn.</p>
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.RectangleModuleShape" data-name="featherqr.skiasharp.rectanglemoduleshape" data-text="featherqr.skiasharp.rectanglemoduleshape public sealed class rectanglemoduleshape : moduleshape draws modules as squares, the standard look.  field public static readonly rectanglemoduleshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } off, so neighbouring modules do not show a gray seam between them.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.RectangleModuleShape" data-name="featherqr.skiasharp.rectanglemoduleshape" data-text="featherqr.skiasharp.rectanglemoduleshape public sealed class rectanglemoduleshape : moduleshape draws modules as squares, the standard look.  field public static readonly rectanglemoduleshape default; a ready-made instance to use as-is.  property public override bool requiresantialiasing { get; } off, so neighbouring modules do not show a gray seam between them.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.RectangleModuleShape" aria-label="Link to FeatherQR.SkiaSharp.RectangleModuleShape">#</a><span class="kind">class</span> <span class="name">RectangleModuleShape</span></h3>
           <pre class="sig"><code>public sealed class RectangleModuleShape : ModuleShape</code></pre>
           <p class="doc">Draws modules as squares, the standard look.</p>
@@ -4773,9 +4778,10 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">Off, so neighbouring modules do not show a gray seam between them.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws one module.</p>
             </div>
           </div>
         </article>
@@ -4934,7 +4940,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleCircleFinderPatternShape" data-name="featherqr.skiasharp.roundedrectanglecirclefinderpatternshape" data-text="featherqr.skiasharp.roundedrectanglecirclefinderpatternshape public sealed class roundedrectanglecirclefinderpatternshape : finderpatternshape two nested rounded rectangles around an oval, a circle on a square area.  field public static readonly roundedrectanglecirclefinderpatternshape default; a ready-made instance to use as-is.  constructor public roundedrectanglecirclefinderpatternshape(int cornerradiuspercent = 30); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleCircleFinderPatternShape" data-name="featherqr.skiasharp.roundedrectanglecirclefinderpatternshape" data-text="featherqr.skiasharp.roundedrectanglecirclefinderpatternshape public sealed class roundedrectanglecirclefinderpatternshape : finderpatternshape two nested rounded rectangles around an oval, a circle on a square area.  field public static readonly roundedrectanglecirclefinderpatternshape default; a ready-made instance to use as-is.  constructor public roundedrectanglecirclefinderpatternshape(int cornerradiuspercent = 30); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.RoundedRectangleCircleFinderPatternShape" aria-label="Link to FeatherQR.SkiaSharp.RoundedRectangleCircleFinderPatternShape">#</a><span class="kind">class</span> <span class="name">RoundedRectangleCircleFinderPatternShape</span></h3>
           <pre class="sig"><code>public sealed class RoundedRectangleCircleFinderPatternShape : FinderPatternShape</code></pre>
           <p class="doc">Two nested rounded rectangles around an oval, a circle on a square area.</p>
@@ -4954,13 +4960,14 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">On, so the curves do not come out jagged.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws the dark modules of a finder pattern. The light ring is left undrawn.</p>
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleFinderPatternShape" data-name="featherqr.skiasharp.roundedrectanglefinderpatternshape" data-text="featherqr.skiasharp.roundedrectanglefinderpatternshape public sealed class roundedrectanglefinderpatternshape : finderpatternshape three nested rounded rectangles.  field public static readonly roundedrectanglefinderpatternshape default; a ready-made instance to use as-is.  constructor public roundedrectanglefinderpatternshape(int cornerradiuspercent = 20); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleFinderPatternShape" data-name="featherqr.skiasharp.roundedrectanglefinderpatternshape" data-text="featherqr.skiasharp.roundedrectanglefinderpatternshape public sealed class roundedrectanglefinderpatternshape : finderpatternshape three nested rounded rectangles.  field public static readonly roundedrectanglefinderpatternshape default; a ready-made instance to use as-is.  constructor public roundedrectanglefinderpatternshape(int cornerradiuspercent = 20); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.RoundedRectangleFinderPatternShape" aria-label="Link to FeatherQR.SkiaSharp.RoundedRectangleFinderPatternShape">#</a><span class="kind">class</span> <span class="name">RoundedRectangleFinderPatternShape</span></h3>
           <pre class="sig"><code>public sealed class RoundedRectangleFinderPatternShape : FinderPatternShape</code></pre>
           <p class="doc">Three nested rounded rectangles.</p>
@@ -4980,13 +4987,14 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">On, so the curves do not come out jagged.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws the dark modules of a finder pattern. the light ring is left undrawn. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws the dark modules of a finder pattern. The light ring is left undrawn.</p>
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleModuleShape" data-name="featherqr.skiasharp.roundedrectanglemoduleshape" data-text="featherqr.skiasharp.roundedrectanglemoduleshape public sealed class roundedrectanglemoduleshape : moduleshape draws modules as rounded squares.  field public static readonly roundedrectanglemoduleshape default; a ready-made instance to use as-is.  constructor public roundedrectanglemoduleshape(int cornerradiuspercent = 30); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+        <article class="type" id="FeatherQR.SkiaSharp.RoundedRectangleModuleShape" data-name="featherqr.skiasharp.roundedrectanglemoduleshape" data-text="featherqr.skiasharp.roundedrectanglemoduleshape public sealed class roundedrectanglemoduleshape : moduleshape draws modules as rounded squares.  field public static readonly roundedrectanglemoduleshape default; a ready-made instance to use as-is.  constructor public roundedrectanglemoduleshape(int cornerradiuspercent = 30); creates the shape with a corner radius of your own.  property public override bool requiresantialiasing { get; } on, so the curves do not come out jagged.  method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
           <h3><a class="anchor" href="#FeatherQR.SkiaSharp.RoundedRectangleModuleShape" aria-label="Link to FeatherQR.SkiaSharp.RoundedRectangleModuleShape">#</a><span class="kind">class</span> <span class="name">RoundedRectangleModuleShape</span></h3>
           <pre class="sig"><code>public sealed class RoundedRectangleModuleShape : ModuleShape</code></pre>
           <p class="doc">Draws modules as rounded squares.</p>
@@ -5006,9 +5014,10 @@
               <pre class="sig"><code>public override bool RequiresAntialiasing { get; }</code></pre>
               <p class="doc">On, so the curves do not come out jagged.</p>
             </div>
-            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); ">
+            <div class="member" data-text="method public override void draw(skcanvas canvas, skrect rect, skpaint paint); draws one module. ">
               <h4><span class="kind">method</span> <span class="name">Draw</span></h4>
               <pre class="sig"><code>public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint);</code></pre>
+              <p class="doc">Draws one module.</p>
             </div>
           </div>
         </article>

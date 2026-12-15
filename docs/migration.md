@@ -512,7 +512,7 @@ var icon = IconData.FromImage(bitmap, IconSize.Percent(40, maxCoreOccupancyPerce
 
 #### Encoding
 
-`Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. If your 1.x code set `QRCodeSegmentation.Optimal` with `BoostEccLevel = true`, the ECC level can now rise higher. The boost never changes the version. To keep the 1.x output:
+`Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. To keep the output of the 1.x default, `Single`:
 
 ```csharp
 QRCodeGenerator.Create(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single });
@@ -520,6 +520,8 @@ MicroQRCodeGenerator.Create(text, MicroQREccLevel.M, new MicroQRCodeGeneratorOpt
 RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Single });
 new QRCodeImageBuilder(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single });
 ```
+
+If your 1.x code set `QRCodeSegmentation.Optimal` with `BoostEccLevel = true`, the boost can now reach a higher ECC level, and no option brings back the 1.x level. The boost never changes the version.
 
 A stored segmentation integer now reads as the other value:
 
