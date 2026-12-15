@@ -30,7 +30,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(900, 900)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent / 100f)
+            .WithModuleShape(ShapeOf(style), sizePercent)
             .ToBitmap();
 
         await Assert.That(QRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()
@@ -45,7 +45,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new MicroQRCodeImageBuilder("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 })
             .WithSize(504, 504)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent / 100f)
+            .WithModuleShape(ShapeOf(style), sizePercent)
             .ToBitmap();
 
         await Assert.That(MicroQRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()
@@ -60,7 +60,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new RmQRCodeImageBuilder("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 })
             .WithSize(630, 160)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent / 100f)
+            .WithModuleShape(ShapeOf(style), sizePercent)
             .ToBitmap();
 
         await Assert.That(RmQRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()
@@ -83,7 +83,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(900, 900)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(CircleModuleShape.Default, 0.85f)
+            .WithModuleShape(CircleModuleShape.Default, 85)
             .WithFinderPatternShape(shape)
             .ToBitmap();
 
@@ -109,7 +109,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder(data)
             .WithSize(width, height)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RectangleModuleShape.Default, 90)
             .ToBitmap();
 
         await AssertModuleCentres(bitmap, data.Size, data.Size, (row, col) => data[row, col]);
@@ -126,7 +126,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new MicroQRCodeImageBuilder(data)
             .WithSize(width, height)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RectangleModuleShape.Default, 90)
             .ToBitmap();
 
         await AssertModuleCentres(bitmap, data.Size, data.Size, (row, col) => data[row, col]);
@@ -149,7 +149,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder(data)
             .WithSize(900, 450)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RectangleModuleShape.Default, 90)
             .WithFinderPatternShape(shape)
             .ToBitmap();
 
@@ -185,7 +185,7 @@ public class StyledSymbolDecodabilityTest
         using var styled = new QRCodeImageBuilder(data)
             .WithSize(width, height)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RectangleModuleShape.Default, 90)
             .ToBitmap();
 
         await Assert.That(QRCodeDecoderExtensions.TryDecode(styled, out _, out var info)).IsTrue()
@@ -238,7 +238,7 @@ public class StyledSymbolDecodabilityTest
             var builder = new MicroQRCodeImageBuilder("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 })
                 .WithSize(504, 504)
                 .WithColors(SKColors.Black, SKColors.White)
-                .WithModuleShape(CircleModuleShape.Default, 0.85f);
+                .WithModuleShape(CircleModuleShape.Default, 85);
             return (shape is null ? builder : builder.WithFinderPatternShape(shape)).ToByteArray();
         }
 
@@ -264,7 +264,7 @@ public class StyledSymbolDecodabilityTest
             var builder = new RmQRCodeImageBuilder("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 })
                 .WithSize(630, 160)
                 .WithColors(SKColors.Black, SKColors.White)
-                .WithModuleShape(CircleModuleShape.Default, 0.85f);
+                .WithModuleShape(CircleModuleShape.Default, 85);
             return (shape is null ? builder : builder.WithFinderPatternShape(shape)).ToByteArray();
         }
 
@@ -415,7 +415,7 @@ public class StyledSymbolDecodabilityTest
 
             TSelf Route<TSelf>(SymbolImageBuilderBase<TSelf> builder) where TSelf : SymbolImageBuilderBase<TSelf>
                 => styledRoute
-                    ? builder.WithModuleShape(CircleModuleShape.Default, 0.85f)
+                    ? builder.WithModuleShape(CircleModuleShape.Default, 85)
                     : builder.WithFinderPatternShape(shape);
 
             var svg = symbology switch
@@ -505,15 +505,15 @@ public class StyledSymbolDecodabilityTest
         {
             "rmqr" => new RmQRCodeImageBuilder(RmQRData()).WithSize(layout.CanvasWidth, layout.CanvasHeight)
                 .WithColors(SKColors.Black, SKColors.White)
-                .WithModuleShape(CircleModuleShape.Default, 0.85f)
+                .WithModuleShape(CircleModuleShape.Default, 85)
                 .WithFinderPatternShape(finder).ToBitmap(),
             "microqr" => new MicroQRCodeImageBuilder(MicroQrData()).WithSize(layout.CanvasWidth, layout.CanvasHeight)
                 .WithColors(SKColors.Black, SKColors.White)
-                .WithModuleShape(CircleModuleShape.Default, 0.85f)
+                .WithModuleShape(CircleModuleShape.Default, 85)
                 .WithFinderPatternShape(finder).ToBitmap(),
             _ => new QRCodeImageBuilder(QrData()).WithSize(layout.CanvasWidth, layout.CanvasHeight)
                 .WithColors(SKColors.Black, SKColors.White)
-                .WithModuleShape(CircleModuleShape.Default, 0.85f)
+                .WithModuleShape(CircleModuleShape.Default, 85)
                 .WithFinderPatternShape(finder).ToBitmap(),
         };
 
@@ -755,7 +755,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder(data)
             .WithSize(900, 540)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RectangleModuleShape.Default, 90)
             .WithFinderPatternShape(FinderShapeOf(finder))
             .ToBitmap();
 
@@ -812,7 +812,7 @@ public class StyledSymbolDecodabilityTest
     }
 
     // At the core's default radius rather than the class's 20 percent, so "rounded" is one finder pattern in both packages' cases.
-    private static readonly RoundedRectangleFinderPatternShape RoundedAtTheCoresRadius = new(0.3f);
+    private static readonly RoundedRectangleFinderPatternShape RoundedAtTheCoresRadius = new(30);
 
     private static FinderPatternShape FinderShapeOf(string finder) => finder switch
     {
@@ -839,7 +839,7 @@ public class StyledSymbolDecodabilityTest
         using var bitmap = new QRCodeImageBuilder(content, QREccLevel.M, new QRCodeGeneratorOptions { Version = version, QuietZoneSize = 4 })
             .WithSize(1200, 1200)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(RectangleModuleShape.Default, 0.75f)
+            .WithModuleShape(RectangleModuleShape.Default, 75)
             .ToBitmap();
 
         await Assert.That(QRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()

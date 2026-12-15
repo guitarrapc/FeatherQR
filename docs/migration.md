@@ -55,6 +55,7 @@ The packages target net10.0, netstandard2.1 and netstandard2.0. The net8.0 targe
 | `QRCodeCalculatedSize.QrSize`, `MicroQRCodeCalculatedSize.QrSize` | `.Size` |
 | `QRCodeGeneratorOptions.Utf8BOM` | `.Utf8Bom` |
 | `QRCodeRenderer` | `SymbolRenderer` |
+| `QRCodeRenderer.GetIconRects` | `SymbolRenderer.GetIconRectangles` |
 | `QRCodeImageBuilderBase<TSelf>` | `SymbolImageBuilderBase<TSelf>` |
 
 This script makes every rename:
@@ -78,6 +79,7 @@ find . -type f \( -name '*.cs' -o -name '*.razor' -o -name '*.cshtml' \) -not -p
     -e 's/\bQrSize\b/Size/g' \
     -e 's/\bUtf8BOM\b/Utf8Bom/g' \
     -e 's/\bQRCodeRenderer\b/SymbolRenderer/g' \
+    -e 's/\bGetIconRects\b/GetIconRectangles/g' \
     -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g'
 ```
 
@@ -98,12 +100,13 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 | `GetRequiredBufferSize(...)` | [Buffer sizing](#buffer-sizing) |
 | `canvas.Render(data, ...)` | [Canvas rendering](#canvas-rendering) |
 | `IconSizePercent`, `FromImageByModules` | [Icons](#icons) |
-| `QRCodeRenderer.GetIconRects(...).iconRect` and `.borderRect` | `SymbolRenderer.GetIconRects(...).Icon` and `.Border` |
+| `QRCodeRenderer.GetIconRects(...).iconRect` and `.borderRect` | `SymbolRenderer.GetIconRectangles(...).Icon` and `.Border` |
 | `WithColors(codeColor: a, clearColor: c)` | [Colors](#colors) |
 | `gradient.Colors` as an `SKColor[]` | [GradientOptions](#gradientoptions) |
 | `FinderPatternShape.Draw(..., backgroundPaint)` | [Custom finder shapes](#custom-finder-shapes) |
 | `qr.IsFinderPattern(row, col)`, `qr.GetFinderPatternIndex(row, col)` | [Finder pattern positions](#finder-pattern-positions) |
-| `GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `GetFinderPatternRect(data, index: i, area: area)` |
+| `GetFinderPatternRect(data, i, area)`, also with `patternIndex:` and `renderArea:` | `GetFinderPatternRectangle(data, area, i)`. The area now comes before the index |
+| `WithModuleShape(shape, 0.9f)`, `Render(..., moduleSizePercent: 0.9f)`, `new RoundedRectangleModuleShape(0.3f)` | [Percentages](#percentages) |
 | `QRCodeDecoder.TryDecode(bitmap, ...)` on C# 13 or earlier | [Decoding an SKBitmap](#decoding-an-skbitmap) |
 | `new QRCodeData(version, quietZoneSize)`, also Micro QR and rMQR | Removed. Create the data with a generator. The side of a Standard QR symbol is `17 + 4 * version + 2 * quietZoneSize` |
 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
@@ -326,6 +329,33 @@ var recolored = new GradientOptions([SKColors.Red, SKColors.Blue], gradient.Dire
 
 `gradient with { Direction = ... }` still compiles.
 
+#### Percentages
+
+A value named a percent takes a whole percent as an `int`, as `SymbolImageOptions.ModuleScalePercent` and `ModuleCornerRadiusPercent` do. Multiply each 1.x fraction by 100. The same percent draws the same image.
+
+```csharp
+// 1.x
+builder.WithModuleShape(CircleModuleShape.Default, sizePercent: 0.9f);
+QRCodeRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, moduleShape: CircleModuleShape.Default, moduleSizePercent: 0.9f);
+var module = new RoundedRectangleModuleShape(0.3f);
+var finder = new RoundedRectangleFinderPatternShape(0.2f);
+var circleFinder = new RoundedRectangleCircleFinderPatternShape(0.3f);
+
+// 2.0.0
+builder.WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 90);
+SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, moduleShape: CircleModuleShape.Default, moduleScalePercent: 90);
+var module = new RoundedRectangleModuleShape(30);
+var finder = new RoundedRectangleFinderPatternShape(20);
+var circleFinder = new RoundedRectangleCircleFinderPatternShape(30);
+```
+
+A fraction such as `0.9f` no longer compiles, but a whole number still does. Search for these:
+
+| 1.x | 2.0.0 without a change |
+|---|---|
+| `new RoundedRectangleModuleShape(1)`, also the two rounded finder pattern shapes | A radius of 1 %, not 100 %. Write `100` |
+| `WithModuleShape(shape, 1)`, `Render(..., moduleShape, 1)` | `ArgumentOutOfRangeException`. Write `100` or leave the argument out |
+
 #### Custom finder shapes
 
 `Draw` draws the dark modules only. The overloads that took a background color or paint are removed, and `RequiresAntialiasing` is abstract.
@@ -417,7 +447,7 @@ new QRCodeImageBuilder(text).WithClearColor(SKColors.Transparent);
 |---|---|
 | <img src="images/padding-transparent.jpg" width="240" alt="A QR code with black padding"/> | <img src="images/padding-background.jpg" width="240" alt="A QR code with white padding"/> |
 
-A non-square canvas fits the symbol instead of stretching it. `SymbolRenderer.Render`, `GetFinderPatternRect` and `GetIconRects` fit the same way. `Render` paints the whole area with the background color, and does not round modules to whole pixels.
+A non-square canvas fits the symbol instead of stretching it. `SymbolRenderer.Render`, `GetFinderPatternRectangle` and `GetIconRectangles` fit the same way. `Render` paints the whole area with the background color, and does not round modules to whole pixels.
 
 ```csharp
 // 1.x: stretched
@@ -562,12 +592,15 @@ catch (ArgumentException) { return null; }           // does not fit
 | A canvas under one pixel per module, without `WithFillCanvas()` | Drew an image | `InvalidOperationException` |
 | A percent icon over the limit | Drew an image | `InvalidOperationException` |
 | `WithModuleShape(null)`, `WithFinderPatternShape(null)` | Default shape | `ArgumentNullException` |
-| `moduleSizePercent` of `NaN`, or below 0.5 | Accepted | `ArgumentOutOfRangeException` |
-| A rounded shape with a `NaN` corner radius | Accepted | `ArgumentOutOfRangeException` |
+| `Render` with `moduleScalePercent` below 50. In 1.x, `moduleSizePercent` below 0.5 or `NaN` | Accepted | `ArgumentOutOfRangeException` |
 | An inverted area. To mirror: `canvas.Translate(area.Left + area.Right, 0); canvas.Scale(-1f, 1f);` | Drew a mirrored symbol | `ArgumentException` |
 | A data type restored from bytes whose format information no generator writes | Accepted | `InvalidDataException` |
 | `GetRawData` with a `null` writer, `Render` with a `null` canvas | `NullReferenceException` | `ArgumentNullException` |
 | `new GradientOptions(null)` | `ArgumentNullException` | `ArgumentException` |
+| `GradientOptions` with an undefined direction, also set through `with` | `ArgumentOutOfRangeException` when drawn | `ArgumentOutOfRangeException` when created |
+| `GradientOptions` with a color position outside 0.0 to 1.0, or `NaN` | Accepted | `ArgumentOutOfRangeException` |
+| `GradientOptions` with a color position below the one before it | Accepted | `ArgumentException` |
+| `ImageTextIconShape` with an undefined `SKTextAlign` or `TextVerticalAlignment` | Accepted | `ArgumentOutOfRangeException` |
 
 ### New in 2.0.0
 
@@ -583,16 +616,19 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 |---|---|---|
 | 9 | `QRCodeGenerator.Create(textSpan: text, ...)` | `QRCodeGenerator.Create(text: text, ...)` |
 | 9 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
-| 9 | `SymbolRenderer.GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `SymbolRenderer.GetFinderPatternRect(data, index: i, area: area)` |
+| 9 | `SymbolRenderer.GetFinderPatternRect(data, patternIndex: i, renderArea: area)` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
+| 9 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
+| 9 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |
+| 9 | `new RoundedRectangleModuleShape(0.3f)`, also `RoundedRectangleFinderPatternShape` and `RoundedRectangleCircleFinderPatternShape` | `new RoundedRectangleModuleShape(30)` |
 | 9 | `new QRCodeImageBuilder(content: text)`, `GetPngBytes(content: text)`, `GetSvgString(content: text)`, also Micro QR and rMQR | `text: text` |
 | 9 | `new QRCodeImageBuilder(qrCodeData: qr)`, `new MicroQRCodeImageBuilder(microQrCodeData: qr)`, `new RmQRCodeImageBuilder(rmQrCodeData: qr)` | `data: qr` |
 | 9 | `QRCodeImageBuilder.SavePngAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToAsync(stream, token)` |
 | 9 | `QRCodeImageBuilder.SaveSvgAsync(text, stream, ecc, 256, token)` | `new QRCodeImageBuilder(text, ecc).WithSize(256, 256).SaveToSvgAsync(stream, token)` |
-| 9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 0.8f)` |
-| 9 | `WithModuleStyle(ModuleStyle.RoundedSquare, cornerRadiusPercent: 30)` | `WithModuleShape(new RoundedRectangleModuleShape(0.3f))` |
+| 9 | `WithModuleStyle(ModuleStyle.Circle, scalePercent: 80)` | `WithModuleShape(CircleModuleShape.Default, 80)` |
+| 9 | `WithModuleStyle(ModuleStyle.RoundedSquare, cornerRadiusPercent: 30)` | `WithModuleShape(new RoundedRectangleModuleShape(30))` |
 | 9 | `WithFinderPatternStyle(FinderPatternStyle.Circle)` | `WithFinderPatternShape(CircleFinderPatternShape.Default)` |
-| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquare, 30)` | `WithFinderPatternShape(new RoundedRectangleFinderPatternShape(0.3f))` |
-| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquareCircle, 30)` | `WithFinderPatternShape(new RoundedRectangleCircleFinderPatternShape(0.3f))` |
+| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquare, 30)` | `WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
+| 9 | `WithFinderPatternStyle(FinderPatternStyle.RoundedSquareCircle, 30)` | `WithFinderPatternShape(new RoundedRectangleCircleFinderPatternShape(30))` |
 | 8 | `QRCodeImageDecoder`, `MicroQRCodeImageDecoder`, `RmQRCodeImageDecoder`, `SymbolImageDecoder` | `QRCodeDecoderExtensions`, `MicroQRCodeDecoderExtensions`, `RmQRCodeDecoderExtensions`, `SymbolDecoderExtensions` |
 | 5 | `new QRCodeGeneratorOptions(quietZoneSize: 2)` | `new QRCodeGeneratorOptions { QuietZoneSize = 2 }` |
 

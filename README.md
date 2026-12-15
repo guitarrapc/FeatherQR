@@ -128,9 +128,9 @@ The same task in each package, where `options` is a `SymbolImageOptions` and `bu
 | --- | --- | --- |
 | Size, equal modules | `Width = 512, Height = 512` | `.WithSize(512, 512)` |
 | Size, filled | `Width = 512, Height = 512, FillCanvas = true` | `.WithSize(512, 512).WithFillCanvas()` |
-| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)` |
+| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)` |
 | Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
-| Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(0.3f))` |
+| Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
 | Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
 | Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
 | PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `builder.ToByteArray()` |
@@ -640,7 +640,7 @@ var colors = new QRCodeImageBuilder("https://example.com")
     .ToByteArray();
 
 var circles = new QRCodeImageBuilder("https://example.com")
-    .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.95f)
+    .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 95)
     .WithCodeColor(SKColors.DarkBlue)
     .ToByteArray();
 
@@ -657,7 +657,7 @@ var roundedFinders = new QRCodeImageBuilder("https://example.com")
 ```csharp
 var gradient = new QRCodeImageBuilder("https://example.com", QREccLevel.H)
     .WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight, [0f, 0.5f, 1f]))
-    .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+    .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
     .ToByteArray();
 
 // An icon sized in modules sits on the grid. Version 5 fits 7 modules and a 2-module border inside the default 30% limit.
@@ -938,7 +938,7 @@ var pngBytes = MicroQRCodeImageBuilder.GetPngBytes("01234567", MicroQREccLevel.L
 var styled = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
     .WithModulePixelSize(14)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-    .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
+    .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 92)
     .WithGradient(new GradientOptions([SKColor.Parse("00B894"), SKColor.Parse("0984E3")], GradientDirection.TopLeftToBottomRight))
     .ToByteArray();
 
@@ -962,7 +962,7 @@ var pngBytes = RmQRCodeImageBuilder.GetPngBytes("https://example.com/r/12345", R
 var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345", RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 })
     .WithModulePixelSize(12)
     .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-    .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+    .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
     .ToByteArray();
 
 // MinimizeArea, MinimizeWidth, or MinimizeHeight. They compare modules without the quiet zone.

@@ -78,7 +78,7 @@ public class RmQRCodeImageBuilderUnitTest
         using var bitmap = new RmQRCodeImageBuilder(data)
             .WithModulePixelSize(modulePixelSize)
             .WithColors(SKColors.DarkBlue, SKColors.LightYellow)
-            .WithModuleShape(CircleModuleShape.Default, 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, 90)
             .ToBitmap();
 
         for (var row = 0; row < data.Height; row++)

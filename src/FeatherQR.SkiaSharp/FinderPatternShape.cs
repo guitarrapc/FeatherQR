@@ -153,19 +153,18 @@ public sealed class RoundedRectangleFinderPatternShape : FinderPatternShape
     /// </summary>
     public static readonly RoundedRectangleFinderPatternShape Default = new();
 
-    private readonly float _cornerRadiusPercent;
+    private readonly float _cornerRadius;
 
     /// <summary>
     /// Creates the shape with a corner radius of your own.
     /// </summary>
-    /// <param name="cornerRadiusPercent">The corner radius as a fraction of the whole pattern, which is seven modules across, 0.0 to 1.0.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0.0 to 1.0.</exception>
-    public RoundedRectangleFinderPatternShape(float cornerRadiusPercent = 0.2f)
+    /// <param name="cornerRadiusPercent">The outer corner radius as a percentage of the whole pattern's side, which is seven modules across, 0 to 100, as <see cref="SymbolImageOptions.FinderPatternCornerRadiusPercent"/> takes it. The default is 20.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0 to 100.</exception>
+    public RoundedRectangleFinderPatternShape(int cornerRadiusPercent = 20)
     {
-        // Negated range, so NaN is refused here rather than reaching Skia, which draws a plain rectangle for it.
-        if (cornerRadiusPercent is not (>= 0f and <= 1f))
-            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), "Corner radius percent must be between 0 and 1.");
-        _cornerRadiusPercent = cornerRadiusPercent;
+        if (cornerRadiusPercent is < 0 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), $"Corner radius must be 0 to 100 percent, but was {cornerRadiusPercent}");
+        _cornerRadius = cornerRadiusPercent / 100f;
     }
 
     /// <summary>
@@ -179,7 +178,7 @@ public sealed class RoundedRectangleFinderPatternShape : FinderPatternShape
         // Per axis, so the rings follow the module grid when the cells are not square.
         var moduleWidth = rect.Width / 7f;
         var moduleHeight = rect.Height / 7f;
-        var radius = Math.Min(rect.Width, rect.Height) * _cornerRadiusPercent;
+        var radius = Math.Min(rect.Width, rect.Height) * _cornerRadius;
 
         // One even-odd path: the outer rounded rectangle (7×7) with the ring (5×5) as a hole, and
         // the center (3×3) filled again inside it.
@@ -202,19 +201,18 @@ public sealed class RoundedRectangleCircleFinderPatternShape : FinderPatternShap
     /// </summary>
     public static readonly RoundedRectangleCircleFinderPatternShape Default = new();
 
-    private readonly float _cornerRadiusPercent;
+    private readonly float _cornerRadius;
 
     /// <summary>
     /// Creates the shape with a corner radius of your own.
     /// </summary>
-    /// <param name="cornerRadiusPercent">The corner radius as a fraction of the whole pattern, which is seven modules across, 0.0 to 1.0.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0.0 to 1.0.</exception>
-    public RoundedRectangleCircleFinderPatternShape(float cornerRadiusPercent = 0.3f)
+    /// <param name="cornerRadiusPercent">The outer corner radius as a percentage of the whole pattern's side, which is seven modules across, 0 to 100, as <see cref="SymbolImageOptions.FinderPatternCornerRadiusPercent"/> takes it. The default is 30.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0 to 100.</exception>
+    public RoundedRectangleCircleFinderPatternShape(int cornerRadiusPercent = 30)
     {
-        // Negated range, so NaN is refused here rather than reaching Skia, which draws a plain rectangle for it.
-        if (cornerRadiusPercent is not (>= 0f and <= 1f))
-            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), "Corner radius percent must be between 0 and 1.");
-        _cornerRadiusPercent = cornerRadiusPercent;
+        if (cornerRadiusPercent is < 0 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), $"Corner radius must be 0 to 100 percent, but was {cornerRadiusPercent}");
+        _cornerRadius = cornerRadiusPercent / 100f;
     }
 
     /// <summary>
@@ -229,7 +227,7 @@ public sealed class RoundedRectangleCircleFinderPatternShape : FinderPatternShap
         var moduleWidth = rect.Width / 7f;
         var moduleHeight = rect.Height / 7f;
 
-        var cornerRadius = Math.Min(rect.Width, rect.Height) * _cornerRadiusPercent;
+        var cornerRadius = Math.Min(rect.Width, rect.Height) * _cornerRadius;
 
         // One even-odd path: the outer rounded rectangle (7×7) with the ring (5×5) as a hole.
         using var builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };

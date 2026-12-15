@@ -4,19 +4,15 @@ using FeatherQR.SkiaSharp;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The three rounded shapes refuse a corner radius they cannot draw.
-/// A non-finite radius reaches Skia, which degrades the round rect to a plain rectangle, so the
-/// caller asks for rounded corners and silently gets square ones.
+/// The three rounded shapes refuse a corner radius outside 0 to 100 percent, the range the core options take.
 /// </summary>
 public class RoundedShapeCornerRadiusGuardTest
 {
     [Test]
-    [Arguments(float.NaN)]
-    [Arguments(float.PositiveInfinity)]
-    [Arguments(float.NegativeInfinity)]
-    [Arguments(-0.01f)]
-    [Arguments(1.01f)]
-    public async Task RoundedRectangleModuleShape_RadiusOutsideItsRange_Throws(float cornerRadiusPercent)
+    [Arguments(int.MinValue)]
+    [Arguments(-1)]
+    [Arguments(101)]
+    public async Task RoundedRectangleModuleShape_RadiusOutsideItsRange_Throws(int cornerRadiusPercent)
     {
         var thrown = await Assert.That(() => new RoundedRectangleModuleShape(cornerRadiusPercent))
             .Throws<ArgumentOutOfRangeException>();
@@ -24,12 +20,10 @@ public class RoundedShapeCornerRadiusGuardTest
     }
 
     [Test]
-    [Arguments(float.NaN)]
-    [Arguments(float.PositiveInfinity)]
-    [Arguments(float.NegativeInfinity)]
-    [Arguments(-0.01f)]
-    [Arguments(1.01f)]
-    public async Task RoundedRectangleFinderPatternShape_RadiusOutsideItsRange_Throws(float cornerRadiusPercent)
+    [Arguments(int.MinValue)]
+    [Arguments(-1)]
+    [Arguments(101)]
+    public async Task RoundedRectangleFinderPatternShape_RadiusOutsideItsRange_Throws(int cornerRadiusPercent)
     {
         var thrown = await Assert.That(() => new RoundedRectangleFinderPatternShape(cornerRadiusPercent))
             .Throws<ArgumentOutOfRangeException>();
@@ -37,12 +31,10 @@ public class RoundedShapeCornerRadiusGuardTest
     }
 
     [Test]
-    [Arguments(float.NaN)]
-    [Arguments(float.PositiveInfinity)]
-    [Arguments(float.NegativeInfinity)]
-    [Arguments(-0.01f)]
-    [Arguments(1.01f)]
-    public async Task RoundedRectangleCircleFinderPatternShape_RadiusOutsideItsRange_Throws(float cornerRadiusPercent)
+    [Arguments(int.MinValue)]
+    [Arguments(-1)]
+    [Arguments(101)]
+    public async Task RoundedRectangleCircleFinderPatternShape_RadiusOutsideItsRange_Throws(int cornerRadiusPercent)
     {
         var thrown = await Assert.That(() => new RoundedRectangleCircleFinderPatternShape(cornerRadiusPercent))
             .Throws<ArgumentOutOfRangeException>();
@@ -50,10 +42,10 @@ public class RoundedShapeCornerRadiusGuardTest
     }
 
     [Test]
-    [Arguments(0f)]
-    [Arguments(0.3f)]
-    [Arguments(1f)]
-    public async Task RoundedShapes_RadiusAtOrInsideItsRange_Constructs(float cornerRadiusPercent)
+    [Arguments(0)]
+    [Arguments(30)]
+    [Arguments(100)]
+    public async Task RoundedShapes_RadiusAtOrInsideItsRange_Constructs(int cornerRadiusPercent)
     {
         await Assert.That(() => new RoundedRectangleModuleShape(cornerRadiusPercent)).ThrowsNothing();
         await Assert.That(() => new RoundedRectangleFinderPatternShape(cornerRadiusPercent)).ThrowsNothing();
@@ -61,14 +53,13 @@ public class RoundedShapeCornerRadiusGuardTest
     }
 
     /// <summary>
-    /// The premise the guard rests on: a rounded module is visibly not a square one, so the
-    /// rectangle Skia draws for a non-finite radius is a silent downgrade rather than a no-op.
+    /// The radius reaches the drawing: a rounded module is visibly not a square one.
     /// </summary>
     [Test]
     public async Task ARealRadius_DrawsSomethingOtherThanASquare()
     {
         var square = DarkSamples(RectangleModuleShape.Default);
-        var rounded = DarkSamples(new RoundedRectangleModuleShape(0.3f));
+        var rounded = DarkSamples(new RoundedRectangleModuleShape(30));
 
         await Assert.That(rounded).IsNotEqualTo(square);
     }

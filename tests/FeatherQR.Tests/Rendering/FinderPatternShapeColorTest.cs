@@ -31,7 +31,7 @@ public class FinderPatternShapeColorTest
         await Assert.That(finderPatternShape.DrawCount).IsEqualTo(3);
         await Assert.That(finderPatternShape.ReceivedPaintColor).IsEqualTo(SKColors.Black);
 
-        var finderRect = SymbolRenderer.GetFinderPatternRect(qr, 0, area);
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(qr, area, 0);
         var moduleSize = finderRect.Width / 7f;
         SKColor At(float col, float row) => bitmap.GetPixel(
             (int)MathF.Round(finderRect.Left + moduleSize * col),
@@ -67,7 +67,7 @@ public class FinderPatternShapeColorTest
             backgroundColor,
             finderPatternShape: finderPatternShape);
 
-        var finderRect = SymbolRenderer.GetFinderPatternRect(qr, 0, area);
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(qr, area, 0);
         var moduleSize = finderRect.Width / 7f;
         var ringSampleX = (int)MathF.Round(finderRect.Left + moduleSize * 1.5f);
         var ringSampleY = (int)MathF.Round(finderRect.Top + moduleSize * 3.5f);
@@ -103,10 +103,10 @@ public class FinderPatternShapeColorTest
             codeColor,
             backgroundColor,
             moduleShape: CircleModuleShape.Default,
-            moduleSizePercent: 0.9f,
+            moduleScalePercent: 90,
             finderPatternShape: finderPatternShape);
 
-        var finderRect = SymbolRenderer.GetFinderPatternRect(qr, 0, area);
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(qr, area, 0);
         var moduleSize = finderRect.Width / 7f;
         var ringSampleX = (int)MathF.Round(finderRect.Left + moduleSize * 1.5f);
         var ringSampleY = (int)MathF.Round(finderRect.Top + moduleSize * 3.5f);
@@ -129,15 +129,15 @@ public class FinderPatternShapeColorTest
                 GradientDirection.TopLeftToBottomRight,
                 [0f, 0.5f, 1f]))
             .WithFinderPatternShape(CircleFinderPatternShape.Default)
-            .WithModuleShape(CircleModuleShape.Default, 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, 90)
             .ToByteArray();
 
         using var bitmap = SKBitmap.Decode(pngBytes) ?? throw new InvalidOperationException("Failed to decode generated PNG.");
         var qr = QRCodeGenerator.Create(content, QREccLevel.H);
-        var finderRect = SymbolRenderer.GetFinderPatternRect(
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(
             qr,
-            0,
-            SKRect.Create(0, 0, bitmap.Width, bitmap.Height));
+            SKRect.Create(0, 0, bitmap.Width, bitmap.Height),
+            0);
         var moduleSize = finderRect.Width / 7f;
         var ringPixel = bitmap.GetPixel(
             (int)MathF.Round(finderRect.Left + moduleSize * 1.5f),
@@ -160,15 +160,15 @@ public class FinderPatternShapeColorTest
                 GradientDirection.TopLeftToBottomRight,
                 [0f, 0.5f, 1f]))
             .WithFinderPatternShape(finderPatternShape)
-            .WithModuleShape(RoundedRectangleModuleShape.Default, 0.9f)
+            .WithModuleShape(RoundedRectangleModuleShape.Default, 90)
             .ToByteArray();
 
         using var bitmap = SKBitmap.Decode(pngBytes) ?? throw new InvalidOperationException("Failed to decode generated PNG.");
         var qr = QRCodeGenerator.Create(content, QREccLevel.H);
-        var finderRect = SymbolRenderer.GetFinderPatternRect(
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(
             qr,
-            0,
-            SKRect.Create(0, 0, bitmap.Width, bitmap.Height));
+            SKRect.Create(0, 0, bitmap.Width, bitmap.Height),
+            0);
         var moduleSize = finderRect.Width / 7f;
         var ringPixel = bitmap.GetPixel(
             (int)MathF.Round(finderRect.Left + moduleSize * 1.5f),
@@ -201,7 +201,7 @@ public class FinderPatternShapeColorTest
             backgroundColor,
             finderPatternShape: finderPatternShape);
 
-        var finderRect = SymbolRenderer.GetFinderPatternRect(qr, 0, area);
+        var finderRect = SymbolRenderer.GetFinderPatternRectangle(qr, area, 0);
         var moduleSize = finderRect.Width / 7f;
         var ringPixel = bitmap.GetPixel(
             (int)MathF.Round(finderRect.Left + moduleSize * 1.5f),
@@ -295,7 +295,7 @@ public class FinderPatternShapeColorTest
             bitmap = new RmQRCodeImageBuilder(data)
                 .WithSize(630, height)
                 .WithColors(SKColors.Black, backgroundColor).WithClearColor(SKColors.Transparent)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
         else if (symbology == "microqr")
@@ -306,7 +306,7 @@ public class FinderPatternShapeColorTest
             bitmap = new MicroQRCodeImageBuilder(data)
                 .WithSize(504, 504)
                 .WithColors(SKColors.Black, backgroundColor).WithClearColor(SKColors.Transparent)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
         else
@@ -317,7 +317,7 @@ public class FinderPatternShapeColorTest
             bitmap = new QRCodeImageBuilder(data)
                 .WithSize(800, 800)
                 .WithColors(SKColors.Black, backgroundColor).WithClearColor(SKColors.Transparent)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
 
@@ -395,7 +395,7 @@ public class FinderPatternShapeColorTest
             bitmap = new RmQRCodeImageBuilder(data)
                 .WithSize(canvasWidth, canvasHeight)
                 .WithColors(SKColors.Black, backgroundColor)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
         else if (symbology == "microqr")
@@ -406,7 +406,7 @@ public class FinderPatternShapeColorTest
             bitmap = new MicroQRCodeImageBuilder(data)
                 .WithSize(canvasWidth, canvasHeight)
                 .WithColors(SKColors.Black, backgroundColor)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
         else
@@ -417,7 +417,7 @@ public class FinderPatternShapeColorTest
             bitmap = new QRCodeImageBuilder(data)
                 .WithSize(canvasWidth, canvasHeight)
                 .WithColors(SKColors.Black, backgroundColor)
-                .WithModuleShape(RectangleModuleShape.Default, 0.9f)
+                .WithModuleShape(RectangleModuleShape.Default, 90)
                 .ToBitmap();
         }
 
@@ -466,7 +466,7 @@ public class FinderPatternShapeColorTest
             .WithColors(SKColors.Black, backgroundColor).WithClearColor(SKColors.Transparent)
             .WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple, SKColors.Pink], GradientDirection.TopLeftToBottomRight, [0f, 0.5f, 1f]))
             .WithFinderPatternShape(finderPatternShape)
-            .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+            .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
             .ToBitmap();
 
         var module = Math.Min((double)canvasWidth / data.Size, (double)canvasHeight / data.Size);

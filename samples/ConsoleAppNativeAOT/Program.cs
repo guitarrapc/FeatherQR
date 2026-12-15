@@ -78,7 +78,7 @@ var canvas = surface.Canvas;
         codeColor: SKColors.Black,   // unused: the gradient below paints the modules
         backgroundColor: SKColors.White,
         moduleShape: CircleModuleShape.Default,
-        moduleSizePercent: 0.95f,
+        moduleScalePercent: 95,
         gradientOptions: instagramGradient);
 }
 

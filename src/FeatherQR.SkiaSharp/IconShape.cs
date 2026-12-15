@@ -126,12 +126,18 @@ public sealed class ImageTextIconShape : IconShape
     /// <param name="horizontalAlign">How the caption lines up horizontally.</param>
     /// <param name="verticalAlign">Where the caption sits relative to the image.</param>
     /// <param name="textPadding">Gap between the image and the caption, in pixels.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/>, <paramref name="text"/> or <paramref name="font"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="horizontalAlign"/> or <paramref name="verticalAlign"/> is not one of its enum's defined values.</exception>
     public ImageTextIconShape(SKBitmap image, string text, SKColor textColor, SKFont font, SKTextAlign horizontalAlign = SKTextAlign.Center, TextVerticalAlignment verticalAlign = TextVerticalAlignment.Bottom, int textPadding = 0)
     {
         _image = image ?? throw new ArgumentNullException(nameof(image));
         _text = text ?? throw new ArgumentNullException(nameof(text));
         _textColor = textColor;
         _font = font ?? throw new ArgumentNullException(nameof(font));
+        if (horizontalAlign is < SKTextAlign.Left or > SKTextAlign.Right)
+            throw new ArgumentOutOfRangeException(nameof(horizontalAlign), $"Text alignment {(int)horizontalAlign} is not one of the three defined.");
+        if (verticalAlign is < TextVerticalAlignment.Bottom or > TextVerticalAlignment.Top)
+            throw new ArgumentOutOfRangeException(nameof(verticalAlign), $"Vertical alignment {(int)verticalAlign} is not one of the three defined.");
         _horizontalAlign = horizontalAlign;
         _verticalAlign = verticalAlign;
         _textPadding = textPadding;

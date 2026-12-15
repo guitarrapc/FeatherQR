@@ -159,16 +159,16 @@
                     </label>
                 }
                 <label class="field" title="Below 100% leaves gaps between modules. Values under 80% may hurt readability.">
-                    <span class="field__label">Module size <output>@((int)(Options.ModuleSizePercent * 100))</output>%</span>
-                    <input type="range" min="0.5" max="1" step="0.01"
-                           @bind="Options.ModuleSizePercent" @bind:event="oninput" @bind:after="Regenerate" />
+                    <span class="field__label">Module size <output>@Options.ModuleScalePercent</output>%</span>
+                    <input type="range" min="50" max="100" step="1"
+                           @bind="Options.ModuleScalePercent" @bind:event="oninput" @bind:after="Regenerate" />
                 </label>
                 @if (Options.ModuleShape == ModuleShapeKind.Rounded)
                 {
                     <label class="field">
-                        <span class="field__label">Corner radius <output>@((int)(Options.ModuleCornerRadius * 100))</output>%</span>
-                        <input type="range" min="0" max="1" step="0.05"
-                               @bind="Options.ModuleCornerRadius" @bind:event="oninput" @bind:after="Regenerate" />
+                        <span class="field__label">Corner radius <output>@Options.ModuleCornerRadiusPercent</output>%</span>
+                        <input type="range" min="0" max="100" step="5"
+                               @bind="Options.ModuleCornerRadiusPercent" @bind:event="oninput" @bind:after="Regenerate" />
                     </label>
                 }
             </div>
@@ -332,7 +332,7 @@
                     QrImageFactory.GetForegroundColor(Options),
                     QrImageFactory.GetBackgroundColor(Options),
                     QrImageFactory.CreateModuleShape(Options),
-                    Math.Clamp(Options.ModuleSizePercent, 0.5f, 1.0f),
+                    Math.Clamp(Options.ModuleScalePercent, 50, 100),
                     QrImageFactory.CreateGradient(Options));
                 stopwatch.Stop();
 
@@ -348,7 +348,7 @@
                     QrImageFactory.GetForegroundColor(Options),
                     QrImageFactory.GetBackgroundColor(Options),
                     QrImageFactory.CreateModuleShape(Options),
-                    Math.Clamp(Options.ModuleSizePercent, 0.5f, 1.0f),
+                    Math.Clamp(Options.ModuleScalePercent, 50, 100),
                     QrImageFactory.CreateGradient(Options));
                 stopwatch.Stop();
 
@@ -365,7 +365,7 @@
                     QrImageFactory.GetBackgroundColor(Options),
                     QrImageFactory.CreateIcon(Options, customLogo),
                     QrImageFactory.CreateModuleShape(Options),
-                    Math.Clamp(Options.ModuleSizePercent, 0.5f, 1.0f),
+                    Math.Clamp(Options.ModuleScalePercent, 50, 100),
                     QrImageFactory.CreateGradient(Options),
                     QrImageFactory.CreateFinderShape(Options));
                 stopwatch.Stop();

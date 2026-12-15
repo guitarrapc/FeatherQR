@@ -81,10 +81,9 @@ public sealed class RoundedRectangleModuleShape : ModuleShape
     /// <summary>
     /// A ready-made instance to use as-is.
     /// </summary>
-    public static readonly RoundedRectangleModuleShape Default = new(0.3f);
+    public static readonly RoundedRectangleModuleShape Default = new();
 
-    // Gets the corner radius as a percentage of the smaller dimension (width or height).
-    private readonly float _cornerRadiusPercent;
+    private readonly float _cornerRadius;
 
     /// <summary>
     /// On, so the curves do not come out jagged.
@@ -94,21 +93,20 @@ public sealed class RoundedRectangleModuleShape : ModuleShape
     /// <summary>
     /// Creates the shape with a corner radius of your own.
     /// </summary>
-    /// <param name="cornerRadiusPercent">The radius as a fraction of the module size, 0.0 to 1.0.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0.0 to 1.0.</exception>
-    public RoundedRectangleModuleShape(float cornerRadiusPercent = 0.3f)
+    /// <param name="cornerRadiusPercent">The radius as a percentage of the module's side, 0 to 100, as <see cref="SymbolImageOptions.ModuleCornerRadiusPercent"/> takes it. From 50 up the module is a circle. The default is 30.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the radius is outside 0 to 100.</exception>
+    public RoundedRectangleModuleShape(int cornerRadiusPercent = 30)
     {
-        // Negated range, so NaN is refused here rather than reaching Skia, which draws a plain rectangle for it.
-        if (cornerRadiusPercent is not (>= 0f and <= 1f))
-            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), "Corner radius percent must be between 0 and 1.");
+        if (cornerRadiusPercent is < 0 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(cornerRadiusPercent), $"Corner radius must be 0 to 100 percent, but was {cornerRadiusPercent}");
 
-        _cornerRadiusPercent = cornerRadiusPercent;
+        _cornerRadius = cornerRadiusPercent / 100f;
     }
 
     /// <inheritdoc/>
     public override void Draw(SKCanvas canvas, SKRect rect, SKPaint paint)
     {
-        var radius = Math.Min(rect.Width, rect.Height) * _cornerRadiusPercent;
+        var radius = Math.Min(rect.Width, rect.Height) * _cornerRadius;
         canvas.DrawRoundRect(rect, radius, radius, paint);
     }
 }

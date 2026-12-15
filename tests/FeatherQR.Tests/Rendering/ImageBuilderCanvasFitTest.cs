@@ -696,19 +696,19 @@ public class ImageBuilderCanvasFitTest
                 case "microqr":
                     {
                         var builder = new MicroQRCodeImageBuilder((MicroQRCodeData)_data).WithSize(width, height).WithColors(SKColors.Black, background).WithClearColor(clear);
-                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 0.85f).WithFinderPatternShape(CircleFinderPatternShape.Default);
+                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 85).WithFinderPatternShape(CircleFinderPatternShape.Default);
                         return builder.ToBitmap();
                     }
                 case "rmqr":
                     {
                         var builder = new RmQRCodeImageBuilder((RmQRCodeData)_data).WithSize(width, height).WithColors(SKColors.Black, background).WithClearColor(clear);
-                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 0.85f).WithFinderPatternShape(CircleFinderPatternShape.Default);
+                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 85).WithFinderPatternShape(CircleFinderPatternShape.Default);
                         return builder.ToBitmap();
                     }
                 default:
                     {
                         var builder = new QRCodeImageBuilder((QRCodeData)_data).WithSize(width, height).WithColors(SKColors.Black, background).WithClearColor(clear);
-                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 0.85f).WithFinderPatternShape(CircleFinderPatternShape.Default);
+                        if (styled) builder = builder.WithModuleShape(CircleModuleShape.Default, 85).WithFinderPatternShape(CircleFinderPatternShape.Default);
                         return builder.ToBitmap();
                     }
             }

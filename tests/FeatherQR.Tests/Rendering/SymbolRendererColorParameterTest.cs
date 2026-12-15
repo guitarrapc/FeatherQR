@@ -112,7 +112,7 @@ public class SymbolRendererColorParameterTest
             ? new ImageTextIconShape(image, "Caption", SKColors.Blue, font)
             : new ImageIconShape(image);
         var icon = new IconData(iconShape, IconSize.Percent(20, borderPixels));
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(StandardQr(), Area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(StandardQr(), Area, icon);
 
         using var withIcon = Canvas(c => SymbolRenderer.Render(c, Area, StandardQr(), SKColors.Black, SKColors.Gold, icon));
         using var withoutIcon = Canvas(c => SymbolRenderer.Render(c, Area, StandardQr(), SKColors.Black, SKColors.Gold));

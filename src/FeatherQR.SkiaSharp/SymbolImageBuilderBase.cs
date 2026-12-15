@@ -31,7 +31,7 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     // Nullable because "no clear color" is a state of its own, not a color: the padding follows the background.
     private protected SKColor? _clearColor;
     private protected ModuleShape _moduleShape = RectangleModuleShape.Default;
-    private protected float _moduleSizePercent = 1.0f;
+    private protected int _moduleScalePercent = 100;
     private protected FinderPatternShape? _finderPatternShape;
     private protected GradientOptions? _gradientOptions;
 
@@ -210,20 +210,18 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     /// Shapes and gaps can affect readability; test the rendered symbol with the intended readers.
     /// </remarks>
     /// <param name="moduleShape">The shape to draw. <see cref="RectangleModuleShape.Default"/> for the plain squares a builder starts with.</param>
-    /// <param name="sizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleScalePercent">The side of each data module as a percentage of its cell, 50 to 100, as <see cref="SymbolImageOptions.ModuleScalePercent"/> takes it. The default is 100.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="moduleShape"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the size is outside 0.5 to 1.0.</exception>
-    public TSelf WithModuleShape(ModuleShape moduleShape, float sizePercent = 1.0f)
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the scale is outside 50 to 100.</exception>
+    public TSelf WithModuleShape(ModuleShape moduleShape, int moduleScalePercent = 100)
     {
         if (moduleShape is null)
             throw new ArgumentNullException(nameof(moduleShape));
-        // Negated range, so NaN, which is neither below 0.5 nor above 1.0, is refused here rather than
-        // accepted and thrown back by the renderer under a parameter name the caller never wrote.
-        if (sizePercent is not (>= 0.5f and <= 1.0f))
-            throw new ArgumentOutOfRangeException(nameof(sizePercent), "Module size percent must be between 0.5 and 1.0.");
+        // Refused here rather than thrown back by the renderer when an image is asked for.
+        SymbolRenderer.ValidateModuleScale(moduleScalePercent, nameof(moduleScalePercent));
 
         _moduleShape = moduleShape;
-        _moduleSizePercent = sizePercent;
+        _moduleScalePercent = moduleScalePercent;
         return (TSelf)this;
     }
 
@@ -609,7 +607,7 @@ public abstract class SymbolImageBuilderBase<TSelf> where TSelf : SymbolImageBui
     private bool UseCrispEdges()
     {
         return _moduleShape is RectangleModuleShape
-            && _moduleSizePercent == 1.0f
+            && _moduleScalePercent == 100
             && UseCrispEdgesCore();
     }
 

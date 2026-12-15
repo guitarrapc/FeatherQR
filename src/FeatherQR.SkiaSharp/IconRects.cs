@@ -6,7 +6,7 @@ namespace FeatherQR.SkiaSharp;
 /// Where an icon and its border land inside a QR code, in the coordinates of the area the QR code was drawn into.
 /// </summary>
 /// <remarks>
-/// Returned by <see cref="SymbolRenderer.GetIconRects"/>. An <see cref="IconShape"/> receives the same two rectangles when it draws.
+/// Returned by <see cref="SymbolRenderer.GetIconRectangles"/>. An <see cref="IconShape"/> receives the same two rectangles when it draws.
 /// </remarks>
 public readonly record struct IconRects
 {
