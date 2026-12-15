@@ -213,7 +213,7 @@ public class EccBoostTest
         var index = 0;
         foreach (var (text, _) in OptimalBoostInputs())
         {
-            // A sample of the inputs keeps the run short. Every variant still sees mixed and Kanji-interleaved text.
+            // A sample of the inputs keeps the run short. It still holds mixed and Kanji-interleaved text.
             if (index++ % 4 != 0)
                 continue;
             foreach (var options in variants)

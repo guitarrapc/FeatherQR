@@ -12,8 +12,9 @@ namespace QRInteropFixtures;
 /// are the bracketed and element string inputs of the committed GS1 fixtures, each text once. Each size form, in both
 /// symbologies, is asked under the options the symbols are written with and under the smallest version, so that the
 /// fit decides answers too. Its answer must be what the data layer and the core give together: a
-/// <c>Gs1FormatException</c> where the data is not valid or no URI can carry it, unless the text is longer than any
-/// symbol holds, and otherwise what the core sizes the element string under FNC1 or the URI at.
+/// <c>Gs1FormatException</c> where the data is not valid or no URI can carry it, and otherwise what the core sizes
+/// the element string under FNC1 or the URI at. <c>TryGetRequiredBufferSizeGs1</c> answers false without reading
+/// text longer than any symbol holds, so it refuses no such text.
 /// An answer that differs fails the run, so a member that refuses what it should write cannot shorten it.
 /// Each input a size form takes is written by <c>CreateGs1</c> as that symbology's symbol, under <c>Single</c> and
 /// <c>Optimal</c> at level M. zxing-cpp must report <c>]Q3</c>, GS1 content, no ECI header and the element string in
@@ -30,13 +31,40 @@ public static class Gs1SpotCheck
     private const int StandardQrCapacity = 7089;
     private const int RmQrCapacity = 361;
 
-    // A size form refuses data the data layer refuses, except text no symbol can hold, which is a false.
+    // TryGetRequiredBufferSizeGs1 refuses data the data layer refuses, except text no symbol can hold, which is a false.
     // (AI) text sheds at most half its length on the way to the element string, so it may run to twice the capacity.
     private static int NotValid(string input, int capacity) => input.Length > (input.StartsWith('(') ? 2L * capacity : capacity) ? -1 : Refused;
+
+    /// <summary>
+    /// No fixture input is long enough to reach the false of <see cref="NotValid"/>, so the rule is checked here
+    /// against both size forms on invalid text at each bound and one character past it.
+    /// </summary>
+    private static void CheckLengthRule()
+    {
+        foreach (var (prefix, factor) in new[] { ("01", 1), ("(01)", 2) })
+        {
+            foreach (var extra in new[] { 0, 1 })
+            {
+                var qrText = prefix + new string('A', StandardQrCapacity * factor + extra - prefix.Length);
+                var rmQrText = prefix + new string('A', RmQrCapacity * factor + extra - prefix.Length);
+                var qrAnswer = Answer(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(qrText, QREccLevel.M, out _));
+                var rmQrAnswer = Answer(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(rmQrText, RmQREccLevel.M, out _));
+                if (qrAnswer != NotValid(qrText, StandardQrCapacity) || rmQrAnswer != NotValid(rmQrText, RmQrCapacity))
+                    throw new InvalidOperationException($"The length rule no longer matches the size forms for {prefix} text {extra} past the bound");
+            }
+        }
+
+        static int Answer(Func<bool> sizeForm)
+        {
+            try { return sizeForm() ? 0 : -1; }
+            catch (Gs1FormatException) { return Refused; }
+        }
+    }
 
     public static int Run(string repoRoot)
     {
         var inputs = LoadInputs(Path.Combine(repoRoot, "tests", "FeatherQR.Tests", "Fixtures", "Gs1"));
+        CheckLengthRule();
         Console.WriteLine($"GS1 spot check: {ZintGs1Oracle.ZxingCppVersion} as the reader, {inputs.Count} distinct bracketed and element string inputs");
 
         var refused = 0;
