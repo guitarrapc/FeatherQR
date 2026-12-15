@@ -61,6 +61,7 @@ public class SizingSurfaceTest
     /// parameter, so the three generators have the same shape and none takes its
     /// configuration as a parameter list. A bytes overload under ECI follows it with the
     /// optional assignment, which describes the bytes rather than how to encode them.
+    /// The bytes form without the assignment takes the options as required, beside that optional form.
     /// </summary>
     [Test]
     [Arguments(typeof(QRCodeGenerator), typeof(QRCodeGeneratorOptions))]
@@ -79,7 +80,17 @@ public class SizingSurfaceTest
             var options = OptionsParameter(create);
             await Assert.That(options.ParameterType).IsEqualTo(optionsType.MakeByRefType())
                 .Because($"{generator.Name}.{create.Name} must take its configuration as {optionsType.Name}");
-            await Assert.That(options.IsOptional).IsTrue()
+            if (options.IsOptional)
+                continue;
+
+            // A form whose options are required exists only so a bare default or new() selects the options over a destination.
+            // Its sibling with the same leading parameters takes them optionally, so the call without options still exists.
+            var types = create.GetParameters().Select(p => p.ParameterType).ToArray();
+            var sibling = creates.FirstOrDefault(other => other != create && other.Name == create.Name
+                && other.GetParameters().Length > types.Length
+                && other.GetParameters().Take(types.Length).Select(p => p.ParameterType).SequenceEqual(types)
+                && OptionsParameter(other).IsOptional);
+            await Assert.That(sibling).IsNotNull()
                 .Because($"{generator.Name}.{create.Name} must be callable without options");
         }
     }

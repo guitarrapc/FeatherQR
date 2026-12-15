@@ -504,4 +504,23 @@ public class MicroQRCodeGeneratorBytesTest
             bits.Append(Convert.ToString(codeword, 2).PadLeft(8, '0'));
         return bits.ToString();
     }
+
+    /// <summary>
+    /// A bare <c>default</c> or a target-typed <c>new()</c> as the third argument is the options, as it is for text.
+    /// The result is taken as <c>object</c> so that binding to the destination form shows as an int or a throw for an empty destination.
+    /// </summary>
+    [Test]
+    public async Task Create_ABareDefaultOrTargetTypedThirdArgument_IsTheOptions()
+    {
+        byte[] data = [0x01, 0x02, 0x03];
+        var expected = MicroQRCodeGenerator.Create(data, MicroQREccLevel.L);
+
+        object byDefault = MicroQRCodeGenerator.Create(data, MicroQREccLevel.L, default);
+        object byNew = MicroQRCodeGenerator.Create(data, MicroQREccLevel.L, new() { QuietZoneSize = 0 });
+
+        await Assert.That(byDefault).IsTypeOf<MicroQRCodeData>();
+        await Assert.That(((MicroQRCodeData)byDefault).Size).IsEqualTo(expected.Size);
+        await Assert.That(byNew).IsTypeOf<MicroQRCodeData>();
+        await Assert.That(((MicroQRCodeData)byNew).Size).IsEqualTo(expected.Size - 4).Because("the options reached Create: no quiet zone of two modules a side");
+    }
 }
