@@ -73,6 +73,69 @@ public class AlignmentPatternRingSampleTest
         await Assert.That(Find(image, scalar, Center, Center, axisX, axisY).Found).IsFalse();
     }
 
+    /// <summary>
+    /// A pattern at 3 px a module whose outer ring's left column falls off the image, column 0 light.
+    /// The outer ring's left samples lie a hair inside pixel -1, and the light pixel 0 misses them, so the edge pass runs on samples that touch no pixel inside the image.
+    /// The check reads only pixels inside the image and rejects the pattern.
+    /// </summary>
+    [Test]
+    public async Task OuterRingSampleJustLeftOfTheImage_OnTheTopRow_IsAMissWithoutReadingOutside()
+    {
+        var image = DrawClipped(top: 0, rightColumnDark: false);
+        var found = AlignmentPatternFinder.TryCrossCheck(image, ClippedWidth, ClippedHeight, 128, 5f, 6, 3f, (2.9999f, 0f), (0f, 3f), out _, out _);
+        await Assert.That(found).IsFalse();
+    }
+
+    /// <summary>The same clipped pattern met through the search: a window around it walks its candidate into the ring check.</summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task SearchNearAClippedPattern_DoesNotReadOutside([Matrix(false, true)] bool scalar)
+    {
+        var image = DrawClipped(top: 0, rightColumnDark: false);
+        var found = scalar
+            ? AlignmentPatternFinder.TryFindScalar(image, ClippedWidth, ClippedHeight, 128, 5.5f, 6.5f, 3f, (3.2499f, 0f), (0f, 3f), 2f, out _, out _)
+            : AlignmentPatternFinder.TryFind(image, ClippedWidth, ClippedHeight, 128, 5.5f, 6.5f, 3f, (3.2499f, 0f), (0f, 3f), 2f, out _, out _);
+        await Assert.That(found).IsFalse();
+    }
+
+    /// <summary>
+    /// The clipped pattern lower down, with the image's last column dark. Pixel -1 of a row lies in memory at the last pixel of the row above,
+    /// so a sample read there would match the dark ring. Column 0 is light, so a check that reads only the image rejects the pattern.
+    /// </summary>
+    [Test]
+    public async Task OuterRingSampleJustLeftOfTheImage_OnALaterRow_ReadsNoPixelOfTheRowAbove()
+    {
+        var image = DrawClipped(top: 3, rightColumnDark: true);
+        var found = AlignmentPatternFinder.TryCrossCheck(image, ClippedWidth, ClippedHeight, 128, 5f, 9, 3f, (2.9999f, 0f), (0f, 3f), out _, out _);
+        await Assert.That(found).IsFalse();
+    }
+
+    private const int ClippedWidth = 16;
+    private const int ClippedHeight = 24;
+
+    /// <summary>
+    /// A pattern at 3 px a module, its centre module at columns 4-6 and rows <paramref name="top"/> + 5-7. Its outer ring's left column would be columns -2 to 0, and column 0 is light.
+    /// </summary>
+    private static byte[] DrawClipped(int top, bool rightColumnDark)
+    {
+        var image = new byte[ClippedWidth * ClippedHeight];
+        image.AsSpan().Fill(255);
+        for (var y = 0; y < ClippedHeight; y++)
+        {
+            for (var x = 1; x < ClippedWidth; x++)
+            {
+                var moduleX = (int)Math.Floor((x - 4) / 3f);
+                var moduleY = (int)Math.Floor((y - top - 5) / 3f);
+                var ring = Math.Max(Math.Abs(moduleX), Math.Abs(moduleY));
+                if (ring <= 2 && ring != 1)
+                    image[y * ClippedWidth + x] = 0;
+            }
+            if (rightColumnDark)
+                image[y * ClippedWidth + ClippedWidth - 1] = 0;
+        }
+        return image;
+    }
+
     private static (bool Found, float X, float Y) Find(byte[] image, bool scalar, float expectedX, float expectedY, (float X, float Y) axisX, (float X, float Y) axisY)
     {
         float x, y;

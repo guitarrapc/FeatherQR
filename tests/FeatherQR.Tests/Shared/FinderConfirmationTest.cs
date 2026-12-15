@@ -22,18 +22,26 @@ public class FinderConfirmationTest
     public async Task IsConfirmed_TakesTwoRows_AndAsManyAsTheModuleIsTall(int rows, float moduleSize, bool confirmed)
         => await Assert.That(FinderPatternFinder.IsConfirmed(rows, moduleSize)).IsEqualTo(confirmed);
 
-    /// <summary>The rows the band rescan stops at are the fewest the rule takes, at every module size, its boundaries included.</summary>
+    /// <summary>
+    /// The rows the band rescan stops at are the fewest the rule takes, at every module size, its boundaries included.
+    /// The named sizes have a quotient by the widening that rounds down to a whole number of rows whose product with the widening falls short of the size.
+    /// </summary>
     [Test]
     public async Task ConfirmingRowsNeeded_IsTheFewestTheRuleTakes()
     {
         for (var tenths = 5; tenths <= 400; tenths++)
         {
             foreach (var moduleSize in new[] { tenths / 10f, BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(tenths / 10f) + 1), (tenths / 10f) * FinderPatternFinder.TurnedRowWidening / FinderPatternFinder.TurnedRowWidening, (tenths / 10) * FinderPatternFinder.TurnedRowWidening })
-            {
-                var needed = FinderPatternFinder.ConfirmingRowsNeeded(moduleSize);
-                await Assert.That(FinderPatternFinder.IsConfirmed(needed, moduleSize)).IsTrue().Because($"{moduleSize} on {needed} rows");
-                await Assert.That(FinderPatternFinder.IsConfirmed(needed - 1, moduleSize)).IsFalse().Because($"{moduleSize} on {needed - 1} rows");
-            }
+                await AssertFewest(moduleSize);
+        }
+        foreach (var moduleSize in new[] { 12.727922f, 25.455845f, 50.91169f, 57.982758f })
+            await AssertFewest(moduleSize);
+
+        static async Task AssertFewest(float moduleSize)
+        {
+            var needed = FinderPatternFinder.ConfirmingRowsNeeded(moduleSize);
+            await Assert.That(FinderPatternFinder.IsConfirmed(needed, moduleSize)).IsTrue().Because($"{moduleSize} on {needed} rows");
+            await Assert.That(FinderPatternFinder.IsConfirmed(needed - 1, moduleSize)).IsFalse().Because($"{moduleSize} on {needed - 1} rows");
         }
     }
 

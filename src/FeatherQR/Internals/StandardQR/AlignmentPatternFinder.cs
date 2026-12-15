@@ -401,7 +401,8 @@ internal static partial class AlignmentPatternFinder
                 var sampleY = centerY + distance * (stepX * axisX.Y + stepY * axisY.Y);
                 if ((int)sampleX < 0 || (int)sampleX >= width || (int)sampleY < 0 || (int)sampleY >= height)
                     return false;
-                if (!AnyPixelMatches(luminance, width, threshold, (int)(sampleX - FloatError), Math.Min((int)(sampleX + FloatError), width - 1), (int)(sampleY - FloatError), Math.Min((int)(sampleY + FloatError), height - 1), dark))
+                // Truncation takes a sample up to a pixel left of or above the image, so the low bounds are clamped as well as the high ones.
+                if (!AnyPixelMatches(luminance, width, threshold, Math.Max((int)(sampleX - FloatError), 0), Math.Min((int)(sampleX + FloatError), width - 1), Math.Max((int)(sampleY - FloatError), 0), Math.Min((int)(sampleY + FloatError), height - 1), dark))
                     return false;
             }
         }
