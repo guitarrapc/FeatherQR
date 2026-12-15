@@ -731,4 +731,12 @@ public class QRCodeDataUnitTest
         public Memory<byte> GetMemory(int sizeHint = 0) => _inner.GetMemory(sizeHint);
         public Span<byte> GetSpan(int sizeHint = 0) => _inner.GetSpan(sizeHint);
     }
+
+    [Test]
+    public async Task Constructor_NullByteArray_ThrowsArgumentNullException()
+    {
+        // A null array would otherwise reach the span constructor as an empty span and read as data that is too short.
+        var error = Assert.Throws<ArgumentNullException>(() => new QRCodeData((byte[])null!, 4));
+        await Assert.That(error!.ParamName).IsEqualTo("rawData");
+    }
 }

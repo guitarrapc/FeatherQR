@@ -473,4 +473,30 @@ public class RmQRCodeGeneratorBytesTest
             bits.Append(Convert.ToString(codeword, 2).PadLeft(8, '0'));
         return bits.ToString();
     }
+
+    /// <summary>
+    /// A bare <c>default</c> or a target-typed <c>new()</c> as the third argument is the options, as it is for text.
+    /// The result is taken as <c>object</c> so that binding to the destination form shows as an int or a throw for an empty destination.
+    /// </summary>
+    [Test]
+    public async Task Create_ABareDefaultOrTargetTypedThirdArgument_IsTheOptions()
+    {
+        byte[] data = [0x01, 0x02, 0x03];
+        var expected = RmQRCodeGenerator.Create(data, RmQREccLevel.M);
+
+        object byDefault = RmQRCodeGenerator.Create(data, RmQREccLevel.M, default);
+        object byNew = RmQRCodeGenerator.Create(data, RmQREccLevel.M, new() { QuietZoneSize = 0 });
+
+        await Assert.That(byDefault).IsTypeOf<RmQRCodeData>();
+        await Assert.That(((RmQRCodeData)byDefault).GetRawData()).IsEquivalentTo(expected.GetRawData(), CollectionOrdering.Matching);
+        await Assert.That(byNew).IsTypeOf<RmQRCodeData>();
+        await Assert.That(((RmQRCodeData)byNew).Width).IsEqualTo(expected.Width - 4).Because("the options reached Create: no quiet zone of two modules a side");
+
+        // The forms beside it keep their callers: the assignment by position, and the destination by its type.
+        RmQRCodeData withAssignment = RmQRCodeGenerator.Create(data, RmQREccLevel.M, default, 899);
+        await Assert.That(RmQRCodeDecoder.TryDecodeBytes(withAssignment, out _, out var info)).IsTrue();
+        await Assert.That(info.EciAssignment).IsEqualTo(899);
+        int written = RmQRCodeGenerator.Create(data, RmQREccLevel.M, new byte[expected.Width * expected.Height]);
+        await Assert.That(written).IsEqualTo(expected.Width * expected.Height);
+    }
 }

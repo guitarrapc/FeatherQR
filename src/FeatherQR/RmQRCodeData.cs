@@ -157,6 +157,7 @@ public sealed class RmQRCodeData
     /// <remarks>
     /// Quiet zone positions always read <c>false</c>: the quiet zone is light by definition and is not stored.
     /// </remarks>
+    /// <exception cref="IndexOutOfRangeException">Thrown when <paramref name="row"/> is negative or not less than <see cref="Height"/>, or <paramref name="col"/> is negative or not less than <see cref="Width"/>.</exception>
     public bool this[int row, int col]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -210,8 +211,9 @@ public sealed class RmQRCodeData
     /// <param name="quietZoneSize">Width of the light border in modules. 2 is the standard width.</param>
     /// <exception cref="InvalidDataException">Thrown when the data is not a serialized rMQR code, or when its two copies of the format information are not the words a generator writes for its version.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the data ends before the matrix is filled.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="rawData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the quiet zone size is out of range.</exception>
-    public RmQRCodeData(byte[] rawData, int quietZoneSize) : this(rawData.AsSpan(), quietZoneSize)
+    public RmQRCodeData(byte[] rawData, int quietZoneSize) : this((rawData ?? throw new ArgumentNullException(nameof(rawData))).AsSpan(), quietZoneSize)
     {
     }
 

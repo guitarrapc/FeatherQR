@@ -607,4 +607,30 @@ public class QRCodeGeneratorBytesTest
             bits.Append(Convert.ToString(codeword, 2).PadLeft(8, '0'));
         return bits.ToString();
     }
+
+    /// <summary>
+    /// A bare <c>default</c> or a target-typed <c>new()</c> as the third argument is the options, as it is for text.
+    /// The result is taken as <c>object</c> so that binding to the destination form shows as an int or a throw for an empty destination.
+    /// </summary>
+    [Test]
+    public async Task Create_ABareDefaultOrTargetTypedThirdArgument_IsTheOptions()
+    {
+        byte[] data = [0x01, 0x02, 0x03];
+        var expected = QRCodeGenerator.Create(data, QREccLevel.M);
+
+        object byDefault = QRCodeGenerator.Create(data, QREccLevel.M, default);
+        object byNew = QRCodeGenerator.Create(data, QREccLevel.M, new() { QuietZoneSize = 0 });
+
+        await Assert.That(byDefault).IsTypeOf<QRCodeData>();
+        await Assert.That(((QRCodeData)byDefault).GetRawData()).IsEquivalentTo(expected.GetRawData(), CollectionOrdering.Matching);
+        await Assert.That(byNew).IsTypeOf<QRCodeData>();
+        await Assert.That(((QRCodeData)byNew).Size).IsEqualTo(expected.Size - 8).Because("the options reached Create: no quiet zone of four modules a side");
+
+        // The forms beside it keep their callers: the assignment by position, and the destination by its type.
+        QRCodeData withAssignment = QRCodeGenerator.Create(data, QREccLevel.M, default, 899);
+        await Assert.That(QRCodeDecoder.TryDecodeBytes(withAssignment, out _, out var info)).IsTrue();
+        await Assert.That(info.EciAssignment).IsEqualTo(899);
+        int written = QRCodeGenerator.Create(data, QREccLevel.M, new byte[expected.Size * expected.Size]);
+        await Assert.That(written).IsEqualTo(expected.Size * expected.Size);
+    }
 }
