@@ -199,7 +199,7 @@ All-Numeric content skips planning, since no mode prices a digit below Numeric. 
 The BOM is a stream-level prefix that a split would move into the middle of the decoded text, so `Utf8Bom` keeps the single-mode stream whenever a BOM would be written. Content whose single mode is Numeric or Alphanumeric carries no BOM and still splits. The other options compose with the plan:
 
 - A version range narrows the scan. A pinned version that only a mixed plan fits succeeds where `Single` throws.
-- ECC boost runs after the plan is fixed, against the planned stream's exact bit count.
+- ECC boost keeps the version and raises the level while any stream Optimal writes at that version fits the next one, so the boosted symbol is the one Optimal writes with the version pinned at the raised level. Where the single-mode stream stops short, a plan can carry the level further. Where a Kanji plan stops, the smaller UTF-8 plan of the same text can too, since the version scan takes the Kanji plan wherever it fits. Each level is checked against the exact bit count of the stream that would be written.
 - A pinned mask applies at the matrix stage, independently of the plan.
 - An undefined segmentation value reports the same `segmentation` parameter name on the generators and the builder.
 

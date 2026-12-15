@@ -77,6 +77,164 @@ public class EccBoostTest
             QRCodeGenerator.Create(text, expectedBoosted, new QRCodeGeneratorOptions { Version = expectedVersion }).GetRawData())).IsTrue();
     }
 
+    // ---- boost under Optimal segmentation ---------------------------------------------
+
+    private const string MixedPlanOnlyAtH = ":HJ/ PHLEQXààüàà.AQQRASEL875325343éüü";
+
+    [Test]
+    public async Task Boost_Optimal_ReachesALevelOnlyAMixedPlanFits()
+    {
+        // The single-mode stream fits version 4 at Q but not at H, and a mixed plan fits it at H.
+        var pinnedAtH = QRCodeGenerator.Create(MixedPlanOnlyAtH, QREccLevel.H, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(4) });
+
+        var boosted = QRCodeGenerator.Create(MixedPlanOnlyAtH, QREccLevel.Q, new QRCodeGeneratorOptions { BoostEccLevel = true });
+
+        await Assert.That(boosted.Version).IsEqualTo(4);
+        await Assert.That(boosted.EccLevel).IsEqualTo(QREccLevel.H);
+        await Assert.That(boosted.GetRawData().AsSpan().SequenceEqual(pinnedAtH.GetRawData())).IsTrue();
+        await Assert.That(QRCodeDecoder.TryDecode(boosted, out var decoded, out _)).IsTrue();
+        await Assert.That(decoded).IsEqualTo(MixedPlanOnlyAtH);
+    }
+
+    [Test]
+    public async Task Boost_Optimal_DestinationOverload_ReachesALevelOnlyAMixedPlanFits()
+    {
+        var options = new QRCodeGeneratorOptions { BoostEccLevel = true };
+
+        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSize(MixedPlanOnlyAtH.AsSpan(), QREccLevel.Q, out var size, options)).IsTrue();
+        var destination = new byte[size.BufferSize];
+        var pinnedAtH = new byte[size.BufferSize];
+        var written = QRCodeGenerator.Create(MixedPlanOnlyAtH.AsSpan(), QREccLevel.Q, destination, options);
+        var pinnedWritten = QRCodeGenerator.Create(MixedPlanOnlyAtH.AsSpan(), QREccLevel.H, pinnedAtH, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(4) });
+
+        await Assert.That(size.Version).IsEqualTo(4);
+        await Assert.That(written).IsEqualTo(pinnedWritten);
+        await Assert.That(destination).IsEquivalentTo(pinnedAtH, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Boost_SingleSegmentation_KeepsTheSingleModeLevel()
+    {
+        // Under Single only the single-mode stream is written, and it fits version 4 at Q but not at H.
+        var boosted = QRCodeGenerator.Create(MixedPlanOnlyAtH, QREccLevel.Q, new QRCodeGeneratorOptions { BoostEccLevel = true, Segmentation = QRSegmentation.Single });
+
+        await Assert.That(boosted.Version).IsEqualTo(4);
+        await Assert.That(boosted.EccLevel).IsEqualTo(QREccLevel.Q);
+    }
+
+    /// <summary>Mixed strings of digit runs, alphanumeric runs, Latin-1 and kanji, so either the single-mode stream or a plan can hold the next level.</summary>
+    private static IEnumerable<(string Text, bool AllowKanji)> OptimalBoostInputs()
+    {
+        const string pool = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:abcdefghxyzàüé日本語漢字";
+        var random = new Random(20261215);
+        for (var i = 0; i < 1500; i++)
+        {
+            var chars = new char[random.Next(4, 90)];
+            for (var j = 0; j < chars.Length;)
+            {
+                // Runs of one class, so a split can repay its headers.
+                var run = random.Next(1, 12);
+                var kind = random.Next(4);
+                for (var k = 0; k < run && j < chars.Length; k++, j++)
+                {
+                    chars[j] = kind switch
+                    {
+                        0 => pool[random.Next(0, 10)],
+                        1 => pool[random.Next(10, 45)],
+                        2 => pool[random.Next(45, 56)],
+                        _ => pool[random.Next(56, pool.Length)],
+                    };
+                }
+            }
+            yield return (new string(chars), i % 3 == 0);
+        }
+
+        for (var digits = 50; digits <= 70; digits += 5)
+        {
+            for (var pairs = 6; pairs <= 14; pairs++)
+            {
+                for (var triples = 0; triples <= 5; triples++)
+                    yield return (KanjiInterleaved(digits, pairs, triples), true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Digits, then kanji each behind an ASCII letter. As Kanji every kanji run and every letter pays a header, so the UTF-8 plan is the smaller one.
+    /// The digit run puts the single-mode stream a version above both plans, where the version scan takes the Kanji plan wherever it fits.
+    /// </summary>
+    private static string KanjiInterleaved(int digits, int pairs, int triples)
+        => new string('1', digits) + string.Concat(Enumerable.Repeat("a\u6f22", pairs)) + string.Concat(Enumerable.Repeat("a\u6f22\u6f22", triples));
+
+    [Test]
+    public async Task Boost_Optimal_MovesFromTheKanjiPlanToTheSmallerUtf8Plan()
+    {
+        // At version 5 the Kanji plan fits L but not M, and the UTF-8 plan of the same text fits M.
+        var text = KanjiInterleaved(60, 6, 4);
+        var plain = QRCodeGenerator.Create(text, QREccLevel.L, new QRCodeGeneratorOptions { AllowKanji = true });
+        var boosted = QRCodeGenerator.Create(text, QREccLevel.L, new QRCodeGeneratorOptions { AllowKanji = true, BoostEccLevel = true });
+        var pinned = QRCodeGenerator.Create(text, boosted.EccLevel, new QRCodeGeneratorOptions { AllowKanji = true, Version = QRVersionRange.Exactly(5) });
+
+        await Assert.That(plain.Version).IsEqualTo(5);
+        await Assert.That(boosted.Version).IsEqualTo(5);
+        await Assert.That(boosted.EccLevel).IsEqualTo(QREccLevel.M);
+        await Assert.That(boosted.GetRawData().AsSpan().SequenceEqual(pinned.GetRawData())).IsTrue();
+        await Assert.That(QRCodeDecoder.TryDecode(boosted, out var decoded, out _)).IsTrue();
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    [Test]
+    public async Task Boost_Optimal_StopsOnlyWhereNoStreamFitsTheNextLevelAtTheVersion()
+    {
+        // The encode pinned to the version takes every stream Optimal would write there, so its failure at the next level proves the boost stopped at the top.
+        var failures = new List<string>();
+        foreach (var (text, allowKanji) in OptimalBoostInputs())
+        {
+            foreach (var requested in new[] { QREccLevel.L, QREccLevel.M, QREccLevel.Q })
+            {
+                var boostOptions = new QRCodeGeneratorOptions { AllowKanji = allowKanji, BoostEccLevel = true };
+                var boosted = QRCodeGenerator.Create(text, requested, boostOptions);
+                var version = boosted.Version;
+                var level = boosted.EccLevel;
+                var pinned = new QRCodeGeneratorOptions { AllowKanji = allowKanji, Version = QRVersionRange.Exactly(version) };
+
+                if (version != QRCodeGenerator.Create(text, requested, new QRCodeGeneratorOptions { AllowKanji = allowKanji }).Version)
+                    failures.Add($"version moved: {requested} {text}");
+                if (level < QREccLevel.H && FitsPinned(text, level + 1, pinned))
+                    failures.Add($"stopped at {level}: {requested} {text}");
+                if (!boosted.GetRawData().AsSpan().SequenceEqual(QRCodeGenerator.Create(text, level, pinned).GetRawData()))
+                    failures.Add($"differs from the pinned encode: {requested} {text}");
+
+                if (!QRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), requested, out var size, boostOptions) || size.Version != version)
+                {
+                    failures.Add($"sizing disagrees: {requested} {text}");
+                    continue;
+                }
+                var destination = new byte[size.BufferSize];
+                var pinnedDestination = new byte[size.BufferSize];
+                var written = QRCodeGenerator.Create(text.AsSpan(), requested, destination, boostOptions);
+                var pinnedWritten = QRCodeGenerator.Create(text.AsSpan(), level, pinnedDestination, pinned);
+                if (written != pinnedWritten || !destination.AsSpan().SequenceEqual(pinnedDestination))
+                    failures.Add($"destination differs: {requested} {text}");
+            }
+        }
+
+        await Assert.That(failures).IsEmpty();
+    }
+
+    private static bool FitsPinned(string text, QREccLevel level, QRCodeGeneratorOptions pinned)
+    {
+        try
+        {
+            _ = QRCodeGenerator.Create(text, level, pinned);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     // ---- interaction with the version range ------------------------------------------
 
     [Test]
