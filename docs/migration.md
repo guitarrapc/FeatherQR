@@ -609,7 +609,7 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 ### Upgrading from a 2.0.0 prerelease
 
-1. Update all FeatherQR packages together and recompile. Code compiled against a prerelease throws `MissingMethodException` where it calls a member that 2.0.0 removed or whose parameter types changed.
+1. Update all FeatherQR packages together and recompile. Code compiled against a prerelease throws `TypeLoadException` where it uses a type that 2.0.0 removed, and `MissingMethodException` where it calls a member that 2.0.0 removed or whose parameter types changed.
 2. Fix the [compile errors](#compile-errors) and the rows below from your prerelease on.
 3. Read the [behavior changes](#behavior-changes). `Optimal` is the default from preview.6, and whole-pixel modules from preview.9.
 4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the prereleases. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.

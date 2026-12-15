@@ -36,8 +36,8 @@ public static class Gs1SpotCheck
     private static int NotValid(string input, int capacity) => input.Length > (input.StartsWith('(') ? 2L * capacity : capacity) ? -1 : Refused;
 
     /// <summary>
-    /// No fixture input is long enough to reach the false of <see cref="NotValid"/>, so the rule is checked here
-    /// against both size forms on invalid text at each bound and one character past it.
+    /// No fixture input is long enough for <see cref="NotValid"/> to answer false, so the rule is checked here
+    /// against <c>TryGetRequiredBufferSizeGs1</c> in both symbologies, on invalid text at each bound and one character past it.
     /// </summary>
     private static void CheckLengthRule()
     {
@@ -50,7 +50,7 @@ public static class Gs1SpotCheck
                 var qrAnswer = Answer(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(qrText, QREccLevel.M, out _));
                 var rmQrAnswer = Answer(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(rmQrText, RmQREccLevel.M, out _));
                 if (qrAnswer != NotValid(qrText, StandardQrCapacity) || rmQrAnswer != NotValid(rmQrText, RmQrCapacity))
-                    throw new InvalidOperationException($"The length rule no longer matches the size forms for {prefix} text {extra} past the bound");
+                    throw new InvalidOperationException($"The length rule no longer matches TryGetRequiredBufferSizeGs1 for {prefix} text {extra} past the bound");
             }
         }
 
