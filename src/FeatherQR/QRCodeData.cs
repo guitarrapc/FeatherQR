@@ -198,6 +198,7 @@ public sealed class QRCodeData
     /// <remarks>
     /// Quiet zone positions always read <c>false</c>: the quiet zone is light by definition and is not stored.
     /// </remarks>
+    /// <exception cref="IndexOutOfRangeException">Thrown when <paramref name="row"/> or <paramref name="col"/> is negative or not less than <see cref="Size"/>.</exception>
     public bool this[int row, int col]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -267,8 +268,9 @@ public sealed class QRCodeData
     /// <param name="quietZoneSize">Width of the light border in modules, 0 to 10,000. 4 is the standard width.</param>
     /// <exception cref="InvalidDataException">Thrown when the data is not a serialized QR code, or when its two copies of the format information are not the same word a generator writes.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the data ends before the matrix is filled.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="rawData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the quiet zone size is out of range.</exception>
-    public QRCodeData(byte[] rawData, int quietZoneSize) : this(rawData.AsSpan(), quietZoneSize)
+    public QRCodeData(byte[] rawData, int quietZoneSize) : this((rawData ?? throw new ArgumentNullException(nameof(rawData))).AsSpan(), quietZoneSize)
     {
     }
 
