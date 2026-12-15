@@ -255,13 +255,17 @@ Dictionary<string, (string Summary, string Remarks)> LoadDocs(Assembly assembly)
         var summary = member.Element("summary") is { } s ? FlattenDoc(s) : "";
         var remarks = member.Element("remarks") is { } r ? FlattenDoc(r) : "";
         if (summary.Length > 0 || remarks.Length > 0) map[id] = (summary, remarks);
-        else if (member.Element("inheritdoc")?.Attribute("cref")?.Value is { } cref) inherits.Add((id, cref));
+        if ((summary.Length == 0 || remarks.Length == 0) && member.Element("inheritdoc")?.Attribute("cref")?.Value is { } cref) inherits.Add((id, cref));
     }
 
-    // The compiler documents an extension block member's implementation with only an inheritdoc
-    // pointing at the block's member, and reflection sees only the implementation.
+    // A member with an inheritdoc cref takes the summary or remarks it lacks from the member it names.
+    // The compiler documents every extension block implementation this way, and reflection sees only the implementation.
     foreach (var (id, cref) in inherits)
-        if (map.TryGetValue(cref, out var doc)) map[id] = doc;
+    {
+        if (!map.TryGetValue(cref, out var doc)) continue;
+        map.TryGetValue(id, out var own);
+        map[id] = (own.Summary is { Length: > 0 } ? own.Summary : doc.Summary, own.Remarks is { Length: > 0 } ? own.Remarks : doc.Remarks);
+    }
     return map;
 }
 
