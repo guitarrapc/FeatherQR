@@ -51,7 +51,7 @@ public class SymbolRendererAreaFitTest
         var shape = new ImageTextIconShape(iconImage, "Caption", SKColors.Blue, font, textPadding: 35);
         var icon = new IconData(shape, IconSize.Percent(10, borderPixels: 0));
         var code = QRCodeGenerator.Create("A", QREccLevel.L);
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(code, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(code, area, icon);
 
         // The icon fits. Drawing the shape directly proves the caption reaches the margin.
         await Assert.That(area.Contains(borderRect)).IsTrue();
@@ -203,13 +203,13 @@ public class SymbolRendererAreaFitTest
     [Arguments(0, 300, 900)]
     [Arguments(1, 300, 900)]
     [Arguments(2, 300, 900)]
-    public async Task GetFinderPatternRect_NonSquareArea_OutlinesTheDrawnFinder(int index, int width, int height)
+    public async Task GetFinderPatternRectangle_NonSquareArea_OutlinesTheDrawnFinder(int index, int width, int height)
     {
         var data = StandardQr();
         var area = SKRect.Create(20, 30, width, height);
         using var bitmap = Canvas(area, SKColors.White, c => SymbolRenderer.Render(c, area, data, SKColors.Black, SKColors.White));
 
-        var rect = SymbolRenderer.GetFinderPatternRect(data, index, area);
+        var rect = SymbolRenderer.GetFinderPatternRectangle(data, area, index);
         var cell = rect.Width / 7;
 
         await Assert.That(rect.Width).IsEqualTo(rect.Height).Within(0.001f).Because("a finder is 7x7 square modules");
@@ -226,7 +226,7 @@ public class SymbolRendererAreaFitTest
     [Test]
     [Arguments(900, 450)]
     [Arguments(300, 900)]
-    public async Task GetFinderPatternRect_CallersAreaAndFittedSquare_GiveTheSameRect(int width, int height)
+    public async Task GetFinderPatternRectangle_CallersAreaAndFittedSquare_GiveTheSameRect(int width, int height)
     {
         var data = StandardQr();
         var area = SKRect.Create(20, 30, width, height);
@@ -235,7 +235,7 @@ public class SymbolRendererAreaFitTest
 
         for (var i = 0; i < 3; i++)
         {
-            await Assert.That(SymbolRenderer.GetFinderPatternRect(data, i, area)).IsEqualTo(SymbolRenderer.GetFinderPatternRect(data, i, fitted))
+            await Assert.That(SymbolRenderer.GetFinderPatternRectangle(data, area, i)).IsEqualTo(SymbolRenderer.GetFinderPatternRectangle(data, fitted, i))
                 .Because($"finder {i}");
         }
     }
@@ -254,7 +254,7 @@ public class SymbolRendererAreaFitTest
             : IconData.FromImage(logo, IconSize.Percent(15, 2));
         var area = SKRect.Create(20, 30, width, height);
 
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(data, area, icon);
 
         await Assert.That(iconRect.Width).IsEqualTo(iconRect.Height).Within(0.001f).Because("icon");
         await Assert.That(borderRect.Width).IsEqualTo(borderRect.Height).Within(0.001f).Because("border");
@@ -386,7 +386,7 @@ public class SymbolRendererAreaFitTest
             await Assert.That(() => Draw(canvas, symbology, area, SKColors.White)).Throws<ArgumentException>()
                 .Because(symbology);
         }
-        await Assert.That(() => SymbolRenderer.GetFinderPatternRect(StandardQr(), 0, area)).Throws<ArgumentException>();
+        await Assert.That(() => SymbolRenderer.GetFinderPatternRectangle(StandardQr(), area, 0)).Throws<ArgumentException>();
     }
 
     /// <summary>
@@ -478,7 +478,7 @@ public class SymbolRendererAreaFitTest
             ? IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40))
             : IconData.FromImage(logo, IconSize.Percent(15, 2));
 
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(data, area, icon);
 
         var centre = new SKRect(area.MidX, area.MidY, area.MidX, area.MidY);
         await Assert.That(iconRect).IsEqualTo(centre).Because("icon");
@@ -526,33 +526,26 @@ public class SymbolRendererAreaFitTest
     /// </summary>
     [Test]
     [Arguments("qr", "nullData")]
-    [Arguments("qr", "moduleSizeAboveOne")]
-    [Arguments("qr", "moduleSizeBelowHalf")]
-    [Arguments("qr", "moduleSizeNaN")]
-    [Arguments("qr", "undefinedGradientDirection")]
+    [Arguments("qr", "moduleScaleAboveHundred")]
+    [Arguments("qr", "moduleScaleBelowFifty")]
+    [Arguments("qr", "moduleScaleNegative")]
     [Arguments("microqr", "nullData")]
-    [Arguments("microqr", "moduleSizeAboveOne")]
-    [Arguments("microqr", "moduleSizeBelowHalf")]
-    [Arguments("microqr", "moduleSizeNaN")]
-    [Arguments("microqr", "undefinedGradientDirection")]
+    [Arguments("microqr", "moduleScaleAboveHundred")]
+    [Arguments("microqr", "moduleScaleBelowFifty")]
+    [Arguments("microqr", "moduleScaleNegative")]
     [Arguments("rmqr", "nullData")]
-    [Arguments("rmqr", "moduleSizeAboveOne")]
-    [Arguments("rmqr", "moduleSizeBelowHalf")]
-    [Arguments("rmqr", "moduleSizeNaN")]
-    [Arguments("rmqr", "undefinedGradientDirection")]
+    [Arguments("rmqr", "moduleScaleAboveHundred")]
+    [Arguments("rmqr", "moduleScaleBelowFifty")]
+    [Arguments("rmqr", "moduleScaleNegative")]
     public async Task Render_InvalidArgument_ThrowsBeforeDrawing(string symbology, string argument)
     {
         var area = SKRect.Create(10, 10, 100, 100);
-        var percent = argument switch { "moduleSizeAboveOne" => 1.01f, "moduleSizeBelowHalf" => 0.49f, "moduleSizeNaN" => float.NaN, _ => 1f };
+        var percent = argument switch { "moduleScaleAboveHundred" => 101, "moduleScaleBelowFifty" => 49, "moduleScaleNegative" => -1, _ => 100 };
         using var bitmap = new SKBitmap(new SKImageInfo(150, 150, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Blue);
 
-        var gradient = argument == "undefinedGradientDirection"
-            ? new GradientOptions([SKColors.Blue, SKColors.Red], (GradientDirection)99)
-            : null;
-
-        await Assert.That(() => RenderThroughRenderer(canvas, symbology, area, argument == "nullData", percent, gradient))
+        await Assert.That(() => RenderThroughRenderer(canvas, symbology, area, argument == "nullData", percent, null))
             .Throws<ArgumentException>().Because($"{symbology} with {argument}");
         await Assert.That(ChangedPixels(bitmap, SKColors.Blue)).IsEqualTo(0)
             .Because($"{symbology} with {argument} must leave the canvas as it was");
@@ -568,7 +561,7 @@ public class SymbolRendererAreaFitTest
     public async Task Render_ModuleSizeAtItsLowerBound_Reads(string symbology)
     {
         var area = SKRect.Create(0, 0, 900, symbology == "rmqr" ? 300 : 900);
-        using var bitmap = Canvas(area, SKColors.White, c => RenderThroughRenderer(c, symbology, area, false, 0.5f, null));
+        using var bitmap = Canvas(area, SKColors.White, c => RenderThroughRenderer(c, symbology, area, false, 50, null));
 
         await Assert.That(TryDecode(symbology, bitmap)).IsTrue();
     }
@@ -585,7 +578,7 @@ public class SymbolRendererAreaFitTest
     {
         foreach (var area in new[] { SKRect.Create(0, 0, 0, 40), SKRect.Create(0, 0, 40, 40) })
         {
-            await Assert.That(() => RenderThroughRenderer(null!, symbology, area, false, 1f, null))
+            await Assert.That(() => RenderThroughRenderer(null!, symbology, area, false, 100, null))
                 .Throws<ArgumentNullException>().Because($"the renderer at {area.Width}x{area.Height}");
         }
     }
@@ -661,12 +654,12 @@ public class SymbolRendererAreaFitTest
         var corner = new SKRect(fitted.Left, fitted.Top, fitted.Left, fitted.Top);
         for (var i = 0; i < 3; i++)
         {
-            var finder = SymbolRenderer.GetFinderPatternRect(data, i, area);
+            var finder = SymbolRenderer.GetFinderPatternRectangle(data, area, i);
             await Assert.That(finder).IsEqualTo(corner).Because($"finder {i} was {finder}, fitted {fitted}");
         }
 
         var centre = new SKRect(fitted.MidX, fitted.MidY, fitted.MidX, fitted.MidY);
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(data, area, IconData.FromImage(logo, IconSize.Percent(15, 2)));
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(data, area, IconData.FromImage(logo, IconSize.Percent(15, 2)));
         await Assert.That(iconRect).IsEqualTo(centre).Because("icon");
         await Assert.That(borderRect).IsEqualTo(centre).Because("border");
     }
@@ -684,8 +677,8 @@ public class SymbolRendererAreaFitTest
         var area = SKRect.Create(10, 10, 180, 180);
         var none = new GradientOptions([SKColors.Blue, SKColors.Red], GradientDirection.None);
 
-        using var withNone = Canvas(area, SKColors.Red, c => RenderThroughRenderer(c, symbology, area, false, 1f, none));
-        using var without = Canvas(area, SKColors.Red, c => RenderThroughRenderer(c, symbology, area, false, 1f, null));
+        using var withNone = Canvas(area, SKColors.Red, c => RenderThroughRenderer(c, symbology, area, false, 100, none));
+        using var without = Canvas(area, SKColors.Red, c => RenderThroughRenderer(c, symbology, area, false, 100, null));
 
         await Assert.That(DifferingBytes(withNone.Bytes, without.Bytes)).IsEqualTo(0)
             .Because($"{symbology} draws the same with no gradient and with a gradient of None");
@@ -705,7 +698,7 @@ public class SymbolRendererAreaFitTest
         using var canvas = new SKCanvas(bitmap);
 
         await Assert.That(() => SymbolRenderer.Render(canvas, area, data, SKColors.Black, SKColors.White, icon)).Throws<InvalidOperationException>();
-        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<InvalidOperationException>();
+        await Assert.That(() => SymbolRenderer.GetIconRectangles(data, area, icon)).Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -719,8 +712,8 @@ public class SymbolRendererAreaFitTest
         var icon = IconData.FromImage(logo, IconSize.Modules(7, 1, maxCoreOccupancyPercent: 40));
         var area = Invert(SKRect.Create(100, 100, 400, 200), axis);
 
-        await Assert.That(() => SymbolRenderer.GetFinderPatternRect(data, 0, area)).Throws<ArgumentException>();
-        await Assert.That(() => SymbolRenderer.GetIconRects(data, area, icon)).Throws<ArgumentException>();
+        await Assert.That(() => SymbolRenderer.GetFinderPatternRectangle(data, area, 0)).Throws<ArgumentException>();
+        await Assert.That(() => SymbolRenderer.GetIconRectangles(data, area, icon)).Throws<ArgumentException>();
     }
 
     /// <summary>
@@ -928,9 +921,9 @@ public class SymbolRendererAreaFitTest
             var drawn = SymbolRenderer.GetSquareArea(area);
             for (var i = 0; i < 3; i++)
             {
-                if (SymbolRenderer.GetFinderPatternRect(data, i, area) != SymbolRenderer.GetFinderPatternRect(data, i, drawn)) disagreeing++;
+                if (SymbolRenderer.GetFinderPatternRectangle(data, area, i) != SymbolRenderer.GetFinderPatternRectangle(data, drawn, i)) disagreeing++;
             }
-            if (SymbolRenderer.GetIconRects(data, area, icon) != SymbolRenderer.GetIconRects(data, drawn, icon)) disagreeing++;
+            if (SymbolRenderer.GetIconRectangles(data, area, icon) != SymbolRenderer.GetIconRectangles(data, drawn, icon)) disagreeing++;
         }
 
         await Assert.That(disagreeing).IsEqualTo(0);
@@ -966,7 +959,7 @@ public class SymbolRendererAreaFitTest
     private static void DrawStyled(SKCanvas canvas, string symbology, string style, SKRect area)
     {
         ModuleShape? shape = style == "circleModules" ? CircleModuleShape.Default : null;
-        var percent = style == "gappedModules" ? 0.8f : 1f;
+        var percent = style == "gappedModules" ? 80 : 100;
         FinderPatternShape? finder = style is "circleFinder" or "translucentFinder" ? CircleFinderPatternShape.Default : null;
         var gradient = style == "gradient" ? new GradientOptions([SKColors.Blue, SKColors.Red], GradientDirection.LeftToRight) : null;
         var background = style == "translucentFinder" ? new SKColor(0xFF, 0xFF, 0xFF, 0x80) : SKColors.White;
@@ -1045,13 +1038,13 @@ public class SymbolRendererAreaFitTest
         switch (symbology)
         {
             case "qr":
-                SymbolRenderer.Render(canvas, area, data, SKColors.Black, background, icon, shape, 1f, null, CircleFinderPatternShape.Default);
+                SymbolRenderer.Render(canvas, area, data, SKColors.Black, background, icon, shape, 100, null, CircleFinderPatternShape.Default);
                 break;
             case "microqr":
-                SymbolRenderer.Render(canvas, area, MicroQr(), SKColors.Black, background, shape, 1f, null, CircleFinderPatternShape.Default);
+                SymbolRenderer.Render(canvas, area, MicroQr(), SKColors.Black, background, shape, 100, null, CircleFinderPatternShape.Default);
                 break;
             default:
-                SymbolRenderer.Render(canvas, area, RmQr(), SKColors.Black, background, shape, 1f, null, CircleFinderPatternShape.Default);
+                SymbolRenderer.Render(canvas, area, RmQr(), SKColors.Black, background, shape, 100, null, CircleFinderPatternShape.Default);
                 break;
         }
     }
@@ -1067,13 +1060,13 @@ public class SymbolRendererAreaFitTest
             => canvas.DrawRect(SKRect.Create(rect.MidX - 2, rect.MidY - 2, 4, 4), paint);
     }
 
-    private static void RenderThroughRenderer(SKCanvas canvas, string symbology, SKRect area, bool nullData, float moduleSizePercent, GradientOptions? gradient)
+    private static void RenderThroughRenderer(SKCanvas canvas, string symbology, SKRect area, bool nullData, int moduleScalePercent, GradientOptions? gradient)
     {
         switch (symbology)
         {
-            case "qr": SymbolRenderer.Render(canvas, area, nullData ? null! : StandardQr(), SKColors.Black, SKColors.White, null, null, moduleSizePercent, gradient); break;
-            case "microqr": SymbolRenderer.Render(canvas, area, nullData ? null! : MicroQr(), SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
-            default: SymbolRenderer.Render(canvas, area, nullData ? null! : RmQr(), SKColors.Black, SKColors.White, null, moduleSizePercent, gradient); break;
+            case "qr": SymbolRenderer.Render(canvas, area, nullData ? null! : StandardQr(), SKColors.Black, SKColors.White, null, null, moduleScalePercent, gradient); break;
+            case "microqr": SymbolRenderer.Render(canvas, area, nullData ? null! : MicroQr(), SKColors.Black, SKColors.White, null, moduleScalePercent, gradient); break;
+            default: SymbolRenderer.Render(canvas, area, nullData ? null! : RmQr(), SKColors.Black, SKColors.White, null, moduleScalePercent, gradient); break;
         }
     }
 

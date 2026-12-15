@@ -140,14 +140,14 @@ public class SymbolImageBuilderColorOptionTest
 
         using var colorsLast = new QRCodeImageBuilder(qr)
             .WithSize(300, 300)
-            .WithModuleShape(CircleModuleShape.Default, 0.85f)
+            .WithModuleShape(CircleModuleShape.Default, 85)
             .WithFinderPatternShape(CircleFinderPatternShape.Default)
             .WithColors(SKColors.Blue, SKColors.Yellow)
             .ToBitmap();
         using var colorsFirst = new QRCodeImageBuilder(qr)
             .WithSize(300, 300)
             .WithColors(SKColors.Blue, SKColors.Yellow)
-            .WithModuleShape(CircleModuleShape.Default, 0.85f)
+            .WithModuleShape(CircleModuleShape.Default, 85)
             .WithFinderPatternShape(CircleFinderPatternShape.Default)
             .ToBitmap();
 
@@ -164,11 +164,11 @@ public class SymbolImageBuilderColorOptionTest
         using var finderFirst = new QRCodeImageBuilder(qr)
             .WithSize(300, 300)
             .WithFinderPatternShape(CircleFinderPatternShape.Default)
-            .WithModuleShape(CircleModuleShape.Default, 0.85f)
+            .WithModuleShape(CircleModuleShape.Default, 85)
             .ToBitmap();
         using var shapeFirst = new QRCodeImageBuilder(qr)
             .WithSize(300, 300)
-            .WithModuleShape(CircleModuleShape.Default, 0.85f)
+            .WithModuleShape(CircleModuleShape.Default, 85)
             .WithFinderPatternShape(CircleFinderPatternShape.Default)
             .ToBitmap();
 
@@ -293,22 +293,20 @@ public class SymbolImageBuilderColorOptionTest
     }
 
     [Test]
-    [Arguments(float.NaN)]
-    [Arguments(float.PositiveInfinity)]
-    [Arguments(float.NegativeInfinity)]
-    [Arguments(0.49f)]
-    [Arguments(1.01f)]
-    public async Task WithModuleShape_SizeOutsideItsRange_ThrowsAtTheSetter(float sizePercent)
+    [Arguments(int.MinValue)]
+    [Arguments(-1)]
+    [Arguments(int.MaxValue)]
+    [Arguments(49)]
+    [Arguments(101)]
+    public async Task WithModuleShape_SizeOutsideItsRange_ThrowsAtTheSetter(int moduleScalePercent)
     {
-        // NaN passes a `< 0.5 or > 1.0` test because both comparisons are false, so an unguarded range
-        // check would accept it here and fail later from the renderer, naming a parameter the caller
-        // never wrote. The renderer's own guard is written negated for this reason.
+        // Refused where it is given, under the name the caller wrote, rather than later from the renderer.
         var qr = QRCodeGenerator.Create(TestContent, QREccLevel.M);
         var builder = new QRCodeImageBuilder(qr);
 
-        var thrown = await Assert.That(() => builder.WithModuleShape(CircleModuleShape.Default, sizePercent))
+        var thrown = await Assert.That(() => builder.WithModuleShape(CircleModuleShape.Default, moduleScalePercent))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(thrown!.ParamName).IsEqualTo("sizePercent");
+        await Assert.That(thrown!.ParamName).IsEqualTo("moduleScalePercent");
     }
 
     [Test]

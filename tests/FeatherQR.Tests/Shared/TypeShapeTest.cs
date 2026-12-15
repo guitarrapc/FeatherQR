@@ -973,11 +973,62 @@ public class TypeShapeTest
         var methods = typeof(SymbolRenderer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
         var areas = methods.SelectMany(m => m.GetParameters().Where(p => p.ParameterType == typeof(SKRect)).Select(p => (Method: m, p.Name))).ToArray();
         var index = typeof(QRCodeData).GetMethod(nameof(QRCodeData.GetFinderPatternRectangle))!.GetParameters().Single();
-        var rendererIndex = typeof(SymbolRenderer).GetMethod(nameof(SymbolRenderer.GetFinderPatternRect))!.GetParameters().Single(p => p.ParameterType == typeof(int));
+        var rendererIndex = typeof(SymbolRenderer).GetMethod(nameof(SymbolRenderer.GetFinderPatternRectangle))!.GetParameters().Single(p => p.ParameterType == typeof(int));
 
         await Assert.That(areas.Select(x => x.Method).Distinct().Count()).IsEqualTo(methods.Length);
         await Assert.That(areas.Where(x => x.Name != "area").Select(x => $"{x.Method.Name}({x.Name})")).IsEmpty();
         await Assert.That(rendererIndex.Name).IsEqualTo(index.Name);
+    }
+
+    /// <summary>
+    /// The renderer's helpers take the symbol, then the area, then what they look up, so a call reads in the same order for each.
+    /// </summary>
+    [Test]
+    public async Task SymbolRenderer_HelpersTakeTheDataThenTheArea()
+    {
+        var helpers = typeof(SymbolRenderer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(m => m.Name.StartsWith("Get", StringComparison.Ordinal))
+            .ToArray();
+
+        await Assert.That(helpers.Length).IsEqualTo(2);
+        await Assert.That(helpers.Where(m => m.GetParameters() is not [{ Name: "data" }, { Name: "area" }, ..]).Select(m => m.Name)).IsEmpty();
+    }
+
+    /// <summary>
+    /// The rendering package spells methods out as the core package does, <c>GetSymbolRectangle</c> and <c>GetModuleRectangles</c>, and keeps the short form for types such as <see cref="IconRects"/>.
+    /// </summary>
+    [Test]
+    public async Task SkiaSharpPublicMethods_SpellOutRectangle()
+    {
+        var abbreviated = typeof(SymbolRenderer).Assembly.GetExportedTypes()
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(m => !m.IsSpecialName && System.Text.RegularExpressions.Regex.IsMatch(m.Name, "Rect(?!angle)"))
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+            .ToArray();
+
+        await Assert.That(abbreviated).IsEmpty();
+    }
+
+    /// <summary>
+    /// A value named a percent takes whole percents in both packages, as <see cref="SymbolImageOptions.ModuleScalePercent"/> does.
+    /// An <see cref="int"/> refuses a fraction such as <c>0.3f</c> at compile time rather than reading it as 0.3 %.
+    /// </summary>
+    [Test]
+    public async Task PercentArguments_AreWholePercentsInBothPackages()
+    {
+        Type[] anchors = [typeof(SymbolRenderer), typeof(SymbolImageOptions)];
+        var types = anchors.SelectMany(a => a.Assembly.GetExportedTypes()).ToArray();
+        var parameters = types
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Cast<MethodBase>()
+                .Concat(t.GetConstructors(BindingFlags.Public | BindingFlags.Instance)))
+            .SelectMany(m => m.GetParameters().Select(p => (Member: $"{m.DeclaringType!.Name}.{m.Name}({p.Name})", Name: p.Name, Type: p.ParameterType)));
+        var properties = types
+            .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Select(p => (Member: $"{p.DeclaringType!.Name}.{p.Name}", Name: (string?)p.Name, Type: p.PropertyType));
+        var percents = parameters.Concat(properties).Where(x => x.Name is not null && x.Name.EndsWith("Percent", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        await Assert.That(percents.Length).IsGreaterThan(0);
+        await Assert.That(percents.Where(x => x.Type != typeof(int)).Select(x => x.Member)).IsEmpty();
     }
 
     /// <summary>

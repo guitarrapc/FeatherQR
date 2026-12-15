@@ -179,7 +179,7 @@ public class ImageOutputByPackage
     }
 
     private static QRCodeImageBuilder StyledBuilder(QRCodeData data) => new QRCodeImageBuilder(data)
-        .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)
+        .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)
         .WithFinderPatternShape(CircleFinderPatternShape.Default);
 
     private static string BuildDeterministicText(int length)

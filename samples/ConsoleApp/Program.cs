@@ -165,7 +165,7 @@ Console.WriteLine("""
 
     var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H)
         .WithSize(248, 248)
-        .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.95f)
+        .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 95)
         .WithCodeColor(SKColors.DarkBlue);
 
     using var image = qrBuilder.ToImage();
@@ -194,7 +194,7 @@ Console.WriteLine("""
     var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H)
         .WithSize(248, 248)
         .WithGradient(gradient)
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f);
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90);
 
     var bitmap = qrBuilder.ToBitmap();
     using (bitmap)
@@ -262,7 +262,7 @@ Console.WriteLine("""
         .WithSize(1024, 1024)
         .WithFormat(SKEncodedImageFormat.Png, quality: 100)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColors.Transparent)
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 92)
         .WithGradient(gradient)
         .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
         .WithIcon(icon);
@@ -304,7 +304,7 @@ Console.WriteLine("""
         backgroundColor: SKColors.White,
         iconData: icon,
         moduleShape: CircleModuleShape.Default,
-        moduleSizePercent: 0.9f,
+        moduleScalePercent: 90,
         gradientOptions: gradient);
 
     // Save
@@ -468,7 +468,7 @@ Console.WriteLine("""
     var qrBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(12)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColors.White)
-        .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.95f)
+        .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 95)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
         .WithGradient(instagramGradient)
         .WithIcon(icon);
@@ -562,7 +562,7 @@ Console.WriteLine("""
             backgroundColor: SKColors.White,
             iconData: icon,
             moduleShape: CircleModuleShape.Default,
-            moduleSizePercent: 0.95f,
+            moduleScalePercent: 95,
             gradientOptions: instagramGradient,
             finderPatternShape: RoundedRectangleCircleFinderPatternShape.Default);
     }
@@ -680,7 +680,7 @@ Console.WriteLine("""
 
         var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(512, 512)
-            .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)
+            .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)
             .WithIcon(icon)
             .ToByteArray();
 
@@ -695,7 +695,7 @@ Console.WriteLine("""
 
         var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithModulePixelSize(12)
-            .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.92f)
+            .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)
             .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
             .WithIcon(icon)
             .ToByteArray();
@@ -727,7 +727,7 @@ Console.WriteLine("""
     var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 3 })
         .WithModulePixelSize(12)
         .WithBackgroundColor(SKColor.Parse("0B1320")).WithClearColor(SKColor.Parse("0B1320"))
-        .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.88f)
+        .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 88)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
         .WithGradient(aurora)
         .ToByteArray();
@@ -763,7 +763,7 @@ Console.WriteLine("""
         .WithModulePixelSize(10)
         .WithSize(640, 640)
         .WithBackgroundColor(SKColors.White).WithClearColor(SKColor.Parse("FFF5EE"))
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
         .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
         .WithGradient(sunset)
         .WithIcon(icon)
@@ -815,7 +815,7 @@ Console.WriteLine("""
     var pngBytes = new QRCodeImageBuilder(content, QREccLevel.H, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
         .WithModulePixelSize(11)
         .WithBackgroundColor(SKColor.Parse("111111")).WithClearColor(SKColor.Parse("111111"))
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.85f)
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 85)
         .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
         .WithGradient(neon)
         .WithIcon(icon)
@@ -851,7 +851,7 @@ Console.WriteLine("""
     {
         new QRCodeImageBuilder(content, QREccLevel.H)
             .WithModulePixelSize(10)
-            .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+            .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
             .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
             .WithGradient(gradient)
             .SaveToSvg(stream);
@@ -990,7 +990,7 @@ Console.WriteLine("""
     var pngBytes = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
         .WithSize(248, 248)
         .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.92f)
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 92)
         .WithGradient(gradient)
         .ToByteArray();
 
@@ -1066,7 +1066,7 @@ Console.WriteLine("""
     var pngBytes = new RmQRCodeImageBuilder(rmqrContent, RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 }) // 9 modules high, width chosen automatically
         .WithWidth(798)                             // image width in pixels, the height follows the symbol
         .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-        .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.9f)
+        .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
         .WithGradient(gradient)
         .ToByteArray();
     File.WriteAllBytes(path, pngBytes);

@@ -32,18 +32,28 @@ public sealed record class GradientOptions
     /// </remarks>
     /// <param name="colors">Gradient colors. At least 2 are required.</param>
     /// <param name="direction">Gradient direction.</param>
-    /// <param name="colorPositions">Color stop positions (0.0 to 1.0). Leave it empty to distribute the colors evenly.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="colors"/> has fewer than 2 elements, or when <paramref name="colorPositions"/> is non-empty and of a different length.</exception>
+    /// <param name="colorPositions">Color stop positions, each 0.0 to 1.0 and none below the one before it. Leave it empty to distribute the colors evenly.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="colors"/> has fewer than 2 elements, or when <paramref name="colorPositions"/> is non-empty and of a different length, or has a position below the one before it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="direction"/> is not one of the defined directions, or <paramref name="colorPositions"/> has a position outside 0.0 to 1.0 or that is not a number.</exception>
     public GradientOptions(ReadOnlySpan<SKColor> colors, GradientDirection direction = GradientDirection.LeftToRight, ReadOnlySpan<float> colorPositions = default)
     {
         if (colors.Length < 2)
             throw new ArgumentException("At least 2 colors are required for gradient", nameof(colors));
         if (!colorPositions.IsEmpty && colorPositions.Length != colors.Length)
             throw new ArgumentException("Color positions length must match colors length", nameof(colorPositions));
+        for (var i = 0; i < colorPositions.Length; i++)
+        {
+            // Negated range, so NaN is refused too. Skia would otherwise draw a gradient the stops do not describe.
+            if (colorPositions[i] is not (>= 0f and <= 1f))
+                throw new ArgumentOutOfRangeException(nameof(colorPositions), $"Color position {i} must be 0.0 to 1.0, but was {colorPositions[i]}");
+            if (i > 0 && colorPositions[i] < colorPositions[i - 1])
+                throw new ArgumentException($"Color positions must ascend, but position {i} ({colorPositions[i]}) is below position {i - 1} ({colorPositions[i - 1]})", nameof(colorPositions));
+        }
+        ThrowIfUndefined(direction, nameof(direction));
 
         _colors = colors.ToArray();
         _colorPositions = colorPositions.IsEmpty ? [] : colorPositions.ToArray();
-        Direction = direction;
+        _direction = direction;
     }
 
     /// <summary>
@@ -67,13 +77,32 @@ public sealed record class GradientOptions
     /// Determines the start and end points of the gradient across the symbol area.
     /// This is the member a <c>with</c> expression varies. The colours are chosen at construction.
     /// </remarks>
-    public GradientDirection Direction { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not one of the defined directions.</exception>
+    public GradientDirection Direction
+    {
+        get => _direction;
+        init
+        {
+            ThrowIfUndefined(value, nameof(Direction));
+            _direction = value;
+        }
+    }
+
+    private readonly GradientDirection _direction;
+
+    internal static bool IsDefined(GradientDirection direction) => direction is >= GradientDirection.None and <= GradientDirection.BottomRightToTopLeft;
+
+    private static void ThrowIfUndefined(GradientDirection direction, string paramName)
+    {
+        if (!IsDefined(direction))
+            throw new ArgumentOutOfRangeException(paramName, $"Gradient direction {(int)direction} is not one of the nine defined.");
+    }
 
     /// <summary>
     /// Color stops (0.0 to 1.0), or empty when the colors are evenly distributed.
     /// </summary>
     /// <remarks>
-    /// When non-empty the length matches <see cref="Colors"/>, and the values ascend from 0.0 (start) to 1.0 (end): <c>[0.0f, 0.3f, 1.0f]</c> for three colors.
+    /// When non-empty the length matches <see cref="Colors"/>, and each value is 0.0 (start) to 1.0 (end), none below the one before it: <c>[0.0f, 0.3f, 1.0f]</c> for three colors.
     /// </remarks>
     public ReadOnlySpan<float> ColorPositions => _colorPositions;
 

@@ -111,7 +111,7 @@ public class QRCodeImageBuilderSvgTest
             .WithBackgroundColor(SKColors.White.WithAlpha((byte)alpha));
         var svg = (namedFinderShape
                 ? builder.WithFinderPatternShape(RectangleFinderPatternShape.Default)
-                : builder.WithModuleShape(CircleModuleShape.Default, sizePercent: 0.85f))
+                : builder.WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 85))
             .ToSvgString();
 
         var doc = XDocument.Parse(svg);
@@ -137,7 +137,7 @@ public class QRCodeImageBuilderSvgTest
         // and its jagged edges are all that is left. Shape alone does not decide this. The size does too.
         var svg = new QRCodeImageBuilder(TestContent)
             .WithSize(512, 512)
-            .WithModuleShape(RectangleModuleShape.Default, sizePercent: 0.8f)
+            .WithModuleShape(RectangleModuleShape.Default, moduleScalePercent: 80)
             .ToSvgString();
 
         var doc = XDocument.Parse(svg);
@@ -150,7 +150,7 @@ public class QRCodeImageBuilderSvgTest
         // Curved shapes need antialiasing, since crispEdges would render them jagged.
         var svg = new QRCodeImageBuilder(TestContent)
             .WithSize(512, 512)
-            .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 90)
             .ToSvgString();
 
         var doc = XDocument.Parse(svg);
@@ -214,18 +214,13 @@ public class QRCodeImageBuilderSvgTest
     {
         using var logo = new SKBitmap(16, 16);
         logo.Erase(SKColors.Red);
-        var undefinedDirection = new GradientOptions([SKColors.Blue, SKColors.Purple], GradientDirection.LeftToRight) with { Direction = (GradientDirection)99 };
         Action<IBufferWriter<byte>>[] refusedToWriter =
         [
             w => new QRCodeImageBuilder(TestContent, QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(w),
-            w => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(w),
-            w => new MicroQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
-            w => new RmQRCodeImageBuilder("12345").WithGradient(undefinedDirection).SaveToSvg(w),
         ];
         Action<Stream>[] refusedToStream =
         [
             s => new QRCodeImageBuilder(TestContent, QREccLevel.H).WithIcon(IconData.FromImage(logo, IconSize.Modules(60, 1, maxCoreOccupancyPercent: 100))).SaveToSvg(s),
-            s => new QRCodeImageBuilder(TestContent).WithGradient(undefinedDirection).SaveToSvg(s),
         ];
 
         for (var i = 0; i < refusedToWriter.Length; i++)

@@ -608,7 +608,7 @@ public static partial class QrInterop
             .WithColors(
                 ParseColor(request.Foreground, SKColors.Black),
                 ParseColor(request.Background, SKColors.White))
-            .WithModuleShape(CreateModuleShape(request), Math.Clamp(request.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(request), ToPercent(request.ModuleSizePercent, 50, 100))
             .WithGradient(CreateGradient(request.Gradient));
     }
 
@@ -737,7 +737,7 @@ public static partial class QrInterop
             .WithColors(
                 ParseColor(request.Foreground, SKColors.Black),
                 ParseColor(request.Background, SKColors.White))
-            .WithModuleShape(CreateModuleShape(request), Math.Clamp(request.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(request), ToPercent(request.ModuleSizePercent, 50, 100))
             .WithGradient(CreateGradient(request.Gradient));
     }
 
@@ -803,7 +803,7 @@ public static partial class QrInterop
             .WithColors(
                 ParseColor(request.Foreground, SKColors.Black),
                 ParseColor(request.Background, SKColors.White))
-            .WithModuleShape(CreateModuleShape(request), Math.Clamp(request.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(request), ToPercent(request.ModuleSizePercent, 50, 100))
             .WithGradient(CreateGradient(request.Gradient))
             .WithIcon(CreateIcon(request.Logo, customLogo));
 
@@ -1346,9 +1346,12 @@ public static partial class QrInterop
     private static ModuleShape CreateModuleShape(QrRequest request) => request.ModuleShape switch
     {
         "circle" => CircleModuleShape.Default,
-        "rounded" => new RoundedRectangleModuleShape(Math.Clamp(request.ModuleCornerRadius, 0f, 1f)),
+        "rounded" => new RoundedRectangleModuleShape(ToPercent(request.ModuleCornerRadius, 0, 100)),
         _ => RectangleModuleShape.Default,
     };
+
+    // The page sends fractions and the builders take whole percents. Its sliders step by whole percents, so rounding loses nothing.
+    private static int ToPercent(float fraction, int min, int max) => Math.Clamp((int)MathF.Round(fraction * 100), min, max);
 
     private static FinderPatternShape? CreateFinderShape(string finderShape) => finderShape switch
     {

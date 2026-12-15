@@ -30,10 +30,10 @@ public sealed class QrOptions
     /// <summary>QR version 1-40 (Micro QR: 1-4 for M1-M4; rMQR: 1-32 for R7x43-R17x139), or -1 for automatic selection.</summary>
     public int Version { get; set; } = -1;
     public ModuleShapeKind ModuleShape { get; set; } = ModuleShapeKind.Circle;
-    /// <summary>Module size as a fraction of the cell (0.5-1.0). Below 1.0 leaves gaps between modules.</summary>
-    public float ModuleSizePercent { get; set; } = 1.0f;
-    /// <summary>Corner radius fraction for rounded modules (0.0-1.0).</summary>
-    public float ModuleCornerRadius { get; set; } = 0.3f;
+    /// <summary>Module side as a percentage of its cell (50-100). Below 100 leaves gaps between modules.</summary>
+    public int ModuleScalePercent { get; set; } = 100;
+    /// <summary>Corner radius of rounded modules as a percentage of their side (0-100).</summary>
+    public int ModuleCornerRadiusPercent { get; set; } = 30;
     public FinderShapeKind FinderShape { get; set; } = FinderShapeKind.RoundedCircle;
     /// <summary>Module color as #RRGGBB. Ignored while the gradient is enabled.</summary>
     public string Foreground { get; set; } = "#000000";

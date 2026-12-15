@@ -93,11 +93,11 @@ public class IconSizeTest
         var area = SKRect.Create(0, 0, qr.Size * 10, qr.Size * 10);
         using var logo = new SKBitmap(8, 8);
 
-        var modules = SymbolRenderer.GetIconRects(qr, area, IconData.FromImage(logo, IconSize.Modules(7, 2, 40)));
+        var modules = SymbolRenderer.GetIconRectangles(qr, area, IconData.FromImage(logo, IconSize.Modules(7, 2, 40)));
         await Assert.That(modules.Icon.Width).IsEqualTo(70f);
         await Assert.That(modules.Border.Width).IsEqualTo(110f);
 
-        var percent = SymbolRenderer.GetIconRects(qr, area, IconData.FromImage(logo, IconSize.Percent(20, 10)));
+        var percent = SymbolRenderer.GetIconRectangles(qr, area, IconData.FromImage(logo, IconSize.Percent(20, 10)));
         await Assert.That(percent.Icon.Width).IsEqualTo(area.Width * 0.2f);
         await Assert.That(percent.Border.Width).IsEqualTo(area.Width * 0.2f + 20f);
     }
@@ -122,13 +122,13 @@ public class IconSizeTest
         using var canvas = new SKCanvas(bitmap);
 
         var fits = IconData.FromImage(logo, IconSize.Percent(largest, 0, maxCoreOccupancyPercent));
-        await Assert.That(() => SymbolRenderer.GetIconRects(qr, area, fits)).ThrowsNothing();
+        await Assert.That(() => SymbolRenderer.GetIconRectangles(qr, area, fits)).ThrowsNothing();
         await Assert.That(() => SymbolRenderer.Render(canvas, area, qr, SKColors.Black, SKColors.White, fits)).ThrowsNothing();
 
         if (largest == 100)
             return;
         var over = IconData.FromImage(logo, IconSize.Percent(largest + 1, 0, maxCoreOccupancyPercent));
-        var thrown = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRects(qr, area, over));
+        var thrown = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRectangles(qr, area, over));
         await Assert.That(thrown.Message).Contains($"maxCoreOccupancyPercent={maxCoreOccupancyPercent}");
         await Assert.That(() => SymbolRenderer.Render(canvas, area, qr, SKColors.Black, SKColors.White, over)).Throws<InvalidOperationException>();
     }
@@ -144,8 +144,8 @@ public class IconSizeTest
         using var logo = new SKBitmap(8, 8);
         var icon = IconData.FromImage(logo, IconSize.Percent(21, borderPixels: 500));
 
-        await Assert.That(() => SymbolRenderer.GetIconRects(qr, SKRect.Create(0, 0, 58, 58), icon)).ThrowsNothing();
-        await Assert.That(() => SymbolRenderer.GetIconRects(qr, SKRect.Create(0, 0, 2900, 2900), icon)).ThrowsNothing();
+        await Assert.That(() => SymbolRenderer.GetIconRectangles(qr, SKRect.Create(0, 0, 58, 58), icon)).ThrowsNothing();
+        await Assert.That(() => SymbolRenderer.GetIconRectangles(qr, SKRect.Create(0, 0, 2900, 2900), icon)).ThrowsNothing();
     }
 
     /// <summary>The size rides through the constructor that language versions below C# 9 use.</summary>
