@@ -9,7 +9,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 // sizes, the fitted angle and the frames have the same bits.
 //
 // There is no 256-bit form. A step reads its pixels one by one whatever the width, and the walk lasts as long as the longest line of
-// a vector, so eight lanes ran no faster than four.
+// a vector, so wider vectors only lengthen the walk to the longest of more lines.
 internal static partial class FinderAxisEstimator
 {
     /// <summary><see cref="Sweep"/> for rays that all stay inside the image (<see cref="RaysStayInside"/>).</summary>

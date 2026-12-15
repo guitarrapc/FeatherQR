@@ -201,7 +201,8 @@ internal static partial class QRImageDecoder
             || TripleAgreement(image, topLeft, topRight, bottomLeft, sizes, inferred) >= MinTripleAgreeingModules;
 
     /// <summary>
-    /// Moves the inferred centre to the position near its construction whose timing patterns read best, and returns the share of timing modules wrong there, 1 when nothing could be measured.
+    /// Moves the inferred centre to the position near its construction whose timing patterns read best, and returns the share of timing modules wrong there.
+    /// Returns 1 without a search when the finders' module sizes cannot be measured or <see cref="InferredWorthSearching"/> refuses the hypothesis.
     /// </summary>
     private static float SearchInferredCentre(in ImageView image, ref Hypothesis hypothesis)
     {

@@ -21,7 +21,9 @@ internal static partial class FinderPatternFinder
     /// <summary>The pixels the masks hold before the centre one, and from it on.</summary>
     private const int RefusalReach = 16;
 
-    /// <summary>The longest window the masks are read for: a column of its length ends inside the reach wherever the row crossed the centre square.</summary>
+    /// <summary>
+    /// The longest window the masks are read for. A column of its length ends inside the reach wherever the row crossed its centre run, except one of 18 pixels whose two runs above the centre are a pixel each.
+    /// </summary>
     internal const int LongestRefusedWindow = 18;
 
     /// <summary>
