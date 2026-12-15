@@ -101,8 +101,7 @@ static void Report(string path, SKBitmap bitmap, bool featherQR, bool zxingNet, 
     var net = netReader.Decode(bitmap)?.Text == Content;
 
     using var rgba = bitmap.Copy(SKColorType.Rgba8888);
-    var view = new ZXingCpp.ImageView(rgba.Bytes, rgba.Width, rgba.Height, ZXingCpp.ImageFormat.RGBA);
-    var cpp = new ZXingCpp.BarcodeReader().From(view).Any(r => r.Text == Content);
+    var cpp = new ZXingCpp.BarcodeReader().Read(rgba.Bytes, rgba.Width, rgba.Height, ZXingCpp.ImageFormat.RGBA).Any(r => r.Text == Content);
 
     var agrees = feather == featherQR && net == zxingNet && cpp == zxingCpp;
     Console.WriteLine($"{(agrees ? "ok  " : "WRONG")} {Path.GetFileName(path)}: FeatherQR={feather}, ZXing.Net={net}, zxing-cpp={cpp}; expected {featherQR}/{zxingNet}/{zxingCpp}");
