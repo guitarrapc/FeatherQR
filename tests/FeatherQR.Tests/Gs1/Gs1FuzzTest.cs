@@ -122,22 +122,37 @@ public class Gs1FuzzTest
         var linked = taken && Gs1ElementString.TryToDigitalLink(elementString, out _, out linkError);
 
         // Standard QR: content that does not fit version 40 is an InvalidOperationException.
-        var sized = QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, QREccLevel.M, out var size);
+        var sizeRefused = Size(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, QREccLevel.M, out var size) ? size.Size : -1, out var sized);
         var thrown = Run(() => QRCodeGenerator.CreateGs1(text, QREccLevel.M).Size, typeof(InvalidOperationException), out var written);
-        Check("QRCodeGenerator.CreateGs1", text, taken, dataError, exactPlace: true, sized, size.Size, thrown, written);
+        Check("QRCodeGenerator.CreateGs1", text, taken, dataError, exactPlace: true, sized, sizeRefused, thrown, written);
 
-        sized = QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out size);
+        sizeRefused = Size(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out var size) ? size.Size : -1, out sized);
         thrown = Run(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.M).Size, typeof(InvalidOperationException), out written);
-        Check("QRCodeGenerator.CreateGs1DigitalLink", text, linked, linkError, exactPlace: !taken, sized, size.Size, thrown, written);
+        Check("QRCodeGenerator.CreateGs1DigitalLink", text, linked, linkError, exactPlace: !taken, sized, sizeRefused, thrown, written);
 
         // rMQR: content that does not fit any symbol is an ArgumentException.
-        sized = RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text, RmQREccLevel.M, out var rmqrSize);
+        sizeRefused = Size(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text, RmQREccLevel.M, out var size) ? size.Width : -1, out sized);
         thrown = Run(() => RmQRCodeGenerator.CreateGs1(text, RmQREccLevel.M).Width, typeof(ArgumentException), out written);
-        Check("RmQRCodeGenerator.CreateGs1", text, taken, dataError, exactPlace: true, sized, rmqrSize.Width, thrown, written);
+        Check("RmQRCodeGenerator.CreateGs1", text, taken, dataError, exactPlace: true, sized, sizeRefused, thrown, written);
 
-        sized = RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, RmQREccLevel.M, out rmqrSize);
+        sizeRefused = Size(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, RmQREccLevel.M, out var size) ? size.Width : -1, out sized);
         thrown = Run(() => RmQRCodeGenerator.CreateGs1DigitalLink(text, RmQREccLevel.M).Width, typeof(ArgumentException), out written);
-        Check("RmQRCodeGenerator.CreateGs1DigitalLink", text, linked, linkError, exactPlace: !taken, sized, rmqrSize.Width, thrown, written);
+        Check("RmQRCodeGenerator.CreateGs1DigitalLink", text, linked, linkError, exactPlace: !taken, sized, sizeRefused, thrown, written);
+    }
+
+    /// <summary>Runs a size form: its size, -1 for <c>false</c>, and the data's error when it refused the data.</summary>
+    private static Gs1FormatException? Size(Func<int> sizeForm, out int size)
+    {
+        size = -1;
+        try
+        {
+            size = sizeForm();
+            return null;
+        }
+        catch (Gs1FormatException e)
+        {
+            return e;
+        }
     }
 
     /// <summary>Runs a <c>Create</c> form. An exception other than the data's and the one named for content that does not fit goes through, and fails the test.</summary>
@@ -155,8 +170,9 @@ public class Gs1FuzzTest
         }
     }
 
-    private static void Check(string name, string text, bool taken, Gs1Error dataError, bool exactPlace, bool sized, int size, Exception? thrown, int written)
+    private static void Check(string name, string text, bool taken, Gs1Error dataError, bool exactPlace, int size, Gs1FormatException? sizeRefused, Exception? thrown, int written)
     {
+        var sized = size >= 0;
         if (!taken)
         {
             // Data the data layer refuses: its error, at its place in the text where the data layer reports one for this text.
@@ -164,13 +180,15 @@ public class Gs1FuzzTest
                 throw new InvalidOperationException($"{name}: refused data is not reported as {dataError}: \"{text}\" ({thrown?.GetType().Name ?? "no exception"} {(thrown as Gs1FormatException)?.Error})");
             if (refused.Error.Offset < 0 || refused.Error.Offset + refused.Error.Length > Math.Max(text.Length, 1))
                 throw new InvalidOperationException($"{name}: an error outside its text: \"{text}\" ({refused.Error})");
-            if (sized)
-                throw new InvalidOperationException($"{name}: refused data was sized: \"{text}\"");
+            if (sizeRefused is null || sizeRefused.Error != refused.Error)
+                throw new InvalidOperationException($"{name}: the size form does not report refused data as the Create form does: \"{text}\" ({(sized ? "sized" : sizeRefused?.Error.ToString() ?? "false")}, {refused.Error})");
             return;
         }
 
         if (thrown is Gs1FormatException unexpected)
             throw new InvalidOperationException($"{name}: data the data layer takes was refused: \"{text}\" ({unexpected.Error})");
+        if (sizeRefused is not null)
+            throw new InvalidOperationException($"{name}: the size form refused data the data layer takes: \"{text}\" ({sizeRefused.Error})");
         if (sized != (thrown is null) || (sized && size != written))
             throw new InvalidOperationException($"{name}: the size form and the Create form disagree: \"{text}\" (sized {sized} as {size}, {thrown?.GetType().Name ?? "created"} as {written})");
     }
