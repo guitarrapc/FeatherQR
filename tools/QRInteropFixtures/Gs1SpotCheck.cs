@@ -11,8 +11,9 @@ namespace QRInteropFixtures;
 /// <c>spot-check-gs1</c>: the symbols the GS1 entry points write, read by the pinned zxing-cpp reader. The inputs
 /// are the bracketed and element string inputs of the committed GS1 fixtures, each text once. Each size form, in both
 /// symbologies, is asked under the options the symbols are written with and under the smallest version, so that the
-/// fit decides answers too. Its answer must be what the data layer and the core give together: -1 where the data is
-/// not valid or no URI can carry it, and otherwise what the core sizes the element string under FNC1 or the URI at.
+/// fit decides answers too. Its answer must be what the data layer and the core give together: a
+/// <c>Gs1FormatException</c> where the data is not valid or no URI can carry it, unless the text is longer than any
+/// symbol holds, and otherwise what the core sizes the element string under FNC1 or the URI at.
 /// An answer that differs fails the run, so a member that refuses what it should write cannot shorten it.
 /// Each input a size form takes is written by <c>CreateGs1</c> as that symbology's symbol, under <c>Single</c> and
 /// <c>Optimal</c> at level M. zxing-cpp must report <c>]Q3</c>, GS1 content, no ECI header and the element string in
@@ -24,6 +25,14 @@ public static class Gs1SpotCheck
 {
     private const string Gs = "\u001D";
     private const int RmQrQuietZoneModules = 2; // ISO/IEC 23941 quiet zone
+    private const int Refused = -2;
+    // The most characters each symbology holds: digits in version 40 at level L, and in R17x139 at level M.
+    private const int StandardQrCapacity = 7089;
+    private const int RmQrCapacity = 361;
+
+    // A size form refuses data the data layer refuses, except text no symbol can hold, which is a false.
+    // (AI) text sheds at most half its length on the way to the element string, so it may run to twice the capacity.
+    private static int NotValid(string input, int capacity) => input.Length > (input.StartsWith('(') ? 2L * capacity : capacity) ? -1 : Refused;
 
     public static int Run(string repoRoot)
     {
@@ -41,7 +50,7 @@ public static class Gs1SpotCheck
         var rmqrLink = new Tally();
         var versionOne = new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(1) };
 
-        // One size form's answer against the expected one, each as the symbol's size in bytes, or -1 for false.
+        // One size form's answer against the expected one, each as the symbol's size in bytes, -1 for false, or Refused for a Gs1FormatException.
         bool Differs(string id, string member, int actual, int expected)
         {
             compared++;
@@ -51,7 +60,7 @@ public static class Gs1SpotCheck
             Console.WriteLine($"FAIL {id}: {member} answers {Describe(actual)} where the data layer and the core answer {Describe(expected)}");
             return true;
 
-            static string Describe(int size) => size < 0 ? "false" : $"{size} bytes";
+            static string Describe(int size) => size == Refused ? "Gs1FormatException" : size < 0 ? "false" : $"{size} bytes";
         }
 
         foreach (var (id, input) in inputs)
@@ -66,16 +75,32 @@ public static class Gs1SpotCheck
                 throw new InvalidOperationException($"{id}: an element string the data layer takes does not format ({formatError})");
 
             // What the core sizes the element string at under FNC1 in first position, and the URI at as plain text.
-            int Gs1Size(in QRCodeGeneratorOptions options) => valid && QRCodeGenerator.TryGetRequiredBufferSize(elementString, QREccLevel.M, out var size, options with { Fnc1 = Fnc1Mode.FirstPosition }) ? size.BufferSize : -1;
-            int LinkSize(in QRCodeGeneratorOptions options) => carried && QRCodeGenerator.TryGetRequiredBufferSize(uri, QREccLevel.M, out var size, in options) ? size.BufferSize : -1;
-            int RmQrGs1Size(in RmQRCodeGeneratorOptions options) => valid && RmQRCodeGenerator.TryGetRequiredBufferSize(elementString, RmQREccLevel.M, out var size, options with { Fnc1 = Fnc1Mode.FirstPosition }) ? size.BufferSize : -1;
-            int RmQrLinkSize(in RmQRCodeGeneratorOptions options) => carried && RmQRCodeGenerator.TryGetRequiredBufferSize(uri, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1;
+            int Gs1Size(in QRCodeGeneratorOptions options) => !valid ? NotValid(input, StandardQrCapacity) : QRCodeGenerator.TryGetRequiredBufferSize(elementString, QREccLevel.M, out var size, options with { Fnc1 = Fnc1Mode.FirstPosition }) ? size.BufferSize : -1;
+            int LinkSize(in QRCodeGeneratorOptions options) => !carried ? Refused : QRCodeGenerator.TryGetRequiredBufferSize(uri, QREccLevel.M, out var size, in options) ? size.BufferSize : -1;
+            int RmQrGs1Size(in RmQRCodeGeneratorOptions options) => !valid ? NotValid(input, RmQrCapacity) : RmQRCodeGenerator.TryGetRequiredBufferSize(elementString, RmQREccLevel.M, out var size, options with { Fnc1 = Fnc1Mode.FirstPosition }) ? size.BufferSize : -1;
+            int RmQrLinkSize(in RmQRCodeGeneratorOptions options) => !carried ? Refused : RmQRCodeGenerator.TryGetRequiredBufferSize(uri, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1;
 
-            // What each size form answers, as its size or -1.
-            int Gs1Answer(in QRCodeGeneratorOptions options) => QRCodeGenerator.TryGetRequiredBufferSizeGs1(input, QREccLevel.M, out var size, in options) ? size.BufferSize : -1;
-            int LinkAnswer(in QRCodeGeneratorOptions options) => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(input, QREccLevel.M, out var size, in options) ? size.BufferSize : -1;
-            int RmQrGs1Answer(in RmQRCodeGeneratorOptions options) => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(input, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1;
-            int RmQrLinkAnswer(in RmQRCodeGeneratorOptions options) => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(input, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1;
+            // What each size form answers, as its size, -1 or Refused.
+            int Gs1Answer(in QRCodeGeneratorOptions options)
+            {
+                try { return QRCodeGenerator.TryGetRequiredBufferSizeGs1(input, QREccLevel.M, out var size, in options) ? size.BufferSize : -1; }
+                catch (Gs1FormatException) { return Refused; }
+            }
+            int LinkAnswer(in QRCodeGeneratorOptions options)
+            {
+                try { return QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(input, QREccLevel.M, out var size, in options) ? size.BufferSize : -1; }
+                catch (Gs1FormatException) { return Refused; }
+            }
+            int RmQrGs1Answer(in RmQRCodeGeneratorOptions options)
+            {
+                try { return RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(input, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1; }
+                catch (Gs1FormatException) { return Refused; }
+            }
+            int RmQrLinkAnswer(in RmQRCodeGeneratorOptions options)
+            {
+                try { return RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(input, RmQREccLevel.M, out var size, in options) ? size.BufferSize : -1; }
+                catch (Gs1FormatException) { return Refused; }
+            }
 
             var takes = Gs1Answer(default);
             var takesAgrees = !Differs(id, "QRCodeGenerator.TryGetRequiredBufferSizeGs1", takes, Gs1Size(default));
