@@ -245,6 +245,26 @@ The sweep tool gives the current numbers (`sweep all`, `corpus`, `photos` and `b
 - Real images: Model 1 symbols and finder rings drawn as dots are out of scope, and symbols on curled or curved paper fail in the grid.
 - Photographs: each gap photograph probed has a cause of its own, and none is a class.
 
+### The fuzz layer
+
+`tests/FeatherQR.Tests/Fuzz` holds properties every input must keep, over random cases. Each target is one test.
+
+| Target | Input | Properties |
+|---|---|---|
+| `StandardQrStream`, `MicroQrStream`, `RmQrStream` | A symbol with correct error correction over arbitrary data codewords: random bytes, or segments drawn from the stream grammar with its faults (counts past the end, undefined modes, ECI, FNC1 and Structured Append headers in any place) | No read throws. The string and span forms agree. A destination of the exact length is taken, a shorter one is reported short, and nothing is written outside either. The symbol reads as its own version, level and mask. A render of a symbol the matrix read takes reads as the same text or not at all |
+| `RoundTrip` | Any text or bytes under any generator options, valid or not | The size form and `Create` agree. Well-formed text, bytes and the ECI assignment read back as given, also across Structured Append parts |
+| `SerializedForm` | Serialized symbols cut, extended, bit-flipped, given to another type, or resized with the format information kept | A restore throws only what it documents. What it returns has its version's size, and every member works on it |
+| `ImageWriter` | Any image options, any pixel layout, destinations and rows of any length | Options one form takes, every form takes. The size, rectangle, pixel, PNG and SVG forms agree, the SVG is well-formed XML, and pixels stay inside the destination |
+| `DamagedImage` | Renders covered, cropped, sheared, repeated, re-levelled or replaced by noise, with dimensions that do or do not fit the buffer | Every image entry point refuses exactly a side below one and a buffer shorter than the image. A damaged symbol reads as its own text or not at all |
+| `LuminanceConversion` | Any layout, size, row length and buffer lengths | The documented refusals and no other, and nothing written outside the destination |
+
+- A case draws from its own generator, seeded by the run's seed, the target's name and the case's index. A failure prints `FEATHERQR_FUZZ_SEED` and `FEATHERQR_FUZZ_REPLAY=target:index`, and those two in the environment run that case alone.
+- The seed is new in every process, so every run tries cases no run has tried. A finding becomes a fixed test of its own beside the code it is about, and the fix follows that test.
+- Each target names what its cases must reach, such as a read that succeeds and one that is refused. A run that never reaches one of them fails.
+- Two budgets run the one code. The suite runs each target a fixed number of cases, a few seconds of CPU in all. The `Fuzz` workflow sets `FEATHERQR_FUZZ_SECONDS` and runs each target by time, on x64 and ARM64, daily and on a push to main that touches the library.
+- A symbol the matrix read refuses is outside the render property. Its image can pass the error correction under another reading, such as the transposed one, and read as an empty text.
+- GS1 conversions have a fuzz test of their own, described in [qrcode-gs1-data.md](qrcode-gs1-data.md).
+
 ## Oracle capability matrix
 
 In the Status column, verified means exercised in this repository, and claimed means the capability is reported elsewhere but not yet confirmed or run here. A row marked ZXingCpp 0.5.2 records a result from before the reader moved to 0.5.3 and then 0.5.4.
@@ -282,14 +302,23 @@ Oracles must be pinned and obtainable without fragile, environment-dependent bui
 
 ### Why the corpus sits where it does among the test layers
 
-The corpus is one of four test layers, each catching a failure mode the others cannot.
+The corpus is one of five test layers, each catching a failure mode the others cannot.
 
 - Module-matrix conformance is the primary oracle: fixed matrices with pinned masks, compared before any image is involved. It is the only layer that can fail when encoder and decoder share a wrong interpretation, which no round-trip test can detect by construction.
 - This corpus covers external symbol → this library's decoder. The other direction, this library's encoder → external decoder, is tested separately. A single round trip through one external tool proves neither half on its own.
 - Image degradation tests exercise detection and sampling deterministically (rotation, blur, noise, perspective) on symbols whose matrix the layers above have shown to be good.
+- Fuzz targets hold properties over inputs nobody chose. The layers above hold the cases someone thought of, so an input outside every plan meets a check only here. See [The fuzz layer](#the-fuzz-layer).
 - Physical scanners are acceptance, never proof. A phone failing to read a spec-conformant symbol is an interoperability fact, not a specification violation, so it can inform a decision but must never gate one. That is why no physical test suite exists (see the scope table in [qrcode-symbologies.md](qrcode-symbologies.md#scope-decisions)).
 
-Two structural rules follow. Sampling and payload decoding need a testable boundary, so the matrix-level decoder entry points let an image failure trace to "sampled the wrong matrix" or "decoded the right matrix wrongly" instead of one opaque false. The coverage cross-product is cut by design, because version × mode × ECC × payload × degradation is unbounded. Matrix-level conformance is exhaustive, payload and degradation coverage focuses on boundaries, and anything larger is left to manual runs rather than pull-request CI.
+Two structural rules follow. Sampling and payload decoding need a testable boundary, so the matrix-level decoder entry points let an image failure trace to "sampled the wrong matrix" or "decoded the right matrix wrongly" instead of one opaque false. The coverage cross-product is cut by design, because version × mode × ECC × payload × degradation is unbounded. Matrix-level conformance is exhaustive, payload and degradation coverage focuses on boundaries, and anything larger is left to the fuzz workflow and manual runs rather than pull-request CI.
+
+### Why the fuzz targets build their symbols
+
+Random modules, pixels and serialized bytes stop at the format information or the error correction, so they exercise the refusal and nothing behind it. A target builds the symbol through the library's own stages and leaves only the part under test arbitrary, which puts every case in front of the code that reads it. Coverage feedback was not taken for the same reason: it does not pass error correction without that builder, and behind it the state left to search is small.
+
+A fixed seed would run the same cases on every pull request and find nothing after its first run. A new seed can fail a pull request that did not cause the finding, which is accepted: the failure names the case, and the case is a defect on main too.
+
+The case generator is the tests' own. The runtime's seeded generator gives related sequences for related seeds, and cases are seeded by consecutive indexes.
 
 ### Why ZXing.Net is the first generator
 
@@ -343,6 +372,8 @@ Committed fixtures keep PR CI self-contained and deterministic (no Rust/C++/Pyth
 - A render built to read one way is read the way the decoder samples it. A test of a read made one way is shown to fail with that way removed.
 - A check that duplicates a rule can be the only thing that rule's planted fault meets, so a check that catches nothing of its own is removed.
 - A test of a caller's room looks at the count returned, not only at the results the caller's span holds.
+- A fuzz property that accepts any argument exception passes a length check off by one, because the range check the write then meets throws one too. The case states which arguments are refused, and an argument exception for any other is a failure.
+- A fuzz mutation that cannot pass a check never tests what the check guards. Each planted fault a target misses is a mutation the target lacks.
 - A rule that moves no read on part of a set is checked on the whole of it before it is kept. A rule that skips what a pass reads is measured on the images that pass is for, such as uneven light for the regional pass.
 - A draw that throws is a draw the set lacks. A set states what it holds, version by version, before its figures are used, and a draw skips only a text that does not fit.
 - A worst case over a render set moves between runs of one tree while the median holds. A comparison checks the median and 95th percentile, and the worst only against its spread.

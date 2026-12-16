@@ -1,0 +1,59 @@
+name: Fuzz
+
+# Runs the fuzz targets of tests/FeatherQR.Tests/Fuzz by time, as .github/docs/specs/qrcode-test-fixtures.md (The fuzz layer) describes.
+# The Build workflow runs the same targets by count inside its Test step, so this one adds depth without adding to a pull request's wait.
+# Every job draws its own seed. A failure prints the seed and the case, and those two in the environment run that case alone.
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds each target runs"
+        required: false
+        default: "120"
+      seed:
+        description: "Seed of a run to see again. Empty draws a new one in every job"
+        required: false
+        default: ""
+  schedule:
+    - cron: "0 18 * * *" # At AM03:00 JST every day
+  push:
+    branches:
+      - "main"
+    paths:
+      - "src/FeatherQR/**"
+      - "tests/FeatherQR.Tests/Fuzz/**"
+      - ".github/workflows/fuzz.yaml"
+
+jobs:
+  fuzz:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # x64 and ARM64 take different vector paths. Two jobs each are two seeds each.
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: guitarrapc/actions/.github/actions/setup-dotnet@main
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build tests/FeatherQR.Tests -c Release
+      - name: Fuzz
+        run: dotnet test --project tests/FeatherQR.Tests -c Release --no-build --treenode-filter "/*/*/FuzzTest/*" --timeout 10m
+        env:
+          FEATHERQR_FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
+          FEATHERQR_FUZZ_SEED: ${{ inputs.seed }}
+          TUNIT_MAX_PARALLEL_TESTS: 4
+        timeout-minutes: 12
