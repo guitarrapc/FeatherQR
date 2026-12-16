@@ -13,8 +13,8 @@ namespace QRInteropFixtures;
 /// symbologies, is asked under the options the symbols are written with and under the smallest version, so that the
 /// fit decides answers too. Its answer must be what the data layer and the core give together: a
 /// <c>Gs1FormatException</c> where the data is not valid or no URI can carry it, and otherwise what the core sizes
-/// the element string under FNC1 or the URI at. <c>TryGetRequiredBufferSizeGs1</c> answers false without reading
-/// text longer than any symbol holds, so it refuses no such text.
+/// the element string under FNC1 or the URI at. <c>TryGetRequiredBufferSizeGs1</c> answers false without reading an
+/// element string longer than any symbol holds, or (AI) text more than twice that long, so it refuses no such text.
 /// An answer that differs fails the run, so a member that refuses what it should write cannot shorten it.
 /// Each input a size form takes is written by <c>CreateGs1</c> as that symbology's symbol, under <c>Single</c> and
 /// <c>Optimal</c> at level M. zxing-cpp must report <c>]Q3</c>, GS1 content, no ECI header and the element string in

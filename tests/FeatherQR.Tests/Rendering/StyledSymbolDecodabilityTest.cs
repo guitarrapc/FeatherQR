@@ -25,12 +25,12 @@ public class StyledSymbolDecodabilityTest
 
     [Test]
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
-    public async Task StandardQR_Styled_StillDecodes(Style style, int sizePercent)
+    public async Task StandardQR_Styled_StillDecodes(Style style, int moduleScalePercent)
     {
         using var bitmap = new QRCodeImageBuilder("https://github.com/guitarrapc/FeatherQR", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 4 })
             .WithSize(900, 900)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent)
+            .WithModuleShape(ShapeOf(style), moduleScalePercent)
             .ToBitmap();
 
         await Assert.That(QRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()
@@ -40,12 +40,12 @@ public class StyledSymbolDecodabilityTest
 
     [Test]
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
-    public async Task MicroQR_Styled_StillDecodes(Style style, int sizePercent)
+    public async Task MicroQR_Styled_StillDecodes(Style style, int moduleScalePercent)
     {
         using var bitmap = new MicroQRCodeImageBuilder("https://githu", MicroQREccLevel.M, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 })
             .WithSize(504, 504)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent)
+            .WithModuleShape(ShapeOf(style), moduleScalePercent)
             .ToBitmap();
 
         await Assert.That(MicroQRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()
@@ -55,12 +55,12 @@ public class StyledSymbolDecodabilityTest
 
     [Test]
     [MethodDataSource(typeof(StyledSymbolCases), nameof(StyledSymbolCases.ModuleStyles))]
-    public async Task RmQR_Styled_StillDecodes(Style style, int sizePercent)
+    public async Task RmQR_Styled_StillDecodes(Style style, int moduleScalePercent)
     {
         using var bitmap = new RmQRCodeImageBuilder("https://githu", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R11x59, QuietZoneSize = 2 })
             .WithSize(630, 160)
             .WithColors(SKColors.Black, SKColors.White)
-            .WithModuleShape(ShapeOf(style), sizePercent)
+            .WithModuleShape(ShapeOf(style), moduleScalePercent)
             .ToBitmap();
 
         await Assert.That(RmQRCodeDecoderExtensions.TryDecode(bitmap, out var text, out var info)).IsTrue()

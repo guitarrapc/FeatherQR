@@ -12,7 +12,7 @@ public class IconDataModuleSizingTest
     /// With a border the two differ, so a split that exchanged them shows.
     /// </summary>
     [Test]
-    public async Task GetIconRects_NamesItsMembers_AndSplitsAsIconThenBorder()
+    public async Task GetIconRectangles_NamesItsMembers_AndSplitsAsIconThenBorder()
     {
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
         var area = SKRect.Create(0, 0, qrData.Size * 10, qrData.Size * 10);
@@ -33,7 +33,7 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    public async Task GetIconRects_ModuleSizing_WithIntegerModulePixels_AlignsToModules()
+    public async Task GetIconRectangles_ModuleSizing_WithIntegerModulePixels_AlignsToModules()
     {
         const int modulePixelSize = 10;
         const int iconSizeModules = 5;
@@ -61,7 +61,7 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    public async Task GetIconRects_ModuleSizing_EvenIconSize_SnapsToModuleGrid()
+    public async Task GetIconRectangles_ModuleSizing_EvenIconSize_SnapsToModuleGrid()
     {
         const int modulePixelSize = 10;
         const int iconSizeModules = 6; // even: cannot be geometrically centered on odd matrix
@@ -86,7 +86,7 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    public async Task GetIconRects_ModuleSizing_ExceedsMatrixSize_ThrowsInvalidOperationException()
+    public async Task GetIconRectangles_ModuleSizing_ExceedsMatrixSize_ThrowsInvalidOperationException()
     {
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 0 });
         // Version 1 core/matrix size = 21
@@ -100,7 +100,7 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    public async Task GetIconRects_ModuleSizing_ExceedsCoreOccupancy_ThrowsInvalidOperationException()
+    public async Task GetIconRectangles_ModuleSizing_ExceedsCoreOccupancy_ThrowsInvalidOperationException()
     {
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.H, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
         // coreSize=21, 30% => max 6 modules
@@ -130,7 +130,7 @@ public class IconDataModuleSizingTest
     }
 
     [Test]
-    public async Task GetIconRects_PercentSizing_StillWorks()
+    public async Task GetIconRectangles_PercentSizing_StillWorks()
     {
         var qrData = QRCodeGenerator.Create(TestContent, QREccLevel.M, new QRCodeGeneratorOptions { Version = 1, QuietZoneSize = 4 });
         var area = SKRect.Create(0, 0, 500, 500);

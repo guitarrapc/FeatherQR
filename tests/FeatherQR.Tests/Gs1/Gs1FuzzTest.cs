@@ -9,9 +9,9 @@ namespace FeatherQR.Tests;
 /// the (AI) text and Digital Link conversions in both directions and <see cref="Gs1ElementString.TryRead"/>
 /// without an exception, an accepted string always enumerates at least one element, an accepted string formats
 /// and its text reads back, a URI that reads gives an element string that splits, and a built URI reads back.
-/// The generator entry points get the same texts. Their size forms throw nothing, their <c>Create</c> forms
-/// throw only the data layer's error in a <see cref="Gs1FormatException"/> or the exception for content that
-/// does not fit, each succeeds exactly where its size form says yes, and they take exactly the data the data
+/// The generator entry points get the same texts. Their <c>Create</c> forms throw only the data layer's error in a
+/// <see cref="Gs1FormatException"/> or the exception for content that does not fit, and their size forms throw the
+/// same data error. Each succeeds exactly where its size form says yes, and they take exactly the data the data
 /// layer takes. No text here or URI of a taken text outgrows the entry points' stack buffers, and no taken text
 /// outgrows a symbol, so this test reaches neither a pooled buffer nor content that does not fit.
 /// </summary>
@@ -121,13 +121,13 @@ public class Gs1FuzzTest
         var linkError = dataError;
         var linked = taken && Gs1ElementString.TryToDigitalLink(elementString, out _, out linkError);
 
-        // Standard QR: content that does not fit version 40 is an InvalidOperationException.
+        // Standard QR: content that does not fit version 40 is an ArgumentException.
         var sizeRefused = Size(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, QREccLevel.M, out var size) ? size.Size : -1, out var sized);
-        var thrown = Run(() => QRCodeGenerator.CreateGs1(text, QREccLevel.M).Size, typeof(InvalidOperationException), out var written);
+        var thrown = Run(() => QRCodeGenerator.CreateGs1(text, QREccLevel.M).Size, typeof(ArgumentException), out var written);
         Check("QRCodeGenerator.CreateGs1", text, taken, dataError, exactPlace: true, sized, sizeRefused, thrown, written);
 
         sizeRefused = Size(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out var size) ? size.Size : -1, out sized);
-        thrown = Run(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.M).Size, typeof(InvalidOperationException), out written);
+        thrown = Run(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.M).Size, typeof(ArgumentException), out written);
         Check("QRCodeGenerator.CreateGs1DigitalLink", text, linked, linkError, exactPlace: !taken, sized, sizeRefused, thrown, written);
 
         // rMQR: content that does not fit any symbol is an ArgumentException.

@@ -1764,7 +1764,8 @@ public static partial class QRCodeGenerator
             if (!TryBuildPlanFromScan(text, eccLevel + 1, in analysis, fnc1, false, table, nextState, nextBits, version, plan, out segmentCount))
             {
                 // The UTF-8 plan could not be rebuilt and the walk back overwrote the Kanji plan, so the Kanji plan is built again at the level it holds.
-                QRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, plan, out segmentCount);
+                if (!QRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, plan, out segmentCount))
+                    Debug.Fail("the Kanji plan fit this level before");
                 break;
             }
             kanjiPlan = false;

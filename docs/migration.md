@@ -512,7 +512,7 @@ var icon = IconData.FromImage(bitmap, IconSize.Percent(40, maxCoreOccupancyPerce
 
 #### Encoding
 
-`Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. To keep the 1.x output:
+`Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. To keep the output of the 1.x default, `Single`:
 
 ```csharp
 QRCodeGenerator.Create(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single });
@@ -520,6 +520,8 @@ MicroQRCodeGenerator.Create(text, MicroQREccLevel.M, new MicroQRCodeGeneratorOpt
 RmQRCodeGenerator.Create(text, RmQREccLevel.M, new RmQRCodeGeneratorOptions { Segmentation = RmQRSegmentation.Single });
 new QRCodeImageBuilder(text, QREccLevel.M, new QRCodeGeneratorOptions { Segmentation = QRSegmentation.Single });
 ```
+
+If your 1.x code set `QRCodeSegmentation.Optimal` with `BoostEccLevel = true`, the boost can now reach a higher ECC level, and no option brings back the 1.x level. The boost never changes the version.
 
 A stored segmentation integer now reads as the other value:
 
@@ -592,7 +594,7 @@ catch (ArgumentException) { return null; }           // does not fit
 | A canvas under one pixel per module, without `WithFillCanvas()` | Drew an image | `InvalidOperationException` |
 | A percent icon over the limit | Drew an image | `InvalidOperationException` |
 | `WithModuleShape(null)`, `WithFinderPatternShape(null)` | Default shape | `ArgumentNullException` |
-| `Render` with `moduleScalePercent` below 50. In 1.x, `moduleSizePercent` below 0.5 or `NaN` | Accepted | `ArgumentOutOfRangeException` |
+| `Render` with `moduleScalePercent` below 50. In 1.x, `moduleSizePercent` from 0 up to but not including 0.5, or `NaN` | Accepted | `ArgumentOutOfRangeException` |
 | An inverted area. To mirror: `canvas.Translate(area.Left + area.Right, 0); canvas.Scale(-1f, 1f);` | Drew a mirrored symbol | `ArgumentException` |
 | A data type restored from bytes whose format information no generator writes | Accepted | `InvalidDataException` |
 | `GetRawData` with a `null` writer, `Render` with a `null` canvas | `NullReferenceException` | `ArgumentNullException` |
@@ -618,7 +620,7 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 | Up to | Prerelease | 2.0.0 |
 |---|---|---|
-| rc.2 | `SymbolRenderer.GetFinderPatternRect(data, i, area)`. In preview.9: `patternIndex:` and `renderArea:` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
+| rc.2 | `SymbolRenderer.GetFinderPatternRect(data, i, area)`. Up to preview.9: `patternIndex:` and `renderArea:` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
 | rc.2 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
 | rc.2 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |
 | rc.2 | `new RoundedRectangleModuleShape(0.3f)`, also `RoundedRectangleFinderPatternShape` and `RoundedRectangleCircleFinderPatternShape` | `new RoundedRectangleModuleShape(30)`. `new RoundedRectangleModuleShape(1)` still compiles and now means 1 %, not 100 % |
