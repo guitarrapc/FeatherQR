@@ -67,6 +67,21 @@ public class FinderAxisEstimatorTest
     public async Task DarkLightDarkRun_RingAtTheImageEdge_FindsTheRingEdges(int pixelsPerModule)
         => await AssertRingEdges(pixelsPerModule, quietZone: 0);
 
+    /// <summary>
+    /// A light run longer than 2^24 pixels, where adding one to a float step no longer moves it. The walk still reaches the image edge and reports a clipped run. It runs on another thread so that a walk that does not end fails the test.
+    /// </summary>
+    [Test]
+    public async Task DarkLightDarkRun_LongerThanTheExactFloatRange_Ends()
+    {
+        const int height = (1 << 24) + 84;
+        var luminance = new byte[height];
+        luminance.AsSpan(1).Fill(255);
+
+        var found = await Task.Run(() => FinderAxisEstimator.TryDarkLightDarkRun(luminance, 1, height, 128, 0f, 0f, 0f, 1f, float.PositiveInfinity, out _, out _)).WaitAsync(TimeSpan.FromSeconds(30));
+
+        await Assert.That(found).IsFalse();
+    }
+
     private static async Task AssertRingEdges(int pixelsPerModule, int quietZone)
     {
         var side = (7 + 2 * quietZone) * pixelsPerModule;

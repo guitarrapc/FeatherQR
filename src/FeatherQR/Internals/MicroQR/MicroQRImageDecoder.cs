@@ -820,6 +820,10 @@ internal static partial class MicroQRImageDecoder
                 // A light run longer than any module is the quiet zone: the symbol has ended
                 if (!dark && t - runStart > 1.6f * module)
                     break;
+                // No dark run passes the finder's five modules, and the boundary check below would refuse this one where it ends.
+                // Refusing here ends the walk on a run that has no end: a float position stops moving once the step falls below its precision.
+                if (dark && t - runStart > 5f * module)
+                    return false;
                 if (!inside)
                     break;
                 continue;
