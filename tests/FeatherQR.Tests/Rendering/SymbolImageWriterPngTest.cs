@@ -606,6 +606,24 @@ public class SymbolImageWriterPngTest
         await Assert.That(written.ParamName).IsEqualTo("options");
     }
 
+    /// <summary>
+    /// A styled image keeps one row of levels, a byte a pixel, so a width past the longest array is refused on the options like any other size.
+    /// The image is 11 pixels high, which keeps its file under the length limit: the width alone has to refuse it.
+    /// </summary>
+    [Test]
+    [Arguments(ImageLimits.MaxArrayLength + 1)]
+    [Arguments(int.MaxValue)]
+    public async Task StyledWidth_PastTheLongestArray_IsRefusedOnTheOptions(int width)
+    {
+        var rm = RmQRCodeGenerator.Create("12", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43 });
+        var options = new SymbolImageOptions { Width = width, Height = 11, FinderPatternStyle = FinderPatternStyle.Circle };
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() => SymbolImageWriter.GetPngBytes(rm, options));
+        await Assert.That(refused.ParamName).IsEqualTo("options");
+        var written = Assert.Throws<ArgumentOutOfRangeException>(() => SymbolImageWriter.WritePng(rm, new ArrayBufferWriter<byte>(), options));
+        await Assert.That(written.ParamName).IsEqualTo("options");
+    }
+
     // ---- the reader ---------------------------------------------------------------------
 
     private sealed record Chunk(string Type, byte[] Data);
