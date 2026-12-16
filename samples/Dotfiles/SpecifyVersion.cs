@@ -24,7 +24,7 @@ var autoVersionBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCod
         codeColor: SKColor.Parse("ff6000"),
         backgroundColor: SKColors.White)
     .WithClearColor(SKColors.White)
-    .WithModuleShape(CircleModuleShape.Default, sizePercent: 1.0f)
+    .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 100)
     .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
     .WithIcon(icon);
 
@@ -34,7 +34,7 @@ var fixedVersionBuilder = new QRCodeImageBuilder(content, QREccLevel.H, new QRCo
         codeColor: SKColor.Parse("ff6000"),
         backgroundColor: SKColors.White)
     .WithClearColor(SKColors.White)
-    .WithModuleShape(CircleModuleShape.Default, sizePercent: 1.0f)
+    .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 100)
     .WithFinderPatternShape(RoundedRectangleCircleFinderPatternShape.Default)
     .WithIcon(icon);
 

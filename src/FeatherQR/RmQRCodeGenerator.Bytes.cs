@@ -68,6 +68,22 @@ public static partial class RmQRCodeGenerator
     }
 
     /// <summary>
+    /// Encodes bytes into an rMQR code, exactly as given, with the options you pass.
+    /// </summary>
+    /// <remarks>
+    /// The form a bare <c>default</c> or a target-typed <c>new()</c> selects as the third argument. Without it such an argument would select the form that takes a destination.
+    /// What is written is described on <see cref="Create(ReadOnlySpan{byte}, RmQREccLevel, in RmQRCodeGeneratorOptions, int?)"/>.
+    /// </remarks>
+    /// <param name="data">The bytes to encode. An array converts implicitly.</param>
+    /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
+    /// <param name="options">Version, fit, quiet zone and segmentation settings.</param>
+    /// <returns>The module matrix.</returns>
+    /// <exception cref="ArgumentException">Thrown when the content does not fit, when the options contradict each other, or when they carry an <see cref="RmQRCodeGeneratorOptions.EciMode"/> other than <see cref="EciMode.Default"/> or another setting only text uses.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for an out-of-range quiet zone, or an undefined level, version, fit strategy, height or segmentation.</exception>
+    [OverloadResolutionPriority(-1)]
+    public static RmQRCodeData Create(ReadOnlySpan<byte> data, RmQREccLevel eccLevel, in RmQRCodeGeneratorOptions options)
+        => Create(data, eccLevel, in options, null);
+    /// <summary>
     /// Encodes bytes into the buffer you provide, exactly as given, without allocating.
     /// </summary>
     /// <remarks>

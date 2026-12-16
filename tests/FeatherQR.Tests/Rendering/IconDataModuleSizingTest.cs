@@ -19,15 +19,15 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(32);
         var icon = IconData.FromImage(logo, IconSize.Modules(5, 1, maxCoreOccupancyPercent: 40));
 
-        IconRects rects = SymbolRenderer.GetIconRects(qrData, area, icon);
+        IconRects rects = SymbolRenderer.GetIconRectangles(qrData, area, icon);
         var (iconRect, borderRect) = rects;
 
         await Assert.That(rects.Icon.Width).IsEqualTo(50f);
         await Assert.That(rects.Border.Width).IsEqualTo(70f);
         await Assert.That(iconRect).IsEqualTo(rects.Icon);
         await Assert.That(borderRect).IsEqualTo(rects.Border);
-        await Assert.That(rects == SymbolRenderer.GetIconRects(qrData, area, icon)).IsTrue();
-        await Assert.That(rects != SymbolRenderer.GetIconRects(qrData, area, icon with { Size = IconSize.Modules(5, 0, maxCoreOccupancyPercent: 40) })).IsTrue();
+        await Assert.That(rects == SymbolRenderer.GetIconRectangles(qrData, area, icon)).IsTrue();
+        await Assert.That(rects != SymbolRenderer.GetIconRectangles(qrData, area, icon with { Size = IconSize.Modules(5, 0, maxCoreOccupancyPercent: 40) })).IsTrue();
         await Assert.That(rects.ToString()).Contains("Icon = ");
         await Assert.That(rects.ToString()).Contains("Border = ");
     }
@@ -46,7 +46,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(32);
         var icon = IconData.FromImage(logo, IconSize.Modules(iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40));
 
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(qrData, area, icon);
 
         await Assert.That(iconRect.Width).IsEqualTo(iconSizeModules * modulePixelSize);
         await Assert.That(iconRect.Height).IsEqualTo(iconSizeModules * modulePixelSize);
@@ -74,7 +74,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(32);
         var icon = IconData.FromImage(logo, IconSize.Modules(iconSizeModules, iconBorderModules, maxCoreOccupancyPercent: 40));
 
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(qrData, area, icon);
 
         var expectedOrigin = ((qrData.Size - iconSizeModules) / 2) * modulePixelSize;
         await Assert.That(iconRect.Left).IsEqualTo(expectedOrigin);
@@ -95,7 +95,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(16);
         var icon = IconData.FromImage(logo, IconSize.Modules(21, 1, maxCoreOccupancyPercent: 100));
 
-        var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
+        var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRectangles(qrData, area, icon));
         await Assert.That(ex.Message).Contains("exceeds QR matrix size");
     }
 
@@ -109,7 +109,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(16);
         var icon = IconData.FromImage(logo, IconSize.Modules(5, 1)); // total 7 > 6
 
-        var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRects(qrData, area, icon));
+        var ex = Assert.Throws<InvalidOperationException>(() => SymbolRenderer.GetIconRectangles(qrData, area, icon));
         await Assert.That(ex.Message).Contains("max allowed is");
         await Assert.That(ex.Message).Contains("maxCoreOccupancyPercent=30");
     }
@@ -138,7 +138,7 @@ public class IconDataModuleSizingTest
         using var logo = CreateLogo(16);
         var icon = IconData.FromImage(logo, IconSize.Percent(20, 10));
 
-        var (iconRect, borderRect) = SymbolRenderer.GetIconRects(qrData, area, icon);
+        var (iconRect, borderRect) = SymbolRenderer.GetIconRectangles(qrData, area, icon);
 
         await Assert.That(iconRect.Width).IsEqualTo(100);
         await Assert.That(iconRect.Height).IsEqualTo(100);

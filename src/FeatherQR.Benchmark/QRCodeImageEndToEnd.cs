@@ -39,13 +39,13 @@ public class QRCodeImageEndToEnd
     [Benchmark]
     public byte[] Large_512px_Styled() => new QRCodeImageBuilder(_large)
         .WithSize(512, 512)
-        .WithModuleShape(CircleModuleShape.Default, 0.85f)
+        .WithModuleShape(CircleModuleShape.Default, 85)
         .ToByteArray();
 
     [Benchmark]
     public byte[] Small_512px_Styled() => new QRCodeImageBuilder(_small)
         .WithSize(512, 512)
-        .WithModuleShape(CircleModuleShape.Default, 0.85f)
+        .WithModuleShape(CircleModuleShape.Default, 85)
         .ToByteArray();
 
     // The cases above are all square canvases the symbol fills exactly, so the canvas fit and the

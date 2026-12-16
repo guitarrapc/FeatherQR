@@ -1483,8 +1483,9 @@ public static partial class QRCodeGenerator
     {
         var fnc1 = options.Fnc1;
         var version = SelectOptimalVersion(text, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
-        if (!useSegments)
-            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var planLevel = eccLevel;
+        if (!useSegments && !(options.BoostEccLevel && TryBoostPastSingleMode(text, in analysis, fnc1, version, table, ref planLevel, out kanjiPlan, out tableFinalState, out tablePlannedBits)))
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, planLevel, options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         // The plan buffer is acquired only once a split is known to pay: content no
         // split can help (all-Numeric included) never rents it.
@@ -1494,7 +1495,7 @@ public static partial class QRCodeGenerator
             : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(text.Length));
         try
         {
-            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
+            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, planLevel, in analysis, in options, ref kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
             if (segmentCount == 0)
                 return CreateSingleModeCore(text, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
@@ -1592,8 +1593,9 @@ public static partial class QRCodeGenerator
     {
         var fnc1 = options.Fnc1;
         var version = SelectOptimalVersion(text, eccLevel, in analysis, in options, table, out var useSegments, out var kanjiPlan, out var tableFinalState, out var tablePlannedBits);
-        if (!useSegments)
-            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits), options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
+        var planLevel = eccLevel;
+        if (!useSegments && !(options.BoostEccLevel && TryBoostPastSingleMode(text, in analysis, fnc1, version, table, ref planLevel, out kanjiPlan, out tableFinalState, out tablePlannedBits)))
+            return CreateSingleModeCore(text, PrepareConfiguration(in analysis, planLevel, options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
         ModeSegment[]? rentedPlan = null;
         Span<ModeSegment> plan = text.Length <= QRSegmentPlanner.MaxStackSegments
@@ -1601,7 +1603,7 @@ public static partial class QRCodeGenerator
             : (rentedPlan = ArrayPool<ModeSegment>.Shared.Rent(text.Length));
         try
         {
-            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, in analysis, in options, kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
+            var resolvedEcc = BuildPlanOrFallback(text, eccLevel, planLevel, in analysis, in options, ref kanjiPlan, table, tableFinalState, tablePlannedBits, plan, ref version, out var segmentCount);
             if (segmentCount == 0)
                 return CreateSingleModeCore(text, PrepareConfiguration(in analysis, resolvedEcc, options.Utf8Bom, version), fnc1, destination, options.QuietZoneSize, options.MaskPattern ?? AutomaticMask);
 
@@ -1727,11 +1729,12 @@ public static partial class QRCodeGenerator
     /// Builds the plan for the selected version and resolves the ECC boost.
     /// A zero segment count means the single-mode stream is what gets emitted.
     /// Throws the canonical "does not fit" errors when the fallback does not fit either.
+    /// <paramref name="eccLevel"/> is the level asked for, which the fallback starts from. <paramref name="planLevel"/> is the level the plan was selected at: the same, or above it where a boost found a plan for a level the single-mode stream does not fit.
     /// </summary>
-    private static QREccLevel BuildPlanOrFallback(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, bool kanjiPlan, ReadOnlySpan<byte> table, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, ref int version, out int segmentCount)
+    private static QREccLevel BuildPlanOrFallback(ReadOnlySpan<char> text, QREccLevel eccLevel, QREccLevel planLevel, in TextAnalysisResult analysis, in QRCodeGeneratorOptions options, ref bool kanjiPlan, Span<byte> table, int tableFinalState, int tablePlannedBits, Span<ModeSegment> plan, ref int version, out int segmentCount)
     {
         var fnc1 = options.Fnc1;
-        var built = TryBuildPlanFromScan(text, eccLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out segmentCount);
+        var built = TryBuildPlanFromScan(text, planLevel, in analysis, fnc1, kanjiPlan, table, tableFinalState, tablePlannedBits, version, plan, out segmentCount);
         if (!built)
         {
             // The plan that justified this version could not be rebuilt: it needs more runs than the buffer
@@ -1744,18 +1747,56 @@ public static partial class QRCodeGenerator
             return ResolveSingleLevel(in analysis, eccLevel, version, options.BoostEccLevel, fnc1.StandardQrHeaderBits);
         }
 
-        // Boost keeps the single-path contract: the version stays, the level rises
-        // while the stream still fits it. The plan itself is unaffected, since its cost
-        // depends only on the version, so only the capacity side of the compare moves.
-        if (options.BoostEccLevel)
+        // Boost keeps the single-path contract: the version stays, and the level rises
+        // while the stream still fits it. A plan's cost depends only on the version,
+        // so the level moves only the capacity side of the compare.
+        eccLevel = planLevel;
+        while (options.BoostEccLevel)
         {
             var streamBits = QRSegmentPlanner.MeasurePlan(version, plan.Slice(0, segmentCount)) + PlanCharset(in analysis, kanjiPlan).GetStandardQrHeaderBits() + fnc1.StandardQrHeaderBits;
             while (eccLevel < QREccLevel.H && streamBits <= QRCodeConstants.GetEccInfo(version, eccLevel + 1).TotalDataCodewords * 8)
                 eccLevel += 1;
+
+            // A Kanji plan is taken wherever it fits, so the UTF-8 plan of the same text can be the smaller one and hold the next level where it does not.
+            if (!kanjiPlan || eccLevel == QREccLevel.H || !TrySelectPlanAt(text, eccLevel + 1, in analysis, fnc1, version, table, out var nextKanji, out var nextState, out var nextBits))
+                break;
+            Debug.Assert(!nextKanji, "the Kanji plan stopped below this level");
+            if (!TryBuildPlanFromScan(text, eccLevel + 1, in analysis, fnc1, false, table, nextState, nextBits, version, plan, out segmentCount))
+            {
+                // The UTF-8 plan could not be rebuilt and the walk back overwrote the Kanji plan, so the Kanji plan is built again at the level it holds.
+                QRSegmentPlanner.TryBuildKanjiPlan(text, version, eccLevel, plan, out segmentCount);
+                break;
+            }
+            kanjiPlan = false;
+            eccLevel += 1;
         }
 
         return eccLevel;
     }
+
+    /// <summary>
+    /// The boost of a symbol the version scan gave the single-mode stream: <paramref name="eccLevel"/> rises while that stream fits <paramref name="version"/>, then one more level where a plan fits it there.
+    /// True with the plan's scan results when a plan took the last level, which the caller then builds and boosts further.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool TryBoostPastSingleMode(ReadOnlySpan<char> text, in TextAnalysisResult analysis, Fnc1Mode fnc1, int version, Span<byte> table, ref QREccLevel eccLevel, out bool kanjiPlan, out int tableFinalState, out int tablePlannedBits)
+    {
+        eccLevel = ResolveSingleLevel(in analysis, eccLevel, version, boost: true, fnc1.StandardQrHeaderBits);
+        kanjiPlan = false;
+        tableFinalState = 0;
+        tablePlannedBits = 0;
+        if (eccLevel == QREccLevel.H || !TrySelectPlanAt(text, eccLevel + 1, in analysis, fnc1, version, table, out kanjiPlan, out tableFinalState, out tablePlannedBits))
+            return false;
+        eccLevel += 1;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a plan holds <paramref name="version"/> at <paramref name="eccLevel"/> where the single-mode stream does not, by the scan pinned to that version, which weighs every plan Optimal writes there.
+    /// The table is left holding the plan, as the version scan leaves it.
+    /// </summary>
+    private static bool TrySelectPlanAt(ReadOnlySpan<char> text, QREccLevel eccLevel, in TextAnalysisResult analysis, Fnc1Mode fnc1, int version, Span<byte> table, out bool kanjiPlan, out int tableFinalState, out int tablePlannedBits)
+        => QRSegmentPlanner.TrySelectVersion(text, in analysis, eccLevel, version, version, table, fnc1, out _, out var useSegments, out kanjiPlan, out tableFinalState, out tablePlannedBits) && useSegments;
 
     /// <summary>
     /// <see cref="SelectOptimalVersion"/> and <see cref="BuildPlanOrFallback"/> without the boost and the throw: the version an Optimal encode would use, for buffer sizing.

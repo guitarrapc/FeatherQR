@@ -62,6 +62,22 @@ public static partial class QRCodeGenerator
     }
 
     /// <summary>
+    /// Encodes bytes into a QR code, exactly as given, with the options you pass.
+    /// </summary>
+    /// <remarks>
+    /// The form a bare <c>default</c> or a target-typed <c>new()</c> selects as the third argument. Without it such an argument would select the form that takes a destination.
+    /// What is written is described on <see cref="Create(ReadOnlySpan{byte}, QREccLevel, in QRCodeGeneratorOptions, int?)"/>.
+    /// </remarks>
+    /// <param name="data">The bytes to encode. An array converts implicitly.</param>
+    /// <param name="eccLevel">How much damage the QR code should survive: L recovers 7% of it, M 15%, Q 25% and H 30%.</param>
+    /// <param name="options">Version, quiet zone, mask, boost and segmentation settings.</param>
+    /// <returns>The module matrix.</returns>
+    /// <exception cref="ArgumentException">Thrown when the content does not fit any version <see cref="QRCodeGeneratorOptions.Version"/> allows, or when the options carry an <see cref="QRCodeGeneratorOptions.EciMode"/> other than <see cref="EciMode.Default"/> or another setting only text uses.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or segmentation, or a quiet zone outside 0 to 10,000.</exception>
+    [OverloadResolutionPriority(-1)]
+    public static QRCodeData Create(ReadOnlySpan<byte> data, QREccLevel eccLevel, in QRCodeGeneratorOptions options)
+        => Create(data, eccLevel, in options, null);
+    /// <summary>
     /// Encodes bytes into the buffer you provide, exactly as given.
     /// </summary>
     /// <remarks>

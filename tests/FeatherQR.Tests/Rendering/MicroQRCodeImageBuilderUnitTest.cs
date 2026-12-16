@@ -342,7 +342,7 @@ public class MicroQRCodeImageBuilderUnitTest
     public async Task SaveToSvg_CustomShape_OmitsCrispEdges()
     {
         var svg = new MicroQRCodeImageBuilder(TestContent)
-            .WithModuleShape(CircleModuleShape.Default, 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, 90)
             .ToSvgString();
 
         await Assert.That(svg).Contains("<svg");

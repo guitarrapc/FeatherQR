@@ -120,10 +120,7 @@ public class Gs1SymbolMemberTest
     public async Task EveryMember_ReportsARefusedFnc1ModeOrLevel_BeforeRefusedData(Member member)
     {
         const string refused = "(01)09506000134353";
-        if (member.IsSizeForm)
-            await Assert.That(member.Bytes(refused, 0, default)).IsEqualTo(-1).Because("the premise: alone, the data is refused as data");
-        else
-            await Assert.That(() => member.Bytes(refused, 0, default)).Throws<Gs1FormatException>().Because("the premise: alone, the data is refused as data");
+        await Assert.That(() => member.Bytes(refused, 0, default)).Throws<Gs1FormatException>().Because("the premise: alone, the data is refused as data");
 
         // CreateGs1 refuses second position, and CreateGs1DigitalLink any mode.
         var mode = member.IsLink ? Fnc1Mode.FirstPosition : Fnc1Mode.SecondPosition(1);
@@ -132,6 +129,52 @@ public class Gs1SymbolMemberTest
 
         var byLevel = await Assert.That(() => member.Bytes(refused, 9, default)).ThrowsExactly<ArgumentOutOfRangeException>();
         await Assert.That(byLevel!.ParamName).IsEqualTo("eccLevel");
+    }
+
+    /// <summary>
+    /// Refused data is the data layer's error, the kind and the place in the caller's text, from the size forms as from the Create forms.
+    /// A size form that answered <c>false</c> would tell the caller the data does not fit.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Members))]
+    public async Task EveryMember_RefusedData_ThrowsTheDataLayersError(Member member)
+    {
+        foreach (var text in new[] { "(01)09506000134353", "0109506000134353", "(01)" + Gtin + "(17)201399", "" })
+        {
+            var expected = default(Gs1Error);
+            var taken = text.StartsWith('(')
+                ? Gs1ElementString.TryFromHri(text, out _, out expected)
+                : Gs1ElementString.TryValidate(text, out expected);
+            await Assert.That(taken).IsFalse().Because($"the premise: \"{text}\" is not GS1 data");
+
+            var thrown = await Assert.That(() => member.Bytes(text, 0, default)).Throws<Gs1FormatException>().Because(text);
+            await Assert.That(thrown!.Error).IsEqualTo(expected).Because(text);
+        }
+    }
+
+    /// <summary>
+    /// Valid data whose symbol content no symbol holds at the level is content that does not fit: a size form answers
+    /// <c>false</c>, and a Create form throws the fit's error, not the data's. The Digital Link members take long values
+    /// a URI percent-encodes, since a URI writes an AI repeated with one value once.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Members))]
+    public async Task EveryMember_ValidDataThatDoesNotFit_IsTheFitsAnswer(Member member)
+    {
+        var text = member.IsLink
+            ? "(01)" + Gtin + string.Concat(Enumerable.Range(91, 9).Select(ai => $"({ai})" + new string('/', 90)))
+            : "(01)" + Gtin + string.Concat(Enumerable.Repeat("(20)12", 900));
+        await Assert.That(SizedByTheCore(member, text, 1)).IsEqualTo(-1).Because("the premise: the data is valid and the core fits its content in no symbol at H");
+
+        if (member.IsSizeForm)
+        {
+            await Assert.That(member.Bytes(text, 1, default)).IsEqualTo(-1);
+        }
+        else
+        {
+            var thrown = await Assert.That(() => member.Bytes(text, 1, default)).Throws<ArgumentException>();
+            await Assert.That(thrown!.ParamName).IsNotEqualTo("destination");
+        }
     }
 
     /// <summary>
@@ -147,8 +190,6 @@ public class Gs1SymbolMemberTest
         var taken = Gs1ElementString.TryFromHri(leapDay, out _, out var error);
         if (taken)
             await Assert.That(member.Bytes(leapDay, 0, default)).IsGreaterThan(0);
-        else if (member.IsSizeForm)
-            await Assert.That(member.Bytes(leapDay, 0, default)).IsEqualTo(-1);
         else
             await Assert.That((await Assert.That(() => member.Bytes(leapDay, 0, default)).Throws<Gs1FormatException>())!.Error.Kind).IsEqualTo(error.Kind);
     }
@@ -529,12 +570,13 @@ public class Gs1SymbolMemberTest
         await Assert.That(rmqrLongest.Length).IsGreaterThan(Gs1SymbolData.StackLimit);
 
         using var rents = new CharPoolRents();
-        var qrChecked = rents.During(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(qrLongest, QREccLevel.L, out _), out var qrCheckedAnswer).Rented;
+        var qrChecked = rents.During(() => Refused(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(qrLongest, QREccLevel.L, out _)), out var qrCheckedRefused).Rented;
         var qrPast = rents.During(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(qrLongest + "1", QREccLevel.L, out _), out var qrPastAnswer).Rented;
-        var rmqrChecked = rents.During(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(rmqrLongest, RmQREccLevel.M, out _), out var rmqrCheckedAnswer).Rented;
+        var rmqrChecked = rents.During(() => Refused(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(rmqrLongest, RmQREccLevel.M, out _)), out var rmqrCheckedRefused).Rented;
         var rmqrPast = rents.During(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(rmqrLongest + "1", RmQREccLevel.M, out _), out var rmqrPastAnswer).Rented;
 
-        await Assert.That(qrCheckedAnswer || qrPastAnswer || rmqrCheckedAnswer || rmqrPastAnswer).IsFalse();
+        await Assert.That(qrCheckedRefused && rmqrCheckedRefused).IsTrue().Because("the checks ran and refused the data");
+        await Assert.That(qrPastAnswer || rmqrPastAnswer).IsFalse();
         await Assert.That(qrChecked).IsGreaterThan(0).Because("the checks build the element string of (AI) text in a pooled buffer");
         await Assert.That(qrPast).IsEqualTo(0);
         await Assert.That(rmqrChecked).IsGreaterThan(0).Because("the checks build the element string of (AI) text in a pooled buffer");
@@ -545,7 +587,7 @@ public class Gs1SymbolMemberTest
     /// Only the two size forms of CreateGs1 answer from the length. A Create form owes the caller the data's error
     /// before the fit's, and a Digital Link URI can be far shorter than its text, since an AI repeated with one
     /// value is written once. So for text longer than any symbol holds, every other member still reads the data:
-    /// the Digital Link members write or size the short URI, and every Create form reports refused data as data.
+    /// the Digital Link members write or size the short URI, and every other member reports refused data as data.
     /// </summary>
     [Test]
     [MethodDataSource(nameof(Members))]
@@ -573,14 +615,28 @@ public class Gs1SymbolMemberTest
             await Assert.That(doesNotFit is Gs1FormatException).IsFalse().Because("valid data that fits no symbol is the fit's error");
         }
 
-        if (member.IsSizeForm)
+        if (member.IsSizeForm && !member.IsLink)
         {
-            await Assert.That(member.Bytes(refused, 0, default)).IsEqualTo(-1);
+            await Assert.That(member.Bytes(refused, 0, default)).IsEqualTo(-1).Because("text no symbol holds does not fit, whatever it holds");
         }
         else
         {
             var thrown = await Assert.That(() => member.Bytes(refused, 0, default)).Throws<Gs1FormatException>();
             await Assert.That(thrown!.Error.Kind).IsEqualTo(Gs1ErrorKind.InvalidCheckDigit);
+        }
+    }
+
+    /// <summary>Whether a size form refused its data, which it reports by throwing.</summary>
+    private static bool Refused(Func<bool> sizeForm)
+    {
+        try
+        {
+            sizeForm();
+            return false;
+        }
+        catch (Gs1FormatException)
+        {
+            return true;
         }
     }
 }

@@ -19,10 +19,10 @@ public static class SymbolRenderer
     /// </summary>
     /// <remarks>
     /// A non-square area gets the symbol at a uniform module scale, centered, with the background over the whole area.
-    /// The two colors are values with no spelling for "the default": <c>default</c> is transparent here, not black. <see cref="GetFinderPatternRect"/> and <see cref="GetIconRects"/> fit the same way, so pass them the same area.
-    /// With the default rectangle shape at <paramref name="moduleSizePercent"/> 1.0, horizontal runs of dark modules are drawn as single merged rectangles (fewer native draw calls).
+    /// The two colors are values with no spelling for "the default": <c>default</c> is transparent here, not black. <see cref="GetFinderPatternRectangle"/> and <see cref="GetIconRectangles"/> fit the same way, so pass them the same area.
+    /// With the default rectangle shape at <paramref name="moduleScalePercent"/> 100, horizontal runs of dark modules are drawn as single merged rectangles (fewer native draw calls).
     /// Merged and per-module rendering are pixel-identical under axis-preserving canvas transforms (translation/scale). Under rotation, shared-edge rounding may differ at sub-pixel level.
-    /// Any custom module shape or a module size below 1.0 falls back to per-module drawing.
+    /// Any custom module shape or a module scale below 100 falls back to per-module drawing.
     /// </remarks>
     /// <param name="canvas">The canvas to render the QR code on.</param>
     /// <param name="area">Where to draw it.</param>
@@ -31,12 +31,12 @@ public static class SymbolRenderer
     /// <param name="backgroundColor">Behind the QR code.</param>
     /// <param name="iconData">An icon to draw over the center. None when omitted.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleScalePercent">The side of each data module as a percentage of its cell, 50 to 100, as <see cref="SymbolImageOptions.ModuleScalePercent"/> takes it. The default is 100.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder patterns as. Plain squares when omitted. A shape draws the dark modules only and leaves the light rings undrawn, so the background shows through them at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleScalePercent"/> is outside 50 to 100.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size.</exception>
     public static void Render(
         SKCanvas canvas,
@@ -46,10 +46,10 @@ public static class SymbolRenderer
         SKColor backgroundColor,
         IconData? iconData = null,
         ModuleShape? moduleShape = null,
-        float moduleSizePercent = 1.0f,
+        int moduleScalePercent = 100,
         GradientOptions? gradientOptions = null,
         FinderPatternShape? finderPatternShape = null)
-        => RenderStandardQr(canvas, area, data, codeColor, backgroundColor, iconData, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape, clipIconToArea: true);
+        => RenderStandardQr(canvas, area, data, codeColor, backgroundColor, iconData, moduleShape, moduleScalePercent, gradientOptions, finderPatternShape, clipIconToArea: true);
 
     internal static void RenderStandardQr(
         SKCanvas canvas,
@@ -59,23 +59,23 @@ public static class SymbolRenderer
         SKColor backgroundColor,
         IconData? iconData,
         ModuleShape? moduleShape,
-        float moduleSizePercent,
+        int moduleScalePercent,
         GradientOptions? gradientOptions,
         FinderPatternShape? finderPatternShape,
         bool clipIconToArea)
     {
-        ValidateRenderArguments(canvas, data, area, moduleSizePercent, gradientOptions, nameof(data));
+        ValidateRenderArguments(canvas, data, area, moduleScalePercent, gradientOptions, nameof(data));
         if (iconData is not null)
             ValidateIcon(data, iconData);
 
         // Fit: uniform module scale, symbol centered in the area.
         var symbolArea = GetSquareArea(area);
-        if (!DrawSymbol(canvas, area, symbolArea, new StandardQrMatrixView(data), new StandardQrFinders(data), codeColor, backgroundColor, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape))
+        if (!DrawSymbol(canvas, area, symbolArea, new StandardQrMatrixView(data), new StandardQrFinders(data), codeColor, backgroundColor, moduleShape, moduleScalePercent, gradientOptions, finderPatternShape))
             return;
 
         if (iconData is { Icon: { } icon })
         {
-            var (iconRect, borderRect) = GetIconRects(data, symbolArea, iconData);
+            var (iconRect, borderRect) = GetIconRectangles(data, symbolArea, iconData);
             if (clipIconToArea && (icon is ImageTextIconShape || !area.Contains(borderRect)))
             {
                 // Captions have their own bounds, and a pixel border can exceed the area at small scales.
@@ -104,7 +104,7 @@ public static class SymbolRenderer
     /// A non-square area gets the symbol at a uniform module scale, centered, with the background over the whole area.
     /// The two colors are values with no spelling for "the default": <c>default</c> is transparent here, not black.
     /// Micro QR has one finder pattern at the top left. Icon overlays are not supported.
-    /// See <see cref="Render(SKCanvas, SKRect, QRCodeData, SKColor, SKColor, IconData?, ModuleShape?, float, GradientOptions?, FinderPatternShape?)"/> for the module-run merge behavior shared with Standard QR.
+    /// See <see cref="Render(SKCanvas, SKRect, QRCodeData, SKColor, SKColor, IconData?, ModuleShape?, int, GradientOptions?, FinderPatternShape?)"/> for the module-run merge behavior shared with Standard QR.
     /// </remarks>
     /// <param name="canvas">The canvas to render the Micro QR code on.</param>
     /// <param name="area">Where to draw it.</param>
@@ -112,12 +112,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the Micro QR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleScalePercent">The side of each data module as a percentage of its cell, 50 to 100, as <see cref="SymbolImageOptions.ModuleScalePercent"/> takes it. The default is 100.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered square rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleScalePercent"/> is outside 50 to 100.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -125,15 +125,15 @@ public static class SymbolRenderer
         SKColor codeColor,
         SKColor backgroundColor,
         ModuleShape? moduleShape = null,
-        float moduleSizePercent = 1.0f,
+        int moduleScalePercent = 100,
         GradientOptions? gradientOptions = null,
         FinderPatternShape? finderPatternShape = null)
     {
-        ValidateRenderArguments(canvas, data, area, moduleSizePercent, gradientOptions, nameof(data));
+        ValidateRenderArguments(canvas, data, area, moduleScalePercent, gradientOptions, nameof(data));
 
         // Fit: uniform module scale, symbol centered in the area.
         var view = new MicroQRMatrixView(data);
-        DrawSymbol(canvas, area, GetSquareArea(area), view, new TopLeftFinder<MicroQRMatrixView>(view), codeColor, backgroundColor, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape);
+        DrawSymbol(canvas, area, GetSquareArea(area), view, new TopLeftFinder<MicroQRMatrixView>(view), codeColor, backgroundColor, moduleShape, moduleScalePercent, gradientOptions, finderPatternShape);
     }
 
     /// <summary>
@@ -151,12 +151,12 @@ public static class SymbolRenderer
     /// <param name="codeColor">The dark modules, <see cref="SKColors.Black"/> conventionally. A <paramref name="gradientOptions"/> paints them instead, unless its direction is <see cref="GradientDirection.None"/>.</param>
     /// <param name="backgroundColor">Behind the rMQR code.</param>
     /// <param name="moduleShape">The shape to draw modules as. Squares when omitted. It styles the data modules only.</param>
-    /// <param name="moduleSizePercent">Scale of each data module relative to its cell, 0.5 to 1.0. The default is 1.0.</param>
+    /// <param name="moduleScalePercent">The side of each data module as a percentage of its cell, 50 to 100, as <see cref="SymbolImageOptions.ModuleScalePercent"/> takes it. The default is 100.</param>
     /// <param name="gradientOptions">A gradient to paint the modules with. It takes precedence over <paramref name="codeColor"/>, the way a shader takes precedence over the color of an <see cref="SKPaint"/>. Omitted, or with a direction of <see cref="GradientDirection.None"/>, the modules are painted in <paramref name="codeColor"/>.</param>
     /// <param name="finderPatternShape">The shape to draw the finder pattern as. A plain square when omitted. A shape draws the dark modules only and leaves the light ring undrawn, so the background shows through it at any alpha, in raster and SVG output alike.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="canvas"/> or <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite. An area no symbol fits in, a zero width or height or an aspect ratio so extreme the centered rectangle rounds away, keeps its background and draws nothing else.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleSizePercent"/> is outside 0.5 to 1.0, or <paramref name="gradientOptions"/> has a direction that is not defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="moduleScalePercent"/> is outside 50 to 100.</exception>
     public static void Render(
         SKCanvas canvas,
         SKRect area,
@@ -164,15 +164,15 @@ public static class SymbolRenderer
         SKColor codeColor,
         SKColor backgroundColor,
         ModuleShape? moduleShape = null,
-        float moduleSizePercent = 1.0f,
+        int moduleScalePercent = 100,
         GradientOptions? gradientOptions = null,
         FinderPatternShape? finderPatternShape = null)
     {
-        ValidateRenderArguments(canvas, data, area, moduleSizePercent, gradientOptions, nameof(data));
+        ValidateRenderArguments(canvas, data, area, moduleScalePercent, gradientOptions, nameof(data));
 
         // Letterbox: uniform module scale, symbol centered in the area.
         var view = new RmQRMatrixView(data);
-        DrawSymbol(canvas, area, GetLetterboxedArea(area, data.Width, data.Height), view, new TopLeftFinder<RmQRMatrixView>(view), codeColor, backgroundColor, moduleShape, moduleSizePercent, gradientOptions, finderPatternShape);
+        DrawSymbol(canvas, area, GetLetterboxedArea(area, data.Width, data.Height), view, new TopLeftFinder<RmQRMatrixView>(view), codeColor, backgroundColor, moduleShape, moduleScalePercent, gradientOptions, finderPatternShape);
     }
 
     /// <summary>
@@ -229,37 +229,31 @@ public static class SymbolRenderer
     /// <summary>
     /// Refuses what every <c>Render</c> overload takes, before anything is drawn.
     /// </summary>
-    private static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, float moduleSizePercent, GradientOptions? gradientOptions, string dataParamName)
+    private static void ValidateRenderArguments(SKCanvas canvas, object? data, SKRect area, int moduleScalePercent, GradientOptions? gradientOptions, string dataParamName)
     {
         if (canvas is null)
             throw new ArgumentNullException(nameof(canvas));
         if (data is null)
             throw new ArgumentNullException(dataParamName);
         ValidateArea(area, "area");
-        // Written as a negated range so that NaN, which is neither below 0.5 nor above 1, is refused as well.
-        if (moduleSizePercent is not (>= 0.5f and <= 1.0f))
-            throw new ArgumentOutOfRangeException(nameof(moduleSizePercent), "Module size percent must be between 0.5 and 1.0.");
+        ValidateModuleScale(moduleScalePercent, nameof(moduleScalePercent));
         ValidateGradient(gradientOptions);
     }
 
-    /// <summary>Refuses a gradient direction outside the enum, which a <c>with</c> expression can set.</summary>
-    internal static void ValidateGradient(GradientOptions? gradientOptions)
+    internal static void ValidateModuleScale(int moduleScalePercent, string paramName)
     {
-        // Nothing upstream checks Direction: the constructor validates only the colours and their stops.
-        if (gradientOptions is not null && !IsDefinedDirection(gradientOptions.Direction))
-            throw new ArgumentOutOfRangeException(nameof(gradientOptions), $"Direction {gradientOptions.Direction} is not a valid gradient direction.");
+        if (moduleScalePercent is < 50 or > 100)
+            throw new ArgumentOutOfRangeException(paramName, $"Module scale must be 50 to 100 percent, but was {moduleScalePercent}");
     }
 
-    private static bool IsDefinedDirection(GradientDirection direction) => direction
-        is GradientDirection.None
-        or GradientDirection.LeftToRight
-        or GradientDirection.RightToLeft
-        or GradientDirection.TopToBottom
-        or GradientDirection.BottomToTop
-        or GradientDirection.TopLeftToBottomRight
-        or GradientDirection.TopRightToBottomLeft
-        or GradientDirection.BottomLeftToTopRight
-        or GradientDirection.BottomRightToTopLeft;
+    /// <summary>Refuses a gradient direction outside the enum before anything is drawn.</summary>
+    internal static void ValidateGradient(GradientOptions? gradientOptions)
+    {
+        // The constructor and the init accessor refuse it already. Only a write past them, by reflection, reaches here,
+        // and the shader would otherwise draw it as a direction it is not.
+        if (gradientOptions is not null && !GradientOptions.IsDefined(gradientOptions.Direction))
+            throw new ArgumentOutOfRangeException(nameof(gradientOptions), $"Direction {gradientOptions.Direction} is not a valid gradient direction.");
+    }
 
     /// <summary>
     /// Refuses icon settings that do not fit the QR code, whatever size the area has.
@@ -331,7 +325,7 @@ public static class SymbolRenderer
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="iconData"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the icon does not fit the QR code. Checked whatever the area's size, like the icon's other settings.</exception>
-    public static IconRects GetIconRects(QRCodeData data, SKRect area, IconData iconData)
+    public static IconRects GetIconRectangles(QRCodeData data, SKRect area, IconData iconData)
     {
         if (data is null)
             throw new ArgumentNullException(nameof(data));
@@ -418,13 +412,13 @@ public static class SymbolRenderer
     /// </para>
     /// </remarks>
     /// <param name="data">The QR code the finder patterns belong to.</param>
-    /// <param name="index">Which pattern: 0 top-left, 1 top-right, 2 bottom-left.</param>
     /// <param name="area">The area the QR code was drawn into.</param>
+    /// <param name="index">Which pattern: 0 top-left, 1 top-right, 2 bottom-left.</param>
     /// <returns>An SKRect representing the position and size of the specified finder pattern within the rendering area. An area no symbol fits in, where <c>Render</c> draws nothing, gives an empty rectangle at the fitted symbol's top left corner.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is not 0, 1 or 2.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="area"/> is inverted (a negative width or height) or has a coordinate or size that is not finite.</exception>
-    public static SKRect GetFinderPatternRect(QRCodeData data, int index, SKRect area)
+    public static SKRect GetFinderPatternRectangle(QRCodeData data, SKRect area, int index)
     {
         if (data is null)
             throw new ArgumentNullException(nameof(data));
@@ -476,12 +470,12 @@ public static class SymbolRenderer
     /// gaps between modules erase, so it never takes them. Full-size rectangles already draw the
     /// pattern solid and stay in the run-merge path. Anything else gets an explicit shape.
     /// </remarks>
-    private static FinderPatternShape? ResolveFinderShape(ModuleShape shape, float moduleSizePercent, FinderPatternShape? requested)
+    private static FinderPatternShape? ResolveFinderShape(ModuleShape shape, int moduleScalePercent, FinderPatternShape? requested)
     {
         if (requested is not null)
             return requested;
 
-        return shape is RectangleModuleShape && moduleSizePercent == 1.0f
+        return shape is RectangleModuleShape && moduleScalePercent == 100
             ? null
             : RectangleFinderPatternShape.Default;
     }
@@ -490,7 +484,7 @@ public static class SymbolRenderer
     /// What every symbology draws alike: the background over <paramref name="area"/>, then the modules of <paramref name="view"/> in <paramref name="symbolArea"/>, then the finder patterns where <paramref name="finders"/> puts them when a shape draws them.
     /// </summary>
     /// <returns>False when no symbol fits, and only the background was drawn.</returns>
-    private static bool DrawSymbol<TView, TFinders>(SKCanvas canvas, SKRect area, SKRect symbolArea, TView view, TFinders finders, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape, float moduleSizePercent, GradientOptions? gradientOptions, FinderPatternShape? finderPatternShape)
+    private static bool DrawSymbol<TView, TFinders>(SKCanvas canvas, SKRect area, SKRect symbolArea, TView view, TFinders finders, SKColor codeColor, SKColor backgroundColor, ModuleShape? moduleShape, int moduleScalePercent, GradientOptions? gradientOptions, FinderPatternShape? finderPatternShape)
         where TView : struct, IModuleMatrixView
         where TFinders : struct, IFinderLayout
     {
@@ -519,15 +513,15 @@ public static class SymbolRenderer
         // Draw regular modules (exclude finder patterns when a shape draws them).
         // Full-cell rectangles with antialiasing off touch exactly, so horizontal runs
         // of dark modules collapse into single rects, far fewer native draw calls.
-        var finderShape = ResolveFinderShape(shape, moduleSizePercent, finderPatternShape);
+        var finderShape = ResolveFinderShape(shape, moduleScalePercent, finderPatternShape);
         var skipFinderPatterns = finderShape is not null;
-        if (shape is RectangleModuleShape && moduleSizePercent == 1.0f)
+        if (shape is RectangleModuleShape && moduleScalePercent == 100)
         {
             DrawModuleRuns(canvas, view, symbolArea, darkPaint, skipFinderPatterns);
         }
         else
         {
-            DrawModules(canvas, view, symbolArea, darkPaint, shape, moduleSizePercent, skipFinderPatterns);
+            DrawModules(canvas, view, symbolArea, darkPaint, shape, moduleScalePercent / 100f, skipFinderPatterns);
         }
 
         // Draw finder patterns. A shape draws the dark modules only and leaves the light ring
@@ -554,12 +548,12 @@ public static class SymbolRenderer
         SKRect GetRect(int index, SKRect symbolArea);
     }
 
-    /// <summary>Standard QR's three finder patterns, where <see cref="GetFinderPatternRect"/> reports them.</summary>
+    /// <summary>Standard QR's three finder patterns, where <see cref="GetFinderPatternRectangle"/> reports them.</summary>
     private readonly struct StandardQrFinders(QRCodeData data) : IFinderLayout
     {
         public int Count => 3;
 
-        public SKRect GetRect(int index, SKRect symbolArea) => GetFinderPatternRect(data, index, symbolArea);
+        public SKRect GetRect(int index, SKRect symbolArea) => GetFinderPatternRectangle(data, symbolArea, index);
     }
 
     /// <summary>The single top-left finder pattern that Micro QR and rMQR share.</summary>
@@ -611,7 +605,7 @@ public static class SymbolRenderer
     /// Draws dark modules one by one through the module shape.
     /// Used for custom shapes and for module sizes below 100% (gaps between modules).
     /// </summary>
-    private static void DrawModules<TView>(SKCanvas canvas, TView data, SKRect area, SKPaint paint, ModuleShape shape, float moduleSizePercent, bool skipFinderPatterns)
+    private static void DrawModules<TView>(SKCanvas canvas, TView data, SKRect area, SKPaint paint, ModuleShape shape, float moduleScale, bool skipFinderPatterns)
         where TView : struct, IModuleMatrixView
     {
         var coreWidth = data.CoreWidth;
@@ -620,8 +614,8 @@ public static class SymbolRenderer
         var cellHeight = area.Height / data.Height;
         var quietZone = (data.Width - coreWidth) / 2;
 
-        var moduleWidth = cellWidth * moduleSizePercent;
-        var moduleHeight = cellHeight * moduleSizePercent;
+        var moduleWidth = cellWidth * moduleScale;
+        var moduleHeight = cellHeight * moduleScale;
         var xOffset = (cellWidth - moduleWidth) / 2;
         var yOffset = (cellHeight - moduleHeight) / 2;
 

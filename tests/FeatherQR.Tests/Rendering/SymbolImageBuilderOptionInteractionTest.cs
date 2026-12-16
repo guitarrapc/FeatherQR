@@ -158,7 +158,7 @@ public class SymbolImageBuilderOptionInteractionTest
         "BackgroundColor" => builder.WithBackgroundColor(SKColors.Gold),
         "ClearColor" => builder.WithClearColor(SKColors.Lime),
         "ModuleShape" => builder.WithModuleShape(CircleModuleShape.Default),
-        "ModuleSizePercent" => builder.WithModuleShape(RectangleModuleShape.Default, 0.7f),
+        "ModuleSizePercent" => builder.WithModuleShape(RectangleModuleShape.Default, 70),
         "FinderPatternShape" => builder.WithFinderPatternShape(CircleFinderPatternShape.Default),
         "Gradient" => builder.WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple], GradientDirection.TopLeftToBottomRight)),
         "ModulePixelSize" => builder.WithModulePixelSize(4),

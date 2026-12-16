@@ -388,10 +388,10 @@ public class QRCodeImageBuilderTest
     #region Fluent API Tests - WithModuleShape
 
     [Test]
-    [Arguments(0.5f)]
-    [Arguments(0.8f)]
-    [Arguments(1.0f)]
-    public async Task WithModuleShape_ValidSizePercent_ReturnsBuilder(float sizePercent)
+    [Arguments(50)]
+    [Arguments(80)]
+    [Arguments(100)]
+    public async Task WithModuleShape_ValidSizePercent_ReturnsBuilder(int sizePercent)
     {
         var builder = new QRCodeImageBuilder(TestContent);
         var result = builder.WithModuleShape(CircleModuleShape.Default, sizePercent);
@@ -400,9 +400,9 @@ public class QRCodeImageBuilderTest
     }
 
     [Test]
-    [Arguments(0.4f)]
-    [Arguments(1.1f)]
-    public async Task WithModuleShape_InvalidSizePercent_ThrowsArgumentOutOfRangeException(float sizePercent)
+    [Arguments(40)]
+    [Arguments(110)]
+    public async Task WithModuleShape_InvalidSizePercent_ThrowsArgumentOutOfRangeException(int sizePercent)
     {
         var builder = new QRCodeImageBuilder(TestContent);
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithModuleShape(CircleModuleShape.Default, sizePercent));
@@ -579,7 +579,7 @@ public class QRCodeImageBuilderTest
             .WithSize(600, 600)
             .WithFillCanvas()
             .WithColors(SKColors.Navy, SKColors.Beige).WithClearColor(SKColors.Transparent)
-            .WithModuleShape(CircleModuleShape.Default, 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, 90)
             .WithGradient(gradientOptions)
             .WithFormat(SKEncodedImageFormat.Png, 100);
 
@@ -598,7 +598,7 @@ public class QRCodeImageBuilderTest
             .WithSize(600, 600)
             .WithFillCanvas()
             .WithColors(SKColors.Navy, SKColors.Beige).WithClearColor(SKColors.Transparent)
-            .WithModuleShape(CircleModuleShape.Default, 0.9f)
+            .WithModuleShape(CircleModuleShape.Default, 90)
             .WithFormat(SKEncodedImageFormat.Png, 100)
             .ToBitmap();
         await Assert.That(BitmapsAreEqual(bitmap, withoutGradient)).IsFalse();

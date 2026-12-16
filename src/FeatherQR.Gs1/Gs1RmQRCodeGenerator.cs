@@ -94,13 +94,18 @@ public static class Gs1RmQRCodeGenerator
         }
 
         /// <summary>
-        /// Reports how large the rMQR code of the data will be, or <c>false</c> when the data is not valid GS1 data or does not fit.
+        /// Reports how large the rMQR code of the data will be, or <c>false</c> when the data does not fit.
         /// </summary>
+        /// <remarks>
+        /// <c>false</c> means that and only that. Data that is not valid GS1 data throws, as <c>CreateGs1</c> throws for it.
+        /// Text longer than any rMQR code holds is <c>false</c> before the data is checked, since no data of that length fits.
+        /// </remarks>
         /// <param name="text">(AI) text or an element string.</param>
         /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
         /// <param name="size">The size on success, <c>default</c> otherwise.</param>
         /// <param name="options">The settings of <c>Create</c>. Pass the options you will encode with.</param>
-        /// <returns><c>true</c> when the data is valid and fits. To learn why not, check (AI) text with <see cref="Gs1ElementString.TryFromHri(ReadOnlySpan{char}, out string, out Gs1Error)"/> and an element string with <see cref="Gs1ElementString.TryValidate"/>. Data that passes is data that does not fit.</returns>
+        /// <returns><c>true</c> when the data fits.</returns>
+        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data.</exception>
         /// <exception cref="ArgumentException">Thrown when <see cref="RmQRCodeGeneratorOptions.Fnc1"/> is second position, and as <c>TryGetRequiredBufferSize</c> throws for its options.</exception>
         public static bool TryGetRequiredBufferSizeGs1(ReadOnlySpan<char> text, RmQREccLevel eccLevel, out RmQRCodeCalculatedSize size, in RmQRCodeGeneratorOptions options = default)
         {
@@ -116,11 +121,8 @@ public static class Gs1RmQRCodeGenerator
             Span<char> buffer = Gs1SymbolData.StackBufferServes(text) ? stackalloc char[Gs1SymbolData.StackLimit] : (rented = ArrayPool<char>.Shared.Rent(text.Length));
             try
             {
-                if (!Gs1SymbolData.TryGetElementString(text, DateTime.UtcNow.Year, buffer, out var elementString, out _))
-                {
-                    CheckOptions(eccLevel, in gs1Options);
-                    return false;
-                }
+                if (!Gs1SymbolData.TryGetElementString(text, DateTime.UtcNow.Year, buffer, out var elementString, out var error))
+                    ThrowForData(error, eccLevel, in gs1Options);
                 return RmQRCodeGenerator.TryGetRequiredBufferSize(elementString, eccLevel, out size, in gs1Options);
             }
             finally
@@ -231,14 +233,18 @@ public static class Gs1RmQRCodeGenerator
         }
 
         /// <summary>
-        /// Reports how large the rMQR code of the data's Digital Link URI will be, or <c>false</c> when the data is not valid GS1 data, is data a URI cannot carry, or does not fit.
+        /// Reports how large the rMQR code of the data's Digital Link URI will be, or <c>false</c> when the URI does not fit.
         /// </summary>
+        /// <remarks>
+        /// <c>false</c> means that and only that. Data that is not valid GS1 data, or that a URI cannot carry, throws, as <c>CreateGs1DigitalLink</c> throws for it.
+        /// </remarks>
         /// <param name="text">(AI) text or an element string.</param>
         /// <param name="eccLevel">How much damage the rMQR code should survive, M or H.</param>
         /// <param name="size">The size on success, <c>default</c> otherwise.</param>
         /// <param name="options">The settings of <c>Create</c>. Pass the options you will encode with.</param>
         /// <param name="stem">The URI's start. <c>null</c> for the canonical <c>https://id.gs1.org</c>.</param>
-        /// <returns><c>true</c> when the data is valid, a URI can carry it and it fits. To learn why not, pass an element string to <see cref="Gs1ElementString.TryToDigitalLink(ReadOnlySpan{char}, out string, out Gs1Error, string?)"/>, and (AI) text to <see cref="Gs1ElementString.TryFromHri(ReadOnlySpan{char}, out string, out Gs1Error)"/> and then its element string to that member. Data that passes is data that does not fit.</returns>
+        /// <returns><c>true</c> when the URI fits.</returns>
+        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data or is data a Digital Link URI cannot carry.</exception>
         /// <exception cref="ArgumentException">Thrown when <see cref="RmQRCodeGeneratorOptions.Fnc1"/> is set, when <paramref name="stem"/> is not an <c>http</c> or <c>https</c> prefix with a host, and as <c>TryGetRequiredBufferSize</c> throws for its options.</exception>
         public static bool TryGetRequiredBufferSizeGs1DigitalLink(ReadOnlySpan<char> text, RmQREccLevel eccLevel, out RmQRCodeCalculatedSize size, in RmQRCodeGeneratorOptions options = default, string? stem = null)
         {
@@ -254,8 +260,11 @@ public static class Gs1RmQRCodeGenerator
             uriBuffer = uriBuffer.Slice(0, bound);
             try
             {
-                if (!Gs1SymbolData.TryGetDigitalLink(text, DateTime.UtcNow.Year, stemText, elementBuffer, uriBuffer, out var uri, out _))
+                if (!Gs1SymbolData.TryGetDigitalLink(text, DateTime.UtcNow.Year, stemText, elementBuffer, uriBuffer, out var uri, out var error))
                 {
+                    // A URI longer than any symbol holds is content that does not fit, not a fault of the data.
+                    if (!Gs1SymbolData.IsPastEverySymbol(error))
+                        ThrowForData(error, eccLevel, in options);
                     CheckOptions(eccLevel, in options);
                     return false;
                 }

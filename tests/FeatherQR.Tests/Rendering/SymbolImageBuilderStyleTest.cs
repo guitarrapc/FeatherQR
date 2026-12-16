@@ -63,7 +63,7 @@ public class SymbolImageBuilderStyleTest
         var core = new byte[SymbolImageWriter.GetPixelBufferSize(qr, PixelLayout.Gray8, options)];
         SymbolImageWriter.TryWritePixels(qr, core, PixelLayout.Gray8, premultipliedAlpha: false, out var width, out var height, options);
         using var skia = new QRCodeImageBuilder(qr).WithModulePixelSize(pixels)
-            .WithModuleShape(new RoundedRectangleModuleShape(moduleRadius / 100f))
+            .WithModuleShape(new RoundedRectangleModuleShape(moduleRadius))
             .WithFinderPatternShape(FinderShape(finderStyle, finderRadius))
             .ToBitmap();
         await Assert.That((skia.Width, skia.Height)).IsEqualTo((width, height));
@@ -81,8 +81,8 @@ public class SymbolImageBuilderStyleTest
 
     private static FinderPatternShape FinderShape(FinderPatternStyle style, int cornerRadiusPercent) => style switch
     {
-        FinderPatternStyle.RoundedSquare => new RoundedRectangleFinderPatternShape(cornerRadiusPercent / 100f),
-        FinderPatternStyle.RoundedSquareCircle => new RoundedRectangleCircleFinderPatternShape(cornerRadiusPercent / 100f),
+        FinderPatternStyle.RoundedSquare => new RoundedRectangleFinderPatternShape(cornerRadiusPercent),
+        FinderPatternStyle.RoundedSquareCircle => new RoundedRectangleCircleFinderPatternShape(cornerRadiusPercent),
         _ => throw new ArgumentOutOfRangeException(nameof(style)),
     };
 }

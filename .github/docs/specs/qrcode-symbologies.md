@@ -290,7 +290,7 @@ The corners are an estimate, and the public contract states these bounds:
 - When the bottom-right alignment pattern is not located, Standard QR fits the finders-only parallelogram and still returns `Success`, with that corner up to about a module and a half out. Nothing in `QRCodeDecodeInfo` tells which fit ran.
 - Micro QR and rMQR stay within half a module flat and at right angles. An oblique or keystoned Micro QR is within about a module, and an rMQR keystone from 2 % within about two modules.
 
-Each symbology has one image builder deriving from `SymbolImageBuilderBase<TSelf>`, so fluent chains keep the concrete type and no builder can leave a shared option out. A builder made from text takes its generator's `Create` arguments and encodes on the spot, so content that does not fit throws from `new`. A parity test holds the builders' surfaces to each other, against a documented list of allowed differences. `SymbolRenderer.Render` takes a `moduleSizePercent` of 0.5 to 1.0, the range the builders and the core `ModuleScalePercent` (50 to 100) have.
+Each symbology has one image builder deriving from `SymbolImageBuilderBase<TSelf>`, so fluent chains keep the concrete type and no builder can leave a shared option out. A builder made from text takes its generator's `Create` arguments and encodes on the spot, so content that does not fit throws from `new`. A parity test holds the builders' surfaces to each other, against a documented list of allowed differences. Both packages name and size their options alike: a method spells out `Rectangle` where a type says `Rect`, and a value named a percent is a whole percent as an `int`, so `SymbolRenderer.Render` and `WithModuleShape` take the core `ModuleScalePercent` range of 50 to 100 and a fraction such as `0.9f` does not compile.
 
 Capacity pricing computes cost in `long`, since Byte mode costs `8 × length` bits and a large length would wrap negative and look like a fit.
 
@@ -408,7 +408,7 @@ Each character shows two modules, one above the other, so the halves of a monosp
 #### Icon area
 
 - `IconSizeModules`, `IconBorderModules` and `MaxCoreOccupancyPercent` leave a centred square of modules light on a Standard QR code, snapped to the grid as the rendering package snaps an icon sized in modules. `GetIconRectangle` reports where the icon lands. The SVG embeds `IconImage` over it, and the PNG and the pixel buffer leave the area to the caller. Micro QR and rMQR take no icon.
-- The area is a hole. No output draws modules in it, and the rectangle matches the rendering package's `GetIconRects`.
+- The area is a hole. No output draws modules in it, and the rectangle matches the rendering package's `GetIconRectangles`.
 - An icon that takes more than `MaxCoreOccupancyPercent` of the core's side, or reaches a finder pattern, is refused.
 - Only a finder pattern bounds the area, so it may cover format information and the dark module. Readers take the closer of the two format copies and ignore the dark module.
 
@@ -438,7 +438,7 @@ A value the library hands back is a `readonly record struct` with an internal co
 
 The three decode results report the same members under the same names, except that rMQR has no `MaskPattern` and only Standard QR has `StructuredAppend`, as their standards define. Sizing results match too, except that rMQR reports `Width` and `Height` and the square symbologies one `Size`.
 
-`IconData` and `GradientOptions` are reference types a builder holds, and `GradientOptions.Default` is shared process-wide, so both are immutable `sealed record class`es. A member with a cross-member invariant is set through the constructor, because `with` assigns one member at a time. `GradientOptions` compares its elements and keeps its array private, so two identical gradients are equal and nobody can repaint the shared `Default`. The guarantee is "immutable through the API".
+`IconData` and `GradientOptions` are reference types a builder holds, and `GradientOptions.Default` is shared process-wide, so both are immutable `sealed record class`es. A member with a cross-member invariant is set through the constructor, because `with` assigns one member at a time. `GradientOptions` compares its elements and keeps its array private, so two identical gradients are equal and nobody can repaint the shared `Default`. The guarantee is "immutable through the API". The constructor refuses stops outside 0 to 1 or out of order, and the constructor and the `Direction` init accessor refuse an undefined direction, so a gradient that exists can be drawn.
 
 `IconData` sizes its icon through one `IconSize` value, in modules, which land on the grid, or as a percentage, which holds its share of the image at any version. A percentage is held to `maxCoreOccupancyPercent` of the core as a size in modules is. Where a symbol stops reading under an icon varies with version and level, so the limit guards against a mistake and promises nothing.
 
@@ -446,7 +446,7 @@ Styling reaches the data modules, never the finder patterns. Only `WithFinderPat
 
 `WithSize(w, h)` keeps modules square at every canvas aspect ratio. Stretching can make a finder fail a reader's cross-check of the total run lengths on the two axes. The symbol is drawn at one uniform module scale, centred, and the leftover is padded with `clearColor` when set, else the background colour. Transparent is not the default, since it becomes black bands in a JPEG. The pad is painted around the content, not under it, so a translucent background is not blended twice. A canvas under one pixel a module is refused.
 
-`SymbolRenderer.Render(canvas, area, …)` fits its area the same way, so the library has one geometry rule, and `GetFinderPatternRect` and `GetIconRects` answer for the fitted area. Fitting twice equals fitting once. A symbol pre-distorted for a device whose dots are not square goes through a non-uniform canvas scale.
+`SymbolRenderer.Render(canvas, area, …)` fits its area the same way, so the library has one geometry rule, and `GetFinderPatternRectangle` and `GetIconRectangles` answer for the fitted area. Fitting twice equals fitting once. A symbol pre-distorted for a device whose dots are not square goes through a non-uniform canvas scale.
 
 An inverted or non-finite area is refused with `ArgumentException`, since an inverted rect can mean a mirror or the same bounds written backwards. A mirrored symbol is drawn with a canvas scale of -1. A zero-size area draws nothing, because a canvas before layout or a collapsed panel produces one, but invalid icon settings are still refused. The renderer checks every argument before it draws, so a refused call leaves the canvas as it was. The builders floor the centring offset to whole pixels, and the renderer does not, since its area may sit under the caller's transform.
 

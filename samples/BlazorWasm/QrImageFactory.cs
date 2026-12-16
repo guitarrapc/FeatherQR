@@ -56,7 +56,7 @@ public static class QrImageFactory
         return new MicroQRCodeImageBuilder(data)
             .WithSize(size, size)
             .WithColors(GetForegroundColor(options), GetBackgroundColor(options))
-            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleScalePercent, 50, 100))
             .WithGradient(CreateGradient(options));
     }
 
@@ -88,7 +88,7 @@ public static class QrImageFactory
         return new RmQRCodeImageBuilder(data)
             .WithWidth(Math.Clamp(options.Size, 64, 2048))
             .WithColors(GetForegroundColor(options), GetBackgroundColor(options))
-            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleScalePercent, 50, 100))
             .WithGradient(CreateGradient(options));
     }
 
@@ -99,7 +99,7 @@ public static class QrImageFactory
         var builder = new QRCodeImageBuilder(data)
             .WithSize(size, size)
             .WithColors(GetForegroundColor(options), GetBackgroundColor(options))
-            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleSizePercent, 0.5f, 1.0f))
+            .WithModuleShape(CreateModuleShape(options), Math.Clamp(options.ModuleScalePercent, 50, 100))
             .WithGradient(CreateGradient(options))
             .WithIcon(CreateIcon(options, customLogo));
 
@@ -118,7 +118,7 @@ public static class QrImageFactory
     public static ModuleShape CreateModuleShape(QrOptions options) => options.ModuleShape switch
     {
         ModuleShapeKind.Circle => CircleModuleShape.Default,
-        ModuleShapeKind.Rounded => new RoundedRectangleModuleShape(Math.Clamp(options.ModuleCornerRadius, 0f, 1f)),
+        ModuleShapeKind.Rounded => new RoundedRectangleModuleShape(Math.Clamp(options.ModuleCornerRadiusPercent, 0, 100)),
         _ => RectangleModuleShape.Default,
     };
 

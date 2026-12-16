@@ -115,4 +115,12 @@ public class MicroQRCodeDataUnitTest
         await Assert.That(data[3, 3]).IsTrue();           // core (0,0) = finder corner
         await Assert.That(() => data[19, 0]).Throws<IndexOutOfRangeException>();
     }
+
+    [Test]
+    public async Task Constructor_NullByteArray_ThrowsArgumentNullException()
+    {
+        // A null array would otherwise reach the span constructor as an empty span and read as data that is too short.
+        var error = Assert.Throws<ArgumentNullException>(() => new MicroQRCodeData((byte[])null!, 4));
+        await Assert.That(error!.ParamName).IsEqualTo("rawData");
+    }
 }

@@ -45,7 +45,7 @@ public class RenderingApprovalTest
         ["standardqr-circle-modules"] = static () =>
             StandardBuilder().WithModuleShape(CircleModuleShape.Default).ToBitmap(),
         ["standardqr-rounded-modules-80"] = static () =>
-            StandardBuilder().WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.8f).ToBitmap(),
+            StandardBuilder().WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 80).ToBitmap(),
         ["standardqr-gradient-diagonal"] = static () =>
             StandardBuilder().WithGradient(new GradientOptions([SKColors.DarkOrange, SKColors.Firebrick], GradientDirection.TopLeftToBottomRight)).ToBitmap(),
         ["standardqr-gradient-three-stops"] = static () =>
@@ -65,7 +65,7 @@ public class RenderingApprovalTest
         },
         ["standardqr-styled-combo"] = static () =>
             StandardBuilder()
-                .WithModuleShape(CircleModuleShape.Default, sizePercent: 0.9f)
+                .WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 90)
                 .WithGradient(new GradientOptions([SKColors.MidnightBlue, SKColors.SeaGreen], GradientDirection.LeftToRight))
                 .WithFinderPatternShape(RoundedRectangleFinderPatternShape.Default)
                 .ToBitmap(),
@@ -94,7 +94,7 @@ public class RenderingApprovalTest
             new RmQRCodeImageBuilder("RMQR-STYLE", RmQREccLevel.M)
                 .WithModulePixelSize(4)
                 .WithColors(SKColors.Black, SKColors.White).WithClearColor(SKColors.White)
-                .WithModuleShape(RoundedRectangleModuleShape.Default, sizePercent: 0.85f)
+                .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 85)
                 .WithGradient(new GradientOptions([SKColors.DarkGreen, SKColors.OrangeRed], GradientDirection.TopToBottom))
                 .ToBitmap(),
     };

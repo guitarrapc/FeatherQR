@@ -26,8 +26,10 @@ internal static partial class FinderPatternFinder
     internal static int ConfirmingRowsNeeded(float moduleSize)
     {
         var rows = Math.Max(MinConfirmingRows, (int)Math.Ceiling(moduleSize / TurnedRowWidening));
-        // The quotient can round past the product the rule compares
-        return rows > MinConfirmingRows && IsConfirmed(rows - 1, moduleSize) ? rows - 1 : rows;
+        // The quotient rounds either side of the product the rule compares, so the estimate can be a row off each way
+        if (rows > MinConfirmingRows && IsConfirmed(rows - 1, moduleSize))
+            return rows - 1;
+        return IsConfirmed(rows, moduleSize) ? rows : rows + 1;
     }
 
     /// <summary>
@@ -65,7 +67,7 @@ internal static partial class FinderPatternFinder
         var rentedEdges = RentEdgeBuffer(FinderRowKernel.Auto, width);
         try
         {
-            // The centre, then a row below and a row above, and so on: a finder's rows lie about its centre, so they come first
+            // The centre, then a row above and a row below, and so on: a finder's rows lie about its centre, so they come first
             for (var step = 0; step <= 2 * reach && rows < enough && rows + left >= enough; step++)
             {
                 var y = centre + ((step & 1) == 0 ? step / 2 : -(step + 1) / 2);

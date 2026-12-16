@@ -31,7 +31,7 @@ foreach (var finderPatternShape in finderPatternShapes)
 
     SymbolRenderer.Render(canvas, area, qr, codeColor, backgroundColor, finderPatternShape: finderPatternShape);
 
-    var finderRect = SymbolRenderer.GetFinderPatternRect(qr, 0, area);
+    var finderRect = SymbolRenderer.GetFinderPatternRectangle(qr, area, 0);
     var moduleSize = finderRect.Width / 7f;
     var ringSampleX = (int)MathF.Round(finderRect.Left + moduleSize * 1.5f);
     var ringSampleY = (int)MathF.Round(finderRect.Top + moduleSize * 3.5f);

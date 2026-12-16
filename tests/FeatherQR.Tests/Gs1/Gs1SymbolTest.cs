@@ -151,8 +151,8 @@ public class Gs1SymbolTest
         var destination = new byte[10_000];
         var fromSpanForm = await Assert.That(() => QRCodeGenerator.CreateGs1(text, QREccLevel.M, destination)).Throws<Gs1FormatException>();
         await Assert.That(fromSpanForm!.Error).IsEqualTo(expected);
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, QREccLevel.M, out var size)).IsFalse();
-        await Assert.That(size).IsEqualTo(default(QRCodeCalculatedSize));
+        var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, QREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(expected);
     }
 
     /// <summary>
@@ -242,7 +242,8 @@ public class Gs1SymbolTest
         var destination = new byte[10_000];
         var fromSpanForm = await Assert.That(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.M, destination)).Throws<Gs1FormatException>();
         await Assert.That(fromSpanForm!.Error).IsEqualTo(thrown.Error);
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out _)).IsFalse();
+        var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(thrown.Error);
     }
 
     [Test]
@@ -260,7 +261,8 @@ public class Gs1SymbolTest
 
         var thrown = await Assert.That(() => QRCodeGenerator.CreateGs1DigitalLink(text, QREccLevel.M)).Throws<Gs1FormatException>();
         await Assert.That(thrown!.Error).IsEqualTo(expected);
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out _)).IsFalse();
+        var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, QREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(expected);
     }
 
     [Test]
@@ -372,10 +374,12 @@ public class Gs1SymbolTest
         var thrown = await Assert.That(() => RmQRCodeGenerator.CreateGs1("(01)09506000134353", RmQREccLevel.M)).Throws<Gs1FormatException>();
         await Assert.That(thrown!.Error.Kind).IsEqualTo(Gs1ErrorKind.InvalidCheckDigit);
         await Assert.That(() => RmQRCodeGenerator.CreateGs1("(01)09506000134353", RmQREccLevel.M, destination)).Throws<Gs1FormatException>();
-        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1("(01)09506000134353", RmQREccLevel.M, out _)).IsFalse();
+        var fromSizeForm = await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1("(01)09506000134353", RmQREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(thrown.Error);
         var noKey = await Assert.That(() => RmQRCodeGenerator.CreateGs1DigitalLink("(410)1234567890128", RmQREccLevel.M)).Throws<Gs1FormatException>();
         await Assert.That(noKey!.Error.Kind).IsEqualTo(Gs1ErrorKind.MissingPrimaryKey);
-        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink("(410)1234567890128", RmQREccLevel.M, out _)).IsFalse();
+        var noKeyFromSizeForm = await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink("(410)1234567890128", RmQREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(noKeyFromSizeForm!.Error).IsEqualTo(noKey.Error);
 
         // The FNC1 option
         var second = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.SecondPosition('A') };
@@ -461,8 +465,10 @@ public class Gs1SymbolTest
         var thrown = await Assert.That(() => QRCodeGenerator.CreateGs1(refused, QREccLevel.L)).Throws<Gs1FormatException>();
         await Assert.That(thrown!.Error).IsEqualTo(expected);
         await Assert.That(thrown.Error.Offset).IsGreaterThan(Gs1SymbolData.StackLimit);
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1(refused, QREccLevel.L, out _)).IsFalse();
-        await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(refused, QREccLevel.L, out _)).IsFalse();
+        var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(refused, QREccLevel.L, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(expected);
+        var fromLinkSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(refused, QREccLevel.L, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromLinkSizeForm!.Error).IsEqualTo(expected);
     }
 
     /// <summary>
@@ -491,7 +497,8 @@ public class Gs1SymbolTest
         await Assert.That(Gs1ElementString.TryFromHri(noKey, out _, out error)).IsTrue().Because(error.ToString());
         var thrown = await Assert.That(() => RmQRCodeGenerator.CreateGs1DigitalLink(noKey, RmQREccLevel.M)).Throws<Gs1FormatException>();
         await Assert.That(thrown!.Error).IsEqualTo(new Gs1Error(Gs1ErrorKind.MissingPrimaryKey, 0, noKey.Length));
-        await Assert.That(RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(noKey, RmQREccLevel.M, out _)).IsFalse();
+        var fromSizeForm = await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(noKey, RmQREccLevel.M, out _)).Throws<Gs1FormatException>();
+        await Assert.That(fromSizeForm!.Error).IsEqualTo(thrown.Error);
 
         // A URI too long for any rMQR symbol is content that does not fit, as Create reports it.
         var withKey = "(01)" + Gtin + string.Concat(Enumerable.Range(91, 9).Select(ai => $"({ai})" + new string('/', 90)));
@@ -576,7 +583,8 @@ public class Gs1SymbolTest
             var thrown = await Assert.That(() => QRCodeGenerator.CreateGs1(c.Input, QREccLevel.M)).Throws<Gs1FormatException>().Because(c.Id);
             await Assert.That(thrown!.Error).IsEqualTo(error).Because(c.Id);
             await Assert.That(thrown.Error.Offset + thrown.Error.Length).IsLessThanOrEqualTo(Math.Max(c.Input.Length, 1)).Because(c.Id);
-            await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1(c.Input, QREccLevel.M, out _)).IsFalse().Because(c.Id);
+            var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(c.Input, QREccLevel.M, out _)).Throws<Gs1FormatException>().Because(c.Id);
+            await Assert.That(fromSizeForm!.Error).IsEqualTo(error).Because(c.Id);
             await Assert.That(() => RmQRCodeGenerator.CreateGs1(c.Input, RmQREccLevel.M)).Throws<Gs1FormatException>().Because(c.Id);
             return;
         }
@@ -630,7 +638,8 @@ public class Gs1SymbolTest
             var thrown = await Assert.That(() => QRCodeGenerator.CreateGs1DigitalLink(c.Input, QREccLevel.M)).Throws<Gs1FormatException>().Because(c.Id);
             await Assert.That(thrown!.Error).IsEqualTo(error).Because(c.Id);
             await Assert.That(thrown.Error.Offset + thrown.Error.Length).IsLessThanOrEqualTo(Math.Max(c.Input.Length, 1)).Because($"{c.Id}: the place is in the caller's text");
-            await Assert.That(QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(c.Input, QREccLevel.M, out _)).IsFalse().Because(c.Id);
+            var fromSizeForm = await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(c.Input, QREccLevel.M, out _)).Throws<Gs1FormatException>().Because(c.Id);
+            await Assert.That(fromSizeForm!.Error).IsEqualTo(error).Because(c.Id);
 
             // The expected error above comes from the resolver the entry point itself calls. For valid (AI) text
             // a URI cannot carry, the place is also held by its shape: the whole text where no AI is a key, and

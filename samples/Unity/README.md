@@ -18,7 +18,7 @@ In the same players, FeatherQR reads a QR Code from a camera frame in less than 
    "com.github-glitchenzo.nugetforunity": "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity#v4.5.0"
    ```
 
-2. In Unity, open **NuGet > Manage NuGet Packages**, search for FeatherQR and install it. FeatherQR 2.0.0-rc.2 is a prerelease, so let the window show prereleases.
+2. In Unity, open **NuGet > Manage NuGet Packages**, search for FeatherQR and install it. To install a prerelease version, let the window show prereleases.
 3. Copy [FeatherQRUnity.cs](Assets/FeatherQRSample/FeatherQRUnity.cs) into your project. It is not in the package. It puts symbols into textures and meshes and reads them from textures and cameras, and the rest of this README uses it. Change its namespace if you like.
 
 On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetFramework="net10.0"` to FeatherQR's line in `Assets/packages.config`:
