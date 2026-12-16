@@ -21,7 +21,10 @@ internal static class BitmapLuminanceConverter
     {
         using (var pixmap = bitmap.PeekPixels())
         {
-            if (pixmap is not null && TryConvertPixmap(pixmap, luminance))
+            // No pixel memory: the redraw below would throw from inside the canvas, naming a parameter the caller never passed
+            if (pixmap is null)
+                throw new ArgumentException("The bitmap has no pixels.", nameof(bitmap));
+            if (TryConvertPixmap(pixmap, luminance))
                 return;
         }
 

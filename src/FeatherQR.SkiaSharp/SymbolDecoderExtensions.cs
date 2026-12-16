@@ -22,6 +22,7 @@ public static class SymbolDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> is large enough to search and has no pixels.</exception>
         public static SymbolDecodeResult[] DecodeSymbols(SKBitmap bitmap)
         {
             if (bitmap is null)
