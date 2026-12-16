@@ -218,13 +218,13 @@ A text whose every character has a Kanji cell is one Kanji run under both segmen
 
 Speed is where a Kanji plan misses its target, "no slower than the same text with UTF-8 asked for". Where its UTF-8 twin plans nothing, a Kanji plan does more work, most visibly on small symbols. That is accepted, because Kanji mode is written only on request and a caller who asks gets the smaller symbol. Standard QR and Micro QR price a Kanji plan with its program at the selected version's widths before they accept it, so the build reads that run's table instead of running the program again.
 
-### 8. Evaluate all eight masks
+### 4. Evaluate all eight masks
 
 The encoder scores every mask pattern by the four ISO/IEC 18004 penalty rules and picks the lowest score, the lower mask index on a tie. Each candidate is scored as the final symbol will appear, with its format bits and, from version 7, its version bits in place. The format modules take part in every penalty rule, and a data-only score can pick a different winner. Parity tests compare each tier's scores with straightforward formulas, because a test that compares chosen patterns does not test a scorer.
 
 A mask pinned by `QRCodeGeneratorOptions.MaskPattern` (0-7, `null` = automatic) skips the evaluation. Any pattern gives a legal symbol, since the specification only recommends the best scorer, so pinning serves byte-exact reproduction of symbols produced elsewhere (the decoder reports the pattern in `QRCodeDecodeInfo.MaskPattern`) and testing decoders against all eight patterns. Invalid values are rejected when the option is set. Micro QR offers the same option over its four patterns, with an unrelated numbering. rMQR has a single fixed mask.
 
-### 9. Write format / version information and expose output
+### 5. Write format / version information and expose output
 
 With a quiet zone, span output builds the core at the start of the destination and moves it row by row into its centered window, the last row first, clearing only the margins. No buffer is rented. The netstandard2.0 build copies a pooled core into the cleared destination instead, because on .NET Framework 4.8, which runs it, the move in place measured slower.
 

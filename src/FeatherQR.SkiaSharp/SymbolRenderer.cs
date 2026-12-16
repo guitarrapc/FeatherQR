@@ -192,7 +192,7 @@ public static class SymbolRenderer
     /// The largest square that fits inside <paramref name="area"/>, centered: the letterbox for a square symbology.
     /// </summary>
     /// <remarks>
-    /// An area already square to within float rounding comes back exactly as given, so a square area draws what it did before the fit existed, and fitting twice is the same as fitting once. The public geometry helpers depend on the second: they fit whatever area they are handed, and the renderer hands them one it already fitted.
+    /// An area already square to within float rounding comes back exactly as given, so fitting twice is the same as fitting once. The public geometry helpers depend on that: they fit whatever area they are handed, and the renderer hands them one it already fitted.
     /// Expects an area that passed <see cref="ValidateArea"/>.
     /// </remarks>
     internal static SKRect GetSquareArea(SKRect area)
@@ -267,7 +267,7 @@ public static class SymbolRenderer
         var iconSize = iconData.Size;
         if (iconSize.IsModules)
         {
-            // Widened: a module count near int.MaxValue overflowed the sum, and the negative total passed both limits below.
+            // In a long: a module count near int.MaxValue overflows an int sum, and a negative total passes both limits below.
             var totalModules = (long)iconSize.SizeModules + ((long)iconSize.BorderModules * 2);
             var coreSize = data.GetCoreSize();
             var maxByCore = coreSize * iconSize.MaxCoreOccupancyPercent / 100;
@@ -407,8 +407,9 @@ public static class SymbolRenderer
     /// </para>
     /// <para>
     /// Pass the area you gave <c>Render</c>: a non-square one is fitted the same way, so the answer is where the pattern was drawn.
-    /// For a <see cref="QRCodeImageBuilder"/> output, the whole image works when only the canvas size was set, to within half a pixel, because the builder rounds its centering offset down to whole pixels where this fit does not.
-    /// With a module pixel size pinned inside a larger canvas the symbol is smaller than the fit, so pass its content rectangle instead: <c>matrix size × module pixel size</c> on each side, offset by half the leftover, rounded down.
+    /// For a <see cref="QRCodeImageBuilder"/> output made with <c>WithFillCanvas</c>, the whole image works, to within half a pixel, because the builder rounds its centering offset down to whole pixels where this fit does not.
+    /// Otherwise the builder draws equal whole-pixel modules, and where they leave part of the canvas over the symbol is smaller than the fit, so pass its content rectangle instead: <c>matrix size × module pixel size</c> on each side, offset by half the leftover, rounded down.
+    /// The module pixel size is the one you set, or the canvas side divided by the matrix size, rounded down.
     /// </para>
     /// </remarks>
     /// <param name="data">The QR code the finder patterns belong to.</param>

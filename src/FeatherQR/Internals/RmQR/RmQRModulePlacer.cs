@@ -145,7 +145,7 @@ internal static partial class RmQRModulePlacer
     }
 
     // 512 modules covers every version with <= 63 total codewords. Larger symbols rent.
-    // Both paths carry VectorSlack bytes past the module count: the AVX2 expand step writes 32 bytes per 4 message bytes, and the ARM64 store tier reads a fixed 32 bytes per column pair, so the last pair of the last transpose block reads past the module count.
+    // Both paths carry VectorSlack bytes past the module count: the ARM64 store tier reads a fixed 32 bytes per column pair, so the last pair of the last transpose block reads past the module count. The expand step stops at the message's last whole step and writes nothing there.
     // A pair of 5 rows is 10 bytes, so the over-read is at most 22 bytes and 32 leaves a 10-byte margin, not a large one. Work it out again before shrinking it.
     // Garbage in the slack cannot reach the output: the UZP/TBL/ZIP chain is a pure permutation and every stored byte comes from a lane below `rows`.
     private const int StackBitBudget = 512;

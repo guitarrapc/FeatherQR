@@ -15,7 +15,7 @@ internal static class RmQRBinaryDecoder
     private const int ModeAlphanumeric = 0b010;
     private const int ModeByte = 0b011;
     private const int ModeKanji = 0b100;
-    // FNC1 in first and second position, once taken for reserved here: the evidence is in rmqr-decoder.md
+    // FNC1 in first and second position. The evidence for the two values is in rmqr-decoder.md.
     private const int ModeFnc1First = 0b101;
     private const int ModeFnc1Second = 0b110;
     private const int ModeEci = 0b111;

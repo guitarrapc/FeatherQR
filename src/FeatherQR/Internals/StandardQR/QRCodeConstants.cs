@@ -566,14 +566,14 @@ internal static class QRCodeConstants
     /// </code>
     /// </returns>
     /// <remarks>
-    /// Based on ISO/IEC 18004 Section 7.8.2
+    /// Based on ISO/IEC 18004 Section 7.9
     /// </remarks>
     public static ushort GetFormatBits(QREccLevel level, int maskVersion)
     {
         // BCH(15,5) error correction
         // BCH generator polynomial: x^10 + x^8 + x^5 + x^4 + x^2 + x + 1 (0b10100110111)
         const ushort BCH_GENERATOR_POLYNOMIAL = 0b10100110111;
-        // Format information mask pattern (ISO/IEC 18004 Section 7.8.2)
+        // Format information mask pattern (ISO/IEC 18004 Section 7.9)
         const ushort FORMAT_MASK_PATTERN = 0b101010000010010;
 
         // const int ECC_LEVEL_BITS = 2; // not use directly

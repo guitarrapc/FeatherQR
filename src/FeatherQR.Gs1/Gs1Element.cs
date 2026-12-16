@@ -27,7 +27,7 @@ public readonly ref struct Gs1Element
 /// reader does (<see cref="Gs1ElementString.EnumerateElements"/>): an AI of predefined length takes its length,
 /// any other value runs to the next separator, an unknown AI with a known length is read, a redundant or
 /// trailing separator is skipped, and the enumeration stops at the first element it cannot split.
-/// <see cref="Gs1ElementString.TryValidate"/> says why.
+/// <see cref="Gs1ElementString.TryGetToHriLength"/> splits the same way and says why.
 /// </summary>
 public ref struct Gs1ElementEnumerator
 {
