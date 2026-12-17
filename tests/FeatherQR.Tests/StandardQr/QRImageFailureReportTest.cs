@@ -38,6 +38,33 @@ public class QRImageFailureReportTest
         await Assert.That((info.Status, info.Version)).IsEqualTo((DecodeStatus.FormatInformationInvalid, version));
     }
 
+    /// <summary>
+    /// A symbol whose every block corrects with no error and whose stream is malformed fails as the matrix read does.
+    /// Its data is nearly all zero, so the transposed grid or another grid corrects to the all-zero codeword, which reads as an empty text: a read of a symbol that holds none.
+    /// </summary>
+    [Test]
+    [Arguments(6, QREccLevel.M, "D0", false)]
+    [Arguments(6, QREccLevel.M, "D0", true)]
+    [Arguments(16, QREccLevel.Q, "66", false)]
+    [Arguments(28, QREccLevel.M, "56077940696D", false)]
+    public async Task CleanBlocksWithAMalformedStream_ReportTheStream_NotAnotherGridsRead(int version, QREccLevel ecc, string head, bool blurred)
+    {
+        var size = 17 + 4 * version;
+        var data = new byte[QRCodeConstants.GetEccInfo(version, ecc).TotalDataCodewords];
+        Convert.FromHexString(head).CopyTo(data, 0);
+        var modules = KanjiSymbolBuilder.StandardQr(data, version, ecc, mask: 5);
+
+        var matrixOk = QRCodeDecoder.TryDecode(modules, size, out string _, out var matrixInfo);
+        await Assert.That(matrixOk).IsFalse();
+        await Assert.That((matrixInfo.Status, matrixInfo.ErrorsCorrected)).IsEqualTo((DecodeStatus.InvalidBitstream, 0));
+
+        var luminance = Render(modules, size, pixelsPerModule: 4, quietZone: 4, blurred, out var side);
+        var ok = QRCodeDecoder.TryDecodeImage(luminance, side, side, out string text, out var info);
+
+        await Assert.That((ok, text)).IsEqualTo((false, ""));
+        await Assert.That((info.Status, info.Version, info.EccLevel, info.MaskPattern)).IsEqualTo((DecodeStatus.InvalidBitstream, version, ecc, 5));
+    }
+
     /// <summary>A 15-bit word more than three bits from every masked format word, which BCH(15,5) cannot correct to any.</summary>
     private static ushort FarFromEveryFormatWord()
     {
