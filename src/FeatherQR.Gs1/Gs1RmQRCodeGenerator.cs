@@ -105,7 +105,7 @@ public static class Gs1RmQRCodeGenerator
         /// <param name="size">The size on success, <c>default</c> otherwise.</param>
         /// <param name="options">The settings of <c>Create</c>. Pass the options you will encode with.</param>
         /// <returns><c>true</c> when the data fits.</returns>
-        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data.</exception>
+        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data, unless it is too long for any rMQR code, which is <c>false</c> unchecked.</exception>
         /// <exception cref="ArgumentException">Thrown when <see cref="RmQRCodeGeneratorOptions.Fnc1"/> is second position, and as <c>TryGetRequiredBufferSize</c> throws for its options.</exception>
         public static bool TryGetRequiredBufferSizeGs1(ReadOnlySpan<char> text, RmQREccLevel eccLevel, out RmQRCodeCalculatedSize size, in RmQRCodeGeneratorOptions options = default)
         {
