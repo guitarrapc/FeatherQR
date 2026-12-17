@@ -8,7 +8,8 @@ namespace FeatherQR.Tests;
 /// The last data codeword of M1 and M3 is four bits long. Reed-Solomon runs over it as a byte whose low nibble is zero, and a symbol has no modules for that nibble. A correction that sets a bit there names a codeword no symbol can carry, so the read is refused.
 /// </summary>
 /// <remarks>
-/// Each symbol is placed from its own data codewords with the error correction codewords of another data block. The decoder reads the placed nibble as zero, so the forged cases differ from a real codeword of the code in that one byte, well inside the correction capacity.
+/// Each forged symbol is placed from its own data codewords with the error correction codewords of another data block. The decoder reads the unplaced low nibble as zero, so the forged cases differ from a real codeword of the code in that one byte, well inside the correction capacity.
+/// The cases are M3. M1 may correct no error, so the capacity refuses its forged case before the half codeword is looked at.
 /// </remarks>
 public class MicroQRHalfCodewordTest
 {
@@ -51,8 +52,6 @@ public class MicroQRHalfCodewordTest
     [Arguments(MicroQRVersion.M3, MicroQREccLevel.M, 0x01)]
     [Arguments(MicroQRVersion.M3, MicroQREccLevel.M, 0x08)]
     [Arguments(MicroQRVersion.M3, MicroQREccLevel.M, 0x0F)]
-    [Arguments(MicroQRVersion.M1, MicroQREccLevel.ErrorDetectionOnly, 0x01)]
-    [Arguments(MicroQRVersion.M1, MicroQREccLevel.ErrorDetectionOnly, 0x0F)]
     public async Task TryDecode_CorrectionIntoTheMissingNibble_IsRefused(MicroQRVersion version, MicroQREccLevel ecc, int correctedXor)
     {
         var modules = Place(version, ecc, placedXor: 0x00, (byte)correctedXor, out var size);

@@ -1,7 +1,7 @@
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// Empty text and an empty payload are Byte mode with no bytes, so they need a version and level that offer Byte mode: M3 and M4, at L, M or Q.
+/// Empty text and an empty payload are Byte mode with no bytes, so they need a version and level that offer Byte mode: M3 at L or M, and M4 at L, M or Q.
 /// Where none is in reach the content does not fit, as any Byte content would not.
 /// </summary>
 public class MicroQREmptyContentTest

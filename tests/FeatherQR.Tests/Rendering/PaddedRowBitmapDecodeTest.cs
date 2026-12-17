@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using FeatherQR.SkiaSharp;
 using SkiaSharp;
 using TUnit.Assertions.Enums;
@@ -19,6 +20,7 @@ public class PaddedRowBitmapDecodeTest
     [Arguments(SKColorType.Bgra8888)]
     [Arguments(SKColorType.Rgba8888)]
     [Arguments(SKColorType.Rgb888x)]
+    // The other four are read in place. Rgb565 is first redrawn into a bitmap of its own, so it covers that path
     [Arguments(SKColorType.Rgb565)]
     public async Task DecodeSymbols_SubsetOfAWiderBitmap_ReadsWhatTheLuminanceReads(SKColorType colorType)
     {
@@ -29,14 +31,20 @@ public class PaddedRowBitmapDecodeTest
 
         using var wide = new SKBitmap(new SKImageInfo(width + Padding, height, colorType, SKAlphaType.Opaque));
         wide.Erase(SKColors.Black);
-        for (var y = 0; y < height; y++)
+        var handle = GCHandle.Alloc(luminance, GCHandleType.Pinned);
+        bool copied;
+        try
         {
-            for (var x = 0; x < width; x++)
-            {
-                var level = luminance[y * width + x];
-                wide.SetPixel(x, y, new SKColor(level, level, level));
-            }
+            var grayInfo = new SKImageInfo(width, height, SKColorType.Gray8, SKAlphaType.Opaque);
+            using var gray = new SKPixmap(grayInfo, handle.AddrOfPinnedObject(), width);
+            // Only the first width pixels of each row are written, so the columns right of the sheet stay black
+            copied = gray.ReadPixels(grayInfo.WithColorType(colorType), wide.GetPixels(), wide.RowBytes, 0, 0);
         }
+        finally
+        {
+            handle.Free();
+        }
+        await Assert.That(copied).IsTrue();
         using var subset = new SKBitmap();
         await Assert.That(wide.ExtractSubset(subset, new SKRectI(0, 0, width, height))).IsTrue();
         // Premise: the subset's rows run past its width

@@ -369,7 +369,7 @@ public static partial class QRCodeGenerator
     /// <param name="eccLevel">How much damage each QR code should survive, the same level for every symbol of the set.</param>
     /// <param name="options">Encoding, version, quiet zone and segmentation settings. The version range bounds the size of every symbol.</param>
     /// <returns>The symbols in set order: one when the text fits a single symbol, otherwise two to sixteen.</returns>
-    /// <exception cref="ArgumentException">Thrown when the text does not fit sixteen symbols of the largest version in the range, which includes a run of U+FEFF that no symbol holds together with the character ahead of it (no symbol after the first may begin with that character), when they carry an FNC1 mode, or when they declare <see cref="EciMode.Iso8859_1"/> over content that is not Latin-1.</exception>
+    /// <exception cref="ArgumentException">Thrown when the text does not fit sixteen symbols of the largest version in the range, which includes a run of U+FEFF that no symbol holds together with the character ahead of it (no symbol after the first may begin with that character), when the options carry an FNC1 mode, or when they declare <see cref="EciMode.Iso8859_1"/> over content that is not Latin-1.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or option value, or a quiet zone outside 0 to 10,000.</exception>
     public static QRCodeData[] CreateStructuredAppend(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
         => CreateStructuredAppend(text, eccLevel, in options, planTogether: true);

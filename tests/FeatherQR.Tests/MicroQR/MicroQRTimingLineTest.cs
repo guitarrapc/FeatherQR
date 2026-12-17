@@ -93,7 +93,6 @@ public class MicroQRTimingLineTest
         return modules;
     }
 
-    /// <summary>Renders the row three pixels tall and walks it from the finder's centre column.</summary>
     /// <summary>
     /// A dark run that never ends, as a line drawn from the finder's edge row across a very wide image gives. The walk's position is a float, and past 2^22 a quarter-pixel step no longer moves it, so the run has to be refused by its length. The fit runs on another thread so that a walk that does not end fails the test.
     /// </summary>
@@ -111,6 +110,7 @@ public class MicroQRTimingLineTest
         await Assert.That(fitted).IsFalse();
     }
 
+    /// <summary>Renders the row three pixels tall and walks it from the finder's centre column.</summary>
     private static bool Fit(bool[] modules, out float start, out float pitch, out int size, float module = PixelsPerModule, bool lightPixelAtStart = false)
     {
         const int height = 3;

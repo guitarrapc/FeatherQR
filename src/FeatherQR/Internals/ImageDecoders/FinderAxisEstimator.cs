@@ -426,7 +426,7 @@ internal static partial class FinderAxisEstimator
         inner = 0f;
         outer = 0f;
         var phase = 0;
-        // Counted in an int: a float step stops moving at 2^24, and a run that long would never leave the image
+        // Counted in an int: a float step stops growing at 2^24, and the walk could then never end
         for (var count = 1; count <= maxRunLength; count++)
         {
             float step = count;
