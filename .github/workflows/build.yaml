@@ -76,7 +76,14 @@ jobs:
         run: dotnet run tools/check_package_deps.cs -- ./artifacts
       - name: Test
         # skip output with multiple modules may stuck test
-        run: dotnet test --project tests/FeatherQR.Tests -c Release --no-build --max-parallel-test-modules 1 --timeout 8m
+        # The fuzz seed is printed before the run, so a fuzz case that hangs or crashes the run can be seen again.
+        run: |
+          FEATHERQR_FUZZ_SEED="$(od -An -N8 -td8 /dev/urandom | tr -d ' ')"
+          [[ "$FEATHERQR_FUZZ_SEED" =~ ^-?[0-9]+$ ]] || { echo "::error::no fuzz seed drawn"; exit 1; }
+          export FEATHERQR_FUZZ_SEED
+          echo "FEATHERQR_FUZZ_SEED=$FEATHERQR_FUZZ_SEED"
+          dotnet test --project tests/FeatherQR.Tests -c Release --no-build --max-parallel-test-modules 1 --timeout 8m
+        shell: bash
         env:
           # Cap TUnit parallelism to match typical GHA runner cores (avoids CPU-heavy QR/Skia tests oversubscribing).
           TUNIT_MAX_PARALLEL_TESTS: 4

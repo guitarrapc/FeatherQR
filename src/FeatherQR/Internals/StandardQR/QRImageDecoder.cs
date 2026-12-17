@@ -822,7 +822,9 @@ internal static partial class QRImageDecoder
     {
         transposed = false;
         var status = QRMatrixDecoder.DecodeMatrix(modules, dimension, destination, out charsWritten, out info);
-        if (IsSettled(status))
+        // A stream that fails with every block clean is the symbol's own, not a misread: noise passes no block without a correction.
+        // Its transpose is not tried, since a nearly empty symbol's transpose can correct to the all-zero codeword and read as an empty text.
+        if (IsSettled(status) || (status == DecodeStatus.InvalidBitstream && info.ErrorsCorrected == 0))
             return status;
 
         var result = NewResult();
