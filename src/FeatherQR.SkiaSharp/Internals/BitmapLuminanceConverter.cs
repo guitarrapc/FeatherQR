@@ -40,7 +40,10 @@ internal static class BitmapLuminanceConverter
 
         // Unsupported layout: redraw once into a known format (rare path)
         var info = new SKImageInfo(bitmap.Width, bitmap.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var converted = new SKBitmap(info);
+        using var converted = new SKBitmap();
+        // The sized constructor throws a plain Exception when the pixels cannot be allocated
+        if (!converted.TryAllocPixels(info))
+            throw new OutOfMemoryException("The bitmap could not be redrawn: its pixels could not be allocated.");
         using (var canvas = new SKCanvas(converted))
         {
             canvas.Clear(SKColors.White);
