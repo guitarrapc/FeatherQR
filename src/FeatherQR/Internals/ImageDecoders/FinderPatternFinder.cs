@@ -1043,6 +1043,9 @@ internal static partial class FinderPatternFinder
         Span<int> ys = stackalloc int[7];
         ModuleSamples(centerRowRuns, left, xs);
         ModuleSamples(columnRuns, top, ys);
+        // Past 2^23 a float holds no half pixel, so an edge found from the rounded centre can be a pixel off and put the outer samples past the image
+        if (xs[0] < 0 || ys[0] < 0 || xs[6] >= width || ys[6] >= height)
+            return false;
         for (var row = 0; row < 7; row++)
         {
             for (var column = 0; column < 7; column++)
@@ -1122,7 +1125,7 @@ internal static partial class FinderPatternFinder
     /// The centre of the middle run of five that end at <paramref name="end"/>, on an axis <paramref name="side"/> pixels long.
     /// </summary>
     /// <remarks>
-    /// The centre is always inside the image, but a float past 2^24 holds only every second pixel or fewer, and the nearest one can be the side itself. The last value below the side is returned then, so the cast every caller makes stays a pixel of the image.
+    /// The centre is always inside the image. Past 2^24 a float does not hold every pixel, so the rounded centre can compare at or past the rounded side. A float below the side is returned then, so a cast of the result stays a pixel of the image.
     /// </remarks>
     internal static float RunCentre(int end, int centreRun, int run3, int run4, int side)
     {
