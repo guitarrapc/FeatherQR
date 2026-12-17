@@ -2,7 +2,7 @@ using System.Text;
 
 namespace FeatherQR.Tests;
 
-// Any text or bytes under any options: the size form and the Create form agree, and what was created reads back as what went in.
+// Text under options valid or not, and bytes under any ECI assignment: the size form and the Create form agree, and a symbol of plain text or of bytes reads back as what went in.
 public partial class FuzzTest
 {
     private static void RoundTripCase(FuzzCase fuzz)
@@ -24,6 +24,7 @@ public partial class FuzzTest
         var options = new QRCodeGeneratorOptions();
         // FNC1 text is data under a syntax, so it reads back in another form.
         var plain = true;
+        fuzz.Detail = $"Standard QR {ecc} text \"{Escape(text)}\" ({text.Length} chars)";
         fuzz.Call("QRCodeGeneratorOptions", FuzzThrows.Argument, () =>
         {
             if (random.Next(3) == 0) options.QuietZoneSize = random.Next(20) == 0 ? random.Next(-2, 10_003) : random.Next(0, 8);
@@ -41,15 +42,18 @@ public partial class FuzzTest
             }
             if (random.Next(8) == 0)
             {
-                plain = false;
+                // A refused indicator leaves the case plain.
                 options.Fnc1 = random.Next(3) switch { 0 => Fnc1Mode.FirstPosition, 1 => Fnc1Mode.SecondPosition(random.Next(-1, 101)), _ => Fnc1Mode.SecondPosition((char)random.Next(0x40, 0x7C)) };
+                plain = false;
             }
         });
         fuzz.Detail = $"Standard QR {ecc} {options} text \"{Escape(text)}\" ({text.Length} chars)";
+        // Only a value the size form's documentation names, or an FNC1 mode, may make it throw. Content that does not fit returns false.
+        var mayRefuse = (uint)ecc > (uint)QREccLevel.H || options.QuietZoneSize is < 0 or > 10_000 || options.EciMode is not (EciMode.Default or EciMode.Utf8 or EciMode.Iso8859_1) || options.EciMode == EciMode.Iso8859_1 && !IsLatin1(text) || !plain;
 
         var sized = false;
         QRCodeCalculatedSize size = default;
-        var sizeRan = fuzz.Call("QRCodeGenerator.TryGetRequiredBufferSize", FuzzThrows.Argument, () => sized = QRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out size, options));
+        var sizeRan = fuzz.Call("QRCodeGenerator.TryGetRequiredBufferSize", mayRefuse ? FuzzThrows.Argument : FuzzThrows.Nothing, () => sized = QRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out size, options));
         QRCodeData? data = null;
         var created = fuzz.Call("QRCodeGenerator.Create", FuzzThrows.Argument, () => data = QRCodeGenerator.Create(text.AsSpan(), ecc, options));
         if (sizeRan && sized != created)
@@ -60,10 +64,9 @@ public partial class FuzzTest
             return;
         }
         if (sized && data!.Version != size.Version)
-            fuzz.Fail($"the size form names version {size.Version}, Create made {data.Version}");
+            fuzz.Fail("the size form names another version than Create makes", $"{size.Version}, Create {data.Version}");
 
-        // A lone surrogate has no encoding, and a byte order mark is not the text.
-        var comesBack = plain && IsWellFormed(text) && !options.Utf8Bom;
+        var comesBack = plain && ReadsBack(text);
         string? back = null;
         QRCodeDecodeInfo info = default;
         var ok = false;
@@ -71,11 +74,11 @@ public partial class FuzzTest
             return;
         if (comesBack)
         {
-            fuzz.Reached("text");
+            fuzz.Reached("standard qr text");
             if (!ok)
                 fuzz.Fail($"the generator's own symbol reads as {info.Status}");
             else if (back != text)
-                fuzz.Fail($"the generator's own symbol reads \"{Escape(back!)}\"");
+                fuzz.Fail("the generator's own symbol reads another text", $"\"{Escape(back!)}\"");
         }
 
         if (random.Next(6) != 0)
@@ -97,11 +100,11 @@ public partial class FuzzTest
                 return;
             }
             if (parts.Length > 1 && partInfo.StructuredAppend.Count != parts.Length)
-                fuzz.Fail($"a part of {parts.Length} names {partInfo.StructuredAppend.Count} symbols");
+                fuzz.Fail("a Structured Append part names another count", $"{partInfo.StructuredAppend.Count} of {parts.Length}");
             joined.Append(partText);
         }
         if (joined.ToString() != text)
-            fuzz.Fail($"the Structured Append parts join to \"{Escape(joined.ToString())}\"");
+            fuzz.Fail("the Structured Append parts join to another text", $"\"{Escape(joined.ToString())}\"");
     }
 
     private static void MicroQrTextRoundTrip(FuzzCase fuzz)
@@ -110,6 +113,7 @@ public partial class FuzzTest
         var text = RandomText(random, 40);
         var ecc = (MicroQREccLevel)random.Next(random.Next(20) == 0 ? 6 : 4);
         var options = new MicroQRCodeGeneratorOptions();
+        fuzz.Detail = $"Micro QR {ecc} text \"{Escape(text)}\"";
         fuzz.Call("MicroQRCodeGeneratorOptions", FuzzThrows.Argument, () =>
         {
             if (random.Next(3) == 0) options.QuietZoneSize = random.Next(0, 5);
@@ -119,9 +123,11 @@ public partial class FuzzTest
             if (random.Next(4) == 0) options.Version = (MicroQRVersion)random.Next(random.Next(20) == 0 ? 0 : 1, random.Next(20) == 0 ? 7 : 5);
         });
         fuzz.Detail = $"Micro QR {ecc} {options} text \"{Escape(text)}\"";
+        // Without a version range every level is offered by some version, so only an undefined level is refused.
+        var mayRefuse = (uint)ecc > (uint)MicroQREccLevel.Q || options.Version != default;
 
         var sized = false;
-        var sizeRan = fuzz.Call("MicroQRCodeGenerator.TryGetRequiredBufferSize", FuzzThrows.Argument, () => sized = MicroQRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out _, options));
+        var sizeRan = fuzz.Call("MicroQRCodeGenerator.TryGetRequiredBufferSize", mayRefuse ? FuzzThrows.Argument : FuzzThrows.Nothing,() => sized = MicroQRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out _, options));
         MicroQRCodeData? data = null;
         var created = fuzz.Call("MicroQRCodeGenerator.Create", FuzzThrows.Argument, () => data = MicroQRCodeGenerator.Create(text.AsSpan(), ecc, options));
         if (sizeRan && sized != created)
@@ -135,13 +141,13 @@ public partial class FuzzTest
         string? back = null;
         MicroQRCodeDecodeInfo info = default;
         var ok = false;
-        if (!fuzz.Call("MicroQRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => ok = MicroQRCodeDecoder.TryDecode(data!, out back, out info)) || !IsWellFormed(text))
+        if (!fuzz.Call("MicroQRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => ok = MicroQRCodeDecoder.TryDecode(data!, out back, out info)) || !ReadsBack(text))
             return;
-        fuzz.Reached("text");
+        fuzz.Reached("micro qr text");
         if (!ok)
             fuzz.Fail($"the generator's own symbol reads as {info.Status}");
         else if (back != text)
-            fuzz.Fail($"the generator's own symbol reads \"{Escape(back!)}\"");
+            fuzz.Fail("the generator's own symbol reads another text", $"\"{Escape(back!)}\"");
     }
 
     private static void RmQrTextRoundTrip(FuzzCase fuzz)
@@ -151,6 +157,7 @@ public partial class FuzzTest
         var ecc = (RmQREccLevel)random.Next(random.Next(20) == 0 ? 4 : 2);
         var options = new RmQRCodeGeneratorOptions();
         var plain = true;
+        fuzz.Detail = $"rMQR {ecc} text \"{Escape(text)}\" ({text.Length} chars)";
         fuzz.Call("RmQRCodeGeneratorOptions", FuzzThrows.Argument, () =>
         {
             if (random.Next(3) == 0) options.QuietZoneSize = random.Next(0, 5);
@@ -162,14 +169,16 @@ public partial class FuzzTest
             if (random.Next(4) == 0) options.EciMode = random.Next(2) == 0 ? EciMode.Utf8 : EciMode.Iso8859_1;
             if (random.Next(8) == 0)
             {
-                plain = false;
                 options.Fnc1 = random.Next(2) == 0 ? Fnc1Mode.FirstPosition : Fnc1Mode.SecondPosition(random.Next(0, 100));
+                plain = false;
             }
         });
         fuzz.Detail = $"rMQR {ecc} {options} text \"{Escape(text)}\" ({text.Length} chars)";
+        // As for Standard QR, and a version and height set together may disagree.
+        var mayRefuse = (uint)ecc > (uint)RmQREccLevel.H || !Enum.IsDefined(options.FitStrategy) || options.Height is { } h && !Enum.IsDefined(h) || options.Version is { } v && !Enum.IsDefined(v) || options.Height is not null && options.Version is not null || options.EciMode == EciMode.Iso8859_1 && !IsLatin1(text) || !plain;
 
         var sized = false;
-        var sizeRan = fuzz.Call("RmQRCodeGenerator.TryGetRequiredBufferSize", FuzzThrows.Argument, () => sized = RmQRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out _, options));
+        var sizeRan = fuzz.Call("RmQRCodeGenerator.TryGetRequiredBufferSize", mayRefuse ? FuzzThrows.Argument : FuzzThrows.Nothing,() => sized = RmQRCodeGenerator.TryGetRequiredBufferSize(text.AsSpan(), ecc, out _, options));
         RmQRCodeData? data = null;
         var created = fuzz.Call("RmQRCodeGenerator.Create", FuzzThrows.Argument, () => data = RmQRCodeGenerator.Create(text.AsSpan(), ecc, options));
         if (sizeRan && sized != created)
@@ -183,13 +192,13 @@ public partial class FuzzTest
         string? back = null;
         RmQRCodeDecodeInfo info = default;
         var ok = false;
-        if (!fuzz.Call("RmQRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => ok = RmQRCodeDecoder.TryDecode(data!, out back, out info)) || !plain || !IsWellFormed(text))
+        if (!fuzz.Call("RmQRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => ok = RmQRCodeDecoder.TryDecode(data!, out back, out info)) || !plain || !ReadsBack(text))
             return;
-        fuzz.Reached("text");
+        fuzz.Reached("rmqr text");
         if (!ok)
             fuzz.Fail($"the generator's own symbol reads as {info.Status}");
         else if (back != text)
-            fuzz.Fail($"the generator's own symbol reads \"{Escape(back!)}\"");
+            fuzz.Fail("the generator's own symbol reads another text", $"\"{Escape(back!)}\"");
     }
 
     private static void BytesRoundTrip(FuzzCase fuzz)
@@ -203,24 +212,29 @@ public partial class FuzzTest
                 payload[i] = (byte)('0' + payload[i] % 10);
         }
         int? eci = random.Next(3) == 0 ? (random.Next(10) == 0 ? random.Next(-2, 1_000_002) : random.Next(0, 900)) : null;
+        // Under the default options the size form refuses only an assignment outside 0 to 999999. Bytes that do not fit return false.
+        var eciRefused = eci is < 0 or > 999_999;
 
         byte[]? back = null;
         var ok = false;
         var status = DecodeStatus.Success;
         int? eciBack = null;
         bool sized = false, sizeRan, created;
+        string reached;
+        var decoded = false;
         switch (random.Next(3))
         {
             case 0:
                 {
                     var ecc = (QREccLevel)random.Next(4);
+                    reached = "standard qr bytes";
                     fuzz.Detail = $"Standard QR {ecc} ECI {eci} bytes {Hex(payload)}";
                     QRCodeData? data = null;
-                    sizeRan = fuzz.Call("QRCodeGenerator.TryGetRequiredBufferSize(bytes)", FuzzThrows.Argument, () => sized = QRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _, default, eci));
+                    sizeRan = fuzz.Expect("QRCodeGenerator.TryGetRequiredBufferSize(bytes)", eciRefused, () => sized = QRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _, default, eci));
                     created = fuzz.Call("QRCodeGenerator.Create(bytes)", FuzzThrows.Argument, () => data = QRCodeGenerator.Create(payload, ecc, default, eci));
                     if (created)
                     {
-                        fuzz.Call("QRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = QRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; eciBack = info.EciAssignment; });
+                        decoded = fuzz.Call("QRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = QRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; eciBack = info.EciAssignment; });
                         // The bytes need not be text in any character set: the text read only has to return.
                         fuzz.Call("QRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => QRCodeDecoder.TryDecode(data!, out _, out _));
                     }
@@ -229,13 +243,14 @@ public partial class FuzzTest
             case 1:
                 {
                     var ecc = (RmQREccLevel)random.Next(2);
+                    reached = "rmqr bytes";
                     fuzz.Detail = $"rMQR {ecc} ECI {eci} bytes {Hex(payload)}";
                     RmQRCodeData? data = null;
-                    sizeRan = fuzz.Call("RmQRCodeGenerator.TryGetRequiredBufferSize(bytes)", FuzzThrows.Argument, () => sized = RmQRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _, default, eci));
+                    sizeRan = fuzz.Expect("RmQRCodeGenerator.TryGetRequiredBufferSize(bytes)", eciRefused, () => sized = RmQRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _, default, eci));
                     created = fuzz.Call("RmQRCodeGenerator.Create(bytes)", FuzzThrows.Argument, () => data = RmQRCodeGenerator.Create(payload, ecc, default, eci));
                     if (created)
                     {
-                        fuzz.Call("RmQRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = RmQRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; eciBack = info.EciAssignment; });
+                        decoded = fuzz.Call("RmQRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = RmQRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; eciBack = info.EciAssignment; });
                         fuzz.Call("RmQRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => RmQRCodeDecoder.TryDecode(data!, out _, out _));
                     }
                     break;
@@ -246,12 +261,13 @@ public partial class FuzzTest
                         payload = payload[..random.Next(20)];
                     eci = null;
                     var ecc = (MicroQREccLevel)random.Next(4);
+                    reached = "micro qr bytes";
                     fuzz.Detail = $"Micro QR {ecc} bytes {Hex(payload)}";
                     MicroQRCodeData? data = null;
-                    sizeRan = fuzz.Call("MicroQRCodeGenerator.TryGetRequiredBufferSize(bytes)", FuzzThrows.Argument, () => sized = MicroQRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _));
+                    sizeRan = fuzz.Expect("MicroQRCodeGenerator.TryGetRequiredBufferSize(bytes)", false, () => sized = MicroQRCodeGenerator.TryGetRequiredBufferSize(payload, ecc, out _));
                     created = fuzz.Call("MicroQRCodeGenerator.Create(bytes)", FuzzThrows.Argument, () => data = MicroQRCodeGenerator.Create(payload, ecc));
                     if (created)
-                        fuzz.Call("MicroQRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = MicroQRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; });
+                        decoded = fuzz.Call("MicroQRCodeDecoder.TryDecodeBytes(data)", FuzzThrows.Nothing, () => { ok = MicroQRCodeDecoder.TryDecodeBytes(data!, out back, out var info); status = info.Status; });
                     break;
                 }
         }
@@ -263,12 +279,14 @@ public partial class FuzzTest
             fuzz.Reached("refused");
             return;
         }
-        fuzz.Reached("bytes");
+        fuzz.Reached(reached);
+        if (!decoded)
+            return;
         if (!ok)
             fuzz.Fail($"the generator's own symbol reads as {status}");
         else if (!back.AsSpan().SequenceEqual(payload))
-            fuzz.Fail($"the generator's own symbol reads {Hex(back)}");
+            fuzz.Fail("the generator's own symbol reads other bytes", Hex(back));
         else if (eciBack != eci)
-            fuzz.Fail($"the ECI assignment reads back as {eciBack}");
+            fuzz.Fail("the ECI assignment reads back as another", $"{eciBack}");
     }
 }

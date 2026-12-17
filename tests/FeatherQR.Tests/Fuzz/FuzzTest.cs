@@ -6,7 +6,7 @@ namespace FeatherQR.Tests;
 /// Properties every input must keep, held over random cases: what a caller cannot have planned for, where the other tests hold the cases someone thought of.
 /// </summary>
 /// <remarks>
-/// Each test is one target of <see cref="FuzzRun"/>. A failure names the seed and the case, and that pair in the environment runs the case alone.
+/// Each test is one target of <see cref="FuzzRun"/>. A failing case names the seed and its index, and that pair in the environment runs the case alone.
 /// The seed is new every run. A case count is sized for the test suite, and the fuzz workflow runs the same targets by time.
 /// </remarks>
 public partial class FuzzTest
@@ -25,7 +25,7 @@ public partial class FuzzTest
     public void RmQrStream() => FuzzRun.Run("rmqr-stream", 600, RmQrStreamCase, "decoded", "refused", "image");
 
     [Test]
-    public void RoundTrip() => FuzzRun.Run("roundtrip", 6000, RoundTripCase, "text", "bytes", "refused", "structured append");
+    public void RoundTrip() => FuzzRun.Run("roundtrip", 6000, RoundTripCase, "standard qr text", "micro qr text", "rmqr text", "standard qr bytes", "micro qr bytes", "rmqr bytes", "refused", "structured append");
 
     [Test]
     public void SerializedForm() => FuzzRun.Run("serialized-form", 5000, SerializedFormCase, "restored", "refused");
@@ -79,6 +79,14 @@ public partial class FuzzTest
         }
         return true;
     }
+
+    /// <summary>
+    /// Whether a symbol of the text reads it back: every surrogate has its pair, and no U+FEFF leads it.
+    /// A reader takes a leading U+FEFF for a byte order mark and drops it, as the encoder's design records.
+    /// </summary>
+    private static bool ReadsBack(string text) => IsWellFormed(text) && !text.StartsWith('﻿');
+
+    private static bool IsLatin1(string text) => !text.AsSpan().ContainsAnyExceptInRange('\0', 'ÿ');
 
     /// <summary>A text of one character class, or of all of them mixed: digits, alphanumeric, ASCII, Latin-1, kana and kanji, pairs, lone surrogates, any code unit.</summary>
     private static string RandomText(FuzzRandom random, int maxLength)

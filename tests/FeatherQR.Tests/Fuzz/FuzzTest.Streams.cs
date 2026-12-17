@@ -4,7 +4,7 @@ using FeatherQR.Internals.StandardQR;
 
 namespace FeatherQR.Tests;
 
-// Symbols whose error correction is right and whose data stream is anything: the one way past the error correction to the segment decoders.
+// Symbols whose error correction is right and whose data stream is anything: the one way to put an arbitrary data stream past the error correction into the segment decoders.
 // A random matrix or image stops at the format information or the error correction.
 public partial class FuzzTest
 {
@@ -58,8 +58,8 @@ public partial class FuzzTest
         };
         var read = CheckStreamSymbol(fuzz, symbol);
 
-        // The same matrix restored from its serialized form reads the same.
-        if (random.Next(4) == 0)
+        // The same matrix restored from its serialized form reads the same, when the matrix read returned.
+        if (random.Next(4) == 0 && read is { } matrix)
         {
             var raw = new byte[4 + (size * size + 7) / 8];
             "QRR"u8.CopyTo(raw);
@@ -78,7 +78,7 @@ public partial class FuzzTest
             string? text = null;
             var ok = false;
             fuzz.Call("QRCodeDecoder.TryDecode(data)", FuzzThrows.Nothing, () => ok = QRCodeDecoder.TryDecode(restored!, out text, out _));
-            if (ok != read.Ok || (ok && text != read.Text))
+            if (ok != matrix.Ok || (ok && text != matrix.Text))
                 fuzz.Fail("the restored data reads differently from its matrix");
         }
     }
@@ -147,12 +147,12 @@ public partial class FuzzTest
     /// <summary>
     /// What any data stream in a well-formed symbol must keep: no exception, a status that is about the stream, the forms agreeing with each other, and nothing written outside a destination.
     /// </summary>
-    private static (bool Ok, string? Text) CheckStreamSymbol(FuzzCase fuzz, StreamSymbol symbol)
+    private static (bool Ok, string? Text)? CheckStreamSymbol(FuzzCase fuzz, StreamSymbol symbol)
     {
         var random = fuzz.Random;
         (bool Ok, string? Text, DecodeStatus Status, string Info) text = default;
         if (!fuzz.Call($"{symbol.Name}.TryDecode", FuzzThrows.Nothing, () => text = symbol.Text(symbol)))
-            return default;
+            return null;
         fuzz.Reached(text.Ok ? "decoded" : "refused");
 
         if (text.Ok != (text.Status == DecodeStatus.Success))
@@ -160,9 +160,9 @@ public partial class FuzzTest
         if (IsAboutTheSymbol(text.Status))
             fuzz.Fail($"a well-formed symbol reports {text.Status}");
         if (text.Ok && text.Info != symbol.Built)
-            fuzz.Fail($"the read reports \"{text.Info}\" for a symbol built as \"{symbol.Built}\"");
+            fuzz.Fail("the read reports another version, level or mask", $"\"{text.Info}\" for a symbol built as \"{symbol.Built}\"");
         if (text.Ok && text.Text!.Length > symbol.MaxLength)
-            fuzz.Fail($"a text of {text.Text.Length} chars from a version whose maximum is {symbol.MaxLength}");
+            fuzz.Fail("a text longer than its version holds", $"{text.Text.Length} chars, at most {symbol.MaxLength}");
 
         // The maximum length takes any text, so the status is the string form's.
         var chars = Guarded(symbol.MaxLength, CharGuard);
@@ -171,6 +171,8 @@ public partial class FuzzTest
         {
             if (into.Status != text.Status)
                 fuzz.Fail($"the destination form reports {into.Status}, the string form {text.Status}");
+            else if (into.Ok && (uint)into.Written > (uint)symbol.MaxLength)
+                fuzz.Fail("the destination form reports a count outside the destination", $"{into.Written} of {symbol.MaxLength}");
             else if (into.Ok && !chars.AsSpan(Guard, into.Written).SequenceEqual(text.Text))
                 fuzz.Fail("the destination form writes another text");
             if (!Intact(chars, symbol.MaxLength, CharGuard))
@@ -194,7 +196,7 @@ public partial class FuzzTest
                 if (fuzz.Call($"{symbol.Name}.TryDecode(destination)", FuzzThrows.Nothing, () => into = symbol.TextInto(symbol, chars, shorter)))
                 {
                     if (into.Status != DecodeStatus.DestinationTooSmall)
-                        fuzz.Fail($"a destination of {shorter} for {length} chars reports {into.Status}");
+                        fuzz.Fail($"a short destination for chars reports {into.Status}", $"{shorter} for {length} chars");
                     if (!Intact(chars, shorter, CharGuard))
                         fuzz.Fail("chars written outside a short destination");
                 }
@@ -226,7 +228,7 @@ public partial class FuzzTest
                     if (fuzz.Call($"{symbol.Name}.TryDecodeBytes(destination)", FuzzThrows.Nothing, () => into = symbol.BytesInto(symbol, destination, shorter)))
                     {
                         if (into.Status != DecodeStatus.DestinationTooSmall)
-                            fuzz.Fail($"a destination of {shorter} for {length} bytes reports {into.Status}");
+                            fuzz.Fail($"a short destination for bytes reports {into.Status}", $"{shorter} for {length} bytes");
                         if (!Intact(destination, shorter, ByteGuard))
                             fuzz.Fail("bytes written outside a short destination");
                     }
@@ -242,7 +244,7 @@ public partial class FuzzTest
             var luminance = Render(symbol.Modules, symbol.Width, symbol.Height, random.Next(3, 6), 4, out var width, out var height);
             (bool Ok, string? Text) image = default;
             if (fuzz.Call($"{symbol.Name}.TryDecodeImage", FuzzThrows.Nothing, () => image = symbol.ImageText(luminance, width, height)) && image.Ok && text.Ok && image.Text != text.Text)
-                fuzz.Fail($"the image reads \"{Escape(image.Text!)}\", the matrix \"{Escape(text.Text!)}\"");
+                fuzz.Fail("the image reads another text than the matrix", $"\"{Escape(image.Text!)}\", the matrix \"{Escape(text.Text!)}\"");
         }
         return (text.Ok, text.Text);
     }

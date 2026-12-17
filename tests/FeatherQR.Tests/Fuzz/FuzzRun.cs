@@ -9,7 +9,7 @@ internal enum FuzzThrows
     /// <summary>None: the arguments are ones the call takes.</summary>
     Nothing,
 
-    /// <summary>An <see cref="ArgumentException"/>, where the case cannot tell whether the arguments are taken.</summary>
+    /// <summary>An <see cref="ArgumentException"/>.</summary>
     Argument,
 
     /// <summary>What a restore documents for bytes that are not a symbol: <see cref="InvalidDataException"/> and <see cref="InvalidOperationException"/>.</summary>
@@ -17,10 +17,13 @@ internal enum FuzzThrows
 
     /// <summary><see cref="Restore"/>, and an <see cref="ArgumentException"/> for an argument beside the bytes.</summary>
     RestoreOrArgument,
+
+    /// <summary>What a restore documents for bytes that hold every module their header names: <see cref="InvalidDataException"/>.</summary>
+    RestoreWhole,
 }
 
 /// <summary>
-/// Runs one fuzz target: random cases from a seed, each replayable alone, with every broken property collected and reported with its replay line.
+/// Runs one fuzz target: random cases from a seed, each replayable alone.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -37,8 +40,14 @@ internal sealed class FuzzRun
     public const string SecondsVariable = "FEATHERQR_FUZZ_SECONDS";
     public const string ReplayVariable = "FEATHERQR_FUZZ_REPLAY";
 
+    /// <summary>Every target's name, so a replay line that names none of them fails instead of running nothing.</summary>
+    public static readonly string[] Targets = ["standardqr-stream", "microqr-stream", "rmqr-stream", "roundtrip", "serialized-form", "image-writer", "damaged-image", "luminance"];
+
     // One seed for every target in the process, so one line replays any of them.
-    private static readonly long ProcessSeed = long.TryParse(Environment.GetEnvironmentVariable(SeedVariable), out var seed) ? seed : Random.Shared.NextInt64();
+    // A seed that does not parse is null, so a mistyped replay fails instead of running a new seed.
+    private static readonly long? ProcessSeed = Environment.GetEnvironmentVariable(SeedVariable) is { Length: > 0 } given
+        ? long.TryParse(given, out var seed) ? seed : null
+        : Random.Shared.NextInt64();
     private const int ReportedFindings = 10;
 
     private readonly string _target;
@@ -58,14 +67,23 @@ internal sealed class FuzzRun
     /// </summary>
     public static void Run(string target, int cases, Action<FuzzCase> body, params string[] mustReach)
     {
-        var run = new FuzzRun(target, ProcessSeed);
+        if (Array.IndexOf(Targets, target) < 0)
+            throw new InvalidOperationException($"{target} is not in {nameof(FuzzRun)}.{nameof(Targets)}.");
+        if (ProcessSeed is not { } processSeed)
+            throw new InvalidOperationException($"{SeedVariable} is not a 64-bit integer.");
+        var run = new FuzzRun(target, processSeed);
 
         var replay = Environment.GetEnvironmentVariable(ReplayVariable);
         if (!string.IsNullOrEmpty(replay))
         {
-            // Another target's case: this target has nothing to run.
+            // A case replayed under a seed drawn now is another case, and would pass for the wrong reason.
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SeedVariable)))
+                throw new InvalidOperationException($"{ReplayVariable} needs the {SeedVariable} of the run it came from.");
             var at = replay.LastIndexOf(':');
-            if (at < 0 || replay.AsSpan(0, at).SequenceEqual(target) is false || !long.TryParse(replay.AsSpan(at + 1), out var index))
+            if (at < 0 || Array.IndexOf(Targets, replay[..at]) < 0 || !long.TryParse(replay.AsSpan(at + 1), out var index))
+                throw new InvalidOperationException($"{ReplayVariable} is not target:index with one of the targets {string.Join(", ", Targets)}.");
+            // Another target's case: this target has nothing to run.
+            if (replay[..at] != target)
                 return;
             run.One(index, body);
             run.ThrowIfAny(1);
@@ -88,7 +106,7 @@ internal sealed class FuzzRun
         foreach (var name in mustReach)
         {
             if (!run._reached.ContainsKey(name))
-                run._findings[$"no case reached \"{name}\""] = (1, $"{ran} cases");
+                run._findings[$"no case reached \"{name}\""] = (1, $"{SeedVariable}={run._seed}, {ran} cases");
         }
         run.ThrowIfAny(ran);
     }
@@ -142,6 +160,9 @@ internal sealed class FuzzCase(FuzzRun run, FuzzRandom random)
     /// <summary>Records that the run got as far as <paramref name="name"/>, for the run's premise.</summary>
     public void Reached(string name) => run.Reached(name);
 
+    /// <summary>Records a broken property, with what this case observed kept out of its name so one defect is one finding.</summary>
+    public void Fail(string what, string observed) => run.Add(what, $"{Detail}: {observed}");
+
     /// <summary>Records a broken property.</summary>
     public void Fail(string what, Exception? exception = null)
     {
@@ -186,6 +207,7 @@ internal sealed class FuzzCase(FuzzRun run, FuzzRandom random)
                 FuzzThrows.Argument => e is ArgumentException,
                 FuzzThrows.Restore => IsRestoreRefusal(e),
                 FuzzThrows.RestoreOrArgument => IsRestoreRefusal(e) || e is ArgumentException,
+                FuzzThrows.RestoreWhole => e is InvalidDataException,
                 _ => false,
             };
             if (!allowed)

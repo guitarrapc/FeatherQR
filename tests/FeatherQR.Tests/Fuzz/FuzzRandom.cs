@@ -20,7 +20,7 @@ internal sealed class FuzzRandom
         foreach (var c in target)
             name = (name ^ c) * 1099511628211ul;
 
-        // Each input passes through the mixer before the next is added, so no two of (seed, target, index) share a state by their sum.
+        // Each input passes through the mixer before the next joins it, so two different (seed, target, index) do not reach one state by cancelling out.
         var state = (ulong)seed;
         state = SplitMix64(ref state) ^ name;
         state = SplitMix64(ref state) ^ (ulong)index;

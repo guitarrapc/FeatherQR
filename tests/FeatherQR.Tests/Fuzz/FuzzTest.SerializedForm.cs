@@ -4,7 +4,7 @@ using FeatherQR.Internals.RmQR;
 
 namespace FeatherQR.Tests;
 
-// Serialized symbols, damaged or not, given to any of the three data types: a restore throws only what it documents, and whatever it returns is a symbol every member works on.
+// Serialized symbols, damaged or not, given to any of the three data types: a restore throws only what it documents, and what it returns is a symbol of its version's size.
 public partial class FuzzTest
 {
     /// <summary>A generated symbol of a random symbology (0 Standard QR, 1 Micro QR, 2 rMQR).</summary>
@@ -38,23 +38,27 @@ public partial class FuzzTest
     {
         var random = fuzz.Random;
         var (data, symbology, madeWith) = AnySymbol(random);
+        fuzz.Detail = $"symbology {symbology}";
         var raw = data switch { QRCodeData d => d.GetRawData(), MicroQRCodeData d => d.GetRawData(), _ => ((RmQRCodeData)data).GetRawData() };
         var bytes = (byte[])raw.Clone();
+        // Bytes that keep a header of their own type and every module it names.
+        var whole = false;
         switch (random.Next(10))
         {
             case 0:
                 break;
             case 8 or 9:
                 {
-                    // Random bytes do not pass the format information, so the sizes no version has are reached with it kept.
+                    // Random bytes do not pass the format information, so this keeps a real symbol's modules and changes only the size.
                     var (width, height) = data switch { QRCodeData d => (d.Size, d.Size), MicroQRCodeData d => (d.Size, d.Size), _ => (((RmQRCodeData)data).Width, ((RmQRCodeData)data).Height) };
                     (width, height) = (width - 2 * madeWith, height - 2 * madeWith);
                     var (newWidth, newHeight) = (AnotherSize(random, width), AnotherSize(random, height));
                     if (symbology == 0 || random.Next(2) == 0)
                         newHeight = symbology == 2 ? height : newWidth;
                     bytes = Resized(data, madeWith, newWidth, newHeight);
+                    whole = true;
                     if (newWidth == width && newHeight == height && !bytes.AsSpan().SequenceEqual(raw))
-                        fuzz.Fail("the serialized form is not the header and the modules row by row");
+                        fuzz.Fail("the serialized form is not the header and the modules row by row", $"{width} x {height}");
                     break;
                 }
             case 1:
@@ -63,9 +67,10 @@ public partial class FuzzTest
             case 2:
                 bytes = [.. raw, .. new byte[random.Next(1, 40)]];
                 random.NextBytes(bytes.AsSpan(raw.Length));
+                whole = true;
                 break;
             case 3:
-                // The header's size fields.
+                // A byte past the magic: a type or size field, or a Standard QR's first modules.
                 bytes[Math.Min(3 + random.Next(3), bytes.Length - 1)] = (byte)random.Next(256);
                 break;
             case 4:
@@ -90,6 +95,12 @@ public partial class FuzzTest
         var restoreAs = random.Next(4) == 0 ? random.Next(3) : symbology;
         fuzz.Detail = $"symbology {symbology} restored as {restoreAs}, quiet zone {quietZone}, bytes {Hex(bytes)}";
         var throws = quietZone is >= 0 and <= 10_000 ? FuzzThrows.Restore : FuzzThrows.RestoreOrArgument;
+        // A type's own bytes, unchanged, restore. The serialized form holds no quiet zone, so any valid one is taken.
+        if (throws == FuzzThrows.Restore && restoreAs == symbology && bytes.AsSpan().SequenceEqual(raw))
+            throws = FuzzThrows.Nothing;
+        // Whole bytes cannot end before the matrix is filled.
+        else if (throws == FuzzThrows.Restore && restoreAs == symbology && whole)
+            throws = FuzzThrows.RestoreWhole;
 
         switch (restoreAs)
         {
@@ -134,7 +145,7 @@ public partial class FuzzTest
         => random.Next(4) switch { 0 => size, 1 => Math.Clamp(size + random.Next(-4, 5), 0, 255), 2 => random.Next(0, 30), _ => random.Next(256) };
 
     /// <summary>
-    /// The symbol's serialized form under another size. The modules near each corner stay near it, so the format information stays where a symbol of that size holds it.
+    /// The symbol's serialized form under another size, each module copied from one of the symbol's own.
     /// </summary>
     private static byte[] Resized(object data, int quietZone, int width, int height)
     {
@@ -167,7 +178,7 @@ public partial class FuzzTest
     {
         fuzz.Reached("restored");
         if (!sizeIsTheVersions)
-            fuzz.Fail($"a restored symbol of {width} x {height} modules is not its version's size");
+            fuzz.Fail("a restored symbol is not its version's size", $"{width} x {height} modules");
         fuzz.Call("the properties", FuzzThrows.Nothing, properties);
         // A quiet zone of thousands of modules is a legal restore and a huge image: the members above are enough for it.
         if (width > 400 || height > 400)
@@ -187,6 +198,11 @@ public partial class FuzzTest
             var covered = new bool[width * height];
             foreach (var r in rectangles())
             {
+                if (r.X < 0 || r.Y < 0 || r.Width < 0 || r.Height < 0 || (long)r.X + r.Width > width || (long)r.Y + r.Height > height)
+                {
+                    fuzz.Fail("a module rectangle leaves the symbol", $"{r.X},{r.Y} {r.Width} x {r.Height} in {width} x {height}");
+                    return;
+                }
                 for (var row = r.Y; row < r.Y + r.Height; row++)
                 {
                     for (var column = r.X; column < r.X + r.Width; column++)

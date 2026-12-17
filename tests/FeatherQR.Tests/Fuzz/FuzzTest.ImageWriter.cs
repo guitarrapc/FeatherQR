@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace FeatherQR.Tests;
 
-// Any image options on any symbol: a value is refused with an argument exception or drawn, the size, rectangle, pixel, PNG and SVG forms agree, and pixels stay inside the destination.
+// Any image options on any symbol: a value is refused with an argument exception or drawn, the sizes the forms report agree, the SVG is well-formed, and pixels stay inside the destination and off the bytes between rows.
 public partial class FuzzTest
 {
     // Above this the forms are only sized, not drawn.
@@ -18,6 +18,7 @@ public partial class FuzzTest
         void Set(string name, object? value, Action assign)
         {
             set.Append(name).Append('=').Append(value ?? "null").Append(' ');
+            fuzz.Detail = $"symbology {symbology} {set}";
             fuzz.Call($"SymbolImageOptions.{name}", FuzzThrows.Argument, assign);
         }
 
@@ -54,18 +55,24 @@ public partial class FuzzTest
 
         Func<ImageSize> getSize = data switch { QRCodeData d => () => SymbolImageWriter.GetImageSize(d, options), MicroQRCodeData d => () => SymbolImageWriter.GetImageSize(d, options), _ => () => SymbolImageWriter.GetImageSize((RmQRCodeData)data, options) };
         Func<ImageRect> getRectangle = data switch { QRCodeData d => () => SymbolImageWriter.GetSymbolRectangle(d, options), MicroQRCodeData d => () => SymbolImageWriter.GetSymbolRectangle(d, options), _ => () => SymbolImageWriter.GetSymbolRectangle((RmQRCodeData)data, options) };
+        // GetImageSize refuses an icon that does not fit, a set size that gives a module under one pixel, and a side past an int.
+        // A set side of at least one pixel a module, up to 100,000, keeps every side inside an int.
+        var (columns, rows) = data switch { QRCodeData d => (d.Size, d.Size), MicroQRCodeData d => (d.Size, d.Size), _ => (((RmQRCodeData)data).Width, ((RmQRCodeData)data).Height) };
+        static bool SideTaken(int set, int modules) => set == 0 || set >= modules && set <= 100_000;
+        var mayRefuse = options.IconSizeModules != 0 || !options.IconImage.IsEmpty
+            || (options.Width != 0 || options.Height != 0 ? !SideTaken(options.Width, columns) || !SideTaken(options.Height, rows) : (long)Math.Max(columns, rows) * options.ModulePixelSize > int.MaxValue);
         ImageSize size = default;
-        if (!fuzz.Call("SymbolImageWriter.GetImageSize", FuzzThrows.Argument, () => size = getSize()))
+        if (!fuzz.Call("SymbolImageWriter.GetImageSize", mayRefuse ? FuzzThrows.Argument : FuzzThrows.Nothing, () => size = getSize()))
         {
             fuzz.Reached("refused");
             return;
         }
         if (size.Width <= 0 || size.Height <= 0)
-            fuzz.Fail($"an image of {size.Width} x {size.Height}");
+            fuzz.Fail("an image without pixels", $"{size.Width} x {size.Height}");
         ImageRect rectangle = default;
         // Options one form takes, every form takes.
         if (fuzz.Call("SymbolImageWriter.GetSymbolRectangle", FuzzThrows.Nothing, () => rectangle = getRectangle()) && (rectangle.X < 0 || rectangle.Y < 0 || rectangle.Width <= 0 || rectangle.Height <= 0 || (long)rectangle.X + rectangle.Width > size.Width || (long)rectangle.Y + rectangle.Height > size.Height))
-            fuzz.Fail($"the symbol rectangle {rectangle.X},{rectangle.Y} {rectangle.Width} x {rectangle.Height} leaves the image {size.Width} x {size.Height}");
+            fuzz.Fail("the symbol rectangle leaves the image", $"{rectangle.X},{rectangle.Y} {rectangle.Width} x {rectangle.Height} in {size.Width} x {size.Height}");
         if ((long)size.Width * size.Height > DrawnPixelLimit)
             return;
 
@@ -81,7 +88,7 @@ public partial class FuzzTest
             if (png!.Length < 24 || !png.AsSpan(0, 8).SequenceEqual((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
                 fuzz.Fail("a PNG without its signature");
             else if (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)) != size.Width || System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)) != size.Height)
-                fuzz.Fail($"the PNG header's size is not GetImageSize's {size.Width} x {size.Height}");
+                fuzz.Fail("the PNG header's size is not GetImageSize's", $"{size.Width} x {size.Height}");
         }
         string? svg = null;
         if (fuzz.Call("SymbolImageWriter.GetSvgString", FuzzThrows.Nothing, () => svg = getSvg()))
@@ -92,7 +99,7 @@ public partial class FuzzTest
             ImageRect icon = default;
             if (fuzz.Expect("SymbolImageWriter.GetIconRectangle", options.IconSizeModules == 0, () => icon = SymbolImageWriter.GetIconRectangle(standard, options))
                 && (icon.X < rectangle.X || icon.Y < rectangle.Y || icon.Width <= 0 || icon.Height <= 0 || icon.X + icon.Width > rectangle.X + rectangle.Width || icon.Y + icon.Height > rectangle.Y + rectangle.Height))
-                fuzz.Fail($"the icon rectangle {icon.X},{icon.Y} {icon.Width} x {icon.Height} leaves the symbol");
+                fuzz.Fail("the icon rectangle leaves the symbol", $"{icon.X},{icon.Y} {icon.Width} x {icon.Height}");
         }
     }
 
@@ -104,19 +111,36 @@ public partial class FuzzTest
         var random = fuzz.Random;
         var layout = (PixelLayout)random.Next(random.Next(15) == 0 ? 9 : 7);
         var premultiplied = random.Next(2) == 0;
+        fuzz.Detail += $", {layout} premultiplied {premultiplied}";
         var pixelBytes = layout switch { PixelLayout.Gray8 => 1, PixelLayout.Rgb24 or PixelLayout.Bgr24 => 3, _ => 4 };
         var needed = 0;
         Func<int> getNeeded = data switch { QRCodeData d => () => SymbolImageWriter.GetPixelBufferSize(d, layout, options), MicroQRCodeData d => () => SymbolImageWriter.GetPixelBufferSize(d, layout, options), _ => () => SymbolImageWriter.GetPixelBufferSize((RmQRCodeData)data, layout, options) };
-        if (!fuzz.Expect("SymbolImageWriter.GetPixelBufferSize", (uint)layout > (uint)PixelLayout.Bgr888x, () => needed = getNeeded()))
+        var undefined = (uint)layout > (uint)PixelLayout.Bgr888x;
+        if (!fuzz.Expect("SymbolImageWriter.GetPixelBufferSize", undefined, () => needed = getNeeded()))
+        {
+            if (undefined)
+            {
+                // Room for the widest pixel, so the layout is the only thing to refuse.
+                var room = new byte[size.Width * size.Height * 4];
+                Action writeUndefined = data switch
+                {
+                    QRCodeData d => () => SymbolImageWriter.TryWritePixels(d, room, layout, premultiplied, out _, out _, options),
+                    MicroQRCodeData d => () => SymbolImageWriter.TryWritePixels(d, room, layout, premultiplied, out _, out _, options),
+                    _ => () => SymbolImageWriter.TryWritePixels((RmQRCodeData)data, room, layout, premultiplied, out _, out _, options),
+                };
+                fuzz.Expect("SymbolImageWriter.TryWritePixels", true, writeUndefined);
+            }
             return;
+        }
         if (needed != size.Width * size.Height * pixelBytes)
-            fuzz.Fail($"a pixel buffer of {needed} bytes for {size.Width} x {size.Height} {layout}");
+            fuzz.Fail($"GetPixelBufferSize is not the image's size for {layout}", $"{needed} bytes for {size.Width} x {size.Height}");
 
         // The tight form with a destination too short, exact or too long, or the row form with rows of any length.
         var rowBytes = random.Next(4) == 0 ? size.Width * pixelBytes + random.Next(-3, 9) : -1;
         var length = rowBytes >= 0
             ? Math.Max(0, Math.Max(0, rowBytes) * size.Height + random.Next(-2, 3))
             : random.Next(4) switch { 0 => Math.Max(0, needed - random.Next(1, 9)), 1 => needed + random.Next(1, 9), _ => needed };
+        fuzz.Detail += $", rows of {rowBytes} bytes into {length}";
         var destination = Guarded(length, ByteGuard);
         var wrote = false;
         int width = 0, height = 0;
@@ -138,11 +162,24 @@ public partial class FuzzTest
             if (!wrote)
                 fuzz.Reached("short destination");
             if (wrote && (width != size.Width || height != size.Height))
-                fuzz.Fail($"TryWritePixels reports {width} x {height}, GetImageSize {size.Width} x {size.Height} ({form})");
+                fuzz.Fail("TryWritePixels reports another size than GetImageSize", $"{width} x {height}, GetImageSize {size.Width} x {size.Height} ({form})");
             if (wrote != fits)
-                fuzz.Fail($"TryWritePixels returns {wrote} ({form})");
+                fuzz.Fail($"TryWritePixels returns {wrote} for a destination that {(fits ? "fits" : "does not fit")}", form);
+            // The bytes between rows and past the last row are documented as left as they were.
+            if (wrote && fits && size.Height > 0 && !RowGapsIntact(destination.AsSpan(Guard, length), rowBytes >= 0 ? rowBytes : rowLength, rowLength, size.Height))
+                fuzz.Fail("pixels written between rows or past the image", form);
         }
         if (!Intact(destination, length, ByteGuard))
-            fuzz.Fail($"pixels written outside the destination ({form})");
+            fuzz.Fail("pixels written outside the destination", form);
+    }
+
+    private static bool RowGapsIntact(ReadOnlySpan<byte> destination, int rowBytes, int rowLength, int height)
+    {
+        for (var y = 0; y < height - 1; y++)
+        {
+            if (destination.Slice(y * rowBytes + rowLength, rowBytes - rowLength).IndexOfAnyExcept(ByteGuard) >= 0)
+                return false;
+        }
+        return destination[((height - 1) * rowBytes + rowLength)..].IndexOfAnyExcept(ByteGuard) < 0;
     }
 }

@@ -2,7 +2,7 @@ name: Fuzz
 
 # Runs the fuzz targets of tests/FeatherQR.Tests/Fuzz by time, as .github/docs/specs/qrcode-test-fixtures.md (The fuzz layer) describes.
 # The Build workflow runs the same targets by count inside its Test step, so this one adds depth without adding to a pull request's wait.
-# Every job draws its own seed. A failure prints the seed and the case, and those two in the environment run that case alone.
+# Every job draws its own seed unless the dispatch gives one, and prints it before the run. A failing case prints the seed and its index, and those two in the environment run that case alone.
 
 concurrency:
   group: fuzz-${{ github.ref }}
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       seconds:
-        description: "Seconds each target runs"
+        description: "Seconds each target runs, 1 to 240"
         required: false
         default: "120"
       seed:
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # x64 and ARM64 take different vector paths. Two jobs each are two seeds each.
+        # x64 and ARM64 take different vector paths. Two jobs each are two seeds each, unless the dispatch gives a seed.
         os: [ubuntu-24.04, ubuntu-24.04-arm]
         shard: [1, 2]
     steps:
@@ -51,9 +51,19 @@ jobs:
       - name: Build
         run: dotnet build tests/FeatherQR.Tests -c Release
       - name: Fuzz
-        run: dotnet test --project tests/FeatherQR.Tests -c Release --no-build --treenode-filter "/*/*/FuzzTest/*" --timeout 10m
+        # The seed is printed before the run, so a run that hangs or crashes can be seen again too.
+        run: |
+          if ! [[ "$SECONDS_EACH" =~ ^[0-9]{1,3}$ ]] || (( 10#$SECONDS_EACH < 1 || 10#$SECONDS_EACH > 240 )); then
+            echo "::error::seconds must be 1 to 240: eight targets run four at a time inside the 10-minute timeout."
+            exit 1
+          fi
+          FEATHERQR_FUZZ_SEED="${SEED:-$(od -An -N8 -td8 /dev/urandom | tr -d ' ')}"
+          [[ "$FEATHERQR_FUZZ_SEED" =~ ^-?[0-9]+$ ]] || { echo "::error::the seed is not an integer"; exit 1; }
+          export FEATHERQR_FUZZ_SECONDS="$SECONDS_EACH" FEATHERQR_FUZZ_SEED
+          echo "FEATHERQR_FUZZ_SEED=$FEATHERQR_FUZZ_SEED"
+          dotnet test --project tests/FeatherQR.Tests -c Release --no-build --treenode-filter "/*/*/FuzzTest/*" --timeout 10m
         env:
-          FEATHERQR_FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
-          FEATHERQR_FUZZ_SEED: ${{ inputs.seed }}
+          SECONDS_EACH: ${{ inputs.seconds || '120' }}
+          SEED: ${{ inputs.seed }}
           TUNIT_MAX_PARALLEL_TESTS: 4
         timeout-minutes: 12

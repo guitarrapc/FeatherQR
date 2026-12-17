@@ -1,6 +1,6 @@
 namespace FeatherQR.Tests;
 
-// Images and dimensions nobody drew on purpose: every image entry point returns or throws an argument exception, and a damaged symbol reads as itself or not at all.
+// Images and dimensions nobody drew on purpose: each image read called refuses exactly a side below one and a buffer shorter than the image, and a damaged symbol reads as itself or not at all, but for the Micro QR reader on a damaged or foreign image.
 public partial class FuzzTest
 {
     private static void DamagedImageCase(FuzzCase fuzz)
@@ -126,7 +126,7 @@ public partial class FuzzTest
                     break;
                 }
             case 8:
-                // Sizes with nothing or almost nothing in them, over a buffer the size's length, longer, or a few bytes short.
+                // Sizes that are empty, a single row, or narrow, over a buffer the size's length, longer, or a few bytes short.
                 width = random.Next(6) switch { 0 => 0, 1 => 1, 2 => luminance.Length, _ => random.Next(1, 30) };
                 height = width == 0 ? random.Next(0, 3) : random.Next(3) == 0 ? 1 : luminance.Length / width;
                 if (random.Next(2) == 0)
@@ -149,9 +149,11 @@ public partial class FuzzTest
                     break;
                 }
         }
-        // A dimension that is not the buffer's.
-        if (random.Next(12) == 0)
+        var intact = damage == 0;
+        // A dimension that is not the buffer's. One case in six, so a run of 80 cases almost never misses a refusal.
+        if (random.Next(6) == 0)
         {
+            intact = false;
             if (random.Next(2) == 0)
                 width = Odd(random, 1, 200);
             else
@@ -161,13 +163,14 @@ public partial class FuzzTest
 
         // Noise may hold anything. Every other image holds this one symbol or its remains.
         var onlyThisText = damage != 9;
-        void Read(string reader, bool ok, string? read)
+        void Read(string reader, Symbology readAs, bool ok, string? read)
         {
             if (!ok)
                 return;
             fuzz.Reached("read");
-            if (onlyThisText && read != text)
-                fuzz.Fail($"{reader} reads \"{Escape(read ?? "")}\" from an image of \"{text}\"");
+            // The Micro QR reader admits a rare false read of a damaged or foreign image by design, so only an intact Micro QR image holds it to the text.
+            if (onlyThisText && read != text && (readAs != Symbology.MicroQR || intact && symbology == (int)Symbology.MicroQR))
+                fuzz.Fail($"{reader} reads another text than the image holds", $"\"{Escape(read ?? "")}\" from an image of \"{text}\"");
         }
 
         // An image entry point refuses a side below one and a buffer shorter than the image, and nothing else.
@@ -179,22 +182,27 @@ public partial class FuzzTest
             var ok = false;
             string? read = null;
             if (fuzz.Expect("QRCodeDecoder.TryDecodeImage", refused, () => ok = QRCodeDecoder.TryDecodeImage(image, w, h, out read, out _)))
-                Read("QRCodeDecoder", ok, read);
+                Read("QRCodeDecoder", Symbology.StandardQR, ok, read);
             if (fuzz.Expect("MicroQRCodeDecoder.TryDecodeImage", refused, () => ok = MicroQRCodeDecoder.TryDecodeImage(image, w, h, out read, out _)))
-                Read("MicroQRCodeDecoder", ok, read);
+                Read("MicroQRCodeDecoder", Symbology.MicroQR, ok, read);
             if (fuzz.Expect("RmQRCodeDecoder.TryDecodeImage", refused, () => ok = RmQRCodeDecoder.TryDecodeImage(image, w, h, out read, out _)))
-                Read("RmQRCodeDecoder", ok, read);
+                Read("RmQRCodeDecoder", Symbology.RmQR, ok, read);
         }
         SymbolDecodeResult[]? all = null;
         if (fuzz.Expect("SymbolDecoder.DecodeImageSymbols", refused, () => all = SymbolDecoder.DecodeImageSymbols(image, w, h)))
         {
             foreach (var symbol in all!)
-                Read("SymbolDecoder", symbol.Success, symbol.Text);
+                Read("SymbolDecoder", symbol.Symbology, symbol.Success, symbol.Text);
         }
         var room = new SymbolDecodeResult[random.Next(0, 3)];
         var count = 0;
-        if (fuzz.Expect("SymbolDecoder.DecodeImageSymbols(destination)", refused, () => count = SymbolDecoder.DecodeImageSymbols(image, w, h, room)) && (uint)count > (uint)room.Length)
-            fuzz.Fail($"the destination form returns {count} for room for {room.Length}");
+        if (fuzz.Expect("SymbolDecoder.DecodeImageSymbols(destination)", refused, () => count = SymbolDecoder.DecodeImageSymbols(image, w, h, room)))
+        {
+            if ((uint)count > (uint)room.Length)
+                fuzz.Fail("the destination form returns more than its room", $"{count} for room for {room.Length}");
+            foreach (var symbol in room.AsSpan(0, Math.Clamp(count, 0, room.Length)))
+                Read("SymbolDecoder(destination)", symbol.Symbology, symbol.Success, symbol.Text);
+        }
 
         if (random.Next(4) == 0)
         {
@@ -236,11 +244,11 @@ public partial class FuzzTest
         fuzz.Detail = $"{layout} {width} x {height}, rows of {rowBytes} bytes, {pixels.Length} pixel bytes into {length}, premultiplied {premultiplied}";
 
         // With a pixel to read, the refusals are an undefined layout, rows shorter than a row of pixels, and a buffer too short on either side.
-        // Without one, the case does not say which arguments are taken.
+        // Without one, the refusals are an undefined layout and a negative dimension or stride.
         var convert = () => LuminanceConverter.Convert(pixels, width, height, rowBytes, layout, premultiplied, luminance.AsSpan(Guard, length));
         var hasPixels = width > 0 && height > 0;
-        var refused = (uint)layout > (uint)PixelLayout.Bgr888x || rowBytes < (long)width * pixelBytes || length < (long)width * height || pixels.Length < (long)(height - 1) * rowBytes + (long)width * pixelBytes;
-        if (hasPixels ? fuzz.Expect("LuminanceConverter.Convert", refused, convert) : fuzz.Call("LuminanceConverter.Convert", FuzzThrows.Argument, convert))
+        var refused = (uint)layout > (uint)PixelLayout.Bgr888x || (hasPixels ? rowBytes < (long)width * pixelBytes || length < (long)width * height || pixels.Length < (long)(height - 1) * rowBytes + (long)width * pixelBytes : width < 0 || height < 0 || rowBytes < 0);
+        if (fuzz.Expect("LuminanceConverter.Convert", refused, convert))
         {
             fuzz.Reached("converted");
             if (layout == PixelLayout.Gray8 && hasPixels)
