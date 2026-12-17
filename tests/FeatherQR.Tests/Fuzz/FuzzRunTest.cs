@@ -1,30 +1,38 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace FeatherQR.Tests;
 
-/// <summary>The fuzz runner's own limits: a slow case is a finding, a hung case is reported while it runs, and both name the line that runs the case alone.</summary>
+/// <summary>
+/// The fuzz runner's own limits: a slow case is a finding, a hung case is reported while it runs, and both name the line that runs the case alone.
+/// These runs take their settings from the test, not the environment, so a run by time or a replay does not change them.
+/// </summary>
 public class FuzzRunTest
 {
     private const string Target = "runner-test";
 
-    // A replay names one case of a real target, and these runs have none to replay.
-    private static bool Replaying => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(FuzzRun.ReplayVariable));
-
     [Test]
-    public async Task ASlowCase_IsAFinding_WithItsReplayLine()
+    public async Task ASlowCase_IsAFinding_WithItsReplayLine_InAnyCulture()
     {
-        if (Replaying)
-            return;
-
-        var limits = new FuzzLimits(TimeSpan.FromMilliseconds(50), TimeSpan.FromMinutes(1), _ => { }, null);
+        var settings = new FuzzSettings(TimeSpan.FromMilliseconds(50), TimeSpan.FromMinutes(1), _ => { });
 
         var index = 0;
-        var thrown = Assert.Throws<InvalidOperationException>(() => FuzzRun.Run(Target, 5, fuzz =>
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+        InvalidOperationException thrown;
+        try
         {
-            fuzz.Detail = "the slow one";
-            if (index++ == 2)
-                Thread.Sleep(200);
-        }, limits));
+            thrown = Assert.Throws<InvalidOperationException>(() => FuzzRun.Run(Target, 5, fuzz =>
+            {
+                fuzz.Detail = "the slow one";
+                if (index++ == 2)
+                    Thread.Sleep(200);
+            }, settings));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
 
         await Assert.That(thrown.Message).Contains("a case runs past 0.05 s (1 cases)");
         await Assert.That(thrown.Message).Contains($"{FuzzRun.ReplayVariable}={Target}:2  the slow one");
@@ -33,14 +41,11 @@ public class FuzzRunTest
     [Test]
     public async Task AHungCase_IsReportedWhileItRuns_WithItsReplayLine()
     {
-        if (Replaying)
-            return;
-
         var hangs = new ConcurrentQueue<string>();
         var report = Path.GetTempFileName();
         try
         {
-            var limits = new FuzzLimits(TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(200), hangs.Enqueue, report);
+            var settings = new FuzzSettings(TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(200), hangs.Enqueue, report);
             var index = 0;
 
             FuzzRun.Run(Target, 3, fuzz =>
@@ -49,7 +54,7 @@ public class FuzzRunTest
                 // The case stays inside the limit's watch until the watchdog has spoken, as a real hang would.
                 if (index++ == 1)
                     SpinWait.SpinUntil(() => !hangs.IsEmpty, TimeSpan.FromSeconds(10));
-            }, limits);
+            }, settings);
 
             await Assert.That(hangs.Count).IsEqualTo(1);
             await Assert.That(hangs.Single()).Contains($"{FuzzRun.ReplayVariable}={Target}:1  the hung one");
@@ -66,13 +71,10 @@ public class FuzzRunTest
     [Test]
     public async Task TheReport_ListsTheSlowestCases_SlowestFirst_EachInOneCell()
     {
-        if (Replaying)
-            return;
-
         var report = Path.GetTempFileName();
         try
         {
-            var limits = new FuzzLimits(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), _ => { }, report);
+            var settings = new FuzzSettings(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), _ => { }, report);
             var index = 0;
 
             FuzzRun.Run(Target, 8, fuzz =>
@@ -80,13 +82,13 @@ public class FuzzRunTest
                 var i = index++;
                 fuzz.Detail = $"case | {i} `x` *y*";
                 Thread.Sleep(i == 6 ? 60 : i == 2 ? 30 : 0);
-            }, limits);
+            }, settings);
 
             var rows = (await File.ReadAllLinesAsync(report)).Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| ms", StringComparison.Ordinal)).ToArray();
             await Assert.That(rows.Length).IsEqualTo(5);
             await Assert.That(rows[0]).Contains($"{Target}:6");
             await Assert.That(rows[1]).Contains($"{Target}:2");
-            // Three cells: the empty one before the first bar, the time, and the case.
+            // Two cells, so three bars once the escaped ones are left out.
             await Assert.That(rows.All(r => r.Replace("\\|", "", StringComparison.Ordinal).Count(c => c == '|') == 3)).IsTrue();
             await Assert.That(rows[0]).Contains("case \\| 6 \\`x\\` \\*y\\*");
         }

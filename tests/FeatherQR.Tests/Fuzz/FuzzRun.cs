@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace FeatherQR.Tests;
@@ -35,7 +36,7 @@ internal enum FuzzThrows
 /// <c>FEATHERQR_FUZZ_REPORT</c> names a Markdown file each target appends its case count and slowest cases to.
 /// </para>
 /// <para>
-/// A case that runs past <see cref="FuzzLimits.Slow"/> is a finding. One past <see cref="FuzzLimits.Hung"/> is taken for a hang and stops the process with its replay line, since nothing can end the case and the test host's own timeout names no case.
+/// A case that runs past <see cref="FuzzSettings.Slow"/> is a finding. One past <see cref="FuzzSettings.Hung"/> is taken for a hang and stops the process with its replay line, since nothing can end the case and the test host's own timeout names no case.
 /// </para>
 /// </remarks>
 internal sealed class FuzzRun
@@ -62,19 +63,18 @@ internal sealed class FuzzRun
     private readonly Dictionary<string, (int Count, string First)> _findings = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _reached = new(StringComparer.Ordinal);
     private readonly List<(TimeSpan Took, string Line)> _slowest = [];
-    private readonly FuzzLimits _limits;
+    private readonly FuzzSettings _settings;
     private long _index;
 
-    // Read by the watchdog while a case runs: the case's start, 0 between cases, and the case for its line.
-    private long _caseStarted;
-    private FuzzCase? _case;
+    // The running case, null between cases, published whole so the watchdog never pairs one case's start with another's line.
+    private FuzzCase? _running;
     private bool _hangReported;
 
-    private FuzzRun(string target, long seed, FuzzLimits limits)
+    private FuzzRun(string target, long seed, FuzzSettings settings)
     {
         _target = target;
         _seed = seed;
-        _limits = limits;
+        _settings = settings;
     }
 
     /// <summary>The line that runs the current case alone.</summary>
@@ -87,18 +87,17 @@ internal sealed class FuzzRun
     {
         if (Array.IndexOf(Targets, target) < 0)
             throw new InvalidOperationException($"{target} is not in {nameof(FuzzRun)}.{nameof(Targets)}.");
-        Run(target, cases, body, FuzzLimits.Default, mustReach);
+        Run(target, cases, body, FuzzSettings.FromEnvironment, mustReach);
     }
 
-    /// <summary><see cref="Run(string, int, Action{FuzzCase}, string[])"/> under other limits, for the runner's own tests.</summary>
-    internal static void Run(string target, int cases, Action<FuzzCase> body, FuzzLimits limits, params string[] mustReach)
+    /// <summary><see cref="Run(string, int, Action{FuzzCase}, string[])"/> under other settings than the environment's, for the runner's own tests.</summary>
+    internal static void Run(string target, int cases, Action<FuzzCase> body, FuzzSettings settings, params string[] mustReach)
     {
         if (ProcessSeed is not { } processSeed)
             throw new InvalidOperationException($"{SeedVariable} is not a 64-bit integer.");
-        var run = new FuzzRun(target, processSeed, limits);
+        var run = new FuzzRun(target, processSeed, settings);
 
-        var replay = Environment.GetEnvironmentVariable(ReplayVariable);
-        if (!string.IsNullOrEmpty(replay))
+        if (settings.Replay is { } replay)
         {
             // A case replayed under a seed drawn now is another case, and would pass for the wrong reason.
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SeedVariable)))
@@ -118,7 +117,7 @@ internal sealed class FuzzRun
         var clock = Stopwatch.StartNew();
         run.Watched(() =>
         {
-            if (double.TryParse(Environment.GetEnvironmentVariable(SecondsVariable), out var seconds) && seconds > 0)
+            if (settings.Seconds is { } seconds)
             {
                 while (clock.Elapsed.TotalSeconds < seconds)
                     run.One(ran++, body);
@@ -155,10 +154,9 @@ internal sealed class FuzzRun
     private void One(long index, Action<FuzzCase> body)
     {
         _index = index;
-        var fuzz = new FuzzCase(this, new FuzzRandom(_seed, _target, index));
-        Volatile.Write(ref _case, fuzz);
         var started = Stopwatch.GetTimestamp();
-        Volatile.Write(ref _caseStarted, started);
+        var fuzz = new FuzzCase(this, new FuzzRandom(_seed, _target, index), index, started);
+        Volatile.Write(ref _running, fuzz);
         try
         {
             body(fuzz);
@@ -167,52 +165,65 @@ internal sealed class FuzzRun
         {
             fuzz.Fail("the case itself threw", e);
         }
-        Volatile.Write(ref _caseStarted, 0);
+        Volatile.Write(ref _running, null);
 
         var took = Stopwatch.GetElapsedTime(started);
-        if (took > _limits.Slow)
-            fuzz.Fail($"a case runs past {_limits.Slow.TotalSeconds:0.###} s", $"{took.TotalMilliseconds:F0} ms");
+        if (took > _settings.Slow)
+            fuzz.Fail(Invariant($"a case runs past {_settings.Slow.TotalSeconds:0.###} s"), Invariant($"{took.TotalMilliseconds:F0} ms"));
         if (_slowest.Count < ReportedSlowest || took > _slowest[^1].Took)
         {
             if (_slowest.Count == ReportedSlowest)
                 _slowest.RemoveAt(ReportedSlowest - 1);
-            var at = _slowest.FindIndex(s => s.Took < took);
-            _slowest.Insert(at < 0 ? _slowest.Count : at, (took, Line(index, fuzz.Detail)));
+            var at = 0;
+            while (at < _slowest.Count && _slowest[at].Took >= took)
+                at++;
+            _slowest.Insert(at, (took, Line(index, fuzz.Detail)));
         }
     }
+
+    private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Called by the watchdog: whether the current case has run past the hang limit, and its line the first time it has.</summary>
     internal string? HungCase()
     {
-        var started = Volatile.Read(ref _caseStarted);
-        if (started == 0 || _hangReported || Stopwatch.GetElapsedTime(started) <= _limits.Hung)
+        var running = Volatile.Read(ref _running);
+        if (running is null || _hangReported || Stopwatch.GetElapsedTime(running.Started) <= _settings.Hung)
+            return null;
+        // Still the same case after the time was read, so that case itself has run past the limit.
+        if (!ReferenceEquals(Volatile.Read(ref _running), running))
             return null;
         _hangReported = true;
-        return $"{_target}: a case runs past {_limits.Hung.TotalSeconds:0.###} s, taken for a hang: {Line(Volatile.Read(ref _index), Volatile.Read(ref _case)?.Detail ?? "")}";
+        return Invariant($"{_target}: a case runs past {_settings.Hung.TotalSeconds:0.###} s, taken for a hang: {Line(running.Index, running.Detail)}");
     }
 
     internal void Hang(string line)
     {
-        AppendReport($"- **{Escape(line)}**{Environment.NewLine}");
-        _limits.OnHang(line);
+        try
+        {
+            AppendReport($"- **{Escape(line)}**{Environment.NewLine}");
+        }
+        finally
+        {
+            _settings.OnHang(line);
+        }
     }
 
     /// <summary>The case count and the slowest cases, appended to the report file when the environment names one.</summary>
     private void Report(long ran, TimeSpan took)
     {
-        if (_limits.ReportPath is null)
+        if (_settings.ReportPath is null)
             return;
         var report = new StringBuilder();
-        report.AppendLine($"### {_target}: {ran:N0} cases in {took.TotalSeconds:F0} s").AppendLine();
+        report.AppendLine(Invariant($"### {_target}: {ran:N0} cases in {took.TotalSeconds:F0} s")).AppendLine();
         report.AppendLine("| ms | Case |").AppendLine("|---:|---|");
         foreach (var (slow, line) in _slowest)
-            report.AppendLine($"| {slow.TotalMilliseconds:F1} | {Escape(line)} |");
+            report.AppendLine(Invariant($"| {slow.TotalMilliseconds:F1} | {Escape(line)} |"));
         AppendReport(report.AppendLine().ToString());
     }
 
     private void AppendReport(string text)
     {
-        if (_limits.ReportPath is not { } path)
+        if (_settings.ReportPath is not { } path)
             return;
         lock (ReportLock)
             File.AppendAllText(path, text);
@@ -257,8 +268,14 @@ internal sealed class FuzzRun
 }
 
 /// <summary>One case of a <see cref="FuzzRun"/>: its random source and where it reports.</summary>
-internal sealed class FuzzCase(FuzzRun run, FuzzRandom random)
+internal sealed class FuzzCase(FuzzRun run, FuzzRandom random, long index, long started)
 {
+    /// <summary>The case's index in its run.</summary>
+    public long Index { get; } = index;
+
+    /// <summary>When the case started, as a <see cref="Stopwatch"/> timestamp.</summary>
+    public long Started { get; } = started;
+
     /// <summary>The case's only source of randomness.</summary>
     public FuzzRandom Random { get; } = random;
 
@@ -329,16 +346,20 @@ internal sealed class FuzzCase(FuzzRun run, FuzzRandom random)
 }
 
 /// <summary>
-/// How long a case may run, past <see cref="Slow"/> a finding and past <see cref="Hung"/> a hang, which <see cref="OnHang"/> is given, and the report file, if any.
+/// How a run goes: past <see cref="Slow"/> a case is a finding and past <see cref="Hung"/> a hang, which <see cref="OnHang"/> is given.
+/// <see cref="ReportPath"/> is the report file, <see cref="Seconds"/> the time to run instead of the case count, and <see cref="Replay"/> the one case to run.
 /// </summary>
-internal sealed record FuzzLimits(TimeSpan Slow, TimeSpan Hung, Action<string> OnHang, string? ReportPath)
+internal sealed record FuzzSettings(TimeSpan Slow, TimeSpan Hung, Action<string> OnHang, string? ReportPath = null, double? Seconds = null, string? Replay = null)
 {
     /// <summary>
-    /// The slowest case measured is about 0.2 s, and a shared runner can be several times slower, so 10 s is a defect and not a busy machine.
+    /// The environment's settings.
+    /// Ten seconds is far above any case's usual time, so only an input much slower than the rest reaches it.
     /// A hang stops the process, which ends every other target's run with it, so it is a minute.
     /// </summary>
-    public static FuzzLimits Default { get; } = new(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), line => Environment.FailFast(line),
-        Environment.GetEnvironmentVariable(FuzzRun.ReportVariable) is { Length: > 0 } path ? path : null);
+    public static FuzzSettings FromEnvironment { get; } = new(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), line => Environment.FailFast(line),
+        Environment.GetEnvironmentVariable(FuzzRun.ReportVariable) is { Length: > 0 } path ? path : null,
+        double.TryParse(Environment.GetEnvironmentVariable(FuzzRun.SecondsVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : null,
+        Environment.GetEnvironmentVariable(FuzzRun.ReplayVariable) is { Length: > 0 } replay ? replay : null);
 }
 
 /// <summary>One thread for every run in the process, looking for a case that has run past its hang limit.</summary>

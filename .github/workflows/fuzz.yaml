@@ -57,19 +57,19 @@ jobs:
         # The seed is printed before the run, so a run that hangs or crashes can be seen again too.
         run: |
           if ! [[ "$SECONDS_EACH" =~ ^[0-9]{1,3}$ ]] || (( 10#$SECONDS_EACH < 1 || 10#$SECONDS_EACH > 180 )); then
-            echo "::error::seconds must be 1 to 180: ten targets run four at a time, three rounds inside the 10-minute timeout."
+            echo "::error::seconds must be 1 to 180: ten targets run four at a time, three rounds and a hang's minute inside the 11-minute timeout."
             exit 1
           fi
           FEATHERQR_FUZZ_SEED="${SEED:-$(od -An -N8 -td8 /dev/urandom | tr -d ' ')}"
           [[ "$FEATHERQR_FUZZ_SEED" =~ ^-?[0-9]+$ ]] || { echo "::error::the seed is not an integer"; exit 1; }
           export FEATHERQR_FUZZ_SECONDS="$SECONDS_EACH" FEATHERQR_FUZZ_SEED FEATHERQR_FUZZ_REPORT="$RUNNER_TEMP/fuzz-report.md"
           echo "FEATHERQR_FUZZ_SEED=$FEATHERQR_FUZZ_SEED"
-          dotnet test --project tests/FeatherQR.Tests -c Release --no-build --treenode-filter "/*/*/*FuzzTest/*" --timeout 10m
+          dotnet test --project tests/FeatherQR.Tests -c Release --no-build --treenode-filter "/*/*/*FuzzTest/*" --timeout 11m
         env:
           SECONDS_EACH: ${{ inputs.seconds || '120' }}
           SEED: ${{ inputs.seed }}
           TUNIT_MAX_PARALLEL_TESTS: 4
-        timeout-minutes: 12
+        timeout-minutes: 13
       - name: Report
         if: ${{ always() }}
         run: |

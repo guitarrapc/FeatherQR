@@ -19,12 +19,13 @@ namespace FeatherQR.Tests;
 public class Gs1FuzzTest
 {
     private static readonly string[] Corpus = Gs1FixtureLoader.EnumerateCases().Select(c => c.Input).Distinct().ToArray();
+    private const int MutationsPerInput = 12;
 
     private static readonly char[] Alphabet = ['0', '1', '2', '9', 'A', 'z', '%', '(', ')', '\\', '\u001D', ' ', 'é', 'あ', '\0', '￿', '=', '/', '-'];
 
     [Test]
     public void TryValidate_NeverThrows_OnMutatedCorpus()
-        => FuzzRun.Run("gs1-mutated", 12_000, fuzz => Case(fuzz, Mutate(Corpus[fuzz.Random.Next(Corpus.Length)], fuzz.Random)), "taken", "refused");
+        => FuzzRun.Run("gs1-mutated", Corpus.Length * MutationsPerInput, fuzz => Case(fuzz, Mutate(Corpus[fuzz.Index % Corpus.Length], fuzz.Random)), "taken", "refused");
 
     [Test]
     public void TryValidate_NeverThrows_OnRandomStrings()
