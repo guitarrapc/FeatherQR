@@ -63,13 +63,52 @@ public class BitmapWithoutPixelsDecodeTest
         }
     }
 
-    /// <summary>A bitmap too small to hold a symbol is answered by its size, pixels or not, as before.</summary>
+    /// <summary>A large bitmap without pixels is refused before the read takes a buffer for its luminance.</summary>
     [Test]
-    public async Task TryDecode_BitmapTooSmallForASymbol_IsNotRead()
+    public async Task Read_LargeBitmapWithoutPixels_ThrowsBeforeTakingABuffer()
     {
         using var bitmap = new SKBitmap();
-        bitmap.InstallPixels(new SKImageInfo(8, 8), IntPtr.Zero);
+        // 1.6 GB of luminance, past the largest array the shared pool keeps, so a buffer taken for it is a new allocation each read
+        bitmap.InstallPixels(new SKImageInfo(40_000, 40_000), IntPtr.Zero);
+        await Assert.That(bitmap.PeekPixels()).IsNull();
 
+        foreach (var (name, read) in Reads())
+        {
+            var (threw, allocated) = Measure(bitmap, read);
+            await Assert.That(threw).IsTrue().Because(name);
+            await Assert.That(allocated).IsLessThan(1_000_000).Because(name);
+        }
+
+        static (bool Threw, long Allocated) Measure(SKBitmap bitmap, Action<SKBitmap> read)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var threw = false;
+            try
+            {
+                read(bitmap);
+            }
+            catch (ArgumentException)
+            {
+                threw = true;
+            }
+            return (threw, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+    }
+
+    /// <summary>A bitmap at a size no read searches is answered by its size, pixels or not: 6 × 6 is below the smallest symbol of every symbology, and 50,000 × 50,000 has more pixels than an int counts.</summary>
+    [Test]
+    [Arguments(6)]
+    [Arguments(50_000)]
+    public async Task Read_BitmapAtASizeNotSearched_IsNotRead(int side)
+    {
+        using var bitmap = new SKBitmap();
+        bitmap.InstallPixels(new SKImageInfo(side, side), IntPtr.Zero);
+        // Premise: the bitmap has its size and no pixels
+        await Assert.That(bitmap.Width).IsEqualTo(side);
+        await Assert.That(bitmap.PeekPixels()).IsNull();
+
+        foreach (var (name, read) in Reads())
+            await Assert.That(() => read(bitmap)).ThrowsNothing().Because(name);
         await Assert.That(QRCodeDecoder.TryDecode(bitmap, out string _, out var info)).IsFalse();
         await Assert.That(info.Status).IsEqualTo(DecodeStatus.NotDetected);
     }

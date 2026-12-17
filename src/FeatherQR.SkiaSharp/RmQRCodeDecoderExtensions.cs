@@ -24,7 +24,7 @@ public static class RmQRCodeDecoderExtensions
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
         /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> is large enough to search and has no pixels.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecode(SKBitmap bitmap, out string text)
             => TryDecode(bitmap, out text, out _);
 
@@ -39,7 +39,7 @@ public static class RmQRCodeDecoderExtensions
         /// <param name="info">What the attempt found: status, version, level and corrections, and on success where the symbol sits in the image (Corners) and the FNC1 mode when the symbol carries one (<see cref="RmQRCodeDecodeInfo.Fnc1"/>).</param>
         /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> is large enough to search and has no pixels.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecode(SKBitmap bitmap, out string text, out RmQRCodeDecodeInfo info)
         {
             if (bitmap is null)
@@ -55,6 +55,7 @@ public static class RmQRCodeDecoderExtensions
                 return false;
             }
 
+            BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
             var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
             try
             {
@@ -79,7 +80,7 @@ public static class RmQRCodeDecoderExtensions
         /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out RmQRCodeDecodeInfo)"/> reports.</param>
         /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> is large enough to search and has no pixels.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out RmQRCodeDecodeInfo info)
         {
             if (bitmap is null)
@@ -95,6 +96,7 @@ public static class RmQRCodeDecoderExtensions
                 return false;
             }
 
+            BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
             var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
             try
             {
@@ -196,7 +198,7 @@ public static class RmQRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> is large enough to search and has no pixels.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static RmQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap)
         {
             if (bitmap is null)
@@ -290,6 +292,7 @@ public static class RmQRCodeDecoderExtensions
         if (width < 7 || height < 7 || !ImageDimensions.TryGetPixelCount(width, height, out var pixelCount))
             return [];
 
+        BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
         var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
         try
         {

@@ -13,6 +13,16 @@ namespace FeatherQR.SkiaSharp.Internals;
 internal static class BitmapLuminanceConverter
 {
     /// <summary>
+    /// Throws when the bitmap has no pixel memory.
+    /// A read calls it before it takes a luminance buffer, so a bitmap without pixels is refused without that allocation.
+    /// </summary>
+    public static void ThrowIfNoPixels(SKBitmap bitmap)
+    {
+        if (bitmap.GetPixels() == IntPtr.Zero)
+            throw new ArgumentException("The bitmap has no pixels.", nameof(bitmap));
+    }
+
+    /// <summary>
     /// Converts bitmap pixels to luminance (width × height bytes, row-major).
     /// </summary>
     /// <param name="bitmap">Source bitmap.</param>
