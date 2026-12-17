@@ -54,7 +54,7 @@ internal static class BinaryInterleaver
 
         // Zero the remainder-bits tail (at most 1 byte for CalculateInterleavedSize-sized
         // buffers) so the output is deterministic even if the caller passes an
-        // uninitialized buffer (SkipLocalsInit stackalloc, pooled arrays). The remainder
+        // uninitialized buffer (a pooled array). The remainder
         // bits are consumed by ModulePlacer.PlaceDataWords and must be 0 per ISO/IEC 18004.
         if (output.Length > dataLen + eccLen)
             output.Slice(dataLen + eccLen).Clear();

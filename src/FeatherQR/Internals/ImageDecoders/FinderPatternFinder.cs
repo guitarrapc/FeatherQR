@@ -846,7 +846,7 @@ internal static partial class FinderPatternFinder
     private static bool TryAddCandidate(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, ReadOnlySpan<int> runs, int endX, int y, bool referenceWalk, Span<FinderPattern> candidates, ref int candidateCount)
     {
         var total = runs[0] + runs[1] + runs[2] + runs[3] + runs[4];
-        var rowCenterX = endX - runs[4] - runs[3] - runs[2] / 2f;
+        var rowCenterX = RunCentre(endX, runs[2], runs[3], runs[4], width);
 
         if (!TryCrossCheck(luminance, width, height, threshold, grey, rowCenterX, y, total, LikeEdgeShiftSign(runs), referenceWalk, out var centerX, out var centerY, out var refinedTotal)
             && !TryCrossCheckWholePattern(luminance, width, height, threshold, runs, endX, y, referenceWalk, out centerX, out centerY, out refinedTotal))
@@ -1025,7 +1025,7 @@ internal static partial class FinderPatternFinder
         if (!IsSmallCrispFinderRuns(rowRuns[0], rowRuns[1], rowRuns[2], rowRuns[3], rowRuns[4]))
             return false;
 
-        var rowCenterX = endX - rowRuns[4] - rowRuns[3] - rowRuns[2] / 2f;
+        var rowCenterX = RunCentre(endX, rowRuns[2], rowRuns[3], rowRuns[4], width);
         Span<int> columnRuns = stackalloc int[5];
         centerY = CrossCheck(luminance, width, height, threshold, default, (int)rowCenterX, y, vertical: true, refinedTotal, rowShiftSign: 0, referenceWalk, out _, out _, out _, columnRuns);
         if (float.IsNaN(centerY))
@@ -1043,6 +1043,9 @@ internal static partial class FinderPatternFinder
         Span<int> ys = stackalloc int[7];
         ModuleSamples(centerRowRuns, left, xs);
         ModuleSamples(columnRuns, top, ys);
+        // Past 2^23 a float holds no half pixel, so an edge found from the rounded centre can be a pixel off and put the outer samples past the image
+        if (xs[0] < 0 || ys[0] < 0 || xs[6] >= width || ys[6] >= height)
+            return false;
         for (var row = 0; row < 7; row++)
         {
             for (var column = 0; column < 7; column++)
@@ -1115,7 +1118,25 @@ internal static partial class FinderPatternFinder
         }
 
         centre = runs[2];
-        return i - runs[4] - runs[3] - runs[2] / 2f;
+        return RunCentre(i, runs[2], runs[3], runs[4], vertical ? height : width);
+    }
+
+    /// <summary>
+    /// The centre of the middle run of five that end at <paramref name="end"/>, on an axis <paramref name="side"/> pixels long.
+    /// </summary>
+    /// <remarks>
+    /// The centre is always inside the image. Past 2^24 a float does not hold every pixel, so the rounded centre can compare at or past the rounded side. A float below the side is returned then, so a cast of the result stays a pixel of the image.
+    /// </remarks>
+    internal static float RunCentre(int end, int centreRun, int run3, int run4, int side)
+    {
+        var centre = end - run4 - run3 - centreRun / 2f;
+        if (centre < side)
+            return centre;
+
+        var last = (float)(side - 1);
+        if (last >= side)
+            Unsafe.As<float, int>(ref last)--;
+        return last;
     }
 
     /// <summary>

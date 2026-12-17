@@ -55,7 +55,7 @@ public static partial class Gs1ElementString
     /// Gs1ElementString.EnumerateElements(text))</c>. Runs what splitting needs and no more: an AI of predefined
     /// length (Table 7-6, known to the table or not) takes its length and any other value runs to the next
     /// separator, an unknown AI whose first two digits give its length is read, a redundant or trailing separator
-    /// is skipped, and the enumeration stops at the first element it cannot split. <see cref="TryValidate"/> says why.
+    /// is skipped, and the enumeration stops at the first element it cannot split. <see cref="TryToHri(ReadOnlySpan{char}, out string, out Gs1Error)"/> fails at the same element when the enumeration stops before the end, and its error says why.
     /// </summary>
     /// <param name="elementString">The element string, separators as U+001D and no leading FNC1.</param>
     public static Gs1ElementEnumerator EnumerateElements(ReadOnlySpan<char> elementString) => new(elementString);

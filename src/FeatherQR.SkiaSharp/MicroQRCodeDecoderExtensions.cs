@@ -24,6 +24,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecode(SKBitmap bitmap, out string text)
             => TryDecode(bitmap, out text, out _);
 
@@ -38,6 +39,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners).</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecode(SKBitmap bitmap, out string text, out MicroQRCodeDecodeInfo info)
         {
             if (bitmap is null)
@@ -53,6 +55,7 @@ public static class MicroQRCodeDecoderExtensions
                 return false;
             }
 
+            BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
             var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
             try
             {
@@ -77,6 +80,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo)"/> reports.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out MicroQRCodeDecodeInfo info)
         {
             if (bitmap is null)
@@ -92,6 +96,7 @@ public static class MicroQRCodeDecoderExtensions
                 return false;
             }
 
+            BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
             var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
             try
             {
@@ -193,6 +198,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static MicroQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap)
         {
             if (bitmap is null)
@@ -286,6 +292,7 @@ public static class MicroQRCodeDecoderExtensions
         if (width < 11 || height < 11 || !ImageDimensions.TryGetPixelCount(width, height, out var pixelCount))
             return [];
 
+        BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
         var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
         try
         {

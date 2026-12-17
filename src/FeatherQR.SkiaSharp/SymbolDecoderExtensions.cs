@@ -22,6 +22,7 @@ public static class SymbolDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
         public static SymbolDecodeResult[] DecodeSymbols(SKBitmap bitmap)
         {
             if (bitmap is null)
@@ -109,6 +110,7 @@ public static class SymbolDecoderExtensions
         if (width < 7 || height < 7 || !ImageDimensions.TryGetPixelCount(width, height, out var pixelCount))
             return [];
 
+        BitmapLuminanceConverter.ThrowIfNoPixels(bitmap);
         var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
         try
         {

@@ -27,13 +27,13 @@ public enum Gs1ErrorKind
     /// <summary>An AI the table does not know, where building refuses it, or digits that no AI of the General Specifications' length table can start.</summary>
     UnknownAi = 7,
 
-    /// <summary>An AI a GS1 Digital Link URI cannot carry: (03), (8014), (8200), or one the table does not flag as a data attribute.</summary>
+    /// <summary>An AI a GS1 Digital Link URI cannot carry where it stands: (03), (8014), (8200), or one outside the path that the table does not flag as a data attribute. A key qualifier in the query, such as (21), is one of those.</summary>
     AiNotAllowedInUri = 8,
 
     /// <summary>No primary key AI for the path of a GS1 Digital Link URI.</summary>
     MissingPrimaryKey = 9,
 
-    /// <summary>The key qualifiers after the primary key are not in one of the orders the table allows, or a qualifier of that key is in the query instead of the path.</summary>
+    /// <summary>The key qualifiers after the primary key are not in one of the orders the table allows, or a qualifier of that key that is also a data attribute, such as (10), is in the query instead of the path.</summary>
     InvalidKeyQualifierSequence = 10,
 
     /// <summary>An element with no value.</summary>

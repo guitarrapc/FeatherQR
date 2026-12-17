@@ -242,6 +242,8 @@ The brand word "lightweight" means zero dependencies in the core, zero allocatio
 |---|---|---|
 | `ImageDimensions.TryGetPixelCount` | The `SKBitmap` decode overloads | Stays internal. An adapter writes width × height with an overflow check in one line |
 | The constructors of the three `*DecodeResult` types | The stream reads | Stays internal. A result comes from a read, as the decode information types do |
+| The constructors of the three `*DecodeInfo` types | The `SKBitmap` decode overloads, for a bitmap too small to hold a symbol or with more pixels than an int counts | Stays internal. Decode information comes from a read, as a result does |
+| `QRCodeData.GetCoreSize` | `SymbolRenderer`, for the icon limits and the finder rectangles | Stays internal. The public `GetFinderPatternRectangle(0)` starts at the quiet zone's width, and the core is `Size` less twice that |
 | `IModuleMatrixView`, the three matrix views, `ModuleRunEnumerator<TView>` | `SymbolRenderer` drawing loops | Stays internal. The public `GetModuleRectangles` gives the same geometry, and exposing the struct-generic views would freeze an implementation detail for one caller |
 
 ### Package graph: what each nuspec declares
@@ -296,7 +298,7 @@ Capacity pricing computes cost in `long`, since Byte mode costs `8 × length` bi
 
 Every generator exposes a single sizing method, `TryGetRequiredBufferSize`, with one contract across all three symbologies. `false` means the content does not fit, an ordinary answer for a caller handling arbitrary content, and argument errors throw. `SizingSurfaceTest` asserts that no throwing `GetRequiredBufferSize` exists, because a throwing convenience is the kind of thing someone re-adds in good faith. The reasoning is in [rmqr-encoder.md](rmqr-encoder.md).
 
-One symbol from memory, a bitmap, a luminance span or a matrix is read with `TryDecode` or `TryDecodeImage`, since a `false` leaves the input as it was. A read from a stream, which consumes the stream, and a read for every symbol return a result type and are named `Decode`, `DecodeSymbols` and `DecodeImageSymbols`. A result's `Success` is false for a failed read and for a default value. One result type for every symbology is not used, since the info types differ in version, level, mask, Structured Append and FNC1.
+One symbol from memory, a bitmap, a luminance span or a matrix is read with `TryDecode` or `TryDecodeImage`, since a `false` leaves the input as it was. A read from a stream, which consumes the stream, and a read for every symbol return a result type and are named `Decode`, `DecodeSymbols` and `DecodeImageSymbols`. A result's `Success` is false for a failed read and for a default value. One result type for every symbology is not used, since the info types differ in version, level, mask, Structured Append and FNC1. A bitmap that has no pixel memory, at a size the read searches, is a bad argument, not an image without a symbol, so a bitmap read throws `ArgumentException` naming it.
 
 I/O is asynchronous where the library does it, and nowhere else ([Why the async API stops at the I/O](#why-the-async-api-stops-at-the-io)). Every write to a stream has an `...Async` twin with a trailing token, and every stream read has both forms. Each async call is its synchronous twin with `Async` added.
 
@@ -360,7 +362,7 @@ Every output follows these rules:
 - The quiet zone is the symbol's own, chosen at generation, so the output has no second setting to disagree with it.
 - There are two colours, dark and light, each a `SymbolColor`, opaque unless an alpha is given. A fully transparent light colour leaves the SVG's background out and makes the PNG's light pixels transparent. Text has no colours, only `invert`.
 - `SymbolImageOptions` is a settable `record struct` passed by `in`, whose `default` is 8 pixels a module, opaque black on opaque white.
-- An image side past `int.MaxValue` pixels, or an output longer than the largest array, throws `ArgumentOutOfRangeException`.
+- An image side past `int.MaxValue` pixels, a PNG drawn with soft edges wider than the largest array, or an output longer than the largest array, throws `ArgumentOutOfRangeException`.
 - The same symbol and options give the same bytes on every target framework.
 - The writer and span forms allocate nothing once warm, and the string and array forms allocate their result alone.
 
@@ -369,7 +371,7 @@ One static class serves the three data types, since the output does not differ b
 #### SVG
 
 - Strokes along the runs are smaller than filled runs and draw the same in Chromium and Safari. They match the runs `GetModuleRectangles` reports.
-- The root has a `viewBox` in modules, `width` and `height` in pixels and `shape-rendering="crispEdges"`, and no XML declaration, so the text embeds in HTML. At a set size the `viewBox` grows by the light around the symbol.
+- The root has a `viewBox` in modules, `width` and `height` in pixels, and no XML declaration, so the text embeds in HTML. It has `shape-rendering="crispEdges"` while the module and finder styles are both square, and leaves a document that may draw curves to the renderer's anti-aliasing. At a set size the `viewBox` grows by the light around the symbol.
 - The writer reads the options once, at the call's start. The document is sized from them and written into that size without bounds checks, so a change the caller makes to the options during the call never reaches the document.
 
 #### PNG
@@ -607,7 +609,7 @@ On x64 a default publish is slower than the JIT, and the README's NativeAOT sect
 | Pages fallback stub on the user site | Kept, since 1.x READMEs link the old Playground URL | - |
 | Kanji mode | Read as JIS X 0208. Written on request ([When Kanji mode is written](#when-kanji-mode-is-written)) | Readers that follow the standard beside an ECI are measured to apply JIS X 0208. An Android phone's own scanners read Kanji mode |
 | Shift_JIS byte segments | Read, never written by the text calls ([When Kanji mode is written](#when-kanji-mode-is-written)) | Demand for the CP932 vendor rows |
-| Bytes in and out | On all three symbologies, with the ECI assignment ([ECI policy](#eci-policy)). Not from the stream, async and `SKBitmap` reads. No text form such as Base45, because phone cameras show a payload that is not text as nothing | A request for bytes from those reads |
+| Bytes in and out | On all three symbologies, with the ECI assignment ([ECI policy](#eci-policy)). Not from the stream and async reads, or the `SKBitmap` reads for every symbol. No text form such as Base45, because phone cameras show a payload that is not text as nothing | A request for bytes from those reads |
 | Text charsets | ISO-8859-1, UTF-8 and Shift_JIS ([ECI policy](#eci-policy)) | A request for another text charset |
 | FNC1 and GS1 (Standard QR and rMQR) | Both FNC1 modes are read, reported as `Fnc1Mode`, and written through the options' `Fnc1` ([standardqr-encoder.md](standardqr-encoder.md#fnc1), [rmqr-encoder.md](rmqr-encoder.md#fnc1)). The GS1 data layer is `FeatherQR.Gs1` ([qrcode-gs1-data.md](qrcode-gs1-data.md)). No member gives the AIM symbology identifier. Micro QR has no FNC1 mode | A request for an AIM symbology identifier member |
 | Image detection default | `QRCodeDecoder` reads Standard QR only. `MicroQRCodeDecoder` and `RmQRCodeDecoder` are their own entry points, and `SymbolDecoder` reads every symbol of the three | A request for one symbol of any symbology in one call |

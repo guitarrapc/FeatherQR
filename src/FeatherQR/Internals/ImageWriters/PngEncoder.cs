@@ -233,6 +233,8 @@ internal sealed partial class PngEncoder
 
         if (_styled)
         {
+            // The row of levels is a byte a pixel, so a short image can pass the bound above with a row no array holds
+            ImageLimits.ThrowIfLongerThanAnArray(_widthPixels, _layout.Width, _layout.Height);
             _raster ??= StyledRaster.Take();
             _raster.Prepare(in view, in _layout, in options, in _icon, _levels);
             if (_levelRow.Length < _widthPixels)
@@ -1472,7 +1474,7 @@ internal sealed partial class PngEncoder
 #endif
     }
 
-    // Inlined, with SlotOf and the 128-bit tier, so that the interpreter pays one call a row for the marks, as it did before the tier.
+    // Inlined, with SlotOf and the 128-bit tier, so that the interpreter pays one call a row for the marks.
     private int SlotLength
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

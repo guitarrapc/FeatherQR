@@ -426,8 +426,10 @@ internal static partial class FinderAxisEstimator
         inner = 0f;
         outer = 0f;
         var phase = 0;
-        for (var step = 1f; step <= maxRunLength; step += 1f)
+        // Counted in an int: a float step stops growing at 2^24, and the walk could then never end
+        for (var count = 1; count <= maxRunLength; count++)
         {
+            float step = count;
             var pointX = startX + dirX * step;
             var pointY = startY + dirY * step;
             // Bounds on the float: the cast truncates toward zero, so a point just left of or above the image would read column or row 0.

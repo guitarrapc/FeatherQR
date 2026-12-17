@@ -13,6 +13,16 @@ namespace FeatherQR.SkiaSharp.Internals;
 internal static class BitmapLuminanceConverter
 {
     /// <summary>
+    /// Throws when the bitmap has no pixel memory.
+    /// A read calls it before it takes a luminance buffer, so a bitmap without pixels is refused without that allocation.
+    /// </summary>
+    public static void ThrowIfNoPixels(SKBitmap bitmap)
+    {
+        if (bitmap.GetPixels() == IntPtr.Zero)
+            throw new ArgumentException("The bitmap has no pixels.", nameof(bitmap));
+    }
+
+    /// <summary>
     /// Converts bitmap pixels to luminance (width × height bytes, row-major).
     /// </summary>
     /// <param name="bitmap">Source bitmap.</param>
@@ -21,13 +31,19 @@ internal static class BitmapLuminanceConverter
     {
         using (var pixmap = bitmap.PeekPixels())
         {
-            if (pixmap is not null && TryConvertPixmap(pixmap, luminance))
+            // No pixel memory: the redraw below would throw from inside the canvas, naming a parameter the caller never passed
+            if (pixmap is null)
+                throw new ArgumentException("The bitmap has no pixels.", nameof(bitmap));
+            if (TryConvertPixmap(pixmap, luminance))
                 return;
         }
 
         // Unsupported layout: redraw once into a known format (rare path)
         var info = new SKImageInfo(bitmap.Width, bitmap.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var converted = new SKBitmap(info);
+        using var converted = new SKBitmap();
+        // The sized constructor throws a plain Exception when the pixels cannot be allocated
+        if (!converted.TryAllocPixels(info))
+            throw new OutOfMemoryException("The bitmap could not be redrawn: its pixels could not be allocated.");
         using (var canvas = new SKCanvas(converted))
         {
             canvas.Clear(SKColors.White);

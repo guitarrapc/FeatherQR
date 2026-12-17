@@ -128,7 +128,7 @@ public static class SymbolImageWriter
     /// The palette carries transparency when the light colour's alpha is below 255.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is <c>null</c>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the image would be wider or taller than <see cref="int.MaxValue"/> pixels or the file longer than the largest array, a set size gives a module under one pixel, or an icon area does not fit the symbol or its symbology, or an icon image comes without one.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the image would be wider or taller than <see cref="int.MaxValue"/> pixels, wider than the largest array when drawn with soft edges (see <see cref="SymbolImageOptions.ModuleStyle"/>), or the file longer than the largest array, when a set size gives a module under one pixel, or an icon area does not fit the symbol or its symbology, or an icon image comes without one.</exception>
     public static byte[] GetPngBytes(QRCodeData data, in SymbolImageOptions options = default)
     {
         if (data is null)
@@ -167,7 +167,7 @@ public static class SymbolImageWriter
     /// The bytes are those of <see cref="GetPngBytes(QRCodeData, in SymbolImageOptions)"/>. The writer is asked for exactly their length, and once warm nothing else is allocated.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> or <paramref name="writer"/> is <c>null</c>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the image would be wider or taller than <see cref="int.MaxValue"/> pixels or the file longer than the largest array, a set size gives a module under one pixel, or an icon area does not fit the symbol or its symbology, or an icon image comes without one.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the image would be wider or taller than <see cref="int.MaxValue"/> pixels, wider than the largest array when drawn with soft edges (see <see cref="SymbolImageOptions.ModuleStyle"/>), or the file longer than the largest array, when a set size gives a module under one pixel, or an icon area does not fit the symbol or its symbology, or an icon image comes without one.</exception>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="writer"/> hands out a span shorter than the file, against the <see cref="IBufferWriter{T}"/> contract.</exception>
     public static int WritePng(QRCodeData data, IBufferWriter<byte> writer, in SymbolImageOptions options = default)
     {

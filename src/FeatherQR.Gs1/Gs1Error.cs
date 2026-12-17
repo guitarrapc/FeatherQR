@@ -50,7 +50,7 @@ public readonly record struct Gs1Error
         Gs1ErrorKind.InvalidPercentEncoding => "a percent escape is malformed",
         Gs1ErrorKind.UnexpectedSeparator => "a separator where no value can end",
         Gs1ErrorKind.UnknownAi => "the AI is not known",
-        Gs1ErrorKind.AiNotAllowedInUri => "the AI cannot be carried in a Digital Link URI",
+        Gs1ErrorKind.AiNotAllowedInUri => "the AI cannot be carried at this place in a Digital Link URI",
         Gs1ErrorKind.MissingPrimaryKey => "no primary key AI for the URI path",
         Gs1ErrorKind.InvalidKeyQualifierSequence => "the key qualifiers are not in an allowed order",
         Gs1ErrorKind.EmptyValue => "the value is empty",

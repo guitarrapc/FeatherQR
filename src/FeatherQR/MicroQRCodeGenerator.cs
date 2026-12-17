@@ -170,7 +170,7 @@ public static partial class MicroQRCodeGenerator
     /// <param name="options">Version, quiet zone and segmentation settings. Omit for the defaults.</param>
     /// <returns>The module matrix.</returns>
     /// <exception cref="ArgumentException">Thrown when the content does not fit, or when the version, level and mode cannot be combined.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined option value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or segmentation, or a quiet zone outside 0 to 10,000.</exception>
     public static MicroQRCodeData Create(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, in MicroQRCodeGeneratorOptions options = default)
     {
         // One compare: the default (Optimal) takes the planning route, and Single keeps its
@@ -197,7 +197,7 @@ public static partial class MicroQRCodeGenerator
     /// <param name="options">Version, quiet zone and segmentation settings. Size <paramref name="destination"/> with the same options.</param>
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when the content does not fit, or when the version, level and mode cannot be combined.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined option value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined level or segmentation, or a quiet zone outside 0 to 10,000.</exception>
     public static int Create(ReadOnlySpan<char> text, MicroQREccLevel eccLevel, Span<byte> destination, in MicroQRCodeGeneratorOptions options = default)
     {
         if (options.Segmentation != MicroQRSegmentation.Single)
