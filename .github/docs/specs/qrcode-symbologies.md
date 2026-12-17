@@ -248,7 +248,7 @@ The brand word "lightweight" means no dependencies in the core outside the BCL, 
 
 ### Package graph: what each nuspec declares
 
-The four packages ship from one `dotnet pack` at one shared version. After every pack, `tools/check_package_deps.cs` asserts the exact dependency group of every target framework against a literal table, so a change to the graph is a diff someone has to accept. Transitive pinning is off, because `CentralPackageTransitivePinningEnabled` writes every pinned transitive package into the nuspec as a direct dependency.
+The four packages ship from one `dotnet pack` at one shared version. After every pack, `tools/check_package_deps.cs` asserts the exact dependency group of every target framework against a literal table, so a change to the graph is a diff someone has to accept. `FeatherQR.SkiaSharp` takes `FeatherQR` at exactly its own version, because it reaches the core internals listed above, which any release may change. A minimum would let a newer core fail it at run time, where an exact version makes restore warn (NU1608). The other sibling dependencies are minimums. Transitive pinning is off, because `CentralPackageTransitivePinningEnabled` writes every pinned transitive package into the nuspec as a direct dependency.
 
 ### Public API direction
 
