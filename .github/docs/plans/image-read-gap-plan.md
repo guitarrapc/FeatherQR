@@ -51,6 +51,7 @@ On a photograph of one symbol, every text these changes read matched another rea
 | Erasures from module levels in the error correction, behind a misdecode margin (Phase 5) | The Hanzi mode of GB/T 18284, which one sample image writes. It is a bitstream mode, not an image read, and whether to read it is a decision of its own |
 | The alignment search's reach across image rows (Phase 1b) | The midpoint pass for Standard QR. In the Phase 2 probe it read one image, at half scale and one level from the global threshold |
 | | glare/image033 and qrcode-4/08, whose reading thresholds neither Phase 2 rule reaches. Revisit after Phases 3 and 5a |
+| | bright_spots/image016 and curved/image016, which the probe read and Phase 2's priced shape does not. In the prototype the first read only when the finder search ran again at the median, and the median was also taken for a triple that failed before its format information, which made three noise inputs of the failure set 8 to 12 % slower to fail. The second read only when the finder search ran again at the median, which made the photographs that still fail 24 % slower, against 15 % |
 
 ## Decisions
 
@@ -74,12 +75,14 @@ Each phase follows the test-first workflow and the rules for a decoder change in
 
 Each phase also reports the accuracy pass's counts from a local run, the held-out set's among them, and appends a Progress log entry. The held-out set is read only for its counts: a phase is chosen and tuned on the other sets, and a held-out photograph looked into for a fix moves to the development sets. A phase that adds an attempt adds it to the several-symbol call's passes too (`QRImageDecoder.Symbols.cs`), after checking the open branches that change that file.
 
+Phases 2 to 5b follow the 2.0.0 release. Phase 2 was built and is held until a lever pays for its price (Progress log, 2026-12-15).
+
 | # | Phase | Contents | Exit |
 |---|---|---|---|
 | 0 | Baseline | The sweep over every set, the corpus, the accuracy pass and the failure-path benchmarks on main, built apart | The numbers in the Progress log |
 | 1 | Regional floor | The floor measured from 8 to 24 over every set. A floor relative to the image's grey range, or to the blocks around each block, replaces the constant only if it measures better | The three low-contrast images read. The finder's candidate counts on the two-level noise set reported, because the floor changes what the finder sees. D1 ruled |
 | 1b | Alignment search at every turn | The row scan of the alignment search reaches as far across image rows as along columns. Then the interior pattern of qrcode-2/high-res-1.jpg missed at 270°, measured before anything changes for it | qrcode-2/high-res-1.jpg reads at every turn, or what is left is stated. D1 ruled |
-| 2 | A threshold from the symbol | Two rules give a threshold on a pass that found finders and read nothing. The grey image is read again at it, with the finders' levels split at it, so the stages that measure grey levels still run. Where the pass found one or two finders and no triple, each finder's own pixels give one. Where a triple's grid failed past its format information, the median of its data modules' levels is the threshold, since masking keeps about half of them dark. Price first: a prototype of both rules is timed on the failure set and the photograph sets, and each rule's trigger counted on the failure inputs, before anything is built. Then the median is measured both ways: the stages from the finder search run again at it, or only the failed grid classified again at it, which costs less | The seven images the probe read, or what is left stated. D1 and D2 ruled. If the price is more than the reads are worth, the phase stops, and its scope row moves to Out with the measurements |
+| 2 | A threshold from the symbol | Two rules give a threshold on a Standard QR image whose passes found finders and read nothing. Each reads the grey image with the finders' levels split at its threshold, so the stages that measure grey levels still run. A triple whose grid failed past its format information is decoded again at the median of its data modules' levels, since masking keeps about half of them dark, once the passes of its scale have failed. Only that triple is decoded again, and the finder search does not run. One or two finders that the positive passes at full size found and that made no triple are each read at the Otsu split of their own pixels, once every scale has failed. Neither rule reads an image of two levels, or reads at a threshold and levels that split the image as the global pass did. This is the shape the prototype priced and D1 accepted (Progress log, 2026-12-15). The failure set gains a grey symbol that fails after each rule fired, since none of its inputs reaches either rule | nominal/image003, glare/image026, glare/image037, curved/image039 and qrcode-4/29 read, as in the prototype, with nothing lost or misread and no more than the prototype's price. D2 ruled |
 | 3 | Broken dark modules | A reading with dark spread by one pixel, on a trigger the measurements choose | The four broken-module images read, and brightness/image012 and qrcode-2/#258, in which no pass finds a finder. A crisp render at one pixel a module, which this reading would merge, still reads in the passes before it. D1 and D2 ruled |
 | 4 | Version 25 read as 24 | The dimension stage counted against the truth on that photograph, and a repair only if the cause is a class with a test render of its own | The symbol reads, or its cause is stated |
 | 5a | Modules classified again | A probe on this library's own failing grids, each grid known from a corrected read: whether classifying the modules again, by dark and light levels fitted to the function patterns, leaves fewer wrong codewords. Built if it does. The error correction keeps its strength, so a misdecode can only come from the one more attempt on a failed grid | The data-stage images it reads. Random grids with intact function patterns read none |
@@ -359,3 +362,46 @@ The classes each phase is tested over, with its negative (the same render with i
   - Grey levels decide reads as the threshold does. nominal/image003, glare/image026 and glare/image037 read only with the levels of the finder's own pixels, and with the image's levels at the same threshold fail. qrcode-4/08 at full size reads only with grey levels off.
   - A median needs its samples on the symbol, not on its modules: the probe sampled bright_spots/image016 at a wrong dimension, its own estimate, and the median read.
 - D1: the maintainer noted on 2026-12-15 that Phase 2 may be left out if its price is too high, so the phase starts by timing a prototype (Phases).
+
+2026-12-15, Phase 2, the prototype's price:
+
+- Done: both rules built in a scratch tree at main dd57655e, for Standard QR in the one-symbol call, and priced in seven shapes. The reference gives the method and each shape. The shape built (Phases) decodes a failed triple again at its median once the passes of its scale have failed, without the finder search, and reads the lone finders of the positive passes at full size once every scale has failed. Neither rule reads an image of two levels, or reads at a threshold and levels that split the image as the global pass did.
+- Reads, this shape against main built apart:
+  - The sorted set reads 466 photographs, from 459, and loses none. The lone-finder rule reads nominal/image003, glare/image026, glare/image037, glare/image005 of the data-stage class, and bright_spots/image031. The median reads curved/image039 and damaged/image032. bright_spots/image031 and damaged/image032 are not gap images. Each text lies inside a labelled code and is confirmed by a second reading.
+  - The corpus reads 504 of 548, from 499: qrcode-4/29 at every turn and qrcode-4/06 at 180°. The unsorted set reads 687, from 683: qrcode-4/29 at every turn.
+  - The sweep's 57,600 Standard QR images read 138 more: 134 anti-aliased at 1 to 1.5 px a module, 3 barrel-distorted and 1 of the phone mix.
+  - No set loses a read or gains a misread.
+- Price, against main built apart, each shape in turn on two pinned cores:
+  - The failure set, each of its 48 inputs the fastest of three runs: every input within 4 % of main. Counted on each input, neither rule fires on any of them.
+  - The sorted set, each photograph's fastest of three rounds: 4.0 % longer in all. The 459 photographs main reads take main's time, 0.1 % less. The 70 that still fail take 15 % longer, 521 ms from 453. By category, damaged takes 16 % longer and high_version 13 %. The 7 photographs newly read take 46 ms, where main took 51 ms to fail them.
+  - The unsorted set's fastest round takes 67.8 ms, against 67.0 ms on main, and its rounds spread by up to 25 %.
+- Tried, each priced the same way:
+  - The finder search run again at the median: the sorted set 7.0 to 7.6 % longer and its photographs that still fail 24 %, for one photograph more, curved/image016, which a different triple found at the new threshold reads. The sweep reads 15 anti-aliased renders more.
+  - The median taken also for a triple that failed before its format information, with the finder search run again: bright_spots/image016 reads too. Three noise inputs of the failure set fire the median, and take 8 to 12 % longer to fail.
+  - The failed grid classified again at the median, the cheapest form, 1.5 % in all with both rules run after every scale: qrcode-4/29, curved/image016 and damaged/image032 are lost. Decoding the triple again reads them, so the new threshold moves what that decode measures from the finders, not only the modules' classes.
+  - The lone-finder rule at each scale: the photographs main reads take 1.4 to 1.5 % longer.
+  - Both rules once after every scale, a reduced scale's triple decoded again on the full image: damaged/image032 is lost.
+  - The first prototype read again every image a rule fired on. On images of two levels, where every threshold between the levels splits alike, the damaged symbols of versions 6, 25 and 40 took 85, 45 and 51 % longer to fail, and noise up to 41 %. Hence the two skips.
+- Lessons:
+  - The failure set does not reach these rules. Its inputs are noise and two-level renders, and a rule that needs a finder found on a grey image fires on none of them. The price shows only on the photographs that still fail.
+  - A rule run at full size runs before the reduced scales, so a photograph that reads only at a reduced scale pays for it. Moved after every scale, the lone-finder rule no longer costs the photographs main reads.
+  - A threshold moves the geometry. The same grid classified again at a better threshold reads less than the triple decoded again.
+  - Of the 15 % on the photographs that still fail, the lone-finder rule alone takes about 6 points.
+- D1: the maintainer accepted this price on 2026-12-15: the sorted set 4.0 % longer and its photographs that still fail 15 %, with the failure set and the photographs main reads at main's time. The build is held to it.
+- Left: ARM64, the held-out set, the several-symbol call and D2. A lever not tried: a lone finder's partners searched only near it, where the rule now reads the whole image again at the new threshold.
+
+2026-12-15, Phase 2, the build:
+
+- Done: the shape in Phases built with its tests, in the one-symbol call and in the several-symbol call, which takes both rules only while it has read nothing, so its first result stays the one-symbol call's read. Measured against main ed7b5ea5 built apart, then taken back out of the tree. The change is kept outside the repository.
+- Reads: the sorted set reads 466 photographs, from 459, and 1,096 codes in the several-symbol call, from 1,087. The unsorted set reads 687, from 683: qrcode-4/29 at every turn. The sweep reads 138 Standard QR images more. No set loses a read or gains a misread.
+- Price:
+  - The failure set's 48 inputs are each within 2 % of main, and the end-to-end decode benchmarks within 1.3 %, with no allocation on either.
+  - The sorted set takes 4.3 % longer in all. The photographs main reads take 0.2 % longer, and the 70 that still fail 15.6 %, 523 ms from 453.
+  - The failure set gained the photographs of the unsorted set that still fail and grey renders destroyed after each rule fired. qrcode-4/08, 30, 31, 32 and 33 take 1.26 to 1.59 times main's time, and two over-exposed renders 1.35 and 1.87 times. Two renders near one pixel a module take 4.6 and 29.7 times, the second 428 µs from 14 µs. The median takes all of the first two groups' cost, and the lone-finder rule all of the third's.
+- The lone-finder rule alone: the sorted set reads 464 photographs and takes 2.1 % longer, its photographs that still fail 6.6 %, and those main reads 0.1 % less. The unsorted set and the corpus read nothing more, and the sweep reads 96 images more. The renders near one pixel a module still take 4.4 to 30 times main's time.
+- Tried: a gate on the share of a failed grid's modules that the median flips. Decodes that read flip 0.8 to 43.9 % of them, and decodes that fail 0 to 50.1 %, so no share separates them.
+- Lessons:
+  - The prototype timed the unsorted set only as a total, whose rounds spread by up to 25 %, so its photographs that still fail hid the median's cost on them. Each set's failing images are timed apart, as the sorted set's are.
+  - Each rule decodes once more on every image it fires on. With no gate that tells a read from a failure, its price on an image that still fails is that decode.
+- D1: the maintainer ruled on 2026-12-15 that Phase 2 does not ship until a lever pays for its price, and that 2.0.0 is released without it. Phases 2 to 5b follow the 2.0.0 release.
+- Left: the lone finder's partners searched only near it, not tried. No cheaper form of the median keeps its reads.

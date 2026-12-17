@@ -78,6 +78,29 @@ Measured on 2026-12-15 at commit dd57655e, on the eleven images Phase 2 is for, 
 | qrcode-4/08 | triple, version 3 | 205, with grey levels off; 230 to 235 at half scale | 145 | 180 | none |
 | qrcode-4/29 | triple, version 3 | 145 to 150 | 131; the brightest finder alone, 141 to 144, reads | 151 reads | median |
 
+## The Phase 2 prototype
+
+Measured on 2026-12-15 at commit dd57655e, in a scratch tree that holds both rules behind a switch, for Standard QR in the one-symbol call. Nothing of this is in the tree.
+
+- The rules: a lone finder is one or two candidates of a positive pass that made no triple, read at the Otsu split of the pixels within 3.5 module sizes of its centre, with those pixels' levels. A failed triple is read at the median of up to 1,024 of its data modules' centres, with its three finders' pooled levels.
+- The skips: no read of an image whose histogram holds two levels or fewer, and no read whose levels equal the global pass's and whose threshold splits the image as the global threshold did, no pixel lying between the two.
+- Builds: every shape is the scratch tree with its switch set. Main is built apart from the same commit.
+- The failure set: each of its 48 inputs, the fastest of three process runs, main and the shapes in turn, on two pinned cores. Each rule's firings are counted on every input, one call each.
+- Photographs: both photograph sets through the public calls, three rounds of main and the shapes in turn, on two pinned cores, each photograph's fastest round summed. The sorted set's time is split by what main does with each photograph: read by main, still failing, newly read, or lost. Each shape is compared with main from the same run.
+- Reads: a sorted-set read counts as in the accuracy pass, its text confirmed by a second reading and inside a labelled code. The corpus and the sweep's 57,600 Standard QR images are compared with main image by image. The eleven images at four turns, with each rule's firings and reads counted, show which rule read each.
+
+| Shape | Sorted set | Still failing | Read by main | Read more |
+|---|---:|---:|---:|---|
+| The finder search run again at the median, at each scale. Lone finders at full size, at each scale | +7.0 to 7.6 % | +24 % | +1.1 % | sorted 8, corpus 5, unsorted 4, sweep 153 |
+| The same, the median also for a triple that failed before its format information | +7.4 % | | | sorted 9, unsorted 4. Three noise inputs of the failure set 8 to 12 % slower |
+| The failed triple decoded again at the median, at each scale. Lone finders at each scale | +4.4 to 4.7 % | +15 % | +1.4 to 1.5 % | sorted 7, unsorted 4 |
+| The same, the lone finders once after every scale (built) | +4.0 % | +15 % | −0.1 % | sorted 7, corpus 5, unsorted 4, sweep 138 |
+| Both rules once after every scale, a reduced scale's triple decoded again on the full image | +4.5 % | +15 % | −0.1 % | sorted 6, unsorted 4 |
+| The failed grid classified again at the median, both rules once after every scale | +1.5 % | +7 % | −0.9 % | sorted 6 |
+| Lone finders only, at each scale | +3.0 % | +6 % | +2.1 % | sorted 5 |
+
+The second shape ran in a run whose time was not split by group. On the failure set no input of any shape is more than 4 % slower than main, except the second shape's three noise inputs.
+
 ## What the probes leave open
 
 - On a flat grid through labelled or reported corners, qrcode-3/03, qrcode-4/30, blurred/image008 and glare/image005 do not read either. Whether this library's own grids hold the wrong modules among their least reliable is the probe Phase 5 starts with.
