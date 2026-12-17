@@ -247,7 +247,7 @@ The sweep tool gives the current numbers (`sweep all`, `corpus`, `photos` and `b
 
 ### The fuzz layer
 
-`tests/FeatherQR.Tests/Fuzz` holds properties every input must keep, over random cases. Each target is one test, named in the table by its replay name.
+`tests/FeatherQR.Tests/Fuzz` holds properties every input must keep, over random cases, and `Gs1FuzzTest` runs the GS1 package's on the same runner. Each target is one test, named in the table by its replay name.
 
 | Target | Input | Properties |
 |---|---|---|
@@ -257,13 +257,15 @@ The sweep tool gives the current numbers (`sweep all`, `corpus`, `photos` and `b
 | `image-writer` | Any image options, any pixel layout, destinations and rows of any length | Options one form takes, every form takes. The image size, the symbol rectangle, the pixel buffer size and the PNG header agree, and the SVG is well-formed XML. Pixels stay inside the destination and off the bytes between rows and past the image |
 | `damaged-image` | Renders covered, cropped, sheared, repeated, re-levelled or replaced by noise, with dimensions that do or do not fit the buffer | The image reads it calls refuse exactly a side below one and a buffer shorter than the image. A damaged symbol reads as its own text or not at all, except that the Micro QR reader may misread a damaged or foreign image, as its design allows |
 | `luminance` | Any layout, size, row length and buffer lengths | The documented refusals and no other. Nothing written outside the destination |
+| `gs1-mutated`, `gs1-random` | GS1 corpus inputs with characters inserted, deleted and replaced, and random strings | No `Try` form throws, and the generator entry points agree with the data layer, as [qrcode-gs1-data.md](qrcode-gs1-data.md) describes |
 
 - A case draws from its own generator, seeded by the run's seed, the target's name and the case's index. A failing case prints `FEATHERQR_FUZZ_SEED` and `FEATHERQR_FUZZ_REPLAY=target:index`, and those two in the environment run that case alone. A replay without its seed, or naming no target, fails. The `Build` and `Fuzz` workflows also print the seed before the run, so a run that hangs or crashes can be seen again.
 - The seed is new in every process, so every run tries cases no run has tried. A finding becomes a fixed test of its own beside the code it is about, and the fix follows that test.
 - Each target names what its cases must reach, such as a read that succeeds and one that is refused. A run that never reaches one of them fails and prints its seed.
 - Two budgets run the one code. The suite runs each target a fixed number of cases, a few seconds of CPU in all. The `Fuzz` workflow sets `FEATHERQR_FUZZ_SECONDS` and runs each target by time, on x64 and ARM64, daily and on a push to main that touches the library.
+- A case that runs past 10 seconds is a finding, since a slow input is the cost an attacker would look for. One past a minute is taken for a hang: nothing can end it, so the run stops the process with the case's replay line, where the test host's own timeout would name no case.
+- `FEATHERQR_FUZZ_REPORT` names a file each target appends its case count and five slowest cases to, with their replay lines. The `Fuzz` workflow shows it in the job summary, so a slow input is seen before it reaches the limit.
 - A symbol the matrix read refuses is outside the render property. Its image can pass the error correction under another reading, such as the transposed one, and read as an empty text.
-- GS1 conversions have a fuzz test of their own, described in [qrcode-gs1-data.md](qrcode-gs1-data.md).
 
 ## Oracle capability matrix
 
