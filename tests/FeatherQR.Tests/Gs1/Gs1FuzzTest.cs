@@ -14,75 +14,77 @@ namespace FeatherQR.Tests;
 /// same data error. Each succeeds exactly where its size form says yes, and they take exactly the data the data
 /// layer takes. No text here or URI of a taken text outgrows the entry points' stack buffers, and no taken text
 /// outgrows a symbol, so this test reaches neither a pooled buffer nor content that does not fit.
+/// Each test is a target of <see cref="FuzzRun"/>, so its seed is new every run and the fuzz workflow runs it by time too.
 /// </summary>
 public class Gs1FuzzTest
 {
-    private const int Seed = 20261012;
-    private const int MutationsPerInput = 12;
-    private const int RandomStrings = 5000;
+    private static readonly string[] Corpus = Gs1FixtureLoader.EnumerateCases().Select(c => c.Input).Distinct().ToArray();
 
     private static readonly char[] Alphabet = ['0', '1', '2', '9', 'A', 'z', '%', '(', ')', '\\', '\u001D', ' ', 'é', 'あ', '\0', '￿', '=', '/', '-'];
 
     [Test]
-    public async Task TryValidate_NeverThrows_OnMutatedCorpus()
-    {
-        var random = new Random(Seed);
-        var inputs = Gs1FixtureLoader.EnumerateCases().Select(c => c.Input).Distinct().ToArray();
-        var checkedCount = 0;
-        foreach (var input in inputs)
-        {
-            for (var i = 0; i < MutationsPerInput; i++)
-            {
-                var text = Mutate(input, random);
-                Exercise(text);
-                checkedCount++;
-            }
-        }
-        await Assert.That(checkedCount).IsGreaterThan(10_000);
-    }
+    public void TryValidate_NeverThrows_OnMutatedCorpus()
+        => FuzzRun.Run("gs1-mutated", 12_000, fuzz => Case(fuzz, Mutate(Corpus[fuzz.Random.Next(Corpus.Length)], fuzz.Random)), "taken", "refused");
 
     [Test]
-    public async Task TryValidate_NeverThrows_OnRandomStrings()
-    {
-        var random = new Random(Seed + 1);
-        var checkedCount = 0;
-        for (var i = 0; i < RandomStrings; i++)
+    public void TryValidate_NeverThrows_OnRandomStrings()
+        => FuzzRun.Run("gs1-random", 5000, fuzz =>
         {
-            var length = random.Next(0, 60);
-            var chars = new char[length];
-            for (var j = 0; j < length; j++)
-                chars[j] = random.Next(4) == 0 ? Alphabet[random.Next(Alphabet.Length)] : (char)('0' + random.Next(10));
-            Exercise(new string(chars));
-            checkedCount++;
+            var chars = new char[fuzz.Random.Next(0, 60)];
+            for (var j = 0; j < chars.Length; j++)
+                chars[j] = fuzz.Random.Next(4) == 0 ? Alphabet[fuzz.Random.Next(Alphabet.Length)] : (char)('0' + fuzz.Random.Next(10));
+            Case(fuzz, new string(chars));
+        }, "taken", "refused");
+
+    /// <summary>One text through every property: a broken one is a finding named by its message up to the text, and a library exception goes to the runner.</summary>
+    private static void Case(FuzzCase fuzz, string text)
+    {
+        fuzz.Detail = $"\"{text}\"";
+        try
+        {
+            fuzz.Reached(Exercise(text) ? "taken" : "refused");
         }
-        await Assert.That(checkedCount).IsEqualTo(RandomStrings);
-        await Assert.That(checkedCount).IsGreaterThan(0);
+        catch (BrokenProperty e)
+        {
+            // The message names the property, then the text, which the detail holds already, then what was observed.
+            var quoted = $"\"{text}\"";
+            var at = e.Message.IndexOf(quoted, StringComparison.Ordinal);
+            var what = at < 0 ? e.Message : e.Message[..at].TrimEnd(' ', ':');
+            var observed = at < 0 ? "" : e.Message[(at + quoted.Length)..].Trim(' ', '-', '>');
+            if (observed.Length == 0)
+                fuzz.Fail(what);
+            else
+                fuzz.Fail(what, observed);
+        }
     }
 
-    private static void Exercise(string text)
+    private sealed class BrokenProperty(string message) : Exception(message);
+
+    /// <summary>Runs every property on <paramref name="text"/>, and whether the data layer takes it.</summary>
+    private static bool Exercise(string text)
     {
         var valid = Gs1ElementString.TryValidate(text, out var error);
         if (valid && error.Kind != Gs1ErrorKind.None)
-            throw new InvalidOperationException($"accepted with an error: \"{text}\"");
+            throw new BrokenProperty($"accepted with an error: \"{text}\"");
         if (!valid && error.Kind == Gs1ErrorKind.None)
-            throw new InvalidOperationException($"refused without an error: \"{text}\"");
+            throw new BrokenProperty($"refused without an error: \"{text}\"");
         var elements = 0;
         foreach (var element in Gs1ElementString.EnumerateElements(text))
         {
             if (element.Ai.Length is < 2 or > 4 || element.Offset < 0 || element.Offset + element.Ai.Length + element.Value.Length > text.Length)
-                throw new InvalidOperationException($"an element outside its text: \"{text}\"");
+                throw new BrokenProperty($"an element outside its text: \"{text}\"");
             elements++;
         }
         if (valid && elements == 0)
-            throw new InvalidOperationException($"accepted but no element: \"{text}\"");
+            throw new BrokenProperty($"accepted but no element: \"{text}\"");
         _ = error.ToString();
 
         // The (AI) text conversions never throw either, in both directions, and an accepted string formats.
         var formats = Gs1ElementString.TryToHri(text, out var hri, out var hriError);
         if (valid && !formats)
-            throw new InvalidOperationException($"accepted but not formatted: \"{text}\" ({hriError})");
+            throw new BrokenProperty($"accepted but not formatted: \"{text}\" ({hriError})");
         if (formats && !Gs1ElementString.TryFromHri(hri, out var back, out _) && valid)
-            throw new InvalidOperationException($"accepted, formatted, and the text does not read back: \"{text}\"");
+            throw new BrokenProperty($"accepted, formatted, and the text does not read back: \"{text}\"");
         _ = Gs1ElementString.TryFromHri(text, out _, out _);
         Gs1ElementString.TryGetToHriLength(text, out _, out _);
         Gs1ElementString.TryGetFromHriLength(text, out _, out _);
@@ -94,18 +96,19 @@ public class Gs1FuzzTest
             foreach (var element in Gs1ElementString.EnumerateElements(fromUri))
                 count++;
             if (count == 0 || !Gs1ElementString.TryToHri(fromUri, out _, out var fromUriError))
-                throw new InvalidOperationException($"a URI read into an element string that does not split: \"{text}\" -> \"{fromUri}\"");
+                throw new BrokenProperty($"a URI read into an element string that does not split: \"{text}\" -> \"{fromUri}\"");
         }
         Gs1ElementString.TryGetFromDigitalLinkLength(text, out _, out _);
         var toUri = Gs1ElementString.TryToDigitalLink(text, out var uri, out _);
         if (toUri && !Gs1ElementString.TryFromDigitalLink(uri, out _, out var backError))
-            throw new InvalidOperationException($"a built URI does not read: \"{text}\" -> \"{uri}\" ({backError})");
+            throw new BrokenProperty($"a built URI does not read: \"{text}\" -> \"{uri}\" ({backError})");
         Gs1ElementString.TryGetToDigitalLinkLength(text, out _, out _);
         Gs1ElementString.TryRead(text, Fnc1Mode.FirstPosition, out _, out _);
         Gs1ElementString.TryRead(text, default, out _, out _);
         Gs1ElementString.TryGetReadLength(text, default, out _, out _);
 
         ExerciseEntryPoints(text);
+        return valid;
     }
 
     /// <summary>
@@ -177,23 +180,23 @@ public class Gs1FuzzTest
         {
             // Data the data layer refuses: its error, at its place in the text where the data layer reports one for this text.
             if (thrown is not Gs1FormatException refused || refused.Error.Kind != dataError.Kind || (exactPlace && refused.Error != dataError))
-                throw new InvalidOperationException($"{name}: refused data is not reported as {dataError}: \"{text}\" ({thrown?.GetType().Name ?? "no exception"} {(thrown as Gs1FormatException)?.Error})");
+                throw new BrokenProperty($"{name}: refused data is not reported as {dataError}: \"{text}\" ({thrown?.GetType().Name ?? "no exception"} {(thrown as Gs1FormatException)?.Error})");
             if (refused.Error.Offset < 0 || refused.Error.Offset + refused.Error.Length > Math.Max(text.Length, 1))
-                throw new InvalidOperationException($"{name}: an error outside its text: \"{text}\" ({refused.Error})");
+                throw new BrokenProperty($"{name}: an error outside its text: \"{text}\" ({refused.Error})");
             if (sizeRefused is null || sizeRefused.Error != refused.Error)
-                throw new InvalidOperationException($"{name}: the size form does not report refused data as the Create form does: \"{text}\" ({(sized ? "sized" : sizeRefused?.Error.ToString() ?? "false")}, {refused.Error})");
+                throw new BrokenProperty($"{name}: the size form does not report refused data as the Create form does: \"{text}\" ({(sized ? "sized" : sizeRefused?.Error.ToString() ?? "false")}, {refused.Error})");
             return;
         }
 
         if (thrown is Gs1FormatException unexpected)
-            throw new InvalidOperationException($"{name}: data the data layer takes was refused: \"{text}\" ({unexpected.Error})");
+            throw new BrokenProperty($"{name}: data the data layer takes was refused: \"{text}\" ({unexpected.Error})");
         if (sizeRefused is not null)
-            throw new InvalidOperationException($"{name}: the size form refused data the data layer takes: \"{text}\" ({sizeRefused.Error})");
+            throw new BrokenProperty($"{name}: the size form refused data the data layer takes: \"{text}\" ({sizeRefused.Error})");
         if (sized != (thrown is null) || (sized && size != written))
-            throw new InvalidOperationException($"{name}: the size form and the Create form disagree: \"{text}\" (sized {sized} as {size}, {thrown?.GetType().Name ?? "created"} as {written})");
+            throw new BrokenProperty($"{name}: the size form and the Create form disagree: \"{text}\" (sized {sized} as {size}, {thrown?.GetType().Name ?? "created"} as {written})");
     }
 
-    private static string Mutate(string input, Random random)
+    private static string Mutate(string input, FuzzRandom random)
     {
         var chars = input.ToList();
         var edits = 1 + random.Next(3);
