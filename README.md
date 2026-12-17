@@ -1073,6 +1073,25 @@ The [benchmarks](https://github.com/guitarrapc/FeatherQR/tree/main/src/FeatherQR
 
 The [cross-language results](https://github.com/guitarrapc/FeatherQR/tree/benchmark-results) time FeatherQR against libraries in C, C++, Rust, Go, Java, and .NET on Linux x64 and arm64, and count the real images each library reads.
 
+They aim to compare every library on equal terms:
+
+- Same work: every reader gets the same 8-bit grey pixels or module matrix in memory, and every writer encodes the same payload at the same version and level. File decoding, colour conversion, and rendering stay outside the timed call.
+- Same loop and statistics: each library has a small CLI that times its own calls with the same warmup and batch loop in every language, and one collector computes every number. An outside check times whole processes, with no timing code in the CLI, to confirm each loop.
+- Default calls: each library is called as its own documentation calls it, at default options, once, with no retry. A harder mode that reads more in more time is not used.
+- Verified results: a decode counts only when it returns the payload, and an encoded matrix only when it decodes back to the payload.
+- Same machine: one Docker image built from pinned toolchains and library versions, two CPUs, and every library interleaved in one run. Only ratios within one run are compared, since a CPU model changes the ratios.
+- Real images no library drew: zxing-cpp's sample images and BoofCV's photographs. Libraries developed against a set, FeatherQR included, are named in the chart. A local build adds a held-out set of photographs that none was developed against.
+
+To reproduce, build the image from the repository root and run it. The [Cross-language benchmark workflow](https://github.com/guitarrapc/FeatherQR/blob/main/.github/workflows/cross-language-benchmark.yaml) runs the same steps on hosted runners.
+
+```shell
+docker build -f tools/CrossLanguageBenchmark/Dockerfile --build-arg XLANG_COMMIT=$(git rev-parse HEAD) -t featherqr-xlang .
+docker run --rm --cpuset-cpus 2,3 --memory 4g -v xlang-out:/out featherqr-xlang run --out /out/run
+docker run --rm --cpuset-cpus 2,3 --memory 4g -v xlang-out:/out featherqr-xlang accuracy --out /out/accuracy
+```
+
+`run.md` and `accuracy.md` in the `xlang-out` volume hold the results. The [specification](https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/specs/qrcode-cross-language-benchmark.md) gives the details.
+
 Each payload of the corpus:
 
 | ![Encode Performance per payload](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode_net10.png) | ![Decode Performance per payload](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode_net10.png) |
