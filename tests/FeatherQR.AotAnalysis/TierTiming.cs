@@ -355,8 +355,8 @@ internal static partial class TierTiming
         new("kernel/MicroQRByteSegment-m4", () => MicroByteCodewords),
         new("kernel/MicroQRModulePlacer", () => MicroPlace(scalar: false)),
         new("kernel/MicroQRModulePlacer-scalar", () => MicroPlace(scalar: true)),
-        new("kernel/RmQRModulePlacer", () => RmQRPlace(RmQRModulePlacer.PlaceKernel.Auto)),
-        new("kernel/RmQRModulePlacer-portable", () => RmQRPlace(RmQRModulePlacer.PlaceKernel.Portable)),
+        new("kernel/RmQRModulePlacer", () => RmQRPlace(portable: false)),
+        new("kernel/RmQRModulePlacer-portable", () => RmQRPlace(portable: true)),
         new("kernel/RmQRLatin1Segment", () => Latin1(scalar: false)),
         new("kernel/RmQRLatin1Segment-scalar", () => Latin1(scalar: true)),
 
@@ -442,9 +442,14 @@ internal static partial class TierTiming
             var accBits = 0;
             var bytePos = 0;
             if (alphanumeric)
-                RmQRBinaryEncoder.WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized);
+                if (vectorized)
+                    RmQRBinaryEncoder.WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
+                else
+                    RmQRBinaryEncoder.WriteAlphanumericScalar(ref dest, ref acc, ref accBits, ref bytePos, text);
+            else if (vectorized)
+                RmQRBinaryEncoder.WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
             else
-                RmQRBinaryEncoder.WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized);
+                RmQRBinaryEncoder.WriteNumericScalar(ref dest, ref acc, ref accBits, ref bytePos, text);
             return bytePos + accBits;
         };
     }
@@ -820,7 +825,7 @@ internal static partial class TierTiming
         return () => { FeatherQR.Internals.BinaryEncoders.EccBinaryEncoder.PackedSimdKernel(data, ecc, eccCount); return ecc[0]; };
     }
 
-    /// <summary>The codeword extraction of one rMQR symbol over a random grid: the portable pair planes through their pinned entry, or the scalar walk.</summary>
+    /// <summary>The codeword extraction of one rMQR symbol over a random grid: the portable pair planes, or the scalar walk.</summary>
     private static Func<int> RmQRExtract(RmQRVersion version, bool scalar)
     {
         var width = RmQRConstants.GetWidth(version);
@@ -830,8 +835,9 @@ internal static partial class TierTiming
         for (var i = 0; i < modules.Length; i++)
             modules[i] &= 1;
         var stream = new byte[RmQRConstants.GetTotalCodewordCount(version)];
-        var kernel = scalar ? RmQRMatrixDecoder.ExtractKernel.Scalar : RmQRMatrixDecoder.ExtractKernel.PairPlanesVector128;
-        return () => { RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, stream, kernel); return stream[0]; };
+        if (scalar)
+            return () => { RmQRMatrixDecoder.ExtractCodewordsScalar(modules, version, stream); return stream[0]; };
+        return () => { RmQRMatrixDecoder.ExtractCodewordsPairPlanesVector128(modules, width, height, version, stream); return stream[0]; };
     }
 
     private static Func<int> Parity(string text, EciMode charset) => () => StructuredAppendPlanner.Parity(text, charset, utf8Bom: false);
@@ -854,7 +860,7 @@ internal static partial class TierTiming
         {
             return () =>
             {
-                LuminanceConverter.ConvertRgbaForTest(rgba, luminance, width, height, width * 4, 0, 1, 2, 3, !straightAlpha, LuminanceConverter.ConvertTier.Scalar);
+                LuminanceConverter.ConvertRgbaScalar(rgba, luminance, width, height, width * 4, 0, 1, 2, 3, !straightAlpha);
                 return luminance[1];
             };
         }
@@ -949,7 +955,11 @@ internal static partial class TierTiming
         var binarized = new byte[image.Luminance.Length];
         var scratch = new int[LocalBinarizer.ScratchLength(image.Width, image.Height)];
         return scalar
-            ? () => LocalBinarizer.TryBinarizeScalar(image.Luminance, image.Width, image.Height, false, threshold, binarized, scratch, out var dark) ? dark : -1
+            ? () =>
+            {
+                var measured = false;
+                return LocalBinarizer.TryBinarizeScalar(image.Luminance, image.Width, image.Height, false, threshold, binarized, scratch, ref measured, out var dark) ? dark : -1;
+            }
             : () => LocalBinarizer.TryBinarize(image.Luminance, image.Width, image.Height, false, threshold, binarized, scratch, out var dark) ? dark : -1;
     }
 
@@ -1102,8 +1112,8 @@ internal static partial class TierTiming
             : () => MicroQRModulePlacer.PlaceSymbol(matrix, size, data, ecc, bits, Version, Ecc);
     }
 
-    /// <summary>An R17x139-M symbol placed from random codewords, through the dispatch or pinned to the portable path.</summary>
-    private static Func<int> RmQRPlace(RmQRModulePlacer.PlaceKernel kernel)
+    /// <summary>An R17x139-M symbol placed from random codewords, through the dispatch or the portable path.</summary>
+    private static Func<int> RmQRPlace(bool portable)
     {
         const RmQRVersion Version = RmQRVersion.R17x139;
         var width = RmQRConstants.GetWidth(Version);
@@ -1112,7 +1122,10 @@ internal static partial class TierTiming
         new Random(11).NextBytes(message);
         return () =>
         {
-            RmQRModulePlacer.PlaceSymbol(core, width, Version, RmQREccLevel.M, message, kernel);
+            if (portable)
+                RmQRModulePlacer.PlaceSymbolPortable(core, width, Version, RmQREccLevel.M, message);
+            else
+                RmQRModulePlacer.PlaceSymbol(core, width, Version, RmQREccLevel.M, message);
             return core[core.Length / 2];
         };
     }
@@ -1180,7 +1193,10 @@ internal static partial class TierTiming
         {
             ulong acc = 0;
             int accBits = 0, bytePos = 0;
-            RmQRBinaryEncoder.WriteLatin1(ref destination[0], ref acc, ref accBits, ref bytePos, text, vectorized: !scalar);
+            if (scalar)
+                RmQRBinaryEncoder.WriteLatin1Scalar(ref destination[0], ref acc, ref accBits, ref bytePos, text);
+            else
+                RmQRBinaryEncoder.WriteLatin1(ref destination[0], ref acc, ref accBits, ref bytePos, text);
             return bytePos;
         };
     }

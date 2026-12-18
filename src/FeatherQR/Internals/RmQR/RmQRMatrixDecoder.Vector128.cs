@@ -17,8 +17,9 @@ namespace FeatherQR.Internals.RmQR;
 internal static partial class RmQRMatrixDecoder
 {
     /// <summary>Extracts the codeword stream through pair-interleaved column planes. Writes every byte of <paramref name="stream"/>.</summary>
-    private static void ExtractCodewordsPairPlanesVector128(ReadOnlySpan<byte> modules, int width, int height, PairPlaneLayout layout, Span<byte> stream)
+    internal static void ExtractCodewordsPairPlanesVector128(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream)
     {
+        var layout = GetPairPlaneLayout(version);
         ref var src = ref MemoryMarshal.GetReference(modules);
         ref var dst = ref MemoryMarshal.GetReference(stream);
         ref var runs = ref MemoryMarshal.GetArrayDataReference(layout.Runs);

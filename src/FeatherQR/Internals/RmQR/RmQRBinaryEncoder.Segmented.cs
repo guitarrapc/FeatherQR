@@ -83,11 +83,11 @@ internal static partial class RmQRBinaryEncoder
             {
                 case 0:
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b001 << countBits) | segment.UnitCount, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, chars, vectorized: true);
+                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, chars);
                     break;
                 case 1:
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b010 << countBits) | segment.UnitCount, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, chars, vectorized: true);
+                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, chars);
                     break;
                 case 3:
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (RmQRConstants.KanjiModeIndicatorValue << countBits) | segment.UnitCount, RmQRConstants.ModeIndicatorLength + countBits);
@@ -98,7 +98,7 @@ internal static partial class RmQRBinaryEncoder
                     if (charset == EciMode.Utf8)
                         WriteUtf8Segment(ref dest, ref acc, ref accBits, ref bytePos, chars, segment.UnitCount, utf8);
                     else
-                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, chars, vectorized: true);
+                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, chars);
                     break;
             }
         }

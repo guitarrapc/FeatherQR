@@ -103,9 +103,38 @@ internal static partial class RmQRModulePlacer
     /// <param name="eccLevel">ECC level (format information only).</param>
     /// <param name="finalMessage">Interleaved final message (at least total codewords bytes).</param>
     public static void PlaceSymbol(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage)
-        => PlaceSymbol(destination, stride, version, eccLevel, finalMessage, PlaceKernel.Auto);
+    {
+#if NET8_0_OR_GREATER
+        if (IsNeonTierSupported)
+        {
+            PlaceSymbolNeon(destination, stride, version, eccLevel, finalMessage);
+            return;
+        }
+        if (IsVectorExpandSupported)
+        {
+            PlaceSymbolVectorExpand(destination, stride, version, eccLevel, finalMessage);
+            return;
+        }
+#endif
+        PlaceSymbolPortable(destination, stride, version, eccLevel, finalMessage);
+    }
 
-    private static void PlaceSymbolCore(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage, PlaceKernel kernel)
+    /// <summary>
+    /// The whole portable path: SWAR bit expansion, pair stores and index scatter.
+    /// It is all that netstandard2.0/2.1 and CPUs without a vector tier run.
+    /// </summary>
+    internal static void PlaceSymbolPortable(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage)
+        => PlaceSymbolCore(destination, stride, version, eccLevel, finalMessage, vectorExpand: false, neonScatter: false);
+
+    /// <summary>The vector bit expansion with the portable stores: x64 and WebAssembly.</summary>
+    internal static void PlaceSymbolVectorExpand(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage)
+        => PlaceSymbolCore(destination, stride, version, eccLevel, finalMessage, vectorExpand: true, neonScatter: false);
+
+    /// <summary>ARM64: the vector bit expansion, then register transpose blocks, row runs and a single scatter.</summary>
+    internal static void PlaceSymbolNeon(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage)
+        => PlaceSymbolCore(destination, stride, version, eccLevel, finalMessage, vectorExpand: true, neonScatter: true);
+
+    private static void PlaceSymbolCore(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage, bool vectorExpand, bool neonScatter)
     {
         var height = RmQRConstants.GetHeight(version);
         var width = RmQRConstants.GetWidth(version);
@@ -128,14 +157,14 @@ internal static partial class RmQRModulePlacer
         if (count <= StackBitBudget)
         {
             Span<byte> bits = stackalloc byte[StackBitBudget + VectorSlack];
-            PlaceCore(destination, stride, layout, template, height, width, message, bits, kernel);
+            PlaceCore(destination, stride, layout, template, height, width, message, bits, vectorExpand, neonScatter);
         }
         else
         {
             var rented = ArrayPool<byte>.Shared.Rent(count + VectorSlack);
             try
             {
-                PlaceCore(destination, stride, layout, template, height, width, message, rented, kernel);
+                PlaceCore(destination, stride, layout, template, height, width, message, rented, vectorExpand, neonScatter);
             }
             finally
             {
@@ -182,31 +211,14 @@ internal static partial class RmQRModulePlacer
         false;
 #endif
 
-    /// <summary>Which store kernel to run. Anything but <see cref="PlaceKernel.Auto"/> is for parity tests.</summary>
-    internal enum PlaceKernel
-    {
-        /// <summary>The fastest tier this machine supports.</summary>
-        Auto,
-        /// <summary>
-        /// The whole portable path (SWAR bit expansion plus pair stores and index scatter) on every target, exactly what netstandard2.0/2.1 and non-SIMD CPUs run.
-        /// </summary>
-        Portable,
-        /// <summary>ARM64 register transpose blocks + row runs + single scatter.</summary>
-        Neon,
-    }
-
-    /// <summary>
-    /// Kernel-selecting entry. <paramref name="kernel"/> pins one tier for parity tests.
-    /// Pinning a tier this machine cannot run throws rather than falling back: a parity test that silently compares the portable kernel against itself is worse than no test at all, because it stays green while the tier it names goes unexercised.
-    /// </summary>
-    internal static void PlaceSymbol(Span<byte> destination, int stride, RmQRVersion version, RmQREccLevel eccLevel, ReadOnlySpan<byte> finalMessage, PlaceKernel kernel)
-    {
-        if (kernel == PlaceKernel.Neon && !IsNeonTierSupported)
-            throw new PlatformNotSupportedException($"{nameof(PlaceKernel)}.{nameof(PlaceKernel.Neon)} was pinned, but the ARM64 store tier does not run on this machine. Guard the call with {nameof(IsNeonTierSupported)}.");
-        PlaceSymbolCore(destination, stride, version, eccLevel, finalMessage, kernel);
-    }
-
-    private static void PlaceCore(Span<byte> destination, int stride, Layout layout, byte[] template, int height, int width, ReadOnlySpan<byte> finalMessage, Span<byte> bits, PlaceKernel kernel)
+    /// <summary>Whether a vector bit expansion runs on this machine without the ARM64 store tier.</summary>
+    internal static bool IsVectorExpandSupported =>
+#if NET8_0_OR_GREATER
+        Ssse3.IsSupported || PackedSimd.IsSupported;
+#else
+        false;
+#endif
+    private static void PlaceCore(Span<byte> destination, int stride, Layout layout, byte[] template, int height, int width, ReadOnlySpan<byte> finalMessage, Span<byte> bits, bool vectorExpand, bool neonScatter)
     {
         if (stride == width)
         {
@@ -217,9 +229,9 @@ internal static partial class RmQRModulePlacer
             for (var row = 0; row < height; row++)
                 template.AsSpan(row * width, width).CopyTo(destination.Slice(row * stride, width));
         }
-        ExpandBitsMasked(finalMessage, layout.Masks, layout.DataModuleCount, bits, kernel);
+        ExpandBitsMasked(finalMessage, layout.Masks, layout.DataModuleCount, bits, vectorExpand);
 #if NET8_0_OR_GREATER
-        if (IsNeonTierSupported && kernel != PlaceKernel.Portable)
+        if (neonScatter)
         {
             // Literal, not `stride != width`: ScatterPairs below is AggressiveInlining and branches on `strided` inside its per-pair loop, so a constant argument folds those branches away, and both call sites are written the same way.
             // ScatterNeon is deliberately NOT inlined (it is far too large) and tests `strided` once, outside its loops, so there the literal buys only symmetry.
@@ -243,7 +255,7 @@ internal static partial class RmQRModulePlacer
     /// One vector pass: pshufb replicates each message byte over 8 lanes, an AND with the per-lane bit mask + compare-equal yields 0/1 bytes, XOR with the mask table.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void ExpandBitsMasked(ReadOnlySpan<byte> message, byte[] masks, int count, Span<byte> bits, PlaceKernel kernel)
+    private static void ExpandBitsMasked(ReadOnlySpan<byte> message, byte[] masks, int count, Span<byte> bits, bool vectorExpand)
     {
         var byteCount = message.Length;
         ref var src = ref MemoryMarshal.GetReference(message);
@@ -252,8 +264,7 @@ internal static partial class RmQRModulePlacer
         var k = 0;
 #if NET8_0_OR_GREATER
         // One predictable compare per placement, not per iteration.
-        // It buys the SWAR tail below real coverage: on every machine the suite runs on, some vector tier consumes the whole message, so without this the portable expand, which is the WHOLE loop on netstandard2.0/2.1 and non-SIMD targets, is unreachable from any test.
-        if (kernel != PlaceKernel.Portable)
+        if (vectorExpand)
         {
             if (Avx2.IsSupported)
             {

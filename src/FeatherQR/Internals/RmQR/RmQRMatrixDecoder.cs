@@ -114,8 +114,32 @@ internal static partial class RmQRMatrixDecoder
     /// ARM64 has a third tier (RmQRMatrixDecoder.Arm64.cs) built on pair-interleaved planes instead, because NEON has no PEXT/PDEP.
     /// The pair planes on portable vectors (RmQRMatrixDecoder.Vector128.cs) take x64 without fast PEXT, and WebAssembly for symbols with enough stream bits per column (<see cref="PairPlanesVector128Pay"/>).
     /// </remarks>
-    private static void ExtractCodewords(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream)
-        => ExtractCodewords(modules, width, height, version, stream, ExtractKernel.Auto);
+    internal static void ExtractCodewords(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream)
+    {
+#if NET8_0_OR_GREATER
+        // The vector kernels emit whole words off a per-version table, so their output length is fixed by the version rather than by the span they are handed.
+        // The portable tier reads stream.Length and truncates. Only dispatch to a kernel when those two agree. Every production caller sizes the span exactly.
+        if (stream.Length == RmQRConstants.GetTotalCodewordCount(version))
+        {
+            if (IsBitPlaneTierSupported)
+            {
+                ExtractCodewordsBitPlanes(modules, width, height, version, stream);
+                return;
+            }
+            if (IsPairPlaneTierSupported)
+            {
+                ExtractCodewordsPairPlanes(modules, width, height, version, stream);
+                return;
+            }
+            if (IsPairPlaneVector128TierSupported && PairPlanesVector128Pay(width, stream.Length * 8))
+            {
+                ExtractCodewordsPairPlanesVector128(modules, width, height, version, stream);
+                return;
+            }
+        }
+#endif
+        ExtractCodewordsScalar(modules, version, stream);
+    }
 
     /// <summary>Whether the x64 bit-plane tier runs on this machine (parity tests skip it otherwise).</summary>
     internal static bool IsBitPlaneTierSupported =>
@@ -149,82 +173,12 @@ internal static partial class RmQRMatrixDecoder
 #endif
     }
 
-    /// <summary>Which extraction kernel to run. Anything but <see cref="ExtractKernel.Auto"/> is for parity tests.</summary>
-    internal enum ExtractKernel
-    {
-        /// <summary>The fastest tier this machine supports.</summary>
-        Auto,
-        /// <summary>The portable table walk, on every target.</summary>
-        Scalar,
-        /// <summary>x64 column bit planes + PEXT/PDEP.</summary>
-        BitPlanes,
-        /// <summary>ARM64 pair-interleaved planes + run compression.</summary>
-        PairPlanes,
-        /// <summary>The pair planes on portable 128-bit vectors.</summary>
-        PairPlanesVector128,
-    }
-
-    /// <summary>
-    /// Kernel-selecting entry. <paramref name="kernel"/> pins one tier for parity tests.
-    /// Pinning a tier that cannot run here throws rather than falling through to the portable walk: a parity test that silently compares the portable kernel against itself stays green while the tier it names goes unexercised.
-    /// </summary>
-    internal static void ExtractCodewords(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream, ExtractKernel kernel)
-    {
-        if (kernel is ExtractKernel.BitPlanes or ExtractKernel.PairPlanes or ExtractKernel.PairPlanesVector128)
-        {
-            var supported = kernel == ExtractKernel.BitPlanes ? IsBitPlaneTierSupported : kernel == ExtractKernel.PairPlanes ? IsPairPlaneTierSupported : IsPairPlaneVector128TierSupported;
-            if (!supported)
-                ThrowPinnedTierAbsent(kernel);
-            var expected = RmQRConstants.GetTotalCodewordCount(version);
-            if (stream.Length != expected)
-                ThrowPinnedStreamLength(kernel, version, expected, stream.Length, nameof(stream));
-        }
-
-        var layout = GetExtractLayout(version);
-#if NET8_0_OR_GREATER
-        // Both vector kernels emit whole words off a per-version table, so their output length is fixed by the version rather than by the span they are handed.
-        // The portable tier reads stream.Length and truncates. Only dispatch to a kernel when those two agree. Every production caller sizes the span exactly.
-        var exact = stream.Length == RmQRConstants.GetTotalCodewordCount(version);
-        if (exact && kernel != ExtractKernel.Scalar)
-        {
-            if ((kernel == ExtractKernel.Auto || kernel == ExtractKernel.BitPlanes) && IsBitPlaneTierSupported)
-            {
-                ExtractCodewordsBitPlanes(modules, width, height, layout.Pairs, stream);
-                return;
-            }
-            if ((kernel == ExtractKernel.Auto || kernel == ExtractKernel.PairPlanes) && IsPairPlaneTierSupported)
-            {
-                ExtractCodewordsPairPlanes(modules, width, height, layout.PairPlanes!, stream);
-                return;
-            }
-            if ((kernel == ExtractKernel.Auto || kernel == ExtractKernel.PairPlanesVector128) && IsPairPlaneVector128TierSupported
-                && (kernel != ExtractKernel.Auto || PairPlanesVector128Pay(width, stream.Length * 8)))
-            {
-                // The layout has none where the bit planes run, so a pinned call there builds its own.
-                ExtractCodewordsPairPlanesVector128(modules, width, height, layout.PairPlanes ?? BuildPairPlaneLayout(version, width, height, stream.Length * 8), stream);
-                return;
-            }
-        }
-#endif
-        // The portable tier reads the geometry out of the walk-order table instead.
-        ExtractCodewordsScalar(modules, layout.Order, stream);
-    }
-
-    // Outlined so the dispatch every matrix decode runs does not carry the messages' formatting, which inline is most of the method.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ThrowPinnedTierAbsent(ExtractKernel kernel)
-        => throw new PlatformNotSupportedException($"{nameof(ExtractKernel)}.{kernel} was pinned, but that tier does not run on this machine. Guard the call with {nameof(IsBitPlaneTierSupported)} / {nameof(IsPairPlaneTierSupported)} / {nameof(IsPairPlaneVector128TierSupported)}.");
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ThrowPinnedStreamLength(ExtractKernel kernel, RmQRVersion version, int expected, int actual, string paramName)
-        => throw new ArgumentException($"{nameof(ExtractKernel)}.{kernel} emits whole words off a per-version table, so the stream must be exactly {expected} bytes for {version}; got {actual}.", paramName);
-
     /// <summary>
     /// Portable tier: one gather per stream bit through the walk-order table, the output byte accumulated in a register so each is stored once.
     /// </summary>
-    private static void ExtractCodewordsScalar(ReadOnlySpan<byte> modules, ushort[] order, Span<byte> stream)
+    internal static void ExtractCodewordsScalar(ReadOnlySpan<byte> modules, RmQRVersion version, Span<byte> stream)
     {
-        ref var o = ref MemoryMarshal.GetReference(order.AsSpan());
+        ref var o = ref MemoryMarshal.GetReference(GetExtractLayout(version).Order.AsSpan());
         ref var src = ref MemoryMarshal.GetReference(modules);
         ref var dst = ref MemoryMarshal.GetReference(stream);
         var codewords = stream.Length;
@@ -311,8 +265,11 @@ internal static partial class RmQRMatrixDecoder
     /// Plane word for the pair whose right column is <c>col</c> holds, for every data row, bit <c>2j+1</c> = module(row, col) and <c>2j</c> = module(row, col-1), where j counts rows in WALK order from the FIRST row the pair visits (row height-2 walking up, row 1 walking down), so the pair's earliest bits sit in the word's high bits and the run extraction reads it from bit 31 down.
     /// The walk alternates between the two columns of a pair on every row, so those bits are already in stream order.
     /// </summary>
-    private static PairPlaneLayout BuildPairPlaneLayout(RmQRVersion version, int width, int height, int bitCount)
+    private static PairPlaneLayout BuildPairPlaneLayout(RmQRVersion version)
     {
+        var height = RmQRConstants.GetHeight(version);
+        var width = RmQRConstants.GetWidth(version);
+        var bitCount = RmQRConstants.GetTotalCodewordCount(version) * 8;
         var blocks = (width + 7) / 8;
         var fieldBits = 2 * (height - 2);
         var topK = (width - 3) / 2;
@@ -392,6 +349,19 @@ internal static partial class RmQRMatrixDecoder
         return new PairPlaneLayout(blocks, fieldBits, planeXor, runs.ToArray(), blockRunEnd, lanes);
     }
 
+    // A cache of its own: the walk and the bit planes never read these tables, so a machine that runs those builds none.
+    private static readonly PairPlaneLayout?[] pairPlaneLayouts = new PairPlaneLayout?[RmQRConstants.VersionCount + 1];
+
+    private static PairPlaneLayout GetPairPlaneLayout(RmQRVersion version)
+    {
+        ref var slot = ref pairPlaneLayouts[(int)version];
+        var layout = Volatile.Read(ref slot);
+        if (layout is not null) return layout;
+        layout = BuildPairPlaneLayout(version);
+        Volatile.Write(ref slot, layout);
+        return layout;
+    }
+
     /// <summary>Everything the extraction walk derives from the version alone.</summary>
     private sealed class ExtractLayout
     {
@@ -403,14 +373,10 @@ internal static partial class RmQRMatrixDecoder
         /// </summary>
         public readonly uint[] Pairs;
 
-        /// <summary>Tables for the pair-plane kernels. Null where neither runs.</summary>
-        public readonly PairPlaneLayout? PairPlanes;
-
-        public ExtractLayout(ushort[] order, uint[] pairs, PairPlaneLayout? pairPlanes)
+        public ExtractLayout(ushort[] order, uint[] pairs)
         {
             Order = order;
             Pairs = pairs;
-            PairPlanes = pairPlanes;
         }
     }
 
@@ -495,8 +461,7 @@ internal static partial class RmQRMatrixDecoder
             upward = !upward;
         }
 
-        var pairPlanes = IsPairPlaneTierSupported || (!IsBitPlaneTierSupported && IsPairPlaneVector128TierSupported);
-        return new ExtractLayout(order, pairs.ToArray(), pairPlanes ? BuildPairPlaneLayout(version, width, height, bitCount) : null);
+        return new ExtractLayout(order, pairs.ToArray());
     }
 
     /// <summary>

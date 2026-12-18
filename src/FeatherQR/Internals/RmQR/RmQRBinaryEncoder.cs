@@ -88,14 +88,14 @@ internal static partial class RmQRBinaryEncoder
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Numeric);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b001 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Alphanumeric:
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Alphanumeric);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b010 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Byte:
@@ -107,7 +107,7 @@ internal static partial class RmQRBinaryEncoder
                     {
                         // ISO-8859-1 text and bytes, which arrive one a char, are written a char a byte.
                         Append(ref dest, ref acc, ref accBits, ref bytePos, headerValue, headerBits);
-                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text);
                         break;
                     }
                     return EncodeUtf8Codewords(text, codewordCount, capacityBits, headerValue, headerBits, analysis.DataLength, destination);
@@ -145,21 +145,21 @@ internal static partial class RmQRBinaryEncoder
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Numeric);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b001 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Alphanumeric:
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Alphanumeric);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b010 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteAlphanumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Byte:
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Byte);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b011 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Kanji:
@@ -178,9 +178,8 @@ internal static partial class RmQRBinaryEncoder
     }
 
     // ---------------------------------------------------------------
-    // Segment writers. Internal + AggressiveInlining: the production call sites
-    // above inline them (so the writer locals stay enregistered), while the kernel
-    // parity tests call them directly with vectorized = true / false.
+    // Segment writers. AggressiveInlining: the call sites above inline them, so the writer locals stay enregistered.
+    // Each vector writer hands its tail to the scalar writer, which is the whole writer where no vector tier runs.
     // ---------------------------------------------------------------
 
     /// <summary>
@@ -188,7 +187,7 @@ internal static partial class RmQRBinaryEncoder
     /// Contract: digits are '0'-'9' (validated by the analyzer). The SWAR / SIMD group math produces a wrong but memory-safe stream otherwise.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteNumeric(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> digits, bool vectorized)
+    internal static void WriteNumeric(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> digits)
     {
         Debug.Assert(CharacterSets.AreAllNumeric(digits), "caller must validate the numeric alphabet");
 
@@ -197,7 +196,7 @@ internal static partial class RmQRBinaryEncoder
         var i = 0;
 
 #if NET8_0_OR_GREATER
-        if (vectorized && Sse41.IsSupported && Ssse3.IsSupported)
+        if (Sse41.IsSupported && Ssse3.IsSupported)
         {
             // pmaddwd pairs are fixed at lanes (0,1),(2,3),... so a 3-digit group cannot straddle a pair: one group per 8-char load (weights 100,10 | 1,0 | 0,0 | 0,0) from four loads at i, i+3, i+6, i+9. The last load reads chars i+9..i+16, hence the i+17 <= length guard. The SWAR loops below take the tail.
             //   phaddd x3      -> [G0, G1, G2, G3] (each group + '0' bias 5328)
@@ -219,6 +218,16 @@ internal static partial class RmQRBinaryEncoder
             }
         }
 #endif
+        WriteNumericScalar(ref dest, ref acc, ref accBits, ref bytePos, digits.Slice(i));
+    }
+
+    /// <summary>The Numeric writer without vectors: SWAR groups of nine and three digits, then the last one to three.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteNumericScalar(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> digits)
+    {
+        ref var c = ref MemoryMarshal.GetReference(digits);
+        var length = digits.Length;
+        var i = 0;
 
         // 9 digits -> one 30-bit append. The SWAR load at i+6 reads chars i+6..i+9, so a 10th char must exist: i + 9 < length.
         for (; i + 9 < length; i += 9)
@@ -252,14 +261,14 @@ internal static partial class RmQRBinaryEncoder
     /// Contract: the alphabet is validated by the analyzer. The <c>&amp; 0x7F</c> table index is memory-safe for any input but does not sanitize.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteAlphanumeric(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> chars, bool vectorized)
+    internal static void WriteAlphanumeric(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> chars)
     {
         Debug.Assert(CharacterSets.AreAllAlphanumeric(chars), "caller must validate the alphanumeric alphabet");
 
         var i = 0;
 
 #if NET8_0_OR_GREATER
-        if (vectorized && Sse41.IsSupported && Ssse3.IsSupported)
+        if (Sse41.IsSupported && Ssse3.IsSupported)
         {
             // value = char + offset, offset chosen by the char's row (high nibble):
             //   0x2_: ' '=36 (+4), '$'=37 '%'=38 (+1), '*'=39 '+'=40 (-3), '-'=41 '.'=42 '/'=43 (-4)
@@ -291,7 +300,14 @@ internal static partial class RmQRBinaryEncoder
             }
         }
 #endif
+        WriteAlphanumericScalar(ref dest, ref acc, ref accBits, ref bytePos, chars.Slice(i));
+    }
 
+    /// <summary>The Alphanumeric writer without vectors: two table pairs an append, then the last pair and character.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteAlphanumericScalar(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> chars)
+    {
+        var i = 0;
         for (; i + 3 < chars.Length; i += 4)
         {
             var p0 = CharacterSets.AlphanumericByteValues[chars[i] & 0x7F] * 45 + CharacterSets.AlphanumericByteValues[chars[i + 1] & 0x7F];
@@ -313,11 +329,11 @@ internal static partial class RmQRBinaryEncoder
     /// Byte segment for Default / ISO-8859-1 text (every char ≤ 0xFF, validated by the analyzer): 8 chars narrow to one 64-bit append on SSE2, 16 chars to two on any other 128-bit vector target (ARM64, WASM), scalar otherwise.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void WriteLatin1(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text, bool vectorized)
+    internal static void WriteLatin1(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text)
     {
         var i = 0;
 #if NET8_0_OR_GREATER
-        if (vectorized && Sse2.IsSupported)
+        if (Sse2.IsSupported)
         {
             // PackUnsignedSaturate narrows 16-bit lanes to bytes (the same vector twice duplicates the result, and ToScalar takes the low 8 bytes). Saturation cannot corrupt data because every lane is <= 0xFF. The pack puts the FIRST char in the LOWEST byte while the stream wants it first, so byte-swap.
             ref var t = ref Unsafe.As<char, ushort>(ref MemoryMarshal.GetReference(text));
@@ -328,7 +344,7 @@ internal static partial class RmQRBinaryEncoder
                 Append64(ref dest, ref acc, ref accBits, ref bytePos, BinaryPrimitives.ReverseEndianness(packed));
             }
         }
-        else if (vectorized && Vector128.IsHardwareAccelerated)
+        else if (Vector128.IsHardwareAccelerated)
         {
             // Targets with 128-bit vectors but no SSE2 (ARM64 NEON, WASM), where the per-character loop below would pay one accumulator update per byte.
             // Vector128.Narrow (XTN + XTN2 on ARM64) truncates rather than saturates, which is right because the analyzer has proved every char <= 0xFF.
@@ -352,7 +368,14 @@ internal static partial class RmQRBinaryEncoder
             }
         }
 #endif
-        for (; i < text.Length; i++)
+        WriteLatin1Scalar(ref dest, ref acc, ref accBits, ref bytePos, text.Slice(i));
+    }
+
+    /// <summary>The Latin-1 writer without vectors: one byte an append.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void WriteLatin1Scalar(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text)
+    {
+        for (var i = 0; i < text.Length; i++)
         {
             Append(ref dest, ref acc, ref accBits, ref bytePos, (byte)text[i], 8);
         }

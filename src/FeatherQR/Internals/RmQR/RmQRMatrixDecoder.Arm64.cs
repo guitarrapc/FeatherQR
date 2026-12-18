@@ -35,8 +35,9 @@ internal static partial class RmQRMatrixDecoder
     /// Blocks are transposed in descending order, which is walk order, so each block's four pairs are consumed straight out of the vector that produced them and no plane buffer is materialized.
     /// Steps take 32 columns while four whole blocks remain and 16 afterwards: a fixed 32-column step would round a 43-column symbol up to 64 columns and pay for half of its work twice.
     /// </remarks>
-    private static void ExtractCodewordsPairPlanes(ReadOnlySpan<byte> modules, int width, int height, PairPlaneLayout layout, Span<byte> stream)
+    internal static void ExtractCodewordsPairPlanes(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream)
     {
+        var layout = GetPairPlaneLayout(version);
         Debug.Assert(AdvSimd.Arm64.IsSupported, "The pair-plane tier is only dispatched on ARM64.");
         Debug.Assert(width >= 16, "The column step needs at least 16 columns; the narrowest rMQR symbol is 27.");
 
