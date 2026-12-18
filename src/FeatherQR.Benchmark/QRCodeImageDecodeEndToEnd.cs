@@ -6,7 +6,7 @@ using SkiaSharp;
 /// <remarks>
 /// Whole and fractional module pitches, rotation, blur, low contrast, noise and perspective separate the detector's cost profiles.
 /// Whole-pixel renders alone favor the histogram's uniform-group shortcut and are not representative of image decoding.
-/// The dithered shapes have an edge at about every other pixel, which no other shape has. Black and white noise in blocks of three pixels is two-level with edges as sparse as a symbol's.
+/// The dithered shapes are two-level with an edge at about every other pixel. Black and white noise in blocks of three pixels is two-level with edges as sparse as a symbol's.
 /// Luminance-span rows must remain allocation-free. Bitmap rows include RGBA conversion.
 /// </remarks>
 public class QRCodeImageDecodeEndToEnd

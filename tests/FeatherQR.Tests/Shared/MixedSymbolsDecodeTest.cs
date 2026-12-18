@@ -607,13 +607,27 @@ public class MixedSymbolsDecodeTest
     public async Task StandardQRUnderFineTexture_OnlyBlackAndWhite_IsFoundAtReducedScale()
     {
         const string Content = "FQR MIXED REDUCED";
+        const int Pixels = 8;
         var qr = QRCodeGenerator.Create(Content, QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = 4 });
-        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 8, dimmed: 0);
-        // The premises: only black and white, and nothing read at full size
+        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, Pixels, dimmed: 0);
+        // The premises: only black and white, so the global passes are the only ones at full size, and neither polarity has a finder candidate
+        // within two modules of any of the symbol's finders. Every stage starts from finders, so nothing at full size reads the symbol.
         await Assert.That(luminance.AsSpan().IndexOfAnyExcept((byte)0, (byte)255)).IsEqualTo(-1);
-        Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
-        Binarizer.FillHistogram(luminance, histogram);
-        await Assert.That(QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, new char[QRCodeDecoder.GetMaxDecodedLength(3)], out _, out _)).IsNotEqualTo(DecodeStatus.Success);
+        float near = Pixels * 7.5f, far = Pixels * (qr.Size - 7.5f);
+        (float X, float Y)[] finders = [(near, near), (far, near), (near, far)];
+        var closest = float.MaxValue;
+        foreach (var image in new[] { luminance, luminance.Select(static p => (byte)(255 - p)).ToArray() })
+        {
+            var threshold = Binarizer.ComputeOtsuThreshold(image, out var grey);
+            var candidates = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+            var count = FinderPatternFinder.FindCandidatesFullSweep(image, width, height, threshold, candidates, grey);
+            foreach (var candidate in candidates.AsSpan(0, count))
+            {
+                foreach (var (x, y) in finders)
+                    closest = MathF.Min(closest, MathF.Max(MathF.Abs(candidate.X - x), MathF.Abs(candidate.Y - y)));
+            }
+        }
+        await Assert.That(closest).IsGreaterThan(2f * Pixels);
 
         var results = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
 
