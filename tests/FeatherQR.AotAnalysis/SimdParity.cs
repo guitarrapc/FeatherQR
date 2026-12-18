@@ -643,10 +643,6 @@ internal static class SimdParity
         return mismatches;
     }
 
-    /// <summary>
-    /// The regional binarization in each vector form the build runs against the scalar form: the pixels written, the dark count and whether any pixel left its global class.
-    /// Both polarities from one scratch, so the second is binarized from the statistics the first left there. The sizes put the last block row and column over the ones before, and end the pixel steps on a step, a pixel past one and a pixel short of one, among other remainders.
-    /// </summary>
     private enum BinarizerForm { Dispatch, Scalar, Vector128, Vector256 }
 
     private static bool TryBinarizeIn(BinarizerForm form, ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount) => form switch
@@ -656,6 +652,11 @@ internal static class SimdParity
         BinarizerForm.Vector256 => LocalBinarizer.TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
         _ => LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
     };
+
+    /// <summary>
+    /// The regional binarization in each vector form the build runs against the scalar form: the pixels written, the dark count and whether any pixel left its global class.
+    /// Both polarities from one scratch, so the second is binarized from the statistics the first left there. The sizes put the last block row and column over the ones before, and end the pixel steps on a step, a pixel past one and a pixel short of one, among other remainders.
+    /// </summary>
     private static List<string> LocalBinarizerMismatches()
     {
         var mismatches = new List<string>();

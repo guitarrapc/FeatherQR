@@ -121,9 +121,8 @@ public class RmQRModulePlacerParityTest
             expected.AsSpan().Fill(0xA5);
             RmQRModulePlacer.PlaceSymbolReference(expected, version, ecc, message);
 
-            // The portable tier itself, not the dispatch: every machine the suite runs on
-            // has a vector expansion, and ARM64 has the NEON stores too, so the dispatch
-            // never reaches the portable expansion here.
+            // The portable tier itself, not the dispatch: where a vector tier runs the
+            // dispatch takes it, and the portable expansion would go unchecked there.
             var portable = new byte[size];
             portable.AsSpan().Fill(0xA5);
             RmQRModulePlacer.PlaceSymbolPortable(portable, coreWidth, version, ecc, message);
@@ -131,8 +130,8 @@ public class RmQRModulePlacerParityTest
 
             // Strided as well as tight. `ScatterPairs` branches on `strided` and derives
             // its own row pitch, so the two arms are different code. The tight one alone
-            // leaves the strided portable arm unexercised on ARM64, where the dispatch
-            // takes the NEON stores.
+            // leaves the strided portable arm unchecked where the dispatch takes the
+            // NEON stores.
             const int PortableQuiet = 3;
             var portableStride = coreWidth + 2 * PortableQuiet;
             var portablePadded = new byte[portableStride * (coreHeight + 2 * PortableQuiet)];

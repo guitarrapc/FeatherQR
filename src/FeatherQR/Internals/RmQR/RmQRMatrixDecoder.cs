@@ -207,7 +207,8 @@ internal static partial class RmQRMatrixDecoder
     // ---------------------------------------------------------------
     // Per-version extraction tables, built once from the placer's own predicates, so they are correct by construction, and published with a volatile write.
     // A benign race builds identical tables twice.
-    // Memory per version: 2 bytes per stream bit plus 24 bytes per column pair, and where a pair-plane tier runs the pair-plane run tables on top of that.
+    // There are two caches, and a version's tables are built in the one the running tier reads.
+    // The walk and the bit planes read one: 2 bytes per stream bit plus 24 bytes per column pair. The pair-plane tiers read the other, the pair-plane run tables.
     // ---------------------------------------------------------------
 
     /// <summary>Low bits of an <see cref="ExtractLayout.Order"/> entry: the core module index.</summary>
