@@ -41,6 +41,15 @@ internal static partial class FinderPatternFinder
         // without a branch, and only a fifth loops. A position written for an edge the word does not have is past the count,
         // and the next word writes over it. The two kinds are two chains of bit clears, which overlap.
         //
+        // Dithering, a 1-bit scan and fine noise have an edge at nearly every other pixel, twenty or thirty a word, and the loop
+        // then takes most of them one at a time. A word with more than sixteen edges is written a byte of its bits at a time instead:
+        // a table holds the positions of each byte's set bits, eight are stored whatever the count, and the next byte's go after
+        // the count. Sixteen stores a word, with no branch, however many edges it holds.
+        //
+        //    rising byte k   0b0100_1001              bits 0, 3, 6
+        //    table           0 3 6 . . . . .          positions in the byte, the rest unused
+        //    stored          x+8k+0, x+8k+3, x+8k+6, then five past the count, which the next byte writes over
+        //
         // A run that reaches the end of the row still needs its end. In a last word that is not full the bits past the row are 0,
         // so the end falls out as the falling edge at the row's length. When the length is a multiple of 64 no word holds that bit,
         // and the carry left after the loop says the run is still open.
@@ -72,6 +81,14 @@ internal static partial class FinderPatternFinder
             // Lowest set bit first, so positions come out in row order
             var risingCount = BitOperations.PopCount(rising);
             var fallingCount = BitOperations.PopCount(falling);
+            if (risingCount + fallingCount > DenseWordEdges)
+            {
+                WriteDenseEdges(rising, x, ref Unsafe.Add(ref start, startCount));
+                WriteDenseEdges(falling, x, ref Unsafe.Add(ref end, endCount));
+                startCount += risingCount;
+                endCount += fallingCount;
+                continue;
+            }
             Unsafe.Add(ref start, startCount) = (short)(x + BitOperations.TrailingZeroCount(rising));
             Unsafe.Add(ref end, endCount) = (short)(x + BitOperations.TrailingZeroCount(falling));
             rising &= rising - 1;
@@ -106,6 +123,95 @@ internal static partial class FinderPatternFinder
 
         return (int)endCount;
     }
+
+    /// <summary>Edges in a word past which <see cref="WriteDenseEdges"/> writes them: below it the branch-free four and the loop are faster. A symbol of three pixels a module has about ten a word.</summary>
+    private const int DenseWordEdges = 16;
+
+    /// <summary>
+    /// Writes the positions of the set bits of <paramref name="bits"/>, plus <paramref name="x"/>, in order from <paramref name="destination"/> on, eight a byte from <see cref="BytePositions"/>.
+    /// Up to eight positions past the last are written too.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void WriteDenseEdges(ulong bits, int x, ref short destination)
+    {
+        ref var table = ref MemoryMarshal.GetReference(BytePositions);
+        nint written = 0;
+        for (var k = 0; k < 8; k++)
+        {
+            var b = (int)(bits >> (8 * k)) & 0xFF;
+            var positions = Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref table, 8 * b))).AsByte());
+            (positions + Vector128.Create((ushort)(x + 8 * k))).AsInt16().StoreUnsafe(ref Unsafe.Add(ref destination, written));
+            written += BitOperations.PopCount((uint)b);
+        }
+    }
+
+    /// <summary>For each byte value, the positions of its set bits in ascending order, eight bytes an entry and the rest 0.</summary>
+    private static ReadOnlySpan<byte> BytePositions => [
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  1, 0, 0, 0, 0, 0, 0, 0,  0, 1, 0, 0, 0, 0, 0, 0,
+        2, 0, 0, 0, 0, 0, 0, 0,  0, 2, 0, 0, 0, 0, 0, 0,  1, 2, 0, 0, 0, 0, 0, 0,  0, 1, 2, 0, 0, 0, 0, 0,
+        3, 0, 0, 0, 0, 0, 0, 0,  0, 3, 0, 0, 0, 0, 0, 0,  1, 3, 0, 0, 0, 0, 0, 0,  0, 1, 3, 0, 0, 0, 0, 0,
+        2, 3, 0, 0, 0, 0, 0, 0,  0, 2, 3, 0, 0, 0, 0, 0,  1, 2, 3, 0, 0, 0, 0, 0,  0, 1, 2, 3, 0, 0, 0, 0,
+        4, 0, 0, 0, 0, 0, 0, 0,  0, 4, 0, 0, 0, 0, 0, 0,  1, 4, 0, 0, 0, 0, 0, 0,  0, 1, 4, 0, 0, 0, 0, 0,
+        2, 4, 0, 0, 0, 0, 0, 0,  0, 2, 4, 0, 0, 0, 0, 0,  1, 2, 4, 0, 0, 0, 0, 0,  0, 1, 2, 4, 0, 0, 0, 0,
+        3, 4, 0, 0, 0, 0, 0, 0,  0, 3, 4, 0, 0, 0, 0, 0,  1, 3, 4, 0, 0, 0, 0, 0,  0, 1, 3, 4, 0, 0, 0, 0,
+        2, 3, 4, 0, 0, 0, 0, 0,  0, 2, 3, 4, 0, 0, 0, 0,  1, 2, 3, 4, 0, 0, 0, 0,  0, 1, 2, 3, 4, 0, 0, 0,
+        5, 0, 0, 0, 0, 0, 0, 0,  0, 5, 0, 0, 0, 0, 0, 0,  1, 5, 0, 0, 0, 0, 0, 0,  0, 1, 5, 0, 0, 0, 0, 0,
+        2, 5, 0, 0, 0, 0, 0, 0,  0, 2, 5, 0, 0, 0, 0, 0,  1, 2, 5, 0, 0, 0, 0, 0,  0, 1, 2, 5, 0, 0, 0, 0,
+        3, 5, 0, 0, 0, 0, 0, 0,  0, 3, 5, 0, 0, 0, 0, 0,  1, 3, 5, 0, 0, 0, 0, 0,  0, 1, 3, 5, 0, 0, 0, 0,
+        2, 3, 5, 0, 0, 0, 0, 0,  0, 2, 3, 5, 0, 0, 0, 0,  1, 2, 3, 5, 0, 0, 0, 0,  0, 1, 2, 3, 5, 0, 0, 0,
+        4, 5, 0, 0, 0, 0, 0, 0,  0, 4, 5, 0, 0, 0, 0, 0,  1, 4, 5, 0, 0, 0, 0, 0,  0, 1, 4, 5, 0, 0, 0, 0,
+        2, 4, 5, 0, 0, 0, 0, 0,  0, 2, 4, 5, 0, 0, 0, 0,  1, 2, 4, 5, 0, 0, 0, 0,  0, 1, 2, 4, 5, 0, 0, 0,
+        3, 4, 5, 0, 0, 0, 0, 0,  0, 3, 4, 5, 0, 0, 0, 0,  1, 3, 4, 5, 0, 0, 0, 0,  0, 1, 3, 4, 5, 0, 0, 0,
+        2, 3, 4, 5, 0, 0, 0, 0,  0, 2, 3, 4, 5, 0, 0, 0,  1, 2, 3, 4, 5, 0, 0, 0,  0, 1, 2, 3, 4, 5, 0, 0,
+        6, 0, 0, 0, 0, 0, 0, 0,  0, 6, 0, 0, 0, 0, 0, 0,  1, 6, 0, 0, 0, 0, 0, 0,  0, 1, 6, 0, 0, 0, 0, 0,
+        2, 6, 0, 0, 0, 0, 0, 0,  0, 2, 6, 0, 0, 0, 0, 0,  1, 2, 6, 0, 0, 0, 0, 0,  0, 1, 2, 6, 0, 0, 0, 0,
+        3, 6, 0, 0, 0, 0, 0, 0,  0, 3, 6, 0, 0, 0, 0, 0,  1, 3, 6, 0, 0, 0, 0, 0,  0, 1, 3, 6, 0, 0, 0, 0,
+        2, 3, 6, 0, 0, 0, 0, 0,  0, 2, 3, 6, 0, 0, 0, 0,  1, 2, 3, 6, 0, 0, 0, 0,  0, 1, 2, 3, 6, 0, 0, 0,
+        4, 6, 0, 0, 0, 0, 0, 0,  0, 4, 6, 0, 0, 0, 0, 0,  1, 4, 6, 0, 0, 0, 0, 0,  0, 1, 4, 6, 0, 0, 0, 0,
+        2, 4, 6, 0, 0, 0, 0, 0,  0, 2, 4, 6, 0, 0, 0, 0,  1, 2, 4, 6, 0, 0, 0, 0,  0, 1, 2, 4, 6, 0, 0, 0,
+        3, 4, 6, 0, 0, 0, 0, 0,  0, 3, 4, 6, 0, 0, 0, 0,  1, 3, 4, 6, 0, 0, 0, 0,  0, 1, 3, 4, 6, 0, 0, 0,
+        2, 3, 4, 6, 0, 0, 0, 0,  0, 2, 3, 4, 6, 0, 0, 0,  1, 2, 3, 4, 6, 0, 0, 0,  0, 1, 2, 3, 4, 6, 0, 0,
+        5, 6, 0, 0, 0, 0, 0, 0,  0, 5, 6, 0, 0, 0, 0, 0,  1, 5, 6, 0, 0, 0, 0, 0,  0, 1, 5, 6, 0, 0, 0, 0,
+        2, 5, 6, 0, 0, 0, 0, 0,  0, 2, 5, 6, 0, 0, 0, 0,  1, 2, 5, 6, 0, 0, 0, 0,  0, 1, 2, 5, 6, 0, 0, 0,
+        3, 5, 6, 0, 0, 0, 0, 0,  0, 3, 5, 6, 0, 0, 0, 0,  1, 3, 5, 6, 0, 0, 0, 0,  0, 1, 3, 5, 6, 0, 0, 0,
+        2, 3, 5, 6, 0, 0, 0, 0,  0, 2, 3, 5, 6, 0, 0, 0,  1, 2, 3, 5, 6, 0, 0, 0,  0, 1, 2, 3, 5, 6, 0, 0,
+        4, 5, 6, 0, 0, 0, 0, 0,  0, 4, 5, 6, 0, 0, 0, 0,  1, 4, 5, 6, 0, 0, 0, 0,  0, 1, 4, 5, 6, 0, 0, 0,
+        2, 4, 5, 6, 0, 0, 0, 0,  0, 2, 4, 5, 6, 0, 0, 0,  1, 2, 4, 5, 6, 0, 0, 0,  0, 1, 2, 4, 5, 6, 0, 0,
+        3, 4, 5, 6, 0, 0, 0, 0,  0, 3, 4, 5, 6, 0, 0, 0,  1, 3, 4, 5, 6, 0, 0, 0,  0, 1, 3, 4, 5, 6, 0, 0,
+        2, 3, 4, 5, 6, 0, 0, 0,  0, 2, 3, 4, 5, 6, 0, 0,  1, 2, 3, 4, 5, 6, 0, 0,  0, 1, 2, 3, 4, 5, 6, 0,
+        7, 0, 0, 0, 0, 0, 0, 0,  0, 7, 0, 0, 0, 0, 0, 0,  1, 7, 0, 0, 0, 0, 0, 0,  0, 1, 7, 0, 0, 0, 0, 0,
+        2, 7, 0, 0, 0, 0, 0, 0,  0, 2, 7, 0, 0, 0, 0, 0,  1, 2, 7, 0, 0, 0, 0, 0,  0, 1, 2, 7, 0, 0, 0, 0,
+        3, 7, 0, 0, 0, 0, 0, 0,  0, 3, 7, 0, 0, 0, 0, 0,  1, 3, 7, 0, 0, 0, 0, 0,  0, 1, 3, 7, 0, 0, 0, 0,
+        2, 3, 7, 0, 0, 0, 0, 0,  0, 2, 3, 7, 0, 0, 0, 0,  1, 2, 3, 7, 0, 0, 0, 0,  0, 1, 2, 3, 7, 0, 0, 0,
+        4, 7, 0, 0, 0, 0, 0, 0,  0, 4, 7, 0, 0, 0, 0, 0,  1, 4, 7, 0, 0, 0, 0, 0,  0, 1, 4, 7, 0, 0, 0, 0,
+        2, 4, 7, 0, 0, 0, 0, 0,  0, 2, 4, 7, 0, 0, 0, 0,  1, 2, 4, 7, 0, 0, 0, 0,  0, 1, 2, 4, 7, 0, 0, 0,
+        3, 4, 7, 0, 0, 0, 0, 0,  0, 3, 4, 7, 0, 0, 0, 0,  1, 3, 4, 7, 0, 0, 0, 0,  0, 1, 3, 4, 7, 0, 0, 0,
+        2, 3, 4, 7, 0, 0, 0, 0,  0, 2, 3, 4, 7, 0, 0, 0,  1, 2, 3, 4, 7, 0, 0, 0,  0, 1, 2, 3, 4, 7, 0, 0,
+        5, 7, 0, 0, 0, 0, 0, 0,  0, 5, 7, 0, 0, 0, 0, 0,  1, 5, 7, 0, 0, 0, 0, 0,  0, 1, 5, 7, 0, 0, 0, 0,
+        2, 5, 7, 0, 0, 0, 0, 0,  0, 2, 5, 7, 0, 0, 0, 0,  1, 2, 5, 7, 0, 0, 0, 0,  0, 1, 2, 5, 7, 0, 0, 0,
+        3, 5, 7, 0, 0, 0, 0, 0,  0, 3, 5, 7, 0, 0, 0, 0,  1, 3, 5, 7, 0, 0, 0, 0,  0, 1, 3, 5, 7, 0, 0, 0,
+        2, 3, 5, 7, 0, 0, 0, 0,  0, 2, 3, 5, 7, 0, 0, 0,  1, 2, 3, 5, 7, 0, 0, 0,  0, 1, 2, 3, 5, 7, 0, 0,
+        4, 5, 7, 0, 0, 0, 0, 0,  0, 4, 5, 7, 0, 0, 0, 0,  1, 4, 5, 7, 0, 0, 0, 0,  0, 1, 4, 5, 7, 0, 0, 0,
+        2, 4, 5, 7, 0, 0, 0, 0,  0, 2, 4, 5, 7, 0, 0, 0,  1, 2, 4, 5, 7, 0, 0, 0,  0, 1, 2, 4, 5, 7, 0, 0,
+        3, 4, 5, 7, 0, 0, 0, 0,  0, 3, 4, 5, 7, 0, 0, 0,  1, 3, 4, 5, 7, 0, 0, 0,  0, 1, 3, 4, 5, 7, 0, 0,
+        2, 3, 4, 5, 7, 0, 0, 0,  0, 2, 3, 4, 5, 7, 0, 0,  1, 2, 3, 4, 5, 7, 0, 0,  0, 1, 2, 3, 4, 5, 7, 0,
+        6, 7, 0, 0, 0, 0, 0, 0,  0, 6, 7, 0, 0, 0, 0, 0,  1, 6, 7, 0, 0, 0, 0, 0,  0, 1, 6, 7, 0, 0, 0, 0,
+        2, 6, 7, 0, 0, 0, 0, 0,  0, 2, 6, 7, 0, 0, 0, 0,  1, 2, 6, 7, 0, 0, 0, 0,  0, 1, 2, 6, 7, 0, 0, 0,
+        3, 6, 7, 0, 0, 0, 0, 0,  0, 3, 6, 7, 0, 0, 0, 0,  1, 3, 6, 7, 0, 0, 0, 0,  0, 1, 3, 6, 7, 0, 0, 0,
+        2, 3, 6, 7, 0, 0, 0, 0,  0, 2, 3, 6, 7, 0, 0, 0,  1, 2, 3, 6, 7, 0, 0, 0,  0, 1, 2, 3, 6, 7, 0, 0,
+        4, 6, 7, 0, 0, 0, 0, 0,  0, 4, 6, 7, 0, 0, 0, 0,  1, 4, 6, 7, 0, 0, 0, 0,  0, 1, 4, 6, 7, 0, 0, 0,
+        2, 4, 6, 7, 0, 0, 0, 0,  0, 2, 4, 6, 7, 0, 0, 0,  1, 2, 4, 6, 7, 0, 0, 0,  0, 1, 2, 4, 6, 7, 0, 0,
+        3, 4, 6, 7, 0, 0, 0, 0,  0, 3, 4, 6, 7, 0, 0, 0,  1, 3, 4, 6, 7, 0, 0, 0,  0, 1, 3, 4, 6, 7, 0, 0,
+        2, 3, 4, 6, 7, 0, 0, 0,  0, 2, 3, 4, 6, 7, 0, 0,  1, 2, 3, 4, 6, 7, 0, 0,  0, 1, 2, 3, 4, 6, 7, 0,
+        5, 6, 7, 0, 0, 0, 0, 0,  0, 5, 6, 7, 0, 0, 0, 0,  1, 5, 6, 7, 0, 0, 0, 0,  0, 1, 5, 6, 7, 0, 0, 0,
+        2, 5, 6, 7, 0, 0, 0, 0,  0, 2, 5, 6, 7, 0, 0, 0,  1, 2, 5, 6, 7, 0, 0, 0,  0, 1, 2, 5, 6, 7, 0, 0,
+        3, 5, 6, 7, 0, 0, 0, 0,  0, 3, 5, 6, 7, 0, 0, 0,  1, 3, 5, 6, 7, 0, 0, 0,  0, 1, 3, 5, 6, 7, 0, 0,
+        2, 3, 5, 6, 7, 0, 0, 0,  0, 2, 3, 5, 6, 7, 0, 0,  1, 2, 3, 5, 6, 7, 0, 0,  0, 1, 2, 3, 5, 6, 7, 0,
+        4, 5, 6, 7, 0, 0, 0, 0,  0, 4, 5, 6, 7, 0, 0, 0,  1, 4, 5, 6, 7, 0, 0, 0,  0, 1, 4, 5, 6, 7, 0, 0,
+        2, 4, 5, 6, 7, 0, 0, 0,  0, 2, 4, 5, 6, 7, 0, 0,  1, 2, 4, 5, 6, 7, 0, 0,  0, 1, 2, 4, 5, 6, 7, 0,
+        3, 4, 5, 6, 7, 0, 0, 0,  0, 3, 4, 5, 6, 7, 0, 0,  1, 3, 4, 5, 6, 7, 0, 0,  0, 1, 3, 4, 5, 6, 7, 0,
+        2, 3, 4, 5, 6, 7, 0, 0,  0, 2, 3, 4, 5, 6, 7, 0,  1, 2, 3, 4, 5, 6, 7, 0,  0, 1, 2, 3, 4, 5, 6, 7,
+    ];
 
     /// <summary>Bit i set where pixel x + i is dark, for the 64 pixels at <paramref name="x"/>. Bits past the row stay 0.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -69,6 +69,6 @@ internal static partial class FinderPatternFinder
     /// <summary>Half of the edge buffer, one half for the starts and one for the ends: a row of w pixels has at most (w + 1) / 2 dark runs.</summary>
     private static int EdgeHalfLength(int width) => (width + 1) / 2 + 1 + EdgeLoadSlack;
 
-    /// <summary>The runs the edge extraction may write to its starts and to its ends: (length + 1) / 2, the most a row holds, and the three positions past them the vector extraction's writes without a branch reach.</summary>
-    internal static int EdgeRunCapacity(int width) => (width + 1) / 2 + 3;
+    /// <summary>The runs the edge extraction may write to its starts and to its ends: (length + 1) / 2, the most a row holds, and the eight positions past them the vector extraction's writes without a branch reach.</summary>
+    internal static int EdgeRunCapacity(int width) => (width + 1) / 2 + 8;
 }
