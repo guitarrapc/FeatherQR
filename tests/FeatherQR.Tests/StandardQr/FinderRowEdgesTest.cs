@@ -83,7 +83,7 @@ public class FinderRowEdgesTest
         {
             foreach (var threshold in new byte[] { 0, 1, 128, 255 })
             {
-                foreach (var kind in new[] { "noise", "runs", "dark", "light", "dark ends", "edges at the threshold", "alternating", "last end alone in a word" })
+                foreach (var kind in new[] { "noise", "runs", "dark", "light", "dark ends", "edges at the threshold", "alternating", "last end alone in a word", "words of 12 to 21 edges" })
                 {
                     var row = BuildRow(length, threshold, kind, seed: length * 7 + threshold);
                     var capacity = FinderPatternFinder.EdgeRunCapacity(length);
@@ -271,6 +271,14 @@ public class FinderRowEdgesTest
                 // Each pixel is its own run, dark first, so the row holds (length + 1) / 2 dark runs, the most a row can hold
                 for (var x = 0; x < length; x++)
                     row[x] = (x & 1) == 0 ? (byte)0 : (byte)255;
+                break;
+            case "words of 12 to 21 edges":
+                // Single-pixel runs at the start of each word, as many edges as the word index picks, then light to the word's end: words on both sides of the switch to writing a byte of edges at a time
+                for (var x = 0; x < length; x++)
+                {
+                    var edges = 12 + x / 64 % 10;
+                    row[x] = x % 64 < edges && (x & 1) == 0 ? (byte)0 : (byte)255;
+                }
                 break;
             case "last end alone in a word":
                 {

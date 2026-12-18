@@ -6,13 +6,14 @@ using SkiaSharp;
 /// <remarks>
 /// Whole and fractional module pitches, rotation, blur, low contrast, noise and perspective separate the detector's cost profiles.
 /// Whole-pixel renders alone favor the histogram's uniform-group shortcut and are not representative of image decoding.
+/// Two-level shapes (a dithered symbol, dithered texture, black and white noise) have an edge at nearly every pixel, which no other shape has.
 /// Luminance-span rows must remain allocation-free. Bitmap rows include RGBA conversion.
 /// </remarks>
 public class QRCodeImageDecodeEndToEnd
 {
     private static readonly string[] shapeKeys =
     [
-        "v40-3px", "v40-3.4px", "v40-4px-rot17", "v40-4px-soft", "v25-4px-keystone15", "v6-4px", "none-noise", "none-gradient",
+        "v40-3px", "v40-3.4px", "v40-4px-rot17", "v40-4px-soft", "v25-4px-keystone15", "v6-4px", "v6-4px-dither", "none-noise", "none-gradient", "none-dither", "none-bilevel-noise",
     ];
 
     private SKBitmap _bitmap = default!;
@@ -42,6 +43,9 @@ public class QRCodeImageDecodeEndToEnd
             "v6-4px" => Render(small, small.Size * 4),
             "none-noise" => NoSymbol(740, noise: true),
             "none-gradient" => NoSymbol(740, noise: false),
+            "v6-4px-dither" => Dither(Fade(Render(small, small.Size * 4))),
+            "none-dither" => Dither(NoSymbol(740, noise: false)),
+            "none-bilevel-noise" => BilevelNoise(740),
             _ => throw new ArgumentOutOfRangeException(nameof(Shape), Shape, "unknown shape"),
         };
         _side = _bitmap.Width;
@@ -176,6 +180,66 @@ public class QRCodeImageDecodeEndToEnd
             {
                 state = state * 1664525u + 1013904223u;
                 Gray(pixels, (y * side + x) * 4, noise ? (byte)(state >> 24) : (byte)(255 * (x + y) / (2 * side)));
+            }
+        }
+        return bitmap;
+    }
+
+    /// <summary>Dark modules at 70 and light ones at 190: mid greys, so a dither breaks every module into dots.</summary>
+    private static SKBitmap Fade(SKBitmap source)
+    {
+        var pixels = source.GetPixelSpan();
+        for (var i = 0; i < pixels.Length; i += 4)
+            Gray(pixels, i, (byte)(70 + pixels[i] * 120 / 255));
+        return source;
+    }
+
+    /// <summary>Floyd-Steinberg error diffusion to black and white, as a 1-bit print or scan has.</summary>
+    private static SKBitmap Dither(SKBitmap source)
+    {
+        var side = source.Width;
+        var level = Luminance(source).Select(static v => (float)v).ToArray();
+        var pixels = source.GetPixelSpan();
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+            {
+                var i = y * side + x;
+                var value = level[i] >= 128f ? 255f : 0f;
+                var error = level[i] - value;
+                Gray(pixels, i * 4, (byte)value);
+                if (x + 1 < side)
+                    level[i + 1] += error * 7f / 16f;
+                if (y + 1 < side)
+                {
+                    if (x > 0)
+                        level[i + side - 1] += error * 3f / 16f;
+                    level[i + side] += error * 5f / 16f;
+                    if (x + 1 < side)
+                        level[i + side + 1] += error / 16f;
+                }
+            }
+        }
+        return source;
+    }
+
+    /// <summary>Black and white blocks of three pixels.</summary>
+    private static SKBitmap BilevelNoise(int side)
+    {
+        var bitmap = new SKBitmap(new SKImageInfo(side, side, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var pixels = bitmap.GetPixelSpan();
+        var state = 4242u;
+        for (var y = 0; y < side; y += 3)
+        {
+            for (var x = 0; x < side; x += 3)
+            {
+                state = state * 1664525u + 1013904223u;
+                var value = (state >> 31) == 0 ? (byte)0 : (byte)255;
+                for (var dy = 0; dy < 3 && y + dy < side; dy++)
+                {
+                    for (var dx = 0; dx < 3 && x + dx < side; dx++)
+                        Gray(pixels, ((y + dy) * side + x + dx) * 4, value);
+                }
             }
         }
         return bitmap;

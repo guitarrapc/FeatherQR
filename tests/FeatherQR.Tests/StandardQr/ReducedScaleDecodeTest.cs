@@ -1,5 +1,6 @@
 using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.StandardQR;
+using TUnit.Assertions.Enums;
 
 namespace FeatherQR.Tests;
 
@@ -199,10 +200,10 @@ public class ReducedScaleDecodeTest
     }
 
     /// <summary>
-    /// An image of only black and white is read at full size only: a damaged symbol drawn crisp is found, fails correction, and is not searched for again at half scale.
+    /// An image of only black and white is searched at reduced scale as any other image: a damaged symbol drawn crisp is found, fails correction, is searched for again at half scale, and reports what full size found.
     /// </summary>
     [Test]
-    public async Task OnlyBlackAndWhite_IsReadAtFullSizeOnly()
+    public async Task OnlyBlackAndWhite_IsSearchedReduced_AndReportsWhatFullSizeFound()
     {
         var qr = Symbol();
         var (luminance, width, height) = NearestNeighbourRenderer.Render(DamagedPastCorrection(qr), qr.Size, qr.Size, 8f, 0f, 0f);
@@ -211,8 +212,71 @@ public class ReducedScaleDecodeTest
         var searched = ThroughThePasses(luminance, width, height, reducedScale: true);
 
         await Assert.That(searched.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
-        await Assert.That(searched.Log.Calls.All(call => call.Width == width && call.Height == height)).IsTrue();
-        await Assert.That(searched.Log.Calls.Count).IsEqualTo(2);
+        await Assert.That(searched.Log.Calls[0]).IsEqualTo((width, height, DecodeStatus.DataUncorrectable));
+        await Assert.That(searched.Log.Calls.Any(call => call.Width == width / 2 && call.Height == height / 2)).IsTrue();
+    }
+
+    /// <summary>
+    /// Black and white alone is no sign of a clean render. A symbol under a checkerboard of black and white pixels, as a dithered print or a 1-bit scan of a screen is,
+    /// reads at no scale but the one that averages the texture out.
+    /// </summary>
+    [Test]
+    [Arguments(8, 1)]
+    [Arguments(16, 2)]
+    public async Task FineTexture_OnlyBlackAndWhite_ReadsReduced(int pixelsPerModule, int cell)
+    {
+        var qr = Symbol();
+        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, pixelsPerModule, cell: cell, dimmed: 0);
+        await Assert.That(luminance.AsSpan().IndexOfAnyExcept((byte)0, (byte)255)).IsEqualTo(-1).Because("a premise: only black and white");
+        var fullSize = ThroughThePasses(luminance, width, height, reducedScale: false);
+        await Assert.That(fullSize.Status).IsNotEqualTo(DecodeStatus.Success).Because("a premise: nothing reads at full size");
+
+        var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out _);
+
+        await Assert.That(success).IsTrue();
+        await Assert.That(text).IsEqualTo(Content);
+    }
+
+    /// <summary>
+    /// A black and white symbol with one pixel in twelve flipped, as a fax or a noisy 1-bit scan has, breaks the finders' runs at full size and reads halved.
+    /// The flips are a fixed hash of the pixel's position, so the case is the same on every run.
+    /// </summary>
+    [Test]
+    [Arguments(6)]
+    [Arguments(8)]
+    public async Task SaltAndPepper_OnlyBlackAndWhite_ReadsReduced(int pixelsPerModule)
+    {
+        var qr = Symbol();
+        var (luminance, width, height) = NearestNeighbourRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, pixelsPerModule, 0f, 0f);
+        for (var i = 0; i < luminance.Length; i++)
+        {
+            var h = (uint)i * 2654435761u;
+            h ^= h >> 15;
+            h *= 2246822519u;
+            h ^= h >> 13;
+            if (h % 12 == 0)
+                luminance[i] = (byte)(255 - luminance[i]);
+        }
+        await Assert.That(luminance.AsSpan().IndexOfAnyExcept((byte)0, (byte)255)).IsEqualTo(-1).Because("a premise: only black and white");
+        var fullSize = ThroughThePasses(luminance, width, height, reducedScale: false);
+        await Assert.That(fullSize.Status).IsNotEqualTo(DecodeStatus.Success).Because("a premise: nothing reads at full size");
+
+        var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out _);
+
+        await Assert.That(success).IsTrue();
+        await Assert.That(text).IsEqualTo(Content);
+    }
+
+    /// <summary>The several-symbol read searches a black and white image at reduced scale too, and finds the symbol under the texture.</summary>
+    [Test]
+    public async Task FineTexture_OnlyBlackAndWhite_SeveralSymbolReadFindsIt()
+    {
+        var qr = Symbol();
+        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 8, dimmed: 0);
+
+        var results = QRCodeDecoder.DecodeImageSymbols(luminance, width, height);
+
+        await Assert.That(results.Select(static r => r.Text)).IsEquivalentTo([Content], CollectionOrdering.Matching);
     }
 
     /// <summary>A read at reduced scale that does not fit the destination says so, as one at full size does, and names the version to size it for.</summary>

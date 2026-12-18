@@ -601,13 +601,13 @@ public class MixedSymbolsDecodeTest
     }
 
     /// <summary>
-    /// The histogram given is the one the read's thresholds come from. A sheet drawn between greys 100 and 150 reads with its own histogram.
-    /// Given that of a black and white image, its threshold leaves no pixel dark, and an image of two levels takes neither the regional pass nor the reduced scales, so nothing reads.
+    /// The histogram given is the one the read's thresholds come from. A sheet drawn between greys 100 and 150, at 2 px a module, reads with its own histogram.
+    /// Given that of a black and white image, its threshold leaves no pixel dark at full size, and the regional pass is skipped for it. The halves, which bin their own pixels, are at 1 px a module, so nothing reads.
     /// </summary>
     [Test]
     public async Task StandardQRBeside_GivenAnotherHistogram_ReadsByIt()
     {
-        var (rendered, width, height, _) = RenderSheet(Symbols(Mix.StandardAndMicro, 4), 2, 4f, 0f, 0f);
+        var (rendered, width, height, _) = RenderSheet(Symbols(Mix.StandardAndMicro, 4), 2, 2f, 0f, 0f);
         var luminance = rendered.Select(static p => (byte)(100 + p * 50 / 255)).ToArray();
         var blackAndWhite = new int[Binarizer.HistogramBins];
         blackAndWhite[0] = luminance.Length / 2;

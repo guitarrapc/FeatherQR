@@ -316,8 +316,6 @@ internal static partial class QRImageDecoder
         if (search.IsFull)
             return;
 
-        // Read before the later passes overwrite the histogram, as the one-symbol passes do
-        var searchReduced = !RegionalRetry.HoldsOnlyExtremes(histogram);
         var rented = ArrayPool<byte>.Shared.Rent(luminance.Length);
         try
         {
@@ -325,7 +323,7 @@ internal static partial class QRImageDecoder
             DecodeSymbolsAfterPositive(ref search, luminance, histogram, width, height, scale: 1, buffer, search.Round == 0 ? SharedRowHits.Negative : -1);
 
             var above = luminance;
-            for (var scale = 2; searchReduced && !search.IsFull && Math.Min(width, height) / 2 >= ImageDecodePasses.MinimumReducedSide; scale *= 2)
+            for (var scale = 2; !search.IsFull && Math.Min(width, height) / 2 >= ImageDecodePasses.MinimumReducedSide; scale *= 2)
             {
                 int levelWidth = width / 2, levelHeight = height / 2;
                 var level = buffer.Slice(0, levelWidth * levelHeight);
@@ -356,8 +354,6 @@ internal static partial class QRImageDecoder
         if (search.IsFull)
             return;
 
-        // Read before the later passes overwrite the histogram, as the one-symbol passes do
-        var searchReduced = !RegionalRetry.HoldsOnlyExtremes(histogram);
         var rented = ArrayPool<byte>.Shared.Rent(luminance.Length);
         try
         {
@@ -365,7 +361,7 @@ internal static partial class QRImageDecoder
             DecodeSymbolsAfterPositive(ref search, luminance, histogram, width, height, scale: 1, buffer, search.Round == 0 ? SharedRowHits.Negative : -1);
 
             var above = luminance;
-            for (var scale = 2; searchReduced && !search.IsFull && Math.Min(width, height) / 2 >= ImageDecodePasses.MinimumReducedSide; scale *= 2)
+            for (var scale = 2; !search.IsFull && Math.Min(width, height) / 2 >= ImageDecodePasses.MinimumReducedSide; scale *= 2)
             {
                 int levelWidth = width / 2, levelHeight = height / 2;
                 var level = buffer.Slice(0, levelWidth * levelHeight);
