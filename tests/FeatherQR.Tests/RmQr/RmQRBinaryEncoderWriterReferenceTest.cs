@@ -11,8 +11,8 @@ namespace FeatherQR.Tests;
 /// </summary>
 /// <remarks>
 /// This is deliberately NOT the same check as
-/// <see cref="RmQRBinaryEncoderKernelParityTest"/>. That one runs the same writer
-/// with <c>vectorized</c> true and false and compares the two, which only proves the
+/// <see cref="RmQRBinaryEncoderKernelParityTest"/>. That one runs a writer
+/// and its scalar writer and compares the two, which only proves the
 /// two tiers agree. On a machine whose vector ISA the writer does not use, both
 /// calls take the same code and the comparison degenerates into a self-check. It
 /// also cannot see a bug in a batching loop that BOTH tiers share.
@@ -31,7 +31,7 @@ public class RmQRBinaryEncoderWriterReferenceTest
     private const int MaxAlphanumeric = 219; // R17x139-M
     private const int MaxByte = 150;         // R17x139-M
 
-    private delegate void Writer(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text, bool vectorized);
+    private delegate void Writer(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text);
 
     public static IEnumerable<int> HeaderPhases() => Enumerable.Range(0, 13);
 
@@ -42,14 +42,14 @@ public class RmQRBinaryEncoderWriterReferenceTest
         for (var length = 0; length <= MaxNumeric; length++)
         {
             var text = PseudoRandom("0123456789", length, length * 3 + headerBits);
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, text, headerBits, NumericReference, "Numeric");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, text, headerBits, NumericReference, "Numeric");
         }
 
         // Alphabet extremes: all-zero and all-nine digits exercise the SWAR bias fold.
         foreach (var length in new[] { 0, 1, 2, 3, 8, 9, 11, 12, 13, 24, 25, MaxNumeric })
         {
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, new string('0', length), headerBits, NumericReference, "Numeric zeros");
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, new string('9', length), headerBits, NumericReference, "Numeric nines");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('0', length), headerBits, NumericReference, "Numeric zeros");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('9', length), headerBits, NumericReference, "Numeric nines");
         }
     }
 
@@ -60,15 +60,15 @@ public class RmQRBinaryEncoderWriterReferenceTest
         for (var length = 0; length <= MaxAlphanumeric; length++)
         {
             var text = PseudoRandom(AlphanumericAlphabet, length, 31 * length + headerBits);
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, text, headerBits, AlphanumericReference, "Alnum");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, text, headerBits, AlphanumericReference, "Alnum");
         }
 
         // Value extremes: '0' is value 0 and ':' is value 44, the ends of the 45-value
         // alphabet, so a pair of them is the smallest / largest 11-bit group.
         foreach (var length in new[] { 0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, MaxAlphanumeric })
         {
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, new string('0', length), headerBits, AlphanumericReference, "Alnum zeros");
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, new string(':', length), headerBits, AlphanumericReference, "Alnum colons");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string('0', length), headerBits, AlphanumericReference, "Alnum zeros");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string(':', length), headerBits, AlphanumericReference, "Alnum colons");
         }
     }
 
@@ -80,36 +80,36 @@ public class RmQRBinaryEncoderWriterReferenceTest
         for (var length = 0; length <= MaxByte; length++)
         {
             var text = PseudoRandom(latin1, length, 17 * length + headerBits);
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, text, headerBits, Latin1Reference, "Latin1");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, text, headerBits, Latin1Reference, "Latin1");
         }
 
         // Byte extremes: 0x00 and 0xFF pin the ends of the byte range, and 0xFF also
         // pins that a narrowing kernel truncates rather than saturating something else.
         foreach (var length in new[] { 0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, MaxByte })
         {
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, new string('\0', length), headerBits, Latin1Reference, "Latin1 zeros");
-            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, new string('ÿ', length), headerBits, Latin1Reference, "Latin1 0xFF");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, new string('\0', length), headerBits, Latin1Reference, "Latin1 zeros");
+            await AssertAgainstReference(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, new string('ÿ', length), headerBits, Latin1Reference, "Latin1 0xFF");
         }
     }
 
-    private static async Task AssertAgainstReference(Writer writer, string text, int headerBits, Func<string, string> reference, string label)
+    private static async Task AssertAgainstReference(Writer writer, Writer scalarWriter, string text, int headerBits, Func<string, string> reference, string label)
     {
         var seedAcc = headerBits == 0 ? 0UL : ulong.MaxValue << (64 - headerBits);
         var expected = new string('1', headerBits) + reference(text);
 
-        foreach (var vectorized in new[] { false, true })
+        foreach (var (tier, write) in new[] { ("scalar", scalarWriter), ("dispatch", writer) })
         {
             var stored = new byte[512];
             var acc = seedAcc;
             var accBits = headerBits;
             var bytePos = 0;
 
-            writer(ref MemoryMarshal.GetArrayDataReference(stored), ref acc, ref accBits, ref bytePos, text.AsSpan(), vectorized);
+            write(ref MemoryMarshal.GetArrayDataReference(stored), ref acc, ref accBits, ref bytePos, text.AsSpan());
 
             var actual = Logical(stored, bytePos, acc, accBits);
             if (actual != expected)
             {
-                Assert.Fail($"{label} len {text.Length} header {headerBits} vectorized {vectorized}:\n expected {expected}\n actual   {actual}");
+                Assert.Fail($"{label} len {text.Length} header {headerBits} {tier}:\n expected {expected}\n actual   {actual}");
             }
         }
         await Task.CompletedTask;

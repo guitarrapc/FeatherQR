@@ -312,7 +312,8 @@ public class RegionalRetryTest
                     var scratch = new int[LocalBinarizer.ScratchLength(width, height)];
                     cases += 2;
                     disagreements += LocalBinarizer.TryBinarize(source, width, height, negative: false, threshold, new byte[source.Length], scratch, out _) ? 1 : 0;
-                    disagreements += LocalBinarizer.TryBinarizeScalar(source, width, height, negative: false, threshold, new byte[source.Length], scratch, out _) ? 1 : 0;
+                    var measured = false;
+                    disagreements += LocalBinarizer.TryBinarizeScalar(source, width, height, negative: false, threshold, new byte[source.Length], scratch, ref measured, out _) ? 1 : 0;
                 }
             }
         }

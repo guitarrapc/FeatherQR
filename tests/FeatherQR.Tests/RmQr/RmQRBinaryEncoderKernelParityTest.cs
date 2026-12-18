@@ -6,7 +6,7 @@ namespace FeatherQR.Tests;
 /// <summary>
 /// Vectorized segment writers of <see cref="RmQRBinaryEncoder"/> (x64 SSSE3/SSE4.1
 /// numeric + alphanumeric, SSE2 Latin-1) versus their scalar SWAR / table fallbacks,
-/// called directly with <c>vectorized</c> = true / false on the same writer state.
+/// each writer and its scalar writer called directly on the same writer state.
 /// Covers every length up to the largest rMQR capacity, every pending-bit phase the
 /// header can leave (0..12 bits), min / max / cyclic / pseudo-random contents.
 /// On hardware without the vector ISA both calls take the scalar path and the test
@@ -20,7 +20,7 @@ public class RmQRBinaryEncoderKernelParityTest
     private const int MaxAlphanumeric = 219; // R17x139-M
     private const int MaxByte = 150;         // R17x139-M
 
-    private delegate void Writer(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text, bool vectorized);
+    private delegate void Writer(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text);
 
     private static string PseudoRandom(string alphabet, int length, int seed)
     {
@@ -42,8 +42,8 @@ public class RmQRBinaryEncoderKernelParityTest
         return new string(chars);
     }
 
-    /// <summary>Runs the writer twice (scalar / vectorized) from the same pre-seeded state and compares bytes + pending state.</summary>
-    private static async Task AssertKernelParity(Writer writer, string text, int headerBits, string label)
+    /// <summary>Runs the writer and its scalar writer from the same pre-seeded state and compares bytes + pending state.</summary>
+    private static async Task AssertKernelParity(Writer writer, Writer scalarWriter, string text, int headerBits, string label)
     {
         // seed: headerBits pending bits (all ones keeps the merge with the first append visible)
         var seedAcc = headerBits == 0 ? 0UL : ulong.MaxValue << (64 - headerBits);
@@ -54,8 +54,8 @@ public class RmQRBinaryEncoderKernelParityTest
         int bitsS = headerBits, bitsV = headerBits;
         int posS = 0, posV = 0;
 
-        writer(ref MemoryMarshal.GetArrayDataReference(scalar), ref accS, ref bitsS, ref posS, text.AsSpan(), vectorized: false);
-        writer(ref MemoryMarshal.GetArrayDataReference(vector), ref accV, ref bitsV, ref posV, text.AsSpan(), vectorized: true);
+        scalarWriter(ref MemoryMarshal.GetArrayDataReference(scalar), ref accS, ref bitsS, ref posS, text.AsSpan());
+        writer(ref MemoryMarshal.GetArrayDataReference(vector), ref accV, ref bitsV, ref posV, text.AsSpan());
 
         // The two paths may split the same bit stream differently between stored bytes
         // and pending bits (AppendWide can leave exactly 32 bits pending where Append
@@ -88,9 +88,9 @@ public class RmQRBinaryEncoderKernelParityTest
     {
         for (var length = 0; length <= MaxNumeric; length++)
         {
-            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, new string('0', length), headerBits, "Numeric zeros");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, new string('9', length), headerBits, "Numeric nines");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, PseudoRandom("0123456789", length, length * 3 + headerBits), headerBits, "Numeric random");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('0', length), headerBits, "Numeric zeros");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('9', length), headerBits, "Numeric nines");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, PseudoRandom("0123456789", length, length * 3 + headerBits), headerBits, "Numeric random");
         }
     }
 
@@ -100,10 +100,10 @@ public class RmQRBinaryEncoderKernelParityTest
     {
         for (var length = 0; length <= MaxAlphanumeric; length++)
         {
-            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, new string('0', length), headerBits, "Alnum zeros");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, new string(':', length), headerBits, "Alnum colons");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, Cyclic(AlphanumericAlphabet, length, length), headerBits, "Alnum cyclic");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, PseudoRandom(AlphanumericAlphabet, length, 31 * length + headerBits), headerBits, "Alnum random");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string('0', length), headerBits, "Alnum zeros");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string(':', length), headerBits, "Alnum colons");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, Cyclic(AlphanumericAlphabet, length, length), headerBits, "Alnum cyclic");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, PseudoRandom(AlphanumericAlphabet, length, 31 * length + headerBits), headerBits, "Alnum random");
         }
     }
 
@@ -119,7 +119,7 @@ public class RmQRBinaryEncoderKernelParityTest
                 var chars = new string('A', 16).ToCharArray();
                 chars[lane] = symbol;
                 chars[8 + (7 - lane)] = symbol;
-                await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, new string(chars), 8, $"Alnum symbol '{symbol}' lane {lane}");
+                await AssertKernelParity(RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string(chars), 8, $"Alnum symbol '{symbol}' lane {lane}");
             }
         }
     }
@@ -131,9 +131,9 @@ public class RmQRBinaryEncoderKernelParityTest
         var latin1 = new string(Enumerable.Range(0, 256).Select(c => (char)c).ToArray());
         for (var length = 0; length <= MaxByte; length++)
         {
-            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, new string('\0', length), headerBits, "Latin1 zeros");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, new string('ÿ', length), headerBits, "Latin1 0xFF");
-            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, Cyclic(latin1, length, length * 7), headerBits, "Latin1 cyclic");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, new string('\0', length), headerBits, "Latin1 zeros");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, new string('ÿ', length), headerBits, "Latin1 0xFF");
+            await AssertKernelParity(RmQRBinaryEncoder.WriteLatin1, RmQRBinaryEncoder.WriteLatin1Scalar, Cyclic(latin1, length, length * 7), headerBits, "Latin1 cyclic");
         }
     }
 }

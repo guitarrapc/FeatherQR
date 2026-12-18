@@ -107,9 +107,8 @@ public static partial class LuminanceConverter
     {
         ValidateExtents(pixels, luminance, width, height, rowBytes, bytesPerPixel: 4);
 #if NET8_0_OR_GREATER
-        // One predicate, shared with the parity tests. Written as a second copy of this
-        // condition it would be free to drift, and a drifted copy makes every pinned
-        // "vector" assertion silently compare the scalar tier against itself.
+        // The parity tests ask this same predicate which rows reach a vector kernel.
+        // A second copy of the condition could drift, and their vector assertions would then compare the scalar tier against itself.
         if (IsVectorTierTaken(width, redOffset, greenOffset, blueOffset))
         {
             if (IsAvx2TierSupported)
@@ -185,18 +184,9 @@ public static partial class LuminanceConverter
             throw new ArgumentException($"Pixel buffer too small: required {requiredPixels} bytes ({width}x{height}, rowBytes {rowBytes}), got {pixels.Length}.", nameof(pixels));
     }
 
-    /// <summary>Which tier a parity test wants. <see cref="ConvertTier.Vector"/> refuses to fall back.</summary>
-    internal enum ConvertTier
-    {
-        /// <summary>The portable per-layout loop.</summary>
-        Scalar,
-        /// <summary>The AVX2, NEON or 128-bit kernel, whichever this machine runs.</summary>
-        Vector,
-    }
-
     /// <summary>
     /// Whether a vector kernel actually converts a row of this width and layout here.
-    /// A parity test must consult this before pinning <see cref="ConvertTier.Vector"/>: the NEON and 128-bit tiers decline rows narrower than one block, so without AVX2 the small widths would otherwise compare the scalar tier against itself and pass without running the kernel they name.
+    /// The NEON and 128-bit tiers decline rows narrower than one block, so without AVX2 a small width takes the scalar tier.
     /// </summary>
     internal static bool IsVectorTierTaken(int width, int redOffset, int greenOffset, int blueOffset)
     {
@@ -223,23 +213,6 @@ public static partial class LuminanceConverter
     }
 
     /// <summary>
-    /// Tier-selecting entry for parity tests.
-    /// <see cref="ConvertTier.Vector"/> throws when no vector kernel would run for these arguments rather than quietly handing back the scalar result. See <see cref="IsVectorTierTaken"/>.
-    /// </summary>
-    internal static void ConvertRgbaForTest(ReadOnlySpan<byte> pixels, Span<byte> luminance, int width, int height, int rowBytes, int redOffset, int greenOffset, int blueOffset, int alphaOffset, bool premultiplied, ConvertTier tier)
-    {
-        if (tier == ConvertTier.Scalar)
-        {
-            ValidateExtents(pixels, luminance, width, height, rowBytes, bytesPerPixel: 4);
-            ConvertRgbaScalar(pixels, luminance, width, height, rowBytes, redOffset, greenOffset, blueOffset, alphaOffset, premultiplied);
-            return;
-        }
-        if (!IsVectorTierTaken(width, redOffset, greenOffset, blueOffset))
-            throw new PlatformNotSupportedException($"{nameof(ConvertTier)}.{nameof(ConvertTier.Vector)} was pinned, but no vector kernel converts width {width} with offsets ({redOffset},{greenOffset},{blueOffset}) here. Guard the call with {nameof(IsVectorTierTaken)}.");
-        ConvertRgba(pixels, luminance, width, height, rowBytes, redOffset, greenOffset, blueOffset, alphaOffset, premultiplied);
-    }
-
-    /// <summary>
     /// The portable tier: every target without a vector kernel (netstandard, or a runtime without SIMD acceleration) and every row too narrow for one, so it is shipped code rather than only a reference.
     /// </summary>
     /// <remarks>
@@ -256,7 +229,7 @@ public static partial class LuminanceConverter
     /// 256-entry weight tables in place of the three multiplies are slower too, because three more L1 loads contend with the pixel loads. They would also read out of bounds on a premultiplied buffer that violates c ≤ a, which nothing forbids at this boundary.
     /// </para>
     /// </remarks>
-    private static void ConvertRgbaScalar(ReadOnlySpan<byte> pixels, Span<byte> luminance, int width, int height, int rowBytes, int redOffset, int greenOffset, int blueOffset, int alphaOffset, bool premultiplied)
+    internal static void ConvertRgbaScalar(ReadOnlySpan<byte> pixels, Span<byte> luminance, int width, int height, int rowBytes, int redOffset, int greenOffset, int blueOffset, int alphaOffset, bool premultiplied)
     {
         // Constant offsets per layout. Convert passes only these four, red and blue at 0 and 2 either way round, alpha at 3 or none.
         Debug.Assert(greenOffset == 1 && (redOffset, blueOffset) is (0, 2) or (2, 0) && alphaOffset is 3 or -1, "only the four layouts Convert passes reach here");

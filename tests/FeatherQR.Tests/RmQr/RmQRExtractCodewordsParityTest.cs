@@ -4,7 +4,7 @@ using FeatherQR.Internals.RmQR;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// All four <see cref="RmQRMatrixDecoder.ExtractCodewords(ReadOnlySpan{byte}, int, int, RmQRVersion, Span{byte}, RmQRMatrixDecoder.ExtractKernel)"/>
+/// All four <see cref="RmQRMatrixDecoder.ExtractCodewords(ReadOnlySpan{byte}, int, int, RmQRVersion, Span{byte})"/>
 /// tiers (the x64 bit-plane kernel, the ARM64 pair-plane kernel, the pair planes on
 /// portable vectors and the portable table walk) against
 /// <see cref="RmQRNaiveReference.ExtractInterleavedStream"/>, byte for byte, for
@@ -40,13 +40,13 @@ public class RmQRExtractCodewordsParityTest
         var grid = Grid(width * height, 4, (int)version + 41);
 
         var full = new byte[total];
-        RmQRMatrixDecoder.ExtractCodewords(grid, width, height, version, full, RmQRMatrixDecoder.ExtractKernel.Auto);
+        RmQRMatrixDecoder.ExtractCodewords(grid, width, height, version, full);
 
         foreach (var length in new[] { 1, total / 2, total - 1 })
         {
             var backing = new byte[total];
             backing.AsSpan().Fill(0xA5);
-            RmQRMatrixDecoder.ExtractCodewords(grid, width, height, version, backing.AsSpan(0, length), RmQRMatrixDecoder.ExtractKernel.Auto);
+            RmQRMatrixDecoder.ExtractCodewords(grid, width, height, version, backing.AsSpan(0, length));
 
             await Assert.That(backing.AsSpan(0, length).ToArray()).IsEquivalentTo(full.AsSpan(0, length).ToArray(), CollectionOrdering.Matching)
                 .Because($"{version}: a {length}-byte stream must be the full stream's prefix");
@@ -106,7 +106,7 @@ public class RmQRExtractCodewordsParityTest
             // Poison the destination so a kernel that fails to write a byte is caught.
             var scalar = new byte[totalCodewords];
             scalar.AsSpan().Fill(0xA5);
-            RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, scalar, RmQRMatrixDecoder.ExtractKernel.Scalar);
+            RmQRMatrixDecoder.ExtractCodewordsScalar(modules, version, scalar);
             await Assert.That(scalar).IsEquivalentTo(expected, CollectionOrdering.Matching)
                 .Because($"scalar tier, version {version} ({width}x{height}), grid shape {shape}");
 
@@ -114,7 +114,7 @@ public class RmQRExtractCodewordsParityTest
             {
                 var bitPlanes = new byte[totalCodewords];
                 bitPlanes.AsSpan().Fill(0xA5);
-                RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, bitPlanes, RmQRMatrixDecoder.ExtractKernel.BitPlanes);
+                RmQRMatrixDecoder.ExtractCodewordsBitPlanes(modules, width, height, version, bitPlanes);
                 await Assert.That(bitPlanes).IsEquivalentTo(expected, CollectionOrdering.Matching)
                     .Because($"bit-plane tier, version {version} ({width}x{height}), grid shape {shape}");
             }
@@ -123,7 +123,7 @@ public class RmQRExtractCodewordsParityTest
             {
                 var pairPlanes = new byte[totalCodewords];
                 pairPlanes.AsSpan().Fill(0xA5);
-                RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, pairPlanes, RmQRMatrixDecoder.ExtractKernel.PairPlanes);
+                RmQRMatrixDecoder.ExtractCodewordsPairPlanes(modules, width, height, version, pairPlanes);
                 await Assert.That(pairPlanes).IsEquivalentTo(expected, CollectionOrdering.Matching)
                     .Because($"pair-plane tier, version {version} ({width}x{height}), grid shape {shape}");
             }
@@ -132,7 +132,7 @@ public class RmQRExtractCodewordsParityTest
             {
                 var pairPlanes = new byte[totalCodewords];
                 pairPlanes.AsSpan().Fill(0xA5);
-                RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, pairPlanes, RmQRMatrixDecoder.ExtractKernel.PairPlanesVector128);
+                RmQRMatrixDecoder.ExtractCodewordsPairPlanesVector128(modules, width, height, version, pairPlanes);
                 await Assert.That(pairPlanes).IsEquivalentTo(expected, CollectionOrdering.Matching)
                     .Because($"128-bit pair-plane tier, version {version} ({width}x{height}), grid shape {shape}");
             }
@@ -175,7 +175,7 @@ public class RmQRExtractCodewordsParityTest
         if (RmQRMatrixDecoder.IsBitPlaneTierSupported)
         {
             var actual = new byte[totalCodewords];
-            RmQRMatrixDecoder.ExtractCodewords(padded.AsSpan(0, length), width, height, version, actual, RmQRMatrixDecoder.ExtractKernel.BitPlanes);
+            RmQRMatrixDecoder.ExtractCodewordsBitPlanes(padded.AsSpan(0, length), width, height, version, actual);
             await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                 .Because($"bit-plane tier, version {version} ({width}x{height}) must not depend on bytes past width*height");
         }
@@ -183,7 +183,7 @@ public class RmQRExtractCodewordsParityTest
         if (RmQRMatrixDecoder.IsPairPlaneTierSupported)
         {
             var actual = new byte[totalCodewords];
-            RmQRMatrixDecoder.ExtractCodewords(padded.AsSpan(0, length), width, height, version, actual, RmQRMatrixDecoder.ExtractKernel.PairPlanes);
+            RmQRMatrixDecoder.ExtractCodewordsPairPlanes(padded.AsSpan(0, length), width, height, version, actual);
             await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                 .Because($"pair-plane tier, version {version} ({width}x{height}) must not depend on bytes past width*height");
         }
@@ -191,48 +191,10 @@ public class RmQRExtractCodewordsParityTest
         if (RmQRMatrixDecoder.IsPairPlaneVector128TierSupported)
         {
             var actual = new byte[totalCodewords];
-            RmQRMatrixDecoder.ExtractCodewords(padded.AsSpan(0, length), width, height, version, actual, RmQRMatrixDecoder.ExtractKernel.PairPlanesVector128);
+            RmQRMatrixDecoder.ExtractCodewordsPairPlanesVector128(padded.AsSpan(0, length), width, height, version, actual);
             await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                 .Because($"128-bit pair-plane tier, version {version} ({width}x{height}) must not depend on bytes past width*height");
         }
     }
 
-    /// <summary>
-    /// A pinned vector kernel refuses what it cannot honour rather than fall back to another tier, which a parity test would then
-    /// compare against itself: a tier this machine does not run throws <see cref="PlatformNotSupportedException"/> naming the kernel,
-    /// and a stream that is not the version's codeword count throws <see cref="ArgumentException"/> on the stream, since the vector
-    /// kernels emit whole words off a per-version table. Each machine reaches one of the two per kernel.
-    /// </summary>
-    [Test]
-    [Arguments(nameof(RmQRMatrixDecoder.ExtractKernel.BitPlanes))]
-    [Arguments(nameof(RmQRMatrixDecoder.ExtractKernel.PairPlanes))]
-    [Arguments(nameof(RmQRMatrixDecoder.ExtractKernel.PairPlanesVector128))]
-    public async Task PinnedKernel_RefusesAnAbsentTierOrAStreamOfTheWrongLength(string kernelName)
-    {
-        var kernel = Enum.Parse<RmQRMatrixDecoder.ExtractKernel>(kernelName);
-        const RmQRVersion Version = RmQRVersion.R13x77;
-        var width = RmQRConstants.GetWidth(Version);
-        var height = RmQRConstants.GetHeight(Version);
-        var modules = new byte[width * height];
-        var exact = RmQRConstants.GetTotalCodewordCount(Version);
-        var supported = kernel switch
-        {
-            RmQRMatrixDecoder.ExtractKernel.BitPlanes => RmQRMatrixDecoder.IsBitPlaneTierSupported,
-            RmQRMatrixDecoder.ExtractKernel.PairPlanes => RmQRMatrixDecoder.IsPairPlaneTierSupported,
-            _ => RmQRMatrixDecoder.IsPairPlaneVector128TierSupported,
-        };
-
-        if (!supported)
-        {
-            var absent = Assert.Throws<PlatformNotSupportedException>(
-                () => RmQRMatrixDecoder.ExtractCodewords(modules, width, height, Version, new byte[exact], kernel));
-            await Assert.That(absent.Message).Contains($"ExtractKernel.{kernel} was pinned");
-            return;
-        }
-
-        var wrongLength = Assert.Throws<ArgumentException>(
-            () => RmQRMatrixDecoder.ExtractCodewords(modules, width, height, Version, new byte[exact - 1], kernel));
-        await Assert.That(wrongLength.ParamName).IsEqualTo("stream");
-        await Assert.That(wrongLength.Message).Contains($"ExtractKernel.{kernel} emits whole words off a per-version table, so the stream must be exactly {exact} bytes for {Version}; got {exact - 1}.");
-    }
 }

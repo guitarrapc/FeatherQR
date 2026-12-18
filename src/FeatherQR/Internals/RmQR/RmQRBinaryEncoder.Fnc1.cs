@@ -49,7 +49,7 @@ internal static partial class RmQRBinaryEncoder
                 {
                     var countBits = RmQRConstants.GetCountIndicatorLength(version, EncodingMode.Numeric);
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b001 << countBits) | analysis.DataLength, RmQRConstants.ModeIndicatorLength + countBits);
-                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Alphanumeric:
@@ -66,7 +66,7 @@ internal static partial class RmQRBinaryEncoder
                     if (analysis.EciMode == EciMode.Utf8)
                         WriteUtf8(ref dest, ref acc, ref accBits, ref bytePos, text, analysis.DataLength);
                     else
-                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text, vectorized: true);
+                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, text);
                     break;
                 }
             case EncodingMode.Kanji:
@@ -137,7 +137,7 @@ internal static partial class RmQRBinaryEncoder
                         throw new ArgumentException($"Segment plan gives a {segment.Length}-character run a unit count of {segment.UnitCount}; they must agree in Numeric mode.", nameof(segments));
                     Debug.Assert(segment.UnitCount < (1 << numericCountBits), "run length must fit the character count indicator");
                     Append(ref dest, ref acc, ref accBits, ref bytePos, (0b001 << numericCountBits) | segment.UnitCount, RmQRConstants.ModeIndicatorLength + numericCountBits);
-                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, chars, vectorized: true);
+                    WriteNumeric(ref dest, ref acc, ref accBits, ref bytePos, chars);
                     break;
                 case 1:
                     if (segment.UnitCount != ModeSegmenter.AlphanumericUnitsFnc1(chars))
@@ -154,7 +154,7 @@ internal static partial class RmQRBinaryEncoder
                     if (charset == EciMode.Utf8)
                         WriteUtf8Segment(ref dest, ref acc, ref accBits, ref bytePos, chars, segment.UnitCount, utf8);
                     else
-                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, chars, vectorized: true);
+                        WriteLatin1(ref dest, ref acc, ref accBits, ref bytePos, chars);
                     break;
                 default:
                     throw new ArgumentException("A plan under FNC1 holds Numeric, Alphanumeric and Byte runs only.", nameof(segments));

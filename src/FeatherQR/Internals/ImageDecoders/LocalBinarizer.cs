@@ -58,11 +58,8 @@ internal static partial class LocalBinarizer
     private const int BlockPixels = BlockSize * BlockSize;
 
     /// <summary>The form a binarization runs in.</summary>
-    internal enum Kernel
+    private enum Kernel
     {
-        /// <summary>The widest vectors the build accelerates, or the scalar form.</summary>
-        Auto,
-
         /// <summary>The scalar form, whatever the hardware, and the reference the vector forms are held to.</summary>
         Scalar,
 
@@ -101,7 +98,7 @@ internal static partial class LocalBinarizer
     internal static bool TryBinarize(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, out int darkCount)
     {
         var measured = false;
-        return TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Auto, ref measured, out darkCount);
+        return TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
     }
 
     /// <summary>
@@ -112,18 +109,29 @@ internal static partial class LocalBinarizer
     /// The caller starts it false and passes the same scratch, untouched, with the same image each time.
     /// </remarks>
     internal static bool TryBinarize(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
-        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Auto, ref measured, out darkCount);
-
-    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/> in one form, for the tests that hold the forms to each other.</summary>
-    internal static bool TryBinarizeWith(Kernel kernel, ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
-        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, kernel, ref measured, out darkCount);
-
-    /// <summary>The scalar form of <see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, out int)"/>, whatever the hardware, and the reference its vector forms are held to.</summary>
-    internal static bool TryBinarizeScalar(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, out int darkCount)
     {
-        var measured = false;
-        return TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Scalar, ref measured, out darkCount);
+#if NET8_0_OR_GREATER
+        if (Vector256.IsHardwareAccelerated)
+            return TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
+        if (Vector128.IsHardwareAccelerated)
+            return TryBinarizeVector128(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
+#endif
+        return TryBinarizeScalar(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
     }
+
+    /// <summary>The scalar form of <see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/>, and the reference its vector forms are held to.</summary>
+    internal static bool TryBinarizeScalar(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Scalar, ref measured, out darkCount);
+
+#if NET8_0_OR_GREATER
+    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/> on 128-bit vectors.</summary>
+    internal static bool TryBinarizeVector128(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector128, ref measured, out darkCount);
+
+    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/> on 256-bit vectors.</summary>
+    internal static bool TryBinarizeVector256(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector256, ref measured, out darkCount);
+#endif
 
     private static bool TryBinarizeCore(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, Kernel kernel, ref bool measured, out int darkCount)
     {
@@ -142,13 +150,6 @@ internal static partial class LocalBinarizer
         var columnSums = scratch.Slice(2 * blocks, columns);
         var thresholds = scratch.Slice(2 * blocks + columns, columns);
         var thresholdRow = MemoryMarshal.AsBytes(scratch.Slice(2 * blocks + 2 * columns)).Slice(0, width);
-
-#if NET8_0_OR_GREATER
-        if (kernel == Kernel.Auto)
-            kernel = Vector256.IsHardwareAccelerated ? Kernel.Vector256 : Vector128.IsHardwareAccelerated ? Kernel.Vector128 : Kernel.Scalar;
-#else
-        kernel = Kernel.Scalar;
-#endif
 
         if (!measured)
         {

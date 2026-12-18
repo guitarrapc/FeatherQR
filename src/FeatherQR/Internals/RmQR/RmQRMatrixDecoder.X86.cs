@@ -24,14 +24,14 @@ internal static partial class RmQRMatrixDecoder
     /// Extracts the codeword stream through the column bit planes.
     /// Writes every byte of <paramref name="stream"/>.
     /// </summary>
-    private static void ExtractCodewordsBitPlanes(ReadOnlySpan<byte> modules, int width, int height, uint[] pairs, Span<byte> stream)
+    internal static void ExtractCodewordsBitPlanes(ReadOnlySpan<byte> modules, int width, int height, RmQRVersion version, Span<byte> stream)
     {
         // Two planes of PlaneStride columns each. The second holds the row-reversed copy.
         Span<ushort> planes = stackalloc ushort[PlaneStride * 2];
         ref var plane = ref MemoryMarshal.GetReference(planes);
 
         BuildColumnPlanes(ref MemoryMarshal.GetReference(modules), width, height, ref plane);
-        EmitColumnPairs(ref MemoryMarshal.GetReference(stream), ref plane, pairs, stream.Length);
+        EmitColumnPairs(ref MemoryMarshal.GetReference(stream), ref plane, GetExtractLayout(version).Pairs, stream.Length);
     }
 
     /// <summary>

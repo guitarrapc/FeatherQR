@@ -20,14 +20,23 @@ public class LocalBinarizerParityTest
         (104, 40), (111, 41), (127, 47), (129, 131), (136, 72), (160, 40), (256, 200), (300, 44),
     ];
 
-    private static IEnumerable<LocalBinarizer.Kernel> Kernels()
+    private enum Form { Dispatch, Scalar, Vector128, Vector256 }
+
+    private static bool TryBinarizeIn(Form form, ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount) => form switch
     {
-        yield return LocalBinarizer.Kernel.Auto;
-        yield return LocalBinarizer.Kernel.Scalar;
+        Form.Scalar => LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        Form.Vector128 => LocalBinarizer.TryBinarizeVector128(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        Form.Vector256 => LocalBinarizer.TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        _ => LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+    };
+    private static IEnumerable<Form> Kernels()
+    {
+        yield return Form.Dispatch;
+        yield return Form.Scalar;
         if (Vector128.IsHardwareAccelerated)
-            yield return LocalBinarizer.Kernel.Vector128;
+            yield return Form.Vector128;
         if (Vector256.IsHardwareAccelerated)
-            yield return LocalBinarizer.Kernel.Vector256;
+            yield return Form.Vector256;
     }
 
     public static IEnumerable<(int, int, string, byte, bool)> Cases()
@@ -69,7 +78,7 @@ public class LocalBinarizerParityTest
             var binarized = new byte[width * height];
             Array.Fill(binarized, (byte)77);
             var measured = false;
-            var differs = LocalBinarizer.TryBinarizeWith(kernel, luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out var dark);
+            var differs = TryBinarizeIn(kernel, luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out var dark);
 
             await Assert.That(FirstDifference(binarized, expected.Binarized)).IsEqualTo(-1).Because($"{kernel}: the first pixel that differs");
             await Assert.That(dark).IsEqualTo(expected.Dark).Because($"{kernel}");
@@ -77,14 +86,15 @@ public class LocalBinarizerParityTest
             await Assert.That(measured).IsTrue();
         }
 
-        // The convenience entries must also recompute statistics when the caller reuses scratch.
+        // An entry told nothing is measured must recompute the statistics when the caller reuses scratch.
         var entryScratch = new int[LocalBinarizer.ScratchLength(width, height)];
         var vector = new byte[width * height];
         var scalar = new byte[width * height];
         var vectorDiffers = LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, vector, entryScratch, out var vectorDark);
-        // The statistics of one call are not the next call's: each entry without the flag reads them again
+        // The statistics of one call are not the next call's: an entry whose flag is false reads them again
         Array.Fill(entryScratch, -1);
-        var scalarDiffers = LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, scalar, entryScratch, out var scalarDark);
+        var scalarMeasured = false;
+        var scalarDiffers = LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, scalar, entryScratch, ref scalarMeasured, out var scalarDark);
 
         await Assert.That(FirstDifference(scalar, expected.Binarized)).IsEqualTo(-1);
         await Assert.That(scalarDark).IsEqualTo(expected.Dark);
@@ -122,7 +132,7 @@ public class LocalBinarizerParityTest
             {
                 var seen = negative ? negated : luminance;
                 var expected = Reference(seen, seen, width, height, 128, negative);
-                var differs = LocalBinarizer.TryBinarizeWith(kernel, luminance, width, height, negative, 128, binarized, scratch, ref measured, out var dark);
+                var differs = TryBinarizeIn(kernel, luminance, width, height, negative, 128, binarized, scratch, ref measured, out var dark);
 
                 await Assert.That(FirstDifference(binarized, expected.Binarized)).IsEqualTo(-1).Because($"{kernel}, negative {negative}: the first pixel that differs");
                 await Assert.That(dark).IsEqualTo(expected.Dark).Because($"{kernel}, negative {negative}");
@@ -155,8 +165,8 @@ public class LocalBinarizerParityTest
             var scratch = new int[LocalBinarizer.ScratchLength(width, height)];
             var binarized = new byte[width * height];
             var measured = false;
-            LocalBinarizer.TryBinarizeWith(kernel, measuredImage, width, height, !negative, 128, binarized, scratch, ref measured, out _);
-            var differs = LocalBinarizer.TryBinarizeWith(kernel, otherImage, width, height, negative, 128, binarized, scratch, ref measured, out var dark);
+            TryBinarizeIn(kernel, measuredImage, width, height, !negative, 128, binarized, scratch, ref measured, out _);
+            var differs = TryBinarizeIn(kernel, otherImage, width, height, negative, 128, binarized, scratch, ref measured, out var dark);
 
             await Assert.That(FirstDifference(binarized, expected.Binarized)).IsEqualTo(-1).Because($"{kernel}: the first pixel that differs");
             await Assert.That(dark).IsEqualTo(expected.Dark).Because($"{kernel}");
@@ -183,8 +193,8 @@ public class LocalBinarizerParityTest
                     var target = targetPage.AtPageEnd(width * height);
                     var scratch = MemoryMarshal.Cast<byte, int>(scratchPage.AtPageEnd(LocalBinarizer.ScratchLength(width, height) * sizeof(int)));
                     var measured = false;
-                    LocalBinarizer.TryBinarizeWith(kernel, source, width, height, negative: false, 128, target, scratch, ref measured, out _);
-                    LocalBinarizer.TryBinarizeWith(kernel, source, width, height, negative: true, 128, target, scratch, ref measured, out _);
+                    TryBinarizeIn(kernel, source, width, height, negative: false, 128, target, scratch, ref measured, out _);
+                    TryBinarizeIn(kernel, source, width, height, negative: true, 128, target, scratch, ref measured, out _);
                     runs++;
                 }
             }

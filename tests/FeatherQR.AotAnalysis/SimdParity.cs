@@ -643,6 +643,16 @@ internal static class SimdParity
         return mismatches;
     }
 
+    private enum BinarizerForm { Dispatch, Scalar, Vector128, Vector256 }
+
+    private static bool TryBinarizeIn(BinarizerForm form, ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount) => form switch
+    {
+        BinarizerForm.Scalar => LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        BinarizerForm.Vector128 => LocalBinarizer.TryBinarizeVector128(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        BinarizerForm.Vector256 => LocalBinarizer.TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+        _ => LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount),
+    };
+
     /// <summary>
     /// The regional binarization in each vector form the build runs against the scalar form: the pixels written, the dark count and whether any pixel left its global class.
     /// Both polarities from one scratch, so the second is binarized from the statistics the first left there. The sizes put the last block row and column over the ones before, and end the pixel steps on a step, a pixel past one and a pixel short of one, among other remainders.
@@ -651,9 +661,9 @@ internal static class SimdParity
     {
         var mismatches = new List<string>();
         var random = new Random(20261014);
-        var kernels = new List<LocalBinarizer.Kernel> { LocalBinarizer.Kernel.Auto, LocalBinarizer.Kernel.Vector128 };
+        var kernels = new List<BinarizerForm> { BinarizerForm.Dispatch, BinarizerForm.Vector128 };
         if (Vector256.IsHardwareAccelerated)
-            kernels.Add(LocalBinarizer.Kernel.Vector256);
+            kernels.Add(BinarizerForm.Vector256);
         foreach (var (width, height) in new[] { (33, 33), (40, 40), (41, 43), (47, 40), (63, 65), (64, 64), (79, 47), (97, 49), (129, 131), (300, 44), (740, 740), (1001, 77), (4200, 41) })
         {
             for (var kind = 0; kind < 4; kind++)
@@ -684,8 +694,9 @@ internal static class SimdParity
                     {
                         foreach (var globalThreshold in new byte[] { 0, 128 })
                         {
-                            var expectedDiffers = LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, expected, scalarScratch, out var expectedDark);
-                            var differs = LocalBinarizer.TryBinarizeWith(kernel, luminance, width, height, negative, globalThreshold, actual, scratch, ref measured, out var dark);
+                            var scalarMeasured = false;
+                            var expectedDiffers = LocalBinarizer.TryBinarizeScalar(luminance, width, height, negative, globalThreshold, expected, scalarScratch, ref scalarMeasured, out var expectedDark);
+                            var differs = TryBinarizeIn(kernel, luminance, width, height, negative, globalThreshold, actual, scratch, ref measured, out var dark);
                             if (differs != expectedDiffers || dark != expectedDark || !actual.AsSpan().SequenceEqual(expected))
                                 mismatches.Add($"{kernel} {width}x{height}, kind {kind}, negative {negative}, global threshold {globalThreshold}");
                         }
@@ -745,7 +756,7 @@ internal static class SimdParity
         {
             var expected = new byte[width * height];
             var actual = new byte[width * height];
-            LuminanceConverter.ConvertRgbaForTest(pixels, expected, width, height, rowBytes, layout.R, layout.G, layout.B, layout.A, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+            LuminanceConverter.ConvertRgbaScalar(pixels, expected, width, height, rowBytes, layout.R, layout.G, layout.B, layout.A, premultiplied);
             LuminanceConverter.Convert(pixels, width, height, rowBytes, layout.Layout, premultiplied, actual);
             if (!expected.AsSpan().SequenceEqual(actual))
                 mismatches.Add($"{label}, {layout.Layout}, premultiplied {premultiplied}");
@@ -1383,7 +1394,7 @@ internal static class SimdParity
     }
 
     /// <summary>
-    /// The portable pair planes (pinned, so every version runs them) and the dispatch against the scalar walk, every version, over
+    /// The portable pair planes (called directly, so every version runs them) and the dispatch against the scalar walk, every version, over
     /// random grids with dark modules 1 or 2, all light and all dark.
     /// </summary>
     private static List<string> ExtractMismatches()
@@ -1410,21 +1421,24 @@ internal static class SimdParity
                     Array.Fill(modules, (byte)0xFF);
                 }
                 var expected = new byte[total];
-                RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, expected, RmQRMatrixDecoder.ExtractKernel.Scalar);
-                foreach (var kernel in new[] { RmQRMatrixDecoder.ExtractKernel.PairPlanesVector128, RmQRMatrixDecoder.ExtractKernel.Auto })
+                RmQRMatrixDecoder.ExtractCodewordsScalar(modules, version, expected);
+                for (var dispatch = 0; dispatch < 2; dispatch++)
                 {
                     var actual = new byte[total];
                     Array.Fill(actual, (byte)0xA5);
-                    RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, actual, kernel);
+                    if (dispatch == 0)
+                        RmQRMatrixDecoder.ExtractCodewordsPairPlanesVector128(modules, width, height, version, actual);
+                    else
+                        RmQRMatrixDecoder.ExtractCodewords(modules, width, height, version, actual);
                     if (!expected.AsSpan().SequenceEqual(actual))
-                        mismatches.Add($"{version}, {kernel}, grid {kind}");
+                        mismatches.Add($"{version}, {(dispatch == 0 ? "PairPlanesVector128" : "Auto")}, grid {kind}");
                 }
             }
         }
         return mismatches;
     }
 
-    private delegate void ValueWriter(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text, bool vectorized);
+    private delegate void ValueWriter(ref byte dest, ref ulong acc, ref int accBits, ref int bytePos, ReadOnlySpan<char> text);
 
     /// <summary>
     /// The rMQR Numeric and Alphanumeric writers, the tier this build takes against the SWAR and table loops, from every pending-bit
@@ -1438,25 +1452,25 @@ internal static class SimdParity
         var random = new Random(20261001);
         string RandomText(string set, int length) => string.Create(length, set, (span, s) => { for (var i = 0; i < span.Length; i++) span[i] = s[random.Next(s.Length)]; });
         string CyclicText(string set, int length) => string.Create(length, set, (span, s) => { for (var i = 0; i < span.Length; i++) span[i] = s[(i + length) % s.Length]; });
-        void Check(string name, ValueWriter writer, string text)
+        void Check(string name, ValueWriter writer, ValueWriter scalarWriter, string text)
         {
             for (var header = 0; header <= 12; header++)
             {
-                if (!Stream(writer, text, header, vectorized: true).AsSpan().SequenceEqual(Stream(writer, text, header, vectorized: false)))
+                if (!Stream(writer, text, header).AsSpan().SequenceEqual(Stream(scalarWriter, text, header)))
                     mismatches.Add($"{name}, length {text.Length}, header {header}");
             }
         }
         for (var length = 0; length <= 361; length++)
         {
-            Check("numeric zeros", RmQRBinaryEncoder.WriteNumeric, new string('0', length));
-            Check("numeric nines", RmQRBinaryEncoder.WriteNumeric, new string('9', length));
-            Check("numeric random", RmQRBinaryEncoder.WriteNumeric, RandomText("0123456789", length));
+            Check("numeric zeros", RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('0', length));
+            Check("numeric nines", RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, new string('9', length));
+            Check("numeric random", RmQRBinaryEncoder.WriteNumeric, RmQRBinaryEncoder.WriteNumericScalar, RandomText("0123456789", length));
         }
         for (var length = 0; length <= 219; length++)
         {
-            Check("alphanumeric colons", RmQRBinaryEncoder.WriteAlphanumeric, new string(':', length));
-            Check("alphanumeric cyclic", RmQRBinaryEncoder.WriteAlphanumeric, CyclicText(alphabet, length));
-            Check("alphanumeric random", RmQRBinaryEncoder.WriteAlphanumeric, RandomText(alphabet, length));
+            Check("alphanumeric colons", RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string(':', length));
+            Check("alphanumeric cyclic", RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, CyclicText(alphabet, length));
+            Check("alphanumeric random", RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, RandomText(alphabet, length));
         }
         foreach (var symbol in alphabet)
         {
@@ -1464,20 +1478,20 @@ internal static class SimdParity
             {
                 var chars = new string('A', 16).ToCharArray();
                 chars[position] = symbol;
-                Check($"alphanumeric '{symbol}' at {position}", RmQRBinaryEncoder.WriteAlphanumeric, new string(chars));
+                Check($"alphanumeric '{symbol}' at {position}", RmQRBinaryEncoder.WriteAlphanumeric, RmQRBinaryEncoder.WriteAlphanumericScalar, new string(chars));
             }
         }
         return mismatches;
     }
 
     /// <summary>The writer's stream from <paramref name="header"/> set bits: stored bytes, then the pending bits, as whole bytes and the bit count.</summary>
-    private static byte[] Stream(ValueWriter writer, string text, int header, bool vectorized)
+    private static byte[] Stream(ValueWriter writer, string text, int header)
     {
         var stored = new byte[512];
         var acc = header == 0 ? 0UL : ulong.MaxValue << (64 - header);
         var accBits = header;
         var bytePos = 0;
-        writer(ref stored[0], ref acc, ref accBits, ref bytePos, text, vectorized);
+        writer(ref stored[0], ref acc, ref accBits, ref bytePos, text);
         var stream = new byte[bytePos + 8 + 4];
         stored.AsSpan(0, bytePos).CopyTo(stream);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(stream.AsSpan(bytePos), acc);

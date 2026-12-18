@@ -158,7 +158,7 @@ public class LuminanceConverterParityTest
 
                             var actual = new byte[width * height];
                             actual.AsSpan().Fill(0xA5);
-                            LuminanceConverter.ConvertRgbaForTest(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+                            LuminanceConverter.ConvertRgbaScalar(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                             await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                                 .Because($"layout {layout}, {width}x{height}, rowBytes {rowBytes}, alphaShape {alphaShape}, premultiplied {premultiplied}");
@@ -216,12 +216,12 @@ public class LuminanceConverterParityTest
                             var pixels = MakePixels(width, height, rowBytes, alphaShape, width * 7 + height + pad + alphaShape, ao);
 
                             var expected = new byte[width * height];
-                            LuminanceConverter.ConvertRgbaForTest(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+                            LuminanceConverter.ConvertRgbaScalar(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                             // Poison the destination so a kernel that skips a pixel is caught.
                             var actual = new byte[width * height];
                             actual.AsSpan().Fill(0xA5);
-                            LuminanceConverter.ConvertRgbaForTest(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Vector);
+                            LuminanceConverter.ConvertRgba(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                             await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                                 .Because($"layout {layout}, {width}x{height}, rowBytes {rowBytes}, alphaShape {alphaShape}, premultiplied {premultiplied}");
@@ -239,31 +239,6 @@ public class LuminanceConverterParityTest
     }
 
     /// <summary>
-    /// The pin must refuse, not fall back. Without this the guard itself is untested:
-    /// it can only fire where the tier is absent, which is exactly where every other
-    /// test skips first.
-    /// </summary>
-    [Test]
-    [MethodDataSource(nameof(Layouts))]
-    public async Task PinningAnAbsentVectorTier_Throws(int layout)
-    {
-        const int Width = 8;
-        const int Height = 2;
-        var (ro, go, bo, ao) = Offsets(layout);
-        if (LuminanceConverter.IsVectorTierTaken(Width, ro, go, bo))
-        {
-            Skip.Test($"A vector kernel does take width {Width} for layout {layout} here");
-            return;
-        }
-
-        var rowBytes = Width * 4;
-        var pixels = MakePixels(Width, Height, rowBytes, alphaShape: 0, seed: 9, ao);
-        await Assert.That(() => LuminanceConverter.ConvertRgbaForTest(
-            pixels, new byte[Width * Height], Width, Height, rowBytes, ro, go, bo, ao, false, LuminanceConverter.ConvertTier.Vector))
-            .Throws<PlatformNotSupportedException>();
-    }
-
-    /// <summary>
     /// Every tier walks by ref with no bounds check of its own, so the extents are
     /// validated once at the entry point. Without that, a short destination has the
     /// bytes after it overwritten (in practice a pooled rental) instead of throwing.
@@ -278,12 +253,12 @@ public class LuminanceConverterParityTest
         var rowBytes = Width * 4;
         var pixels = MakePixels(Width, Height, rowBytes, alphaShape: 0, seed: 5, ao);
 
-        await Assert.That(() => LuminanceConverter.ConvertRgbaForTest(
-            pixels, new byte[Width * Height - 1], Width, Height, rowBytes, ro, go, bo, ao, false, LuminanceConverter.ConvertTier.Scalar))
+        await Assert.That(() => LuminanceConverter.ConvertRgba(
+            pixels, new byte[Width * Height - 1], Width, Height, rowBytes, ro, go, bo, ao, false))
             .Throws<ArgumentException>();
 
-        await Assert.That(() => LuminanceConverter.ConvertRgbaForTest(
-            pixels.AsSpan(0, rowBytes * Height - 1).ToArray(), new byte[Width * Height], Width, Height, rowBytes, ro, go, bo, ao, false, LuminanceConverter.ConvertTier.Scalar))
+        await Assert.That(() => LuminanceConverter.ConvertRgba(
+            pixels.AsSpan(0, rowBytes * Height - 1).ToArray(), new byte[Width * Height], Width, Height, rowBytes, ro, go, bo, ao, false))
             .Throws<ArgumentException>();
     }
 
@@ -309,14 +284,14 @@ public class LuminanceConverterParityTest
         var (ro, go, bo, ao) = Offsets(layout);
 
         // width × height wraps to 0, so any destination looks large enough
-        await Assert.That(() => LuminanceConverter.ConvertRgbaForTest(
-            new byte[64], new byte[64], 65536, 65536, 65536 * 4, ro, go, bo, ao, false, LuminanceConverter.ConvertTier.Scalar))
+        await Assert.That(() => LuminanceConverter.ConvertRgba(
+            new byte[64], new byte[64], 65536, 65536, 65536 * 4, ro, go, bo, ao, false))
             .Throws<ArgumentException>();
 
         // width × height fits and the destination is honestly sized. Only the pixel
         // extent wraps, to 28425 bytes against a real requirement of ~4 GB.
-        await Assert.That(() => LuminanceConverter.ConvertRgbaForTest(
-            new byte[28425], new byte[4 * 1_000_000], 4, 1_000_000, 4295, ro, go, bo, ao, false, LuminanceConverter.ConvertTier.Scalar))
+        await Assert.That(() => LuminanceConverter.ConvertRgba(
+            new byte[28425], new byte[4 * 1_000_000], 4, 1_000_000, 4295, ro, go, bo, ao, false))
             .Throws<ArgumentException>();
     }
 
@@ -383,7 +358,7 @@ public class LuminanceConverterParityTest
                             var pixels = MakePixels(width, height, rowBytes, alphaShape, width + alphaShape, ao);
 
                             var expected = new byte[width * height];
-                            LuminanceConverter.ConvertRgbaForTest(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+                            LuminanceConverter.ConvertRgbaScalar(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                             // Destination is longer than the converter's region, and only the first
                             // width × height bytes are handed over as its span.
@@ -394,7 +369,7 @@ public class LuminanceConverterParityTest
                             // Exactly sized source too, so an overread past rowBytes × height is
                             // not silently satisfied by the next object on the heap.
                             var exact = pixels.AsSpan(0, rowBytes * height);
-                            LuminanceConverter.ConvertRgbaForTest(exact, destination, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Vector);
+                            LuminanceConverter.ConvertRgba(exact, destination, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                             await Assert.That(backing.AsSpan(0, width * height).ToArray())
                                 .IsEquivalentTo(expected, CollectionOrdering.Matching)
@@ -501,11 +476,11 @@ public class LuminanceConverterParityTest
                         }
 
                         var expected = new byte[width * height];
-                        LuminanceConverter.ConvertRgbaForTest(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+                        LuminanceConverter.ConvertRgbaScalar(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                         var actual = new byte[width * height];
                         actual.AsSpan().Fill(0xA5);
-                        LuminanceConverter.ConvertRgbaForTest(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Vector);
+                        LuminanceConverter.ConvertRgba(pixels, actual, width, height, rowBytes, ro, go, bo, ao, premultiplied);
 
                         await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching)
                             .Because($"layout {layout}, {width}x{height}, rowBytes {rowBytes}, rowShapes [{string.Join(",", shapes)}], premultiplied {premultiplied}");

@@ -109,7 +109,7 @@ public class LuminanceConverterVector128ParityTest
     {
         var expected = new byte[width * height];
         var actual = new byte[width * height];
-        LuminanceConverter.ConvertRgbaForTest(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied, LuminanceConverter.ConvertTier.Scalar);
+        LuminanceConverter.ConvertRgbaScalar(pixels, expected, width, height, rowBytes, ro, go, bo, ao, premultiplied);
         LuminanceConverter.ConvertRgbaVector128(pixels, actual, width, height, rowBytes, bgra, hasAlpha: ao >= 0, premultiplied);
         for (var i = 0; i < expected.Length; i++)
         {
