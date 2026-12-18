@@ -601,6 +601,26 @@ public class MixedSymbolsDecodeTest
     }
 
     /// <summary>
+    /// A Standard QR symbol under black and white texture finer than its modules, which only its reduced scale reads, is found by the read of every symbology too: that read searches a black and white image at reduced scale as the Standard QR read does.
+    /// </summary>
+    [Test]
+    public async Task StandardQRUnderFineTexture_OnlyBlackAndWhite_IsFoundAtReducedScale()
+    {
+        const string Content = "FQR MIXED REDUCED";
+        var qr = QRCodeGenerator.Create(Content, QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = 4 });
+        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 8, dimmed: 0);
+        // The premises: only black and white, and nothing read at full size
+        await Assert.That(luminance.AsSpan().IndexOfAnyExcept((byte)0, (byte)255)).IsEqualTo(-1);
+        Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, histogram);
+        await Assert.That(QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, new char[QRCodeDecoder.GetMaxDecodedLength(3)], out _, out _)).IsNotEqualTo(DecodeStatus.Success);
+
+        var results = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+
+        await Assert.That(results.Where(static r => r.Symbology == Symbology.StandardQR).Select(static r => r.Text)).IsEquivalentTo([Content], CollectionOrdering.Matching);
+    }
+
+    /// <summary>
     /// The histogram given is the one the read's thresholds come from. A sheet drawn between greys 100 and 150, at 2 px a module, reads with its own histogram.
     /// Given that of a black and white image, its threshold leaves no pixel dark at full size, and the regional pass is skipped for it. The halves, which bin their own pixels, are at 1 px a module, so nothing reads.
     /// </summary>

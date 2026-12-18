@@ -1,4 +1,5 @@
 using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.StandardQR;
 
 namespace FeatherQR.Tests;
 
@@ -91,7 +92,8 @@ public class TripleSelectionDecodeTest
 
     /// <summary>
     /// A symbol at 4 px/module in an image 4,000 px tall, whose stride of 16 rows crosses the centre band of two finders once and the third's not at all, beside a lone finder pattern the stride does cross: the strided scan selects the two and the lone one, unscored since they are three, and returns without the rows between.
-    /// The triple fails, and the symbol reads once the skipped rows are scanned: the stride cannot have confirmed a finder whose band is shorter than two strides. The image holds only black and white, so the global passes are all that run.
+    /// The triple fails, and the symbol reads once the skipped rows are scanned: the stride cannot have confirmed a finder whose band is shorter than two strides.
+    /// The image halved reads the symbol by itself, so the stages at full size are read on their own as well as through the passes.
     /// </summary>
     [Test]
     public async Task UndersampledStrideList_ReadsAfterTheSkippedRowsAreScanned()
@@ -111,8 +113,14 @@ public class TripleSelectionDecodeTest
         foreach (var (x, y) in drawn)
             await Assert.That(Nearest(candidates.AsSpan(0, count), x, y)).IsLessThan(6f);
 
+        Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, histogram);
+        var destination = new char[QRCodeDecoder.GetMaxDecodedLength(1)];
+        var fullSize = QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, destination, out var written, out _);
         var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info);
 
+        await Assert.That(fullSize).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(new string(destination, 0, written)).IsEqualTo(TallContent);
         await Assert.That(success).IsTrue().Because(info.Status.ToString());
         await Assert.That(text).IsEqualTo(TallContent);
     }

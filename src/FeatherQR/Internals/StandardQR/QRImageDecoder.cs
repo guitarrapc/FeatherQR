@@ -11,7 +11,7 @@ namespace FeatherQR.Internals.StandardQR;
 /// </summary>
 /// <remarks>
 /// Pipeline, run in each pass until one reads the symbol: the global threshold, the inverted image, then the regional binarization, which a verdict on the content from either earlier pass also skips.
-/// When no pass settles at full size, an image with grey levels is read again halved, and halved again, through the same passes (<see cref="ImageDecodePasses"/>).
+/// When no pass settles at full size, the image is read again halved, and halved again, through the same passes (<see cref="ImageDecodePasses"/>).
 /// Each grid is decoded through the matrix level as soon as it is sampled, then transposed unless that settles it. The first grid that settles ends the pass.
 /// The list gives the stages in order with their main conditions. Each method states its own in full.
 /// <code>

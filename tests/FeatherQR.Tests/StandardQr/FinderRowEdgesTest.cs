@@ -273,13 +273,18 @@ public class FinderRowEdgesTest
                     row[x] = (x & 1) == 0 ? (byte)0 : (byte)255;
                 break;
             case "words of 12 to 21 edges":
-                // Single-pixel runs at the start of each word, as many edges as the word index picks, then light to the word's end: words on both sides of the switch to writing a byte of edges at a time
-                for (var x = 0; x < length; x++)
                 {
-                    var edges = 12 + x / 64 % 10;
-                    row[x] = x % 64 < edges && (x & 1) == 0 ? (byte)0 : (byte)255;
+                    // Each word changes level at each of its first pixels, as many as the word index picks, then holds the last level to the word's end,
+                    // so the word has exactly that many edges, the next word starting from the level it carries: words on both sides of the switch to writing a byte of edges at a time
+                    var darkHere = false;
+                    for (var x = 0; x < length; x++)
+                    {
+                        if (x % 64 < 12 + x / 64 % 10)
+                            darkHere = !darkHere;
+                        row[x] = darkHere ? (byte)0 : (byte)255;
+                    }
+                    break;
                 }
-                break;
             case "last end alone in a word":
                 {
                     // Runs of one pixel up to the last word boundary inside the row, the last of them two pixels, so that the word after it holds its end and nothing else.

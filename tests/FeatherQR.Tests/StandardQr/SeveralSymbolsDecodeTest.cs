@@ -695,15 +695,16 @@ public class SeveralSymbolsDecodeTest
     }
 
     /// <summary>
-    /// Two symbols side by side that read only through a finder inferred from two: the one whose content does not decode has its bottom-left finder blanked, the other its top-left.
+    /// Two symbols that read only through a finder inferred from two: the one whose content does not decode has its bottom-left finder blanked, the other its top-left.
     /// Their four finders make a triple across the two that does not read, and the stage that infers a finder reaches the verdict first.
-    /// On the short image that is the stage after the strided triple. On the tall one the strided scan undersamples the finders, so it is the last stage, after the rows between are scanned.
+    /// On the short image, the two side by side, that is the stage after the strided triple. On the tall one, the two stacked, the strided scan undersamples the finders, so it is the last stage, after the rows between are scanned.
     /// The finders that verdict was reached from leave the list, and the other symbol is read.
+    /// Each image is too small for the reduced-scale search, whose halved image reads the symbol by itself.
     /// </summary>
     [Test]
-    [Arguments(6, 0, false)]
-    [Arguments(4, 2000, true)]
-    public async Task ContentVerdictOfAnInferredFinder_LeavesTheSymbolBesideIt(int pixels, int minimumHeight, bool undersampled)
+    [Arguments(0, false, false)]
+    [Arguments(2000, true, true)]
+    public async Task ContentVerdictOfAnInferredFinder_LeavesTheSymbolBesideIt(int minimumHeight, bool stacked, bool undersampled)
     {
         const int Unmapped = 0x8740;
         var verdict = KanjiUnmappedCharacterEndToEndTest.BuildSymbol(Unmapped);
@@ -711,31 +712,37 @@ public class SeveralSymbolsDecodeTest
         const string Text = "FQR INFERRED B";
         var readable = Symbol(Text, 1);
         const int Gap = 5;
-        int columns = 2 * Size + 3 * Gap, rows = Math.Max(Size + 2 * Gap, minimumHeight / pixels);
+        const int pixels = 4;
+        int columns = stacked ? Size + 2 * Gap : 2 * Size + 3 * Gap;
+        int rows = Math.Max(stacked ? 2 * Size + 3 * Gap : Size + 2 * Gap, minimumHeight / pixels);
         bool IsDark(int row, int column) => IsDarkOf(row, column, withVerdict: true);
         bool IsDarkOf(int row, int column, bool withVerdict)
         {
             int r = row - Gap, c = column - Gap;
             if (r >= 0 && c >= 0 && r < Size && c < Size)
                 return withVerdict && !(r >= Size - 8 && c < 8) && verdict[r * Size + c] != 0;
-            c -= Size + Gap;
+            if (stacked)
+                r -= Size + Gap;
+            else
+                c -= Size + Gap;
             if (r >= 0 && c >= 0 && r < Size && c < Size)
                 return !(r < 8 && c < 8) && readable[r, c];
             return false;
         }
         var (luminance, width, height) = NearestNeighbourRenderer.Render(IsDark, columns, rows, pixels, 0f, 0f);
-        float left = (2 * Gap + Size) * pixels, top = Gap * pixels, side = Size * pixels;
+        float left = (stacked ? Gap : 2 * Gap + Size) * pixels, top = (stacked ? 2 * Gap + Size : Gap) * pixels, side = Size * pixels;
         var drawn = new Drawn(Text, [(left, top), (left + side, top), (left + side, top + side), (left, top + side)], pixels);
 
-        // The premises: whole pixels hold only two levels, so the global passes are the only ones and no other pass reads the symbol another way.
+        // The premises: whole pixels hold only two levels, so the regional pass does not run, and the image is too small to be read halved: the global passes at full size are the only ones.
         // The strided scan's triple is undersampled on the tall image only, and alone, the symbol that reads is read and the other gives its verdict.
         var (extremes, found, everyRowScanned, stridedUndersampled) = Premises(luminance, width, height);
         await Assert.That(extremes).IsTrue();
+        await Assert.That(Math.Min(width, height) / 2).IsLessThan(ImageDecodePasses.MinimumReducedSide);
         await Assert.That(found && !everyRowScanned).IsTrue();
         await Assert.That(stridedUndersampled).IsEqualTo(undersampled);
         var (aloneLuminance, aloneWidth, aloneHeight) = NearestNeighbourRenderer.Render((row, column) => IsDarkOf(row, column, withVerdict: false), columns, rows, pixels, 0f, 0f);
         await AssertReadsEach(Read(aloneLuminance, aloneWidth, aloneHeight), [drawn]);
-        var (verdictAlone, verdictWidth, verdictHeight) = NearestNeighbourRenderer.Render((row, column) => column < 2 * Gap + Size && IsDark(row, column), columns, rows, pixels, 0f, 0f);
+        var (verdictAlone, verdictWidth, verdictHeight) = NearestNeighbourRenderer.Render((row, column) => (stacked ? row : column) < 2 * Gap + Size && IsDark(row, column), columns, rows, pixels, 0f, 0f);
         await Assert.That(QRCodeDecoder.TryDecodeImage(verdictAlone, verdictWidth, verdictHeight, out _, out var verdictInfo)).IsFalse();
         await Assert.That(verdictInfo.Status).IsEqualTo(DecodeStatus.UnmappedCharacter);
 
