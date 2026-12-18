@@ -1065,7 +1065,7 @@ See [samples/BlazorWasm](https://github.com/guitarrapc/FeatherQR/tree/main/sampl
 
 ### Unity
 
-See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Unity) for Unity 6.7 and 7 on Mono, IL2CPP, and CoreCLR. It has helpers for textures, meshes, and cameras, and compares FeatherQR with ZXing.Net in Unity players.
+See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Unity) for Unity 6.7 and 7 on Mono, IL2CPP, and CoreCLR. It has helpers for textures, meshes, and cameras, with read and generate times and allocations measured in Unity players.
 
 ## Benchmarks
 

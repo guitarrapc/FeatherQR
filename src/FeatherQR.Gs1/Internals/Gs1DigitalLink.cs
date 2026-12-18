@@ -15,14 +15,14 @@ namespace FeatherQR.Gs1.Internals;
 /// section 4.12 under the canonical stem.
 /// </para>
 /// <para>
-/// Reading follows the Syntax Engine's parser: an <c>http</c> or <c>https</c> scheme (case-insensitive, after RFC
-/// 3986), a host, then the path walked backwards in <c>/AI/value</c> pairs until one whose AI is a primary key, so
-/// any stem may come before it. The pairs after the key must be an ordered subsequence of one of the key's
-/// qualifier sequences. Query parameters are percent-decoded (<c>+</c> is a blank there), a numeric key must be an
-/// AI the table knows and a data attribute, a key that is not numeric is ignored, and a key the path or the query
-/// already holds, equal values included, or that belongs in the path, is refused. Values are read as
-/// they are, except what the element string needs to split back into the same elements: a predefined-length AI's
-/// value has its length, and an escape never decodes to a control character.
+/// Reading takes an <c>http</c> or <c>https</c> scheme (case-insensitive, after RFC 3986), a host, then the path walked
+/// backwards in <c>/AI/value</c> pairs until one whose AI is a primary key, so any stem may come before it. The pairs
+/// after the key must be an ordered subsequence of one of the key's qualifier sequences. Query parameters are
+/// percent-decoded (<c>+</c> is a blank there), a numeric key must be an AI the table knows and a data attribute, a key
+/// that is not numeric is ignored, and a key the path or the query already holds, equal values included, or that
+/// belongs in the path, is refused. Values are read as they are, except what the element string needs to split back
+/// into the same elements: a predefined-length AI's value has its length, and an escape never decodes to a control
+/// character.
 /// </para>
 /// </remarks>
 internal static class Gs1DigitalLink
@@ -59,11 +59,10 @@ internal static class Gs1DigitalLink
     }
 
     /// <summary>
-    /// Whether a stem's authority is a host with an optional port (RFC 3986 section 3.2): a bracketed IPv6
-    /// address, optionally ending in dotted-decimal IPv4, or a registered name or IPv4 address of letters, digits,
-    /// dots and hyphens, then nothing or a colon and one or more digits. Stricter than the reader, which follows
-    /// the Syntax Engine and refuses only a short list of characters, because the stem is the caller's option and
-    /// the contract promises a host.
+    /// Whether a stem's authority is a host with an optional port (RFC 3986 section 3.2): a bracketed IPv6 address,
+    /// optionally ending in dotted-decimal IPv4, or a registered name or IPv4 address of letters, digits, dots and
+    /// hyphens, then nothing or a colon and one or more digits. Stricter than the reader, which refuses only a short
+    /// list of characters, because the stem is the caller's option and the contract promises a host.
     /// </summary>
     private static bool IsAuthority(ReadOnlySpan<char> authority)
     {
@@ -301,8 +300,7 @@ internal static class Gs1DigitalLink
     /// <summary>
     /// The key's qualifier sequence for the path, as an index into the entry's sequences or -1 for the key alone:
     /// among the choices that leave only data attributes outside the path, the one with the most qualifiers present,
-    /// and failing any such choice, the one with the most qualifiers present. The first wins a tie, which is what
-    /// the Syntax Engine does throughout.
+    /// and failing any such choice, the one with the most qualifiers present. The first wins a tie.
     /// </summary>
     private static int ChooseSequence(ReadOnlySpan<char> elementString, in Gs1SplitElement key)
     {
@@ -707,7 +705,7 @@ internal static class Gs1DigitalLink
             if (equals < 0)
                 continue;
             var ai = parameter.Slice(0, equals);
-            // A key that is not numeric is an extension and is ignored. An empty key counts as numeric, as the engine counts it, and is no AI.
+            // A key that is not numeric is an extension and is ignored. An empty key counts as numeric and is no AI.
             if (ai.Length != 0 && !IsAllDigits(ai))
                 continue;
             if (!Gs1AiTable.TryFind(ai, out var entry))
@@ -980,7 +978,7 @@ internal static class Gs1DigitalLink
     private static bool IsUnreserved(char c)
         => (uint)(c - 'a') <= 25 || (uint)(c - 'A') <= 25 || (uint)(c - '0') <= 9 || c == '-' || c == '.' || c == '_' || c == '~';
 
-    /// <summary>The characters a URI may hold: unreserved, reserved and the percent (the Syntax Engine's set).</summary>
+    /// <summary>The characters a URI may hold: unreserved, reserved and the percent.</summary>
     private static bool IsUriCharacter(char c) => IsUnreserved(c) || ReservedUriCharacters.IndexOf(c) >= 0;
 
     private static bool IsBadHostCharacter(char c) => BadHostCharacters.IndexOf(c) >= 0;
