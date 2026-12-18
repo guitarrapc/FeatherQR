@@ -107,33 +107,34 @@ internal static partial class LocalBinarizer
     /// <remarks>
     /// <paramref name="measured"/> is whether <paramref name="scratch"/> holds the block statistics of this image already. A call that finds it false reads them from the pixels and sets it.
     /// The caller starts it false and passes the same scratch, untouched, with the same image each time.
+    /// <paramref name="widensDimBlocks"/> false leaves out <see cref="WidenDimBlocks"/>, so a dim block between the floors reads as flat. The statistics kept in the scratch are measured that way, so the caller passes the same value each time.
     /// </remarks>
-    internal static bool TryBinarize(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
+    internal static bool TryBinarize(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount, bool widensDimBlocks = true)
     {
 #if NET8_0_OR_GREATER
         if (Vector256.IsHardwareAccelerated)
-            return TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
+            return TryBinarizeVector256(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount, widensDimBlocks);
         if (Vector128.IsHardwareAccelerated)
-            return TryBinarizeVector128(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
+            return TryBinarizeVector128(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount, widensDimBlocks);
 #endif
-        return TryBinarizeScalar(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount);
+        return TryBinarizeScalar(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out darkCount, widensDimBlocks);
     }
 
-    /// <summary>The scalar form of <see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/>, and the reference its vector forms are held to.</summary>
-    internal static bool TryBinarizeScalar(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
-        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Scalar, ref measured, out darkCount);
+    /// <summary>The scalar form of <see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int, bool)"/>, and the reference its vector forms are held to.</summary>
+    internal static bool TryBinarizeScalar(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount, bool widensDimBlocks = true)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Scalar, ref measured, out darkCount, widensDimBlocks);
 
 #if NET8_0_OR_GREATER
-    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/> on 128-bit vectors.</summary>
-    internal static bool TryBinarizeVector128(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
-        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector128, ref measured, out darkCount);
+    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int, bool)"/> on 128-bit vectors.</summary>
+    internal static bool TryBinarizeVector128(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount, bool widensDimBlocks = true)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector128, ref measured, out darkCount, widensDimBlocks);
 
-    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int)"/> on 256-bit vectors.</summary>
-    internal static bool TryBinarizeVector256(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount)
-        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector256, ref measured, out darkCount);
+    /// <summary><see cref="TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int, bool)"/> on 256-bit vectors.</summary>
+    internal static bool TryBinarizeVector256(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount, bool widensDimBlocks = true)
+        => TryBinarizeCore(luminance, width, height, negative, globalThreshold, binarized, scratch, Kernel.Vector256, ref measured, out darkCount, widensDimBlocks);
 #endif
 
-    private static bool TryBinarizeCore(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, Kernel kernel, ref bool measured, out int darkCount)
+    private static bool TryBinarizeCore(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, Kernel kernel, ref bool measured, out int darkCount, bool widensDimBlocks)
     {
         darkCount = 0;
         if (ScratchLength(width, height) == 0)
@@ -167,7 +168,8 @@ internal static partial class LocalBinarizer
                     MeasureBlocksScalar(luminance, width, top, packed);
             }
             // The black points, column sums and thresholds are not written yet, so their space holds the blocks found and a block row's column spans
-            WidenDimBlocks(statistics, blackPoints, scratch.Slice(2 * blocks, columns + 2 * FlatRadius), columns, rows, kernel);
+            if (widensDimBlocks)
+                WidenDimBlocks(statistics, blackPoints, scratch.Slice(2 * blocks, columns + 2 * FlatRadius), columns, rows, kernel);
             measured = true;
         }
 

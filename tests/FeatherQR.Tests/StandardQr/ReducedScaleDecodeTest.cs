@@ -31,6 +31,8 @@ public class ReducedScaleDecodeTest
 
         public bool HasReducedScaleSearch => reducedScale;
 
+        public bool WidensDimBlocks => true;
+
         public QRCodeDecodeInfo NotDetected => new(DecodeStatus.NotDetected, 0, default, -1, 0);
 
         public QRCodeDecodeInfo AtFullScale(in QRCodeDecodeInfo info, int scale) => info;

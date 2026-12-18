@@ -5,7 +5,7 @@ using FeatherQR.SkiaSharp.Internals;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The selection from a list the caller keeps (<see cref="FinderPatternFinder.FindCandidatesStrided"/>, then <see cref="FinderPatternFinder.TrySelectFromList"/>) is the search's own (<see cref="FinderPatternFinder.TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int, out bool)"/>): the same triple, the same candidates in the same order, and the skipped rows scanned in the same cases.
+/// The selection from a list the caller keeps (<see cref="FinderPatternFinder.FindCandidatesStrided"/>, then <see cref="FinderPatternFinder.TrySelectFromList"/>) is the search's own (<see cref="FinderPatternFinder.TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int, out bool, bool)"/>): the same triple, the same candidates in the same order, and the skipped rows scanned in the same cases.
 /// The list is longer than the search's, so its first <see cref="FinderPatternFinder.MaxFinderCandidates"/> are held to the search's whole list.
 /// </summary>
 public class FinderKeptListParityTest

@@ -102,6 +102,8 @@ internal static partial class RmQRImageDecoder
 
         public bool HasReducedScaleSearch => false;
 
+        public bool WidensDimBlocks => true;
+
         public RmQRCodeDecodeInfo AtFullScale(in RmQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
 
         public RmQRCodeDecodeInfo NotDetected => RmQRImageDecoder.NotDetected();

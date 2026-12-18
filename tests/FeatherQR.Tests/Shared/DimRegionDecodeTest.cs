@@ -8,7 +8,7 @@ namespace FeatherQR.Tests;
 /// </summary>
 public class DimRegionDecodeTest
 {
-    private const string Content = "FQR 2.0 DIM REGION";
+    internal const string Content = "FQR 2.0 DIM REGION";
 
     // Near the levels of a photograph of labels on a dark board beside a torch's spot: ink and paper 18 apart, the board as dark as the ink
     private const byte Lit = 200;
@@ -103,14 +103,14 @@ public class DimRegionDecodeTest
         }
     }
 
-    private sealed record Scene(byte[] Luminance, int Width, int Height, (float X, float Y)[] Corners);
+    internal sealed record Scene(byte[] Luminance, int Width, int Height, (float X, float Y)[] Corners);
 
     /// <summary>
     /// The left half lit, the right half dim with a label in it: the symbol and its quiet zone, turned about the half's centre and anti-aliased (4 × 4 samples a pixel).
     /// The dim surround keeps the label 8 modules clear of the lit half.
     /// </summary>
     /// <param name="side">Modules a side, quiet zone of 4 included.</param>
-    private static Scene Render(Func<int, int, bool> isDark, int side, float pixelsPerModule, float turnDegrees)
+    internal static Scene Render(Func<int, int, bool> isDark, int side, float pixelsPerModule, float turnDegrees)
     {
         var radians = turnDegrees * MathF.PI / 180f;
         var cos = MathF.Cos(radians);

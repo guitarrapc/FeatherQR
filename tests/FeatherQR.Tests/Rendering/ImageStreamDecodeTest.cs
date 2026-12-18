@@ -50,9 +50,9 @@ public class ImageStreamDecodeTest
         return new(text, info, info.Status == DecodeStatus.Success);
     }
 
-    private static async Task<Read> QRAsync(Stream stream, CancellationToken token) { var r = await QRCodeDecoder.DecodeAsync(stream, token); return new(r.Text, r.Info, r.Success); }
-    private static async Task<Read> MicroAsync(Stream stream, CancellationToken token) { var r = await MicroQRCodeDecoder.DecodeAsync(stream, token); return new(r.Text, r.Info, r.Success); }
-    private static async Task<Read> RmQRAsync(Stream stream, CancellationToken token) { var r = await RmQRCodeDecoder.DecodeAsync(stream, token); return new(r.Text, r.Info, r.Success); }
+    private static async Task<Read> QRAsync(Stream stream, CancellationToken token) { var r = await QRCodeDecoder.DecodeAsync(stream, cancellationToken: token); return new(r.Text, r.Info, r.Success); }
+    private static async Task<Read> MicroAsync(Stream stream, CancellationToken token) { var r = await MicroQRCodeDecoder.DecodeAsync(stream, cancellationToken: token); return new(r.Text, r.Info, r.Success); }
+    private static async Task<Read> RmQRAsync(Stream stream, CancellationToken token) { var r = await RmQRCodeDecoder.DecodeAsync(stream, cancellationToken: token); return new(r.Text, r.Info, r.Success); }
     private static Read QRSync(Stream stream) { var r = QRCodeDecoder.Decode(stream); return new(r.Text, r.Info, r.Success); }
     private static Read MicroSync(Stream stream) { var r = MicroQRCodeDecoder.Decode(stream); return new(r.Text, r.Info, r.Success); }
     private static Read RmQRSync(Stream stream) { var r = RmQRCodeDecoder.Decode(stream); return new(r.Text, r.Info, r.Success); }
@@ -67,9 +67,9 @@ public class ImageStreamDecodeTest
 
     public static IEnumerable<Func<ReadCase>> ReadCases()
     {
-        Func<Stream, CancellationToken, Task> qr = static (s, t) => QRCodeDecoder.DecodeAsync(s, t);
-        Func<Stream, CancellationToken, Task> micro = static (s, t) => MicroQRCodeDecoder.DecodeAsync(s, t);
-        Func<Stream, CancellationToken, Task> rmqr = static (s, t) => RmQRCodeDecoder.DecodeAsync(s, t);
+        Func<Stream, CancellationToken, Task> qr = static (s, t) => QRCodeDecoder.DecodeAsync(s, cancellationToken: t);
+        Func<Stream, CancellationToken, Task> micro = static (s, t) => MicroQRCodeDecoder.DecodeAsync(s, cancellationToken: t);
+        Func<Stream, CancellationToken, Task> rmqr = static (s, t) => RmQRCodeDecoder.DecodeAsync(s, cancellationToken: t);
         yield return () => new("QR PNG", QRCodeImageBuilder.GetPngBytes(Content), QRBitmap, qr, QRAsync, QRSync);
         yield return () => new("QR JPEG", new QRCodeImageBuilder(Content).WithFormat(SKEncodedImageFormat.Jpeg, 90).ToByteArray(), QRBitmap, qr, QRAsync, QRSync);
         yield return () => new("QR blank", Blank(), QRBitmap, qr, QRAsync, QRSync);
@@ -473,7 +473,7 @@ public class ImageStreamDecodeTest
     [Test]
     public async Task DefaultInTheSecondPlace_ReadsAlikeOnTheSyncAndAsyncForms()
     {
-        // default binds to the token on the async form and to the limits on the sync one
+        // default binds to the options on both forms
         var png = QRCodeImageBuilder.GetPngBytes(Content);
 
         var viaAsync = await QRCodeDecoder.DecodeAsync(new MemoryStream(png), default);
@@ -597,7 +597,7 @@ public class ImageStreamDecodeTest
         var stream = new ReadStream(QRCodeImageBuilder.GetPngBytes(Content));
 
         // The public call itself, so an exception thrown at the call escapes and fails the test
-        var canceled = QRCodeDecoder.DecodeSymbolsAsync(stream, cancellation.Token);
+        var canceled = QRCodeDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token);
         var notAnImage = QRCodeDecoder.DecodeSymbolsAsync(new ReadStream(Encoding.UTF8.GetBytes("not an image")));
 
         await Caught(canceled);
@@ -623,7 +623,7 @@ public class ImageStreamDecodeTest
             },
         };
 
-        Task task = everySymbol ? QRCodeDecoder.DecodeSymbolsAsync(stream, cancellation.Token) : QRCodeDecoder.DecodeAsync(stream, cancellation.Token);
+        Task task = everySymbol ? QRCodeDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token) : QRCodeDecoder.DecodeAsync(stream, cancellationToken: cancellation.Token);
         // A call that fails before its first read never enters it, and then the task is what ends the wait
         await Task.WhenAny(entered.Task, task);
         cancellation.Cancel();
@@ -651,7 +651,7 @@ public class ImageStreamDecodeTest
             },
         };
 
-        Task task = rmqr ? RmQRCodeDecoder.DecodeSymbolsAsync(stream, cancellation.Token) : MicroQRCodeDecoder.DecodeSymbolsAsync(stream, cancellation.Token);
+        Task task = rmqr ? RmQRCodeDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token) : MicroQRCodeDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token);
         await Task.WhenAny(entered.Task, task);
         cancellation.Cancel();
         var caught = await Caught(task);
@@ -739,7 +739,7 @@ public class ImageStreamDecodeTest
         using var cancellation = new CancellationTokenSource();
         var stream = new ReadStream(QRCodeImageBuilder.GetPngBytes(Content)) { OnEnd = cancellation.Cancel };
 
-        var caught = await Caught(QRCodeDecoder.DecodeAsync(stream, cancellation.Token));
+        var caught = await Caught(QRCodeDecoder.DecodeAsync(stream, cancellationToken: cancellation.Token));
 
         await Assert.That(caught is OperationCanceledException).IsTrue();
         await Assert.That(stream.Ended).IsTrue();

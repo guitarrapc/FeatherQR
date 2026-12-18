@@ -18,7 +18,7 @@ namespace FeatherQR;
 /// A candidate inside a symbol read so far, by either scan, is decoded by neither: it is that symbol's finder or a finder-like pattern in its data.
 /// </para>
 /// <para>
-/// The finders of Micro QR and rMQR symbols can keep the Standard QR stages from reading a QR code that they read once those finders are gone. So when either reads anything, Standard QR reads again with every symbol read so far taken as read (<see cref="QRImageDecoder.DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult})"/>).
+/// The finders of Micro QR and rMQR symbols can keep the Standard QR stages from reading a QR code that they read once those finders are gone. So when either reads anything, Standard QR reads again with every symbol read so far taken as read (<see cref="QRImageDecoder.DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult}, bool)"/>).
 /// An image where neither reads, a photograph of Standard QR codes among them, pays nothing for it.
 /// </para>
 /// <para>
@@ -39,8 +39,9 @@ internal static class MixedImageDecoder
     /// <remarks>Nothing but the texts is allocated.</remarks>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check, the symbols read so far left in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> symbols, CancellationToken cancellationToken = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
+        var fast = options.Effort == ImageDecodeEffort.Fast;
         if (symbols.IsEmpty || !ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return 0;
         luminance = luminance.Slice(0, pixelCount);
@@ -56,7 +57,7 @@ internal static class MixedImageDecoder
             Binarizer.FillHistogram(luminance, histogram);
             var room = rented.AsSpan(0, symbols.Length);
             var shared = rows.Over();
-            var count = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, seeded: 0, ref shared, cancellationToken, symbols);
+            var count = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, seeded: 0, ref shared, cancellationToken, symbols, fast);
             if (count == symbols.Length)
                 return count;
 
@@ -68,7 +69,7 @@ internal static class MixedImageDecoder
 
             for (var i = count; i < read; i++)
                 room[i] = TakenAsRead(symbols[i]);
-            return QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, read, cancellationToken, symbols);
+            return QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, room, read, cancellationToken, symbols, fast);
         }
         finally
         {
@@ -110,11 +111,12 @@ internal static class MixedImageDecoder
     }
 
     /// <summary>
-    /// Decodes every symbol of a grayscale image, of any of the three symbologies, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{SymbolDecodeResult}, CancellationToken)"/> does with room for all of them.
+    /// Decodes every symbol of a grayscale image, of any of the three symbologies, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{SymbolDecodeResult}, CancellationToken, in ImageDecodeOptions)"/> does with room for all of them.
     /// </summary>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static SymbolDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    internal static SymbolDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
+        var fast = options.Effort == ImageDecodeEffort.Fast;
         if (!ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return [];
         luminance = luminance.Slice(0, pixelCount);
@@ -129,7 +131,7 @@ internal static class MixedImageDecoder
             var histogram = rentedHistogram.AsSpan(0, Binarizer.HistogramBins);
             Binarizer.FillHistogram(luminance, histogram);
             var shared = rows.Over();
-            var standardCount = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, ref standard, seeded: 0, ref shared, cancellationToken);
+            var standardCount = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, ref standard, seeded: 0, ref shared, cancellationToken, fast);
             var decoder = new SingleFinderDecoder(standard, standardCount, rentedHistogram);
             var singleCount = CandidateScan.DecodeSymbols<SingleFinderDecoder, SingleFinderInfo, SymbolDecodeResult>(ref decoder, luminance, width, height, ref single, shared, cancellationToken);
             var read = standardCount + singleCount;
@@ -148,7 +150,7 @@ internal static class MixedImageDecoder
                 }
                 for (var i = 0; i < singleCount; i++)
                     standard[standardCount + i] = TakenAsRead(single[i]);
-                total = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, ref standard, read, cancellationToken);
+                total = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, ref standard, read, cancellationToken, fast);
             }
 
             var symbols = new SymbolDecodeResult[total];

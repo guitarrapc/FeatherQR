@@ -213,14 +213,14 @@ public class DecodeImageSymbolsBytesTest
             () => RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new RmQRCodeDecodeBytesResult[4]),
             () => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height),
             () => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[4]),
-            () => Assert.Throws<OperationCanceledException>(() => QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new QRCodeDecodeBytesResult[4], canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new MicroQRCodeDecodeBytesResult[4], canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new RmQRCodeDecodeBytesResult[4], canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, canceled.Token)),
-            () => Assert.Throws<OperationCanceledException>(() => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[4], canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new QRCodeDecodeBytesResult[4], cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new MicroQRCodeDecodeBytesResult[4], cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new RmQRCodeDecodeBytesResult[4], cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, cancellationToken: canceled.Token)),
+            () => Assert.Throws<OperationCanceledException>(() => SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[4], cancellationToken: canceled.Token)),
         ];
 
         // The premise: the text read gives the Micro QR code alone

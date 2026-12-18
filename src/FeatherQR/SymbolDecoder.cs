@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using FeatherQR.Internals.BinaryDecoders;
 using FeatherQR.Internals.ImageDecoders;
 
@@ -9,11 +10,11 @@ namespace FeatherQR;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each symbol is returned once, as its own symbology, with where it sits in the image. Only symbols that decode are returned, and one that lies inside a symbol already read is left out, except a Standard QR code drawn inside another (<see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/>).
+/// Each symbol is returned once, as its own symbology, with where it sits in the image. Only symbols that decode are returned, and one that lies inside a symbol already read is left out, except a Standard QR code drawn inside another (<see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/>).
 /// The Standard QR codes come first, then the Micro QR and rMQR symbols as found, then any Standard QR code that reads once those are taken out of its way.
 /// </para>
 /// <para>
-/// The search reads Standard QR codes as <see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does and then looks for Micro QR and rMQR symbols at every other finder of the image, so it takes longer than the read for one symbology.
+/// The search reads Standard QR codes as <see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does and then looks for Micro QR and rMQR symbols at every other finder of the image, so it takes longer than the read for one symbology.
 /// A caller who knows the symbology of the image calls that symbology's decoder.
 /// </para>
 /// </remarks>
@@ -26,15 +27,16 @@ public static class SymbolDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and a symbol composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static SymbolDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static SymbolDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+        return MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
     }
 
     /// <summary>
@@ -42,7 +44,7 @@ public static class SymbolDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
+    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
     /// A full room does not say whether the image held more.
     /// </para>
     /// <para>
@@ -53,39 +55,42 @@ public static class SymbolDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return MixedImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
+        return MixedImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options);
     }
 
     /// <summary>
     /// Finds every symbol of any symbology in a grayscale image and decodes its bytes.
     /// </summary>
     /// <remarks>
-    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
+    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
     /// So a symbol whose content cannot be given as text, which that call leaves out, is returned here.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static SymbolDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static SymbolDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
         SymbolDecodeResult[] read;
         using (PayloadOutput.Bytes())
-            read = MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            read = MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
         if (read.Length == 0)
             return [];
         var symbols = new SymbolDecodeBytesResult[read.Length];
@@ -97,19 +102,21 @@ public static class SymbolDecoder
     /// Finds the symbols of any symbology in a grayscale image and decodes their bytes into the room you provide, as many as it holds.
     /// </summary>
     /// <remarks>
-    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
+    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
     /// A full room does not say whether the image held more.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeBytesResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeBytesResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
         if (destination.IsEmpty)
@@ -123,7 +130,7 @@ public static class SymbolDecoder
         try
         {
             using (PayloadOutput.Bytes())
-                MixedImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken);
+                MixedImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options);
         }
         finally
         {

@@ -49,15 +49,18 @@ public class NetStandardBuildParityTest
         await Assert.That(expected.Length).IsEqualTo(6);
 
         // Only the span entry needs a bridge. The result array belongs to the loaded build and is read through reflection.
+        var options = build.GetType("FeatherQR.ImageDecodeOptions", throwOnError: true)!;
         var target = build.GetType("FeatherQR.SymbolDecoder", throwOnError: true)!
-            .GetMethod("DecodeImageSymbols", [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int), typeof(CancellationToken)])!;
+            .GetMethod("DecodeImageSymbols", [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int), options.MakeByRefType(), typeof(CancellationToken)])!;
         var method = new DynamicMethod("SymbolDecoder.DecodeImageSymbols", typeof(Array),
             [typeof(byte[]), typeof(int), typeof(int), typeof(CancellationToken)], typeof(NetStandardBuildParityTest).Module);
         var il = method.GetILGenerator();
+        var defaults = il.DeclareLocal(options);
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Newobj, typeof(ReadOnlySpan<byte>).GetConstructor([typeof(byte[])])!);
         il.Emit(OpCodes.Ldarg_1);
         il.Emit(OpCodes.Ldarg_2);
+        il.Emit(OpCodes.Ldloca, defaults);
         il.Emit(OpCodes.Ldarg_3);
         il.Emit(OpCodes.Call, target);
         il.Emit(OpCodes.Ret);
@@ -1258,14 +1261,17 @@ public class NetStandardBuildParityTest
     /// <summary>
     /// The loaded build's <c>{symbology}CodeDecoder.TryDecode</c> over a matrix, or <c>TryDecodeImage</c> over a luminance image, writing to a
     /// <c>Span&lt;char&gt;</c>. A square matrix takes one side, so the height is dropped there. The decode info is boxed into <c>info[0]</c>
-    /// only when <c>info</c> is given, so that a measured call boxes nothing.
+    /// only when <c>info</c> is given, so that a measured call boxes nothing. An image read passes the default <c>ImageDecodeOptions</c>.
     /// </summary>
     private static SpanDecode BindDecode(Assembly build, string symbology, bool image, string path)
     {
         var decoder = build.GetType($"FeatherQR.{symbology}CodeDecoder", throwOnError: true)!;
         var info = build.GetType($"FeatherQR.{symbology}CodeDecodeInfo", throwOnError: true)!;
         var twoSides = image || symbology == "RmQR";
-        Type[] parameters = twoSides
+        var options = image ? build.GetType("FeatherQR.ImageDecodeOptions", throwOnError: true)! : null;
+        Type[] parameters = image
+            ? [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int), typeof(Span<char>), typeof(int).MakeByRefType(), info.MakeByRefType(), options!.MakeByRefType()]
+            : twoSides
             ? [typeof(ReadOnlySpan<byte>), typeof(int), typeof(int), typeof(Span<char>), typeof(int).MakeByRefType(), info.MakeByRefType()]
             : [typeof(ReadOnlySpan<byte>), typeof(int), typeof(Span<char>), typeof(int).MakeByRefType(), info.MakeByRefType()];
         var name = image ? "TryDecodeImage" : "TryDecode";
@@ -1287,6 +1293,8 @@ public class NetStandardBuildParityTest
         il.Emit(OpCodes.Newobj, typeof(Span<char>).GetConstructor([typeof(char[])])!);
         il.Emit(OpCodes.Ldarg_S, (byte)4);
         il.Emit(OpCodes.Ldloca, decoded);
+        if (image)
+            il.Emit(OpCodes.Ldloca, il.DeclareLocal(options!));
         il.Emit(OpCodes.Call, target);
         il.Emit(OpCodes.Stloc, succeeded);
         il.Emit(OpCodes.Ldarg_S, (byte)5);
