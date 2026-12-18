@@ -22,8 +22,9 @@ namespace FeatherQR.Gs1;
 /// <para>
 /// Use <c>CreateGs1DigitalLink</c> for retail, where a phone opens the URI and a point of sale reads the GTIN out
 /// of it, and <c>CreateGs1</c> elsewhere (healthcare, logistics), where a scanner expects GS1 data under FNC1.
-/// Leave <see cref="QRCodeGeneratorOptions.EciMode"/> at its default: GS1 data is ASCII and a GS1 QR Code carries
-/// no ECI header. A wrong option is reported as <c>Create</c> reports it, and before the data.
+/// <c>CreateGs1</c> refuses an <see cref="QRCodeGeneratorOptions.EciMode"/> other than the default: GS1 data is
+/// ASCII and a GS1 QR Code carries no ECI header. A wrong option is reported as <c>Create</c> reports it, and before
+/// the data.
 /// </para>
 /// </remarks>
 public static class Gs1QRCodeGenerator
@@ -38,10 +39,10 @@ public static class Gs1QRCodeGenerator
         /// <param name="options">The settings of <c>Create</c>. Omit for the defaults. <see cref="QRCodeGeneratorOptions.Fnc1"/> is set here, so leave it at its default.</param>
         /// <returns>The module matrix.</returns>
         /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data.</exception>
-        /// <exception cref="ArgumentException">Thrown when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position, and as <c>Create</c> throws for its options and for data that does not fit any version the range allows.</exception>
+        /// <exception cref="ArgumentException">Thrown when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position or <see cref="QRCodeGeneratorOptions.EciMode"/> is not <see cref="EciMode.Default"/>, and as <c>Create</c> throws for its options and for data that does not fit any version the range allows.</exception>
         public static QRCodeData CreateGs1(ReadOnlySpan<char> text, QREccLevel eccLevel, in QRCodeGeneratorOptions options = default)
         {
-            var gs1Options = WithFirstPosition(in options);
+            var gs1Options = AsGs1Options(in options);
             char[]? rented = null;
             Span<char> buffer = Gs1SymbolData.StackBufferServes(text) ? stackalloc char[Gs1SymbolData.StackLimit] : (rented = ArrayPool<char>.Shared.Rent(text.Length));
             try
@@ -66,10 +67,10 @@ public static class Gs1QRCodeGenerator
         /// <param name="options">The settings of <c>Create</c>. Size <paramref name="destination"/> with the same options.</param>
         /// <returns>The number of bytes written.</returns>
         /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position, and as <c>Create</c> throws for its options and for data that does not fit any version the range allows.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="destination"/> is too small, when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position or <see cref="QRCodeGeneratorOptions.EciMode"/> is not <see cref="EciMode.Default"/>, and as <c>Create</c> throws for its options and for data that does not fit any version the range allows.</exception>
         public static int CreateGs1(ReadOnlySpan<char> text, QREccLevel eccLevel, Span<byte> destination, in QRCodeGeneratorOptions options = default)
         {
-            var gs1Options = WithFirstPosition(in options);
+            var gs1Options = AsGs1Options(in options);
             char[]? rented = null;
             Span<char> buffer = Gs1SymbolData.StackBufferServes(text) ? stackalloc char[Gs1SymbolData.StackLimit] : (rented = ArrayPool<char>.Shared.Rent(text.Length));
             try
@@ -105,12 +106,12 @@ public static class Gs1QRCodeGenerator
         /// <param name="size">The size on success, <c>default</c> otherwise.</param>
         /// <param name="options">The settings of <c>Create</c>. Pass the options you will encode with.</param>
         /// <returns><c>true</c> when the data fits.</returns>
-        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data.</exception>
-        /// <exception cref="ArgumentException">Thrown when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position, and as <c>TryGetRequiredBufferSize</c> throws for its options.</exception>
+        /// <exception cref="Gs1FormatException">Thrown when <paramref name="text"/> is not valid GS1 data, unless it is too long for any QR Code, which is <c>false</c> unchecked.</exception>
+        /// <exception cref="ArgumentException">Thrown when <see cref="QRCodeGeneratorOptions.Fnc1"/> is second position or <see cref="QRCodeGeneratorOptions.EciMode"/> is not <see cref="EciMode.Default"/>, and as <c>TryGetRequiredBufferSize</c> throws for its options.</exception>
         public static bool TryGetRequiredBufferSizeGs1(ReadOnlySpan<char> text, QREccLevel eccLevel, out QRCodeCalculatedSize size, in QRCodeGeneratorOptions options = default)
         {
             size = default;
-            var gs1Options = WithFirstPosition(in options);
+            var gs1Options = AsGs1Options(in options);
             if (Gs1SymbolData.IsPastCapacity(text, Gs1SymbolData.StandardQrCapacity))
             {
                 CheckOptions(eccLevel, in gs1Options);
@@ -280,11 +281,16 @@ public static class Gs1QRCodeGenerator
         }
     }
 
-    /// <summary>The caller's options with FNC1 in first position, which is what makes the symbol a GS1 QR Code. Second position is another mode, so asking for it here is a contradiction.</summary>
-    private static QRCodeGeneratorOptions WithFirstPosition(in QRCodeGeneratorOptions options)
+    /// <summary>
+    /// The caller's options with FNC1 in first position, which is what makes the symbol a GS1 QR Code. Second position
+    /// is another mode, so asking for it here is a contradiction, and a GS1 QR Code carries no ECI header.
+    /// </summary>
+    private static QRCodeGeneratorOptions AsGs1Options(in QRCodeGeneratorOptions options)
     {
         if (options.Fnc1.IsSecondPosition)
             throw new ArgumentException("CreateGs1 writes FNC1 in first position, the GS1 mode. Leave Fnc1 at its default, or use Create for a second-position symbol.", nameof(options));
+        if (options.EciMode != EciMode.Default)
+            throw new ArgumentException("A GS1 QR Code carries no ECI header, and GS1 data is ASCII. Leave EciMode at its default.", nameof(options));
 
         var gs1Options = options;
         gs1Options.Fnc1 = Fnc1Mode.FirstPosition;

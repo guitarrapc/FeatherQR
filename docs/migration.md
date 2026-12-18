@@ -33,7 +33,7 @@ This guide compares 2.0.0 with 1.2.0. From a 2.0.0 preview or release candidate,
 | Generators, decoders, `GetModuleRectangles`, plain SVG and PNG | `FeatherQR` (no SkiaSharp) |
 | GS1 element strings and GS1 Digital Link URIs (new) | `FeatherQR.Gs1` |
 
-`SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`, so an existing reference continues to work. Use the same version for all packages.
+`SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`, so an existing reference continues to work. Use the same version for all packages. `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when another version is referenced.
 
 ### Target frameworks
 
@@ -611,12 +611,13 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 ### Upgrading from a 2.0.0 prerelease
 
-1. Update all FeatherQR packages together and recompile. A binary compiled against a prerelease can throw `TypeLoadException` or `MissingMethodException` on 2.0.0. A binary from preview.5 or earlier can also pass `Single` and `Optimal` as each other's values, with no error.
+1. Update all FeatherQR packages together and recompile. A binary compiled against a prerelease can throw `TypeLoadException` or `MissingMethodException` on 2.0.0. A binary from preview.5 or earlier can also pass `Single` and `Optimal` as each other's values, with no error. From 2.0.0, `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when they differ.
 2. Fix the [compile errors](#compile-errors) and the rows below from your prerelease on.
 3. Read the [behavior changes](#behavior-changes). `Optimal` is the default from preview.6, and whole-pixel modules from preview.9.
 4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the prereleases. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.
 5. In FeatherQR.Gs1, `TryGetRequiredBufferSizeGs1` and `TryGetRequiredBufferSizeGs1DigitalLink` throw the same `Gs1FormatException` as `CreateGs1` and `CreateGs1DigitalLink` for data that is not valid GS1 data, or that a Digital Link URI cannot carry. `false` now means only that the data does not fit. To test the data without an exception, call `Gs1ElementString.TryFromHri`, `TryValidate` or `TryToDigitalLink` first.
 6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the prereleases it selected the destination overload and threw for the empty buffer.
+7. In FeatherQR.Gs1, `CreateGs1` and `TryGetRequiredBufferSizeGs1` throw `ArgumentException` for an `EciMode` other than the default. In the prereleases they wrote the ECI header asked for, which a GS1 QR Code does not carry. `CreateGs1DigitalLink` still writes the ECI header asked for.
 
 | Up to | Prerelease | 2.0.0 |
 |---|---|---|

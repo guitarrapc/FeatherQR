@@ -87,9 +87,9 @@ internal static class Gs1Splitter
         int valueLength;
         // Only an element string of predefined length (Table 7-6) is read by its length, and it is whether the table
         // knows the AI or not, since that table is frozen (7.8.3): a known AI gives it through its components, an
-        // unknown one through its prefix. Any other fixed-length AI must be followed by a separator (7.8.6.2), so
-        // its value runs to the separator and its length is checked after. A separator inside the window cuts the
-        // value short, as the engine reads it, rather than becoming part of it.
+        // unknown one through its prefix. Any other fixed-length AI must be followed by a separator (7.8.6.2), so its
+        // value runs to the separator and its length is checked after. A separator inside the window cuts the value
+        // short rather than becoming part of it.
         bool predefined;
         var fixedLength = 0;
         if (known)

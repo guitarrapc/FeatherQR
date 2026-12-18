@@ -144,11 +144,11 @@ internal static class Gs1Validator
     }
 
     /// <summary>
-    /// The rules between elements, in the order the Syntax Engine runs its validations: every exclusion, then every
-    /// requisite, then a repeated AI with another value, then the digital signature's serialised key. Within a rule
-    /// the elements are asked in the order of the text. Given text that does not split it gives the splitter's
-    /// error, since it builds the set of the text's AIs first. Its one caller in the library, the (AI) text builder,
-    /// passes text that splits.
+    /// The rules between elements, in an order that fixes which fault is reported for a text with several: every
+    /// exclusion, then every requisite, then a repeated AI with another value, then the digital signature's serialised
+    /// key. Within a rule the elements are asked in the order of the text. Given text that does not split it gives the
+    /// splitter's error, since it builds the set of the text's AIs first. Its one caller in the library, the (AI) text
+    /// builder, passes text that splits.
     /// </summary>
     public static bool CheckPairings(ReadOnlySpan<char> text, out Gs1Error error)
     {
@@ -274,12 +274,10 @@ internal static class Gs1Validator
     }
 
     /// <summary>
-    /// The Syntax Engine's one rule beside the dictionary's pairings (its <c>validateDigSigRequiresSerialisedKey</c>,
-    /// which cannot be turned off): a digital signature (8030) signs a serialised key, so with (8030) present every
-    /// (253), (255) and (8003) must carry its optional serial component, whichever requisite alternative let
-    /// (8030) in. Reported at the key element, where the engine reports it too ("Serial component must be present
-    /// for AI (253) when used with AI (8030)"), as a missing requisite, the kind the test corpus maps that message to.
-    /// The caller runs it for a text that holds (8030).
+    /// The one rule beside the dictionary's pairings, which cannot be turned off: a digital signature (8030) signs a
+    /// serialised key, so with (8030) present every (253), (255) and (8003) must carry its optional serial component,
+    /// whichever requisite alternative let (8030) in. Reported at the key element as a missing requisite, the kind the
+    /// test corpus gives it. The caller runs it for a text that holds (8030).
     /// </summary>
     private static bool CheckSerialisedKey(ReadOnlySpan<char> text, out Gs1Error error)
     {

@@ -48,4 +48,15 @@
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
+  <!-- This package reaches core internals, which any release may change, so the nuspec takes the core at exactly
+       this version. Pack writes a project reference as a minimum and has no setting for a range, so this rewrites
+       the item pack reads. tools/check_package_deps.cs fails the pack if the range is not exact. -->
+  <Target Name="PinCoreToThisVersion" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_PinnedProjectReference Include="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(_ProjectReferencesWithVersions.ProjectVersion)]" />
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_PinnedProjectReference)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

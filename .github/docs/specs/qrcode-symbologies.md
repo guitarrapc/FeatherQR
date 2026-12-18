@@ -232,7 +232,7 @@ The dependency rules are:
 - Skia types appear only in the rendering assembly. Inside `namespace FeatherQR.SkiaSharp` the simple name `SkiaSharp` resolves to that namespace, so `using SkiaSharp;` goes above the file-scoped namespace declaration.
 - No unified `Create(symbology, ...)` entry point is ever added. The three generators, decoders and data types do not reference each other, so a trimmed consumer that uses one symbology keeps one symbology.
 
-The brand word "lightweight" means zero dependencies in the core, zero allocations on the hot paths, and trim and NativeAOT safety, not assembly bytes.
+The brand word "lightweight" means no dependencies in the core outside the BCL, zero allocations on the hot paths, and trim and NativeAOT safety, not assembly bytes. The core references no package on .NET 10 and later, and only the BCL compatibility packages on .NET Standard.
 
 ### Package seam: what the rendering package reaches through `InternalsVisibleTo`
 
@@ -248,7 +248,7 @@ The brand word "lightweight" means zero dependencies in the core, zero allocatio
 
 ### Package graph: what each nuspec declares
 
-The four packages ship from one `dotnet pack` at one shared version. After every pack, `tools/check_package_deps.cs` asserts the exact dependency group of every target framework against a literal table, so a change to the graph is a diff someone has to accept. Transitive pinning is off, because `CentralPackageTransitivePinningEnabled` writes every pinned transitive package into the nuspec as a direct dependency.
+The four packages ship from one `dotnet pack` at one shared version. After every pack, `tools/check_package_deps.cs` asserts the exact dependency group of every target framework against a literal table, so a change to the graph is a diff someone has to accept. `FeatherQR.SkiaSharp` takes `FeatherQR` at exactly its own version, because it reaches the core internals listed above, which any release may change. A minimum would let a newer core fail it at run time, where an exact version makes restore warn (NU1608). The other sibling dependencies are minimums. Transitive pinning is off, because `CentralPackageTransitivePinningEnabled` writes every pinned transitive package into the nuspec as a direct dependency.
 
 ### Public API direction
 
@@ -460,9 +460,9 @@ A public class with no designed extension point is sealed. The extension points 
 
 ### Why four packages under a new name
 
-A caller who wanted only the module matrices still paid for the native `libSkiaSharp`, which cannot be trimmed and needs CVE tracking. Only a package boundary changes a dependency graph, so the library is split into a dependency-free core and a rendering package.
+A caller who wanted only the module matrices still paid for the native `libSkiaSharp`, which cannot be trimmed and needs CVE tracking. Only a package boundary changes a dependency graph, so the library is split into a core with no dependency outside the BCL and a rendering package.
 
-The core is not `SkiaSharp.QrCode.Core`, because a dependency-free package must not carry the name of the dependency it is free of. The brand became `FeatherQR`, and [Package architecture](#package-architecture) defines what "lightweight" may mean.
+The core is not `SkiaSharp.QrCode.Core`, because a package that does not depend on SkiaSharp must not carry its name. The brand became `FeatherQR`, and [Package architecture](#package-architecture) defines what "lightweight" may mean.
 
 `SkiaSharp.QrCode` survives as an empty metapackage because NuGet has no redirect. It stays as long as 1.x packages are listed.
 

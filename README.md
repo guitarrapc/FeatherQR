@@ -406,7 +406,7 @@ if (Gs1ElementString.TryToHri(element, buffer, out var charsWritten, out _))
 ```
 
 > [!NOTE]
-> - Leave `EciMode` at its default. GS1 QR Code does not support ECI.
+> - `CreateGs1` refuses an `EciMode` other than the default, because GS1 QR Code does not support ECI.
 > - The default Standard QR quiet zone of 4 modules meets the GS1 requirement.
 > - GS1 General Specifications Release 26.0 does not list rMQR as a carrier, so a GS1 scanner may not accept it. GS1 excludes Micro QR, which has no FNC1 mode.
 > - The AI table comes from the GS1 Barcode Syntax Dictionary release in `Gs1ElementString.DictionaryRelease`. Newer AIs fail with `UnknownAi` until a package update includes them.
@@ -1065,7 +1065,7 @@ See [samples/BlazorWasm](https://github.com/guitarrapc/FeatherQR/tree/main/sampl
 
 ### Unity
 
-See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Unity) for Unity 6.7 and 7 on Mono, IL2CPP, and CoreCLR. It has helpers for textures, meshes, and cameras, and compares FeatherQR with ZXing.Net in Unity players.
+See [samples/Unity](https://github.com/guitarrapc/FeatherQR/tree/main/samples/Unity) for Unity 6.7 and 7 on Mono, IL2CPP, and CoreCLR. It has helpers for textures, meshes, and cameras, with read and generate times and allocations measured in Unity players.
 
 ## Benchmarks
 

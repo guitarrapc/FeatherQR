@@ -123,13 +123,16 @@ foreach (var path in packages)
     foreach (var framework in groups.Keys.Where(f => !expectedGroups.ContainsKey(f)))
         failures.Add($"{id} {version}: unexpected dependency group {framework} [{string.Join(", ", groups[framework])}].");
 
-    // Lockstep: every dependency on a sibling package names this same version.
+    // Lockstep: every dependency on a sibling package names this same version. The rendering package
+    // reaches core internals, which any release may change, so it takes the core at exactly that version.
     foreach (var dependency in metadata.Element(ns + "dependencies")?.Descendants(ns + "dependency") ?? [])
     {
         var dependencyId = dependency.Attribute("id")?.Value ?? "";
         var range = dependency.Attribute("version")?.Value ?? "";
-        if (expected.ContainsKey(dependencyId) && range != version)
-            failures.Add($"{id} {version}: depends on {dependencyId} {range}, expected the lockstep version {version}.");
+        var exact = id.Equals("FeatherQR.SkiaSharp", StringComparison.OrdinalIgnoreCase) && dependencyId.Equals("FeatherQR", StringComparison.OrdinalIgnoreCase);
+        var wantedRange = exact ? $"[{version}]" : version;
+        if (expected.ContainsKey(dependencyId) && range != wantedRange)
+            failures.Add($"{id} {version}: depends on {dependencyId} {range}, expected the lockstep version {wantedRange}.");
     }
 
     var hasLib = zip.Entries.Any(e => e.FullName.StartsWith("lib/", StringComparison.OrdinalIgnoreCase));

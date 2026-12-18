@@ -18,11 +18,13 @@ public class Gs1SymbolMemberTest
 
     /// <summary>
     /// One member behind a signature all fourteen share: the text, the level (0 for M, 1 for H, anything else an
-    /// undefined value) and the FNC1 option. The result is the size in bytes of the symbol written or sized, or -1
-    /// where a size form answers <c>false</c>.
+    /// undefined value), the FNC1 option and the ECI option. The result is the size in bytes of the symbol written or
+    /// sized, or -1 where a size form answers <c>false</c>.
     /// </summary>
-    public sealed record Member(string Name, bool IsLink, bool IsRmQr, bool IsSizeForm, Func<string, int, Fnc1Mode, int> Bytes)
+    public sealed record Member(string Name, bool IsLink, bool IsRmQr, bool IsSizeForm, Func<string, int, Fnc1Mode, EciMode, int> Run)
     {
+        public int Bytes(string text, int level, Fnc1Mode fnc1, EciMode eci = EciMode.Default) => Run(text, level, fnc1, eci);
+
         public override string ToString() => Name;
     }
 
@@ -32,55 +34,55 @@ public class Gs1SymbolMemberTest
 
     public static IEnumerable<Func<Member>> Members()
     {
-        yield return () => new("QRCodeGenerator.CreateGs1", false, false, false, (text, level, fnc1) =>
+        yield return () => new("QRCodeGenerator.CreateGs1", false, false, false, (text, level, fnc1, eci) =>
         {
-            var data = QRCodeGenerator.CreateGs1(text, Qr(level), new QRCodeGeneratorOptions { Fnc1 = fnc1 });
+            var data = QRCodeGenerator.CreateGs1(text, Qr(level), new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci });
             return data.Size * data.Size;
         });
-        yield return () => new("QRCodeGenerator.CreateGs1 (destination)", false, false, false, (text, level, fnc1)
-            => QRCodeGenerator.CreateGs1(text, Qr(level), new byte[40_000], new QRCodeGeneratorOptions { Fnc1 = fnc1 }));
-        yield return () => new("QRCodeGenerator.TryGetRequiredBufferSizeGs1", false, false, true, (text, level, fnc1)
-            => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, Qr(level), out var size, new QRCodeGeneratorOptions { Fnc1 = fnc1 }) ? size.BufferSize : -1);
-        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink", true, false, false, (text, level, fnc1) =>
+        yield return () => new("QRCodeGenerator.CreateGs1 (destination)", false, false, false, (text, level, fnc1, eci)
+            => QRCodeGenerator.CreateGs1(text, Qr(level), new byte[40_000], new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }));
+        yield return () => new("QRCodeGenerator.TryGetRequiredBufferSizeGs1", false, false, true, (text, level, fnc1, eci)
+            => QRCodeGenerator.TryGetRequiredBufferSizeGs1(text, Qr(level), out var size, new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }) ? size.BufferSize : -1);
+        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink", true, false, false, (text, level, fnc1, eci) =>
         {
-            var data = QRCodeGenerator.CreateGs1DigitalLink(text, Qr(level), new QRCodeGeneratorOptions { Fnc1 = fnc1 }, null);
+            var data = QRCodeGenerator.CreateGs1DigitalLink(text, Qr(level), new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }, null);
             return data.Size * data.Size;
         });
-        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink (options only)", true, false, false, (text, level, fnc1) =>
+        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink (options only)", true, false, false, (text, level, fnc1, eci) =>
         {
-            var options = new QRCodeGeneratorOptions { Fnc1 = fnc1 };
+            var options = new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci };
             var data = QRCodeGenerator.CreateGs1DigitalLink(text, Qr(level), in options);
             return data.Size * data.Size;
         });
-        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink (destination)", true, false, false, (text, level, fnc1)
-            => QRCodeGenerator.CreateGs1DigitalLink(text, Qr(level), new byte[40_000], new QRCodeGeneratorOptions { Fnc1 = fnc1 }));
-        yield return () => new("QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink", true, false, true, (text, level, fnc1)
-            => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, Qr(level), out var size, new QRCodeGeneratorOptions { Fnc1 = fnc1 }) ? size.BufferSize : -1);
+        yield return () => new("QRCodeGenerator.CreateGs1DigitalLink (destination)", true, false, false, (text, level, fnc1, eci)
+            => QRCodeGenerator.CreateGs1DigitalLink(text, Qr(level), new byte[40_000], new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }));
+        yield return () => new("QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink", true, false, true, (text, level, fnc1, eci)
+            => QRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, Qr(level), out var size, new QRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }) ? size.BufferSize : -1);
 
-        yield return () => new("RmQRCodeGenerator.CreateGs1", false, true, false, (text, level, fnc1) =>
+        yield return () => new("RmQRCodeGenerator.CreateGs1", false, true, false, (text, level, fnc1, eci) =>
         {
-            var data = RmQRCodeGenerator.CreateGs1(text, Rm(level), new RmQRCodeGeneratorOptions { Fnc1 = fnc1 });
+            var data = RmQRCodeGenerator.CreateGs1(text, Rm(level), new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci });
             return data.Width * data.Height;
         });
-        yield return () => new("RmQRCodeGenerator.CreateGs1 (destination)", false, true, false, (text, level, fnc1)
-            => RmQRCodeGenerator.CreateGs1(text, Rm(level), new byte[40_000], new RmQRCodeGeneratorOptions { Fnc1 = fnc1 }));
-        yield return () => new("RmQRCodeGenerator.TryGetRequiredBufferSizeGs1", false, true, true, (text, level, fnc1)
-            => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text, Rm(level), out var size, new RmQRCodeGeneratorOptions { Fnc1 = fnc1 }) ? size.BufferSize : -1);
-        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink", true, true, false, (text, level, fnc1) =>
+        yield return () => new("RmQRCodeGenerator.CreateGs1 (destination)", false, true, false, (text, level, fnc1, eci)
+            => RmQRCodeGenerator.CreateGs1(text, Rm(level), new byte[40_000], new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }));
+        yield return () => new("RmQRCodeGenerator.TryGetRequiredBufferSizeGs1", false, true, true, (text, level, fnc1, eci)
+            => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(text, Rm(level), out var size, new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }) ? size.BufferSize : -1);
+        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink", true, true, false, (text, level, fnc1, eci) =>
         {
-            var data = RmQRCodeGenerator.CreateGs1DigitalLink(text, Rm(level), new RmQRCodeGeneratorOptions { Fnc1 = fnc1 }, null);
+            var data = RmQRCodeGenerator.CreateGs1DigitalLink(text, Rm(level), new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }, null);
             return data.Width * data.Height;
         });
-        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink (options only)", true, true, false, (text, level, fnc1) =>
+        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink (options only)", true, true, false, (text, level, fnc1, eci) =>
         {
-            var options = new RmQRCodeGeneratorOptions { Fnc1 = fnc1 };
+            var options = new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci };
             var data = RmQRCodeGenerator.CreateGs1DigitalLink(text, Rm(level), in options);
             return data.Width * data.Height;
         });
-        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink (destination)", true, true, false, (text, level, fnc1)
-            => RmQRCodeGenerator.CreateGs1DigitalLink(text, Rm(level), new byte[40_000], new RmQRCodeGeneratorOptions { Fnc1 = fnc1 }));
-        yield return () => new("RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink", true, true, true, (text, level, fnc1)
-            => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, Rm(level), out var size, new RmQRCodeGeneratorOptions { Fnc1 = fnc1 }) ? size.BufferSize : -1);
+        yield return () => new("RmQRCodeGenerator.CreateGs1DigitalLink (destination)", true, true, false, (text, level, fnc1, eci)
+            => RmQRCodeGenerator.CreateGs1DigitalLink(text, Rm(level), new byte[40_000], new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }));
+        yield return () => new("RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink", true, true, true, (text, level, fnc1, eci)
+            => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1DigitalLink(text, Rm(level), out var size, new RmQRCodeGeneratorOptions { Fnc1 = fnc1, EciMode = eci }) ? size.BufferSize : -1);
     }
 
     /// <summary>The size the core gives the string the member ends in: the element string under FNC1 in first position, or the URI as plain text.</summary>
@@ -129,6 +131,33 @@ public class Gs1SymbolMemberTest
 
         var byLevel = await Assert.That(() => member.Bytes(refused, 9, default)).ThrowsExactly<ArgumentOutOfRangeException>();
         await Assert.That(byLevel!.ParamName).IsEqualTo("eccLevel");
+    }
+
+    /// <summary>
+    /// A GS1 QR Code carries no ECI header (General Specifications 5.7.2, 5.7.3), so the members that write FNC1 in first
+    /// position refuse any ECI mode but the default, valid or not, as they refuse second position: before the data.
+    /// A Digital Link URI is plain QR, where no such rule holds, so those members write the ECI asked for.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Members))]
+    public async Task EveryMember_AnEciMode_IsRefusedUnderFnc1Only(Member member)
+    {
+        const string valid = "(01)09506000134352(10)ABC123";
+        const string refused = "(01)09506000134353";
+        foreach (var eci in new[] { EciMode.Iso8859_1, EciMode.Utf8, (EciMode)99 })
+        {
+            if (member.IsLink)
+            {
+                if (Enum.IsDefined(eci))
+                    await Assert.That(member.Bytes(valid, 0, default, eci)).IsGreaterThan(0).Because(eci.ToString());
+                continue;
+            }
+
+            var byEci = await Assert.That(() => member.Bytes(valid, 0, default, eci)).ThrowsExactly<ArgumentException>().Because(eci.ToString());
+            await Assert.That(byEci!.ParamName).IsEqualTo("options");
+            var beforeData = await Assert.That(() => member.Bytes(refused, 0, default, eci)).ThrowsExactly<ArgumentException>().Because(eci.ToString());
+            await Assert.That(beforeData!.ParamName).IsEqualTo("options");
+        }
     }
 
     /// <summary>
@@ -522,8 +551,12 @@ public class Gs1SymbolMemberTest
         var rmqrSecond = new RmQRCodeGeneratorOptions { Fnc1 = Fnc1Mode.SecondPosition(1) };
         await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(tooLong, RmQREccLevel.M, out _, rmqrSecond)).ThrowsExactly<ArgumentException>();
         await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(tooLong, (RmQREccLevel)9, out _)).ThrowsExactly<ArgumentOutOfRangeException>();
+        var utf8 = new QRCodeGeneratorOptions { EciMode = EciMode.Utf8 };
+        await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(tooLong, QREccLevel.L, out _, utf8)).ThrowsExactly<ArgumentException>();
+        var rmqrUtf8 = new RmQRCodeGeneratorOptions { EciMode = EciMode.Utf8 };
+        await Assert.That(() => RmQRCodeGenerator.TryGetRequiredBufferSizeGs1(tooLong, RmQREccLevel.M, out _, rmqrUtf8)).ThrowsExactly<ArgumentException>();
 
-        // Second position is refused before the length is looked at. An option Create refuses is one only the
+        // Second position and an ECI mode are refused before the length is looked at. An option Create refuses is one only the
         // check beside the length's answer can report.
         var badQuietZone = new QRCodeGeneratorOptions { QuietZoneSize = -1 };
         await Assert.That(() => QRCodeGenerator.TryGetRequiredBufferSizeGs1(tooLong, QREccLevel.L, out _, badQuietZone)).ThrowsExactly<ArgumentOutOfRangeException>();

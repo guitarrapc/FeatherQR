@@ -11,6 +11,7 @@ Designs for individual features and implementations are recorded in [specs/](spe
 ### Keep dependencies out of the core
 
 The QR code encoding and decoding core uses only the BCL and is separate from external rendering libraries.
+On .NET 10 and later the core references no package, and on .NET Standard only the BCL compatibility packages.
 The packages enforce this boundary.
 A build that adds a dependency to the core fails the package dependency graph check.
 
@@ -18,7 +19,7 @@ A build that adds a dependency to the core fails the package dependency graph ch
 - `FeatherQR.SkiaSharp` references SkiaSharp for rendering.
 
 The name reflects this design.
-"Lightweight" means no dependencies in the core, no allocations on hot paths, and safe behavior under trimming and NativeAOT.
+"Lightweight" means no dependencies in the core outside the BCL, no allocations on hot paths, and safe behavior under trimming and NativeAOT.
 It makes no claim about assembly size.
 
 ### Zero Allocation
@@ -79,11 +80,12 @@ FeatherQRは、C#における最高のQRコードライブラリを目指しま�
 ### コアに依存を作らない
 
 QRコードのエンコードとデコードのコアはBCLだけで実装し、外部レンダリングと分離します。
+.NET 10以降のコアはパッケージを参照せず、.NET StandardではBCLの互換パッケージだけを参照します。
 この境界はパッケージで強制します。コアに依存が加わるビルドは、パッケージの依存グラフを検査するゲートで止まります。
 - `FeatherQR`がQRコードのコア実装であり純粋なC#で、必要なアルゴリズムは自分で実装します。
 - `FeatherQR.SkiaSharp`はレンダラーとしてSkiaSharpを参照するパッケージです。
 
-名前の意味もここにあります。軽量とは、コアに依存がないこと、ホットパスで割り当てをしないこと、トリミングとNativeAOTで安全に動くことです。アセンブリの大きさの主張ではありません。
+名前の意味もここにあります。軽量とは、コアがBCLの外に依存しないこと、ホットパスで割り当てをしないこと、トリミングとNativeAOTで安全に動くことです。アセンブリの大きさの主張ではありません。
 
 ### ゼロアロケーション
 
