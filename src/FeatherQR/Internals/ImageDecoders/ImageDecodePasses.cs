@@ -36,7 +36,7 @@ internal interface ISymbolPass<TInfo> : ILuminanceAttempt<TInfo>
 
 /// <summary>
 /// The passes every image decoder reads an image in: the global threshold, the inverted image, the regional binarization of each polarity, and, for a decoder that has it, a sweep at the midpoint of the grey levels for each polarity whose global pass found no finder.
-/// A decoder with the reduced-scale search then reads the image halved through the same passes, and halved again, when nothing settled and the image is not black and white alone.
+/// A decoder with the reduced-scale search then reads the image halved through the same passes, and halved again, when nothing settled.
 /// </summary>
 /// <remarks>
 /// A pass runs only when the passes before it read nothing. A read ends the sequence, and so does a verdict on the content, except that the negative pass still runs after one from the positive.
@@ -89,9 +89,6 @@ internal static class ImageDecodePasses
         if (AttemptStatus.IsTerminal(status))
             return status;
 
-        // Read before the later passes overwrite the histogram. Black and white alone is a rendered image, left out for what its failures would pay
-        var searchReduced = pass.HasReducedScaleSearch && !RegionalRetry.HoldsOnlyExtremes(histogram);
-
         // One rented buffer for everything past the first pass, taken only on the failure path, so a read and a genuinely
         // short destination stay allocation-free: the inverted image, then each reduced level beside its own inverted image
         var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
@@ -99,7 +96,7 @@ internal static class ImageDecodePasses
         {
             var buffer = rented.AsSpan(0, pixelCount);
             status = DecodeAfterPositive<TPass, TInfo>(ref pass, luminance, histogram, width, height, buffer, destination, status, noFinder, threshold, grey, ref charsWritten, ref info);
-            if (AttemptStatus.IsSettled(status) || !searchReduced)
+            if (AttemptStatus.IsSettled(status) || !pass.HasReducedScaleSearch)
                 return status;
             return DecodeReduced<TPass, TInfo>(ref pass, luminance, histogram, width, height, buffer, destination, status, ref charsWritten, ref info);
         }

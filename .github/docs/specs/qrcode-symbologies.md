@@ -66,7 +66,7 @@ Luminance ──> histogram, counted once
 │                     positive then negative ──> symbol pass each
 ├─ Midpoint           Micro QR and rMQR, for each polarity whose global pass found no finder candidate:
 │                     halfway between its two grey levels ──> full finder sweep ──> symbology pipeline
-└─ Reduced scale      Standard QR, when nothing above settled and the image is not black and white alone:
+└─ Reduced scale      Standard QR, when nothing above settled:
                       the image halved, each pixel the mean of four ──> every pass above on it,
                       then halved again, while its shorter side stays 64 px or more
 

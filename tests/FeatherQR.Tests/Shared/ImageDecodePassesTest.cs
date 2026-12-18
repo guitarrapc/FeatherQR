@@ -601,13 +601,12 @@ public class ImageDecodePassesTest
     }
 
     /// <summary>
-    /// An image of only black and white is not searched reduced, as it is not binarized region by region.
-    /// One grey pixel makes it an image like any other.
+    /// An image of only black and white is searched reduced as one with grey is: noise and dithering are black and white too.
     /// </summary>
     [Test]
-    [Arguments(false, 0)]
+    [Arguments(false, 2)]
     [Arguments(true, 2)]
-    public async Task OnlyBlackAndWhite_IsNotSearchedReduced(bool oneGreyPixel, int levels)
+    public async Task OnlyBlackAndWhite_IsSearchedReduced(bool oneGreyPixel, int levels)
     {
         var luminance = Texture(400, 300);
         for (var i = 0; i < luminance.Length; i++)
