@@ -86,11 +86,15 @@ public class FuzzRunTest
 
             var rows = (await File.ReadAllLinesAsync(report)).Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| ms", StringComparison.Ordinal)).ToArray();
             await Assert.That(rows.Length).IsEqualTo(5);
-            await Assert.That(rows[0]).Contains($"{Target}:6");
-            await Assert.That(rows[1]).Contains($"{Target}:2");
+            // A sleep can overrun by tens of ms on a busy runner, so the order is read from the times, not from the sleeps.
+            var took = rows.Select(r => double.Parse(r.Split('|')[1], CultureInfo.InvariantCulture)).ToArray();
+            await Assert.That(took.Zip(took.Skip(1)).All(p => p.First >= p.Second)).IsTrue();
+            var slow = rows.SingleOrDefault(r => r.Contains($"{Target}:6", StringComparison.Ordinal));
+            await Assert.That(slow).IsNotNull();
+            await Assert.That(rows.Any(r => r.Contains($"{Target}:2", StringComparison.Ordinal))).IsTrue();
             // Two cells, so three bars once the escaped ones are left out.
             await Assert.That(rows.All(r => r.Replace("\\|", "", StringComparison.Ordinal).Count(c => c == '|') == 3)).IsTrue();
-            await Assert.That(rows[0]).Contains("case \\| 6 \\`x\\` \\*y\\*");
+            await Assert.That(slow!).Contains("case \\| 6 \\`x\\` \\*y\\*");
         }
         finally
         {
