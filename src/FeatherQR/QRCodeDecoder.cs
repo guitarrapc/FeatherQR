@@ -149,7 +149,7 @@ public static class QRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners), the Structured Append header when the symbol is one of a set (<see cref="QRCodeDecodeInfo.StructuredAppend"/>) and the FNC1 mode when it carries one (<see cref="QRCodeDecodeInfo.Fnc1"/>).</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -182,7 +182,7 @@ public static class QRCodeDecoder
     /// <param name="destination">Destination buffer for decoded characters. Use <see cref="GetMaxDecodedLength"/> to size it.</param>
     /// <param name="charsWritten">How many characters were written. 0 when the image does not decode, though <paramref name="destination"/> may still hold text from an attempt that was not kept.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners), the Structured Append header when the symbol is one of a set (<see cref="QRCodeDecodeInfo.StructuredAppend"/>) and the FNC1 mode when it carries one (<see cref="QRCodeDecodeInfo.Fnc1"/>).</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -209,7 +209,7 @@ public static class QRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and a QR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -237,7 +237,7 @@ public static class QRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -260,7 +260,7 @@ public static class QRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -291,7 +291,7 @@ public static class QRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -462,7 +462,7 @@ public static class QRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
     /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -495,7 +495,7 @@ public static class QRCodeDecoder
     /// <param name="destination">Destination buffer for the decoded bytes. <see cref="GetMaxDecodedLength"/> sizes it for bytes too.</param>
     /// <param name="bytesWritten">How many bytes were written. 0 when the image does not decode, and <paramref name="destination"/> is then left as it was.</param>
     /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-    /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>

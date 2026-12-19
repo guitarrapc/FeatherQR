@@ -731,18 +731,18 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.ImageDecodeEffort" data-name="featherqr.imagedecodeeffort" data-text="featherqr.imagedecodeeffort public enum imagedecodeeffort : int how much work an image decode spends on a symbol it does not find at once ( effort ).  value standard = 0, every stage the decoder has. for an image read once, and for many images.  value fast = 1, for a caller that retries on the next frame, such as a camera: an image with no symbol in it, or one the decoder fails on, returns sooner, and a few symbols that only the stages left out read are missed. standard qr leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. micro qr and rmqr read as at standard . ">
+        <article class="type" id="FeatherQR.ImageDecodeEffort" data-name="featherqr.imagedecodeeffort" data-text="featherqr.imagedecodeeffort public enum imagedecodeeffort : int how much work an image decode spends on a symbol it does not find at once ( effort ).  value standard = 0, the default, for an image read once and for many images.  value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed, and their image takes longer than at standard , where it reads. standard qr leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. micro qr and rmqr read as at standard . ">
           <h3><a class="anchor" href="#FeatherQR.ImageDecodeEffort" aria-label="Link to FeatherQR.ImageDecodeEffort">#</a><span class="kind">enum</span> <span class="name">ImageDecodeEffort</span></h3>
           <pre class="sig"><code>public enum ImageDecodeEffort : int</code></pre>
           <p class="doc">How much work an image decode spends on a symbol it does not find at once ( Effort ).</p>
           <div class="members">
-            <div class="member" data-text="value standard = 0, every stage the decoder has. for an image read once, and for many images. ">
+            <div class="member" data-text="value standard = 0, the default, for an image read once and for many images. ">
               <pre class="sig"><code>Standard = 0,</code></pre>
-              <p class="doc">Every stage the decoder has. For an image read once, and for many images.</p>
+              <p class="doc">The default, for an image read once and for many images.</p>
             </div>
-            <div class="member" data-text="value fast = 1, for a caller that retries on the next frame, such as a camera: an image with no symbol in it, or one the decoder fails on, returns sooner, and a few symbols that only the stages left out read are missed. standard qr leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. micro qr and rmqr read as at standard . ">
+            <div class="member" data-text="value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed, and their image takes longer than at standard , where it reads. standard qr leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. micro qr and rmqr read as at standard . ">
               <pre class="sig"><code>Fast = 1,</code></pre>
-              <p class="doc">For a caller that retries on the next frame, such as a camera: an image with no symbol in it, or one the decoder fails on, returns sooner, and a few symbols that only the stages left out read are missed. Standard QR leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. Micro QR and rMQR read as at Standard .</p>
+              <p class="doc">For a caller that retries on the next frame, such as a camera. An image with no symbol in it, or one neither effort reads, usually returns sooner. A few symbols that only the stages left out read are missed, and their image takes longer than at Standard , where it reads. Standard QR leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. Micro QR and rMQR read as at Standard .</p>
             </div>
           </div>
         </article>

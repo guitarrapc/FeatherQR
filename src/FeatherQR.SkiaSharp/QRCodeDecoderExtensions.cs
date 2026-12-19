@@ -23,7 +23,7 @@ public static class QRCodeDecoderExtensions
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns><c>true</c> when a QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -40,7 +40,7 @@ public static class QRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
         /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners), the Structured Append header when the symbol is one of a set (<see cref="QRCodeDecodeInfo.StructuredAppend"/>) and the FNC1 mode when it carries one (<see cref="QRCodeDecodeInfo.Fnc1"/>).</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns><c>true</c> when a QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -81,7 +81,7 @@ public static class QRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
         /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns><c>true</c> when a QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -129,7 +129,7 @@ public static class QRCodeDecoderExtensions
         /// </para>
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode and during the reads.</param>
         /// <returns>The result in every case. On a failure <see cref="QRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="QRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -147,7 +147,7 @@ public static class QRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode and during the reads.</param>
         /// <returns>The result in every case. On a failure <see cref="QRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="QRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -170,7 +170,7 @@ public static class QRCodeDecoderExtensions
         /// </para>
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns>The result in every case. On a failure <see cref="QRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="QRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
@@ -186,7 +186,7 @@ public static class QRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns>The result in every case. On a failure <see cref="QRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="QRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
@@ -204,7 +204,7 @@ public static class QRCodeDecoderExtensions
         /// Reads the bitmap's luminance as <see cref="QRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -224,7 +224,7 @@ public static class QRCodeDecoderExtensions
         /// The token is also checked before each symbol the search tries, never inside one symbol's read.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the symbols the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -242,7 +242,7 @@ public static class QRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the symbols the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -263,7 +263,7 @@ public static class QRCodeDecoderExtensions
         /// The synchronous twin of <see cref="DecodeSymbolsAsync(Stream, in ImageDecodeOptions, CancellationToken)"/>, reading the stream as <see cref="Decode(Stream, in ImageDecodeOptions)"/> does. Other limits are given with <see cref="DecodeSymbols(Stream, ImageStreamReadLimits, in ImageDecodeOptions)"/>.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
@@ -279,7 +279,7 @@ public static class QRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <c>default</c> runs every stage (<see cref="ImageDecodeEffort.Standard"/>).</param>
+        /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>

@@ -310,7 +310,7 @@ I/O is asynchronous where the library does it, and nowhere else ([Why the async 
 
 With C# 14 the reads are extension members on the decoders, and on C# 13 and older they are on `QRCodeDecoderExtensions` and its twins. A null `ImageStreamReadLimits` reads under `ImageStreamReadLimits.Default`.
 
-Every image decode, from luminance, a bitmap or a stream, for one symbol or for every symbol, takes `in ImageDecodeOptions options = default`. It is the last parameter, or the last before the token, because the token stays last wherever there is one. `ImageDecodeOptions` is a `record struct` like the generator options, and its `default` runs every stage, so a setting added later must mean that decode at zero. Where a bare `default` could also take a destination span or `ImageStreamReadLimits`, those forms rank below (`OverloadResolutionPriority(-1)`), so it takes the options, and reads the same.
+Every image decode, from luminance, a bitmap or a stream, for one symbol or for every symbol, takes `in ImageDecodeOptions options = default`. It is the last parameter, or the last before the token, because the token stays last wherever there is one. `ImageDecodeOptions` is a `record struct` like the generator options, and its `default` is the decode of a call that passes none (`ImageDecodeEffort.Standard`), so a setting added later must mean that decode at zero. Where a bare `default` could also take a destination span or `ImageStreamReadLimits`, those forms rank below (`OverloadResolutionPriority(-1)`), so it takes the options, and reads the same.
 
 Bytes go in and come out beside text:
 
