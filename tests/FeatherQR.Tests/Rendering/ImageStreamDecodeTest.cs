@@ -473,7 +473,7 @@ public class ImageStreamDecodeTest
     [Test]
     public async Task DefaultInTheSecondPlace_ReadsAlikeOnTheSyncAndAsyncForms()
     {
-        // default binds to the options on both forms
+        // default in the second place is the limits, read as the default ones
         var png = QRCodeImageBuilder.GetPngBytes(Content);
 
         var viaAsync = await QRCodeDecoder.DecodeAsync(new MemoryStream(png), default);
@@ -481,6 +481,60 @@ public class ImageStreamDecodeTest
 
         await Assert.That(viaSync).IsEqualTo(viaAsync);
         await Assert.That(viaSync.Success).IsTrue();
+    }
+
+    /// <param name="Call">A stream read with its limits written as a target-typed <c>new()</c> at the call.</param>
+    public sealed record TargetTypedCall(string Name, Func<Stream, Task> Call)
+    {
+        public async Task<Exception?> Fault(Stream stream)
+        {
+            try
+            {
+                await Call(stream);
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
+        }
+
+        public override string ToString() => Name;
+    }
+
+    public static IEnumerable<Func<TargetTypedCall>> TargetTypedCalls()
+    {
+        yield return () => new("QR Decode", static s => Task.FromResult(QRCodeDecoder.Decode(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("QR DecodeAsync", static s => QRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("QR DecodeAsync, token", static s => QRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("QR DecodeSymbols", static s => Task.FromResult(QRCodeDecoder.DecodeSymbols(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("QR DecodeSymbolsAsync", static s => QRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("QR DecodeSymbolsAsync, token", static s => QRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("Micro Decode", static s => Task.FromResult(MicroQRCodeDecoder.Decode(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("Micro DecodeAsync", static s => MicroQRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("Micro DecodeAsync, token", static s => MicroQRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("Micro DecodeSymbols", static s => Task.FromResult(MicroQRCodeDecoder.DecodeSymbols(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("Micro DecodeSymbolsAsync", static s => MicroQRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("Micro DecodeSymbolsAsync, token", static s => MicroQRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("RmQR Decode", static s => Task.FromResult(RmQRCodeDecoder.Decode(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("RmQR DecodeAsync", static s => RmQRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("RmQR DecodeAsync, token", static s => RmQRCodeDecoder.DecodeAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("RmQR DecodeSymbols", static s => Task.FromResult(RmQRCodeDecoder.DecodeSymbols(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("RmQR DecodeSymbolsAsync", static s => RmQRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("RmQR DecodeSymbolsAsync, token", static s => RmQRCodeDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+        yield return () => new("Every symbology DecodeSymbols", static s => Task.FromResult(SymbolDecoder.DecodeSymbols(s, new() { MaxPixels = 300 * 300 })));
+        yield return () => new("Every symbology DecodeSymbolsAsync", static s => SymbolDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }));
+        yield return () => new("Every symbology DecodeSymbolsAsync, token", static s => SymbolDecoder.DecodeSymbolsAsync(s, new() { MaxPixels = 300 * 300 }, cancellationToken: CancellationToken.None));
+    }
+
+    [Test]
+    [MethodDataSource(nameof(TargetTypedCalls))]
+    public async Task TargetTypedNewInTheSecondPlace_IsTheLimits(TargetTypedCall c)
+    {
+        // The second place of a stream read is its limits, so the lowered pixel limit refuses this image
+        var over = await c.Fault(new ReadStream(PngDeclaring(300, 301)));
+
+        await Assert.That(over is InvalidDataException && over.Message.Contains("300 × 301")).IsTrue();
     }
 
     [Test]

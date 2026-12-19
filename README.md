@@ -942,6 +942,8 @@ await using var photo = File.OpenRead("photo.jpg");
 var result = await QRCodeDecoder.DecodeAsync(photo, limits);
 ```
 
+The limits come before the [decode options](#faster-reads-for-camera-frames). To pass only the options, name them: `QRCodeDecoder.DecodeAsync(photo, options: fast)`.
+
 ## Micro QR and rMQR
 
 Micro QR and rMQR have their own generators, image builders, and decoders, with the same shape as the Standard QR ones. See [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) for the versions and their limits.

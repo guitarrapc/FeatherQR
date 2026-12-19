@@ -102,15 +102,11 @@ namespace FeatherQR.SkiaSharp
 
     public static class MicroQRCodeDecoderExtensions
     {
-        public static MicroQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static MicroQRCodeDecodeResult Decode(Stream image, in ImageDecodeOptions options = null);
+        public static MicroQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
         public static MicroQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap, in ImageDecodeOptions options = null);
-        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, in ImageDecodeOptions options = null);
-        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
+        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, in ImageDecodeOptions options = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = null);
         public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = null);
@@ -133,15 +129,11 @@ namespace FeatherQR.SkiaSharp
 
     public static class QRCodeDecoderExtensions
     {
-        public static QRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static QRCodeDecodeResult Decode(Stream image, in ImageDecodeOptions options = null);
+        public static QRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
         public static QRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap, in ImageDecodeOptions options = null);
-        public static QRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static QRCodeDecodeResult[] DecodeSymbols(Stream image, in ImageDecodeOptions options = null);
-        public static Task<QRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<QRCodeDecodeResult> DecodeAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<QRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<QRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static QRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
+        public static Task<QRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static Task<QRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, in ImageDecodeOptions options = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, out QRCodeDecodeInfo info, in ImageDecodeOptions options = null);
         public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out QRCodeDecodeInfo info, in ImageDecodeOptions options = null);
@@ -172,15 +164,11 @@ namespace FeatherQR.SkiaSharp
 
     public static class RmQRCodeDecoderExtensions
     {
-        public static RmQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static RmQRCodeDecodeResult Decode(Stream image, in ImageDecodeOptions options = null);
+        public static RmQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
         public static RmQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap, in ImageDecodeOptions options = null);
-        public static RmQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static RmQRCodeDecodeResult[] DecodeSymbols(Stream image, in ImageDecodeOptions options = null);
-        public static Task<RmQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<RmQRCodeDecodeResult> DecodeAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<RmQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<RmQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static RmQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
+        public static Task<RmQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static Task<RmQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, in ImageDecodeOptions options = null);
         public static bool TryDecode(SKBitmap bitmap, out string text, out RmQRCodeDecodeInfo info, in ImageDecodeOptions options = null);
         public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out RmQRCodeDecodeInfo info, in ImageDecodeOptions options = null);
@@ -222,10 +210,8 @@ namespace FeatherQR.SkiaSharp
     public static class SymbolDecoderExtensions
     {
         public static SymbolDecodeResult[] DecodeSymbols(SKBitmap bitmap, in ImageDecodeOptions options = null);
-        public static SymbolDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null);
-        public static SymbolDecodeResult[] DecodeSymbols(Stream image, in ImageDecodeOptions options = null);
-        public static Task<SymbolDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
-        public static Task<SymbolDecodeResult[]> DecodeSymbolsAsync(Stream image, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
+        public static SymbolDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null);
+        public static Task<SymbolDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits = null, in ImageDecodeOptions options = null, CancellationToken cancellationToken = null);
     }
 
     public abstract class SymbolImageBuilderBase<TSelf>
