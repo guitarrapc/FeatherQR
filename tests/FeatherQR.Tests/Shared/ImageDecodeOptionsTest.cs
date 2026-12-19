@@ -76,7 +76,7 @@ public class ImageDecodeOptionsTest
     {
         var qr = QRCodeGenerator.Create("FQR 2.0", QREccLevel.M, new QRCodeGeneratorOptions { Version = 3 });
         var (luminance, width, height) = UnevenLightingRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 4, UnevenLight.Ramp, 180f, 0.8f);
-        await Assert.That(UnevenLightingDecodeTest.GlobalAttemptsRead(UnevenLightingDecodeTest.Symbology.StandardQR, luminance, width, height)).IsFalse().Because("a premise: the case needs the regional pass");
+        await Assert.That(UnevenLightingDecodeTest.GlobalAttemptsRead(UnevenLightingDecodeTest.Symbology.StandardQR, luminance, width, height, fast: true)).IsFalse().Because("a premise: at the fast effort the case needs the regional pass");
 
         var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Fast);
 
@@ -84,15 +84,18 @@ public class ImageDecodeOptionsTest
         await Assert.That(text).IsEqualTo("FQR 2.0");
     }
 
-    /// <summary>A black and white symbol under a checkerboard finer than its modules reads at no scale but half (<see cref="ReducedScaleDecodeTest"/>): the fast effort keeps the reduced-scale search.</summary>
+    /// <summary>A black and white symbol under a checkerboard finer than its modules reads in no full-size pass, and first reads at half scale (<see cref="ReducedScaleDecodeTest"/>): the fast effort keeps the reduced-scale search.</summary>
     [Test]
     public async Task StandardQR_FineTexture_FastKeepsTheReducedSearch()
     {
         var qr = QRCodeGenerator.Create("FQR 2.0 REDUCED SCALE", QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = 4 });
         var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 8, cell: 1, dimmed: 0);
-        Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
-        Binarizer.FillHistogram(luminance, histogram);
-        await Assert.That(QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, new char[QRCodeDecoder.GetMaxDecodedLength(40)], out _, out _)).IsNotEqualTo(DecodeStatus.Success).Because("a premise: nothing reads at full size");
+        var fullSize = ReducedScaleDecodeTest.ThroughThePasses(luminance, width, height, reducedScale: false, fast: true);
+        await Assert.That(fullSize.Status).IsNotEqualTo(DecodeStatus.Success).Because("a premise: at the fast effort no pass reads it at full size");
+
+        var searched = ReducedScaleDecodeTest.ThroughThePasses(luminance, width, height, reducedScale: true, fast: true);
+        await Assert.That(searched.Status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(searched.Log.Calls[^1]).IsEqualTo((width / 2, height / 2, DecodeStatus.Success));
 
         var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Fast);
 
@@ -217,6 +220,51 @@ public class ImageDecodeOptionsTest
             await Assert.That(standard.Length).IsEqualTo(1).Because($"scene {i}");
             await Assert.That(fast).IsEquivalentTo(standard, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"scene {i}");
         }
+    }
+
+    /// <summary>
+    /// A clear Micro QR symbol in the lit half beside the dim Standard QR label. Once Micro QR has read, the read of every symbology reads Standard QR again, and that read keeps the effort too: the label reads only at the standard effort.
+    /// </summary>
+    [Test]
+    public async Task Symbols_DimQRBesideAMicroQR_ReadsTheQROnlyAtStandard()
+    {
+        var scene = StandardQRDimLabel();
+        var micro = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 });
+        // Whole-pixel modules in ink at 20, in the middle of the lit half, which is as wide as the image is tall
+        const int pixelsPerModule = 4;
+        var origin = (scene.Height - micro.Size * pixelsPerModule) / 2;
+        for (var y = 0; y < micro.Size * pixelsPerModule; y++)
+        {
+            for (var x = 0; x < micro.Size * pixelsPerModule; x++)
+            {
+                if (micro[y / pixelsPerModule, x / pixelsPerModule])
+                    scene.Luminance[(origin + y) * scene.Width + origin + x] = 20;
+            }
+        }
+
+        string[] both = [$"StandardQR {DimRegionDecodeTest.Content}", "MicroQR 12345"];
+        string[] microOnly = ["MicroQR 12345"];
+        foreach (var (options, expected) in new[] { (ImageDecodeOptions.Default, both), (Fast, microOnly) })
+        {
+            foreach (var read in ReadsOfEverySymbolEntry(scene, options))
+                await Assert.That(read.Symbols).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"{read.Entry} at {options.Effort}");
+        }
+    }
+
+    private static (string Entry, string[] Symbols)[] ReadsOfEverySymbolEntry(DimRegionDecodeTest.Scene scene, ImageDecodeOptions options)
+    {
+        var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
+        var room = new SymbolDecodeResult[4];
+        var bytesRoom = new SymbolDecodeBytesResult[4];
+        var intoRoom = SymbolDecoder.DecodeImageSymbols(luminance, width, height, room, options: options);
+        var bytesIntoRoom = SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, bytesRoom, options: options);
+        return
+        [
+            ("array", SymbolDecoder.DecodeImageSymbols(luminance, width, height, options: options).Select(static s => $"{s.Symbology} {s.Text}").ToArray()),
+            ("room", room.Take(intoRoom).Select(static s => $"{s.Symbology} {s.Text}").ToArray()),
+            ("bytes array", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: options).Select(static s => $"{s.Symbology} {System.Text.Encoding.ASCII.GetString(s.Bytes)}").ToArray()),
+            ("bytes room", bytesRoom.Take(bytesIntoRoom).Select(static s => $"{s.Symbology} {System.Text.Encoding.ASCII.GetString(s.Bytes)}").ToArray()),
+        ];
     }
 
     private delegate DecodeStatus BinarizedDecode(byte[] binarized, int[] histogram, int width, int height);

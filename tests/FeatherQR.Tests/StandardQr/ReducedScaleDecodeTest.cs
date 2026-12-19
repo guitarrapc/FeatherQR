@@ -16,22 +16,22 @@ public class ReducedScaleDecodeTest
     private static QRCodeData Symbol()
         => QRCodeGenerator.Create(Content, QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = QuietZone });
 
-    private sealed class Log
+    internal sealed class Log
     {
         public List<(int Width, int Height, DecodeStatus Status)> Calls { get; } = [];
     }
 
     /// <summary>
-    /// The decoder's own symbol pass (<see cref="QRImageDecoder.DecodeLuminanceCore"/>) through the shared passes, with the reduced-scale search on or off, recording what each call was given and found.
+    /// The decoder's own symbol pass (<see cref="QRImageDecoder.DecodeLuminanceCore"/>) through the shared passes, with the reduced-scale search on or off, at either effort, recording what each call was given and found.
     /// Off, it is the decoder as it reads at full size only, which is the premise of every case here.
     /// </summary>
-    private readonly struct CorePass(Log log, bool reducedScale) : ISymbolPass<QRCodeDecodeInfo>
+    private readonly struct CorePass(Log log, bool reducedScale, bool fast) : ISymbolPass<QRCodeDecodeInfo>
     {
         public bool HasMidpointPass => false;
 
         public bool HasReducedScaleSearch => reducedScale;
 
-        public bool WidensDimBlocks => true;
+        public bool WidensDimBlocks => !fast;
 
         public QRCodeDecodeInfo NotDetected => new(DecodeStatus.NotDetected, 0, default, -1, 0);
 
@@ -47,7 +47,7 @@ public class ReducedScaleDecodeTest
 
         public DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
         {
-            var status = QRImageDecoder.DecodeLuminanceCore(luminance, source, negative, histogram, width, height, destination, out charsWritten, out info);
+            var status = QRImageDecoder.DecodeLuminanceCore(luminance, source, negative, histogram, width, height, destination, out charsWritten, out info, fast);
             log.Calls.Add((width, height, status));
             return status;
         }
@@ -60,10 +60,10 @@ public class ReducedScaleDecodeTest
         }
     }
 
-    private static (DecodeStatus Status, QRCodeDecodeInfo Info, Log Log) ThroughThePasses(byte[] luminance, int width, int height, bool reducedScale)
+    internal static (DecodeStatus Status, QRCodeDecodeInfo Info, Log Log) ThroughThePasses(byte[] luminance, int width, int height, bool reducedScale, bool fast = false)
     {
         var log = new Log();
-        var pass = new CorePass(log, reducedScale);
+        var pass = new CorePass(log, reducedScale, fast);
         var status = ImageDecodePasses.Decode<CorePass, QRCodeDecodeInfo>(ref pass, luminance, width, height, new char[QRCodeDecoder.GetMaxDecodedLength(3)], out _, out var info);
         return (status, info, log);
     }

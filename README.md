@@ -914,7 +914,7 @@ app.MapPost("/scan", async (HttpRequest request, CancellationToken cancellationT
 {
     try
     {
-        var result = await QRCodeDecoder.DecodeAsync(request.Body, cancellationToken);
+        var result = await QRCodeDecoder.DecodeAsync(request.Body, cancellationToken: cancellationToken);
         return result.Success
             ? Results.Text(result.Text)
             : Results.Text(result.Info.Status.ToString(), statusCode: StatusCodes.Status422UnprocessableEntity);

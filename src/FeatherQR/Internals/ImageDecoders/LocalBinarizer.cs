@@ -107,7 +107,7 @@ internal static partial class LocalBinarizer
     /// <remarks>
     /// <paramref name="measured"/> is whether <paramref name="scratch"/> holds the block statistics of this image already. A call that finds it false reads them from the pixels and sets it.
     /// The caller starts it false and passes the same scratch, untouched, with the same image each time.
-    /// <paramref name="widensDimBlocks"/> false leaves out <see cref="WidenDimBlocks"/>, so a dim block between the floors reads as flat. The statistics kept in the scratch are measured that way, so the caller passes the same value each time.
+    /// <paramref name="widensDimBlocks"/> false leaves out <see cref="WidenDimBlocks"/>. The statistics kept in the scratch depend on it, so the caller passes the same value each time.
     /// </remarks>
     internal static bool TryBinarize(ReadOnlySpan<byte> luminance, int width, int height, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, out int darkCount, bool widensDimBlocks = true)
     {

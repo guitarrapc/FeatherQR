@@ -100,7 +100,7 @@ internal static partial class FinderPatternFinder
 
     /// <summary>
     /// <see cref="TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int)"/>, saying whether the list is every row's: false when the stride pass selected the triple and the rows between were never scanned, so each candidate's count is a third of its rows or less.
-    /// With <paramref name="scansSkippedRows"/> false the rows between are never scanned: when the stride pass selects no confirmed triple, its list and its selection are returned with <paramref name="everyRowScanned"/> true, since the caller takes that list as the whole one.
+    /// With <paramref name="scansSkippedRows"/> false the rows between are never scanned, and <paramref name="everyRowScanned"/> is true when the stride pass selects no confirmed triple, so the caller takes the strided list as the whole one.
     /// </summary>
     public static bool TryFind(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> patterns, in GreyLevels grey, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, bool scansSkippedRows = true)
         => TryFindCore(luminance, width, height, threshold, grey, FinderRowKernel.Auto, candidates, out candidateCount, out everyRowScanned, patterns, scansSkippedRows);

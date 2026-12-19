@@ -29,7 +29,7 @@ internal static partial class FinderPatternFinder
     /// <remarks>
     /// It reads the first <see cref="MaxFinderCandidates"/> of the list, the candidates that search would hold, and leaves them in place.
     /// While <paramref name="everyRowScanned"/> is false the list is the strided scan's, and a selection that is none or doubtful scans the skipped rows into the whole list first, as that search does, and sets it.
-    /// With <paramref name="scansSkippedRows"/> false it scans none and sets it all the same, as that search does.
+    /// With <paramref name="scansSkippedRows"/> false it scans none and still sets it.
     /// </remarks>
     internal static bool TrySelectFromList(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, Span<FinderPattern> patterns, bool scansSkippedRows = true)
     {

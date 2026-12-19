@@ -61,7 +61,7 @@ internal static partial class QRImageDecoder
         /// <summary>Where the first round's full-size readings keep their strided rows' hits for the read that follows this one (<see cref="SharedRowHits"/>). Empty when nothing is handed on.</summary>
         public SharedRowHits Shared;
 
-        /// <summary>The fast effort: the rows the strided scan skipped stay unscanned, and the regional binarization leaves out the dim-region rule.</summary>
+        /// <summary>Whether the read is at <see cref="ImageDecodeEffort.Fast"/>.</summary>
         public bool Fast;
 
         public readonly bool IsFull => Growing is null && Count == Symbols.Length;
@@ -234,7 +234,7 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>
-    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult}, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>).
+    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult}, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>). At the fast effort it keeps only the global readings' hits.
     /// </summary>
     internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken = default, Span<SymbolDecodeResult> mixedDestination = default, bool fast = false)
     {
@@ -259,7 +259,7 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>
-    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, ref QRCodeDecodeResult[], int, CancellationToken, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round (<see cref="SharedRowHits"/>).
+    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, ref QRCodeDecodeResult[], int, CancellationToken, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round (<see cref="SharedRowHits"/>). At the fast effort it keeps only the global readings' hits.
     /// </summary>
     internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, ref QRCodeDecodeResult[] room, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken, bool fast = false)
     {
@@ -393,7 +393,7 @@ internal static partial class QRImageDecoder
     /// <remarks>
     /// <paramref name="buffer"/>, one byte a pixel, takes the inverted image and then each binarization, and <paramref name="histogram"/>, the positive's, is overwritten.
     /// <paramref name="firstReading"/> is the negative reading's place in <see cref="SharedRowHits"/>, the regional ones following, or -1 where nothing is handed on.
-    /// At the fast effort the regional readings hand nothing on: they leave out the dim-block rule, which the scans they would hand to keep.
+    /// At the fast effort the regional readings hand nothing on, because they leave out the dim-block rule and the single-finder scan does not.
     /// </remarks>
     private static void DecodeSymbolsAfterPositive(ref SymbolSearch search, scoped ReadOnlySpan<byte> luminance, scoped Span<int> histogram, int width, int height, int scale, scoped Span<byte> buffer, int firstReading)
     {
@@ -569,7 +569,7 @@ internal static partial class QRImageDecoder
     /// </summary>
     /// <remarks>
     /// The two are kept apart so that the one-symbol call carries nothing this entry keeps between symbols. A stage added to one is added to the other, and <c>SeveralSymbolsDecodeTest</c> holds the first symbol of this one to that call's read.
-    /// Rows the strided scan skipped are scanned once a reading, into the whole list, and the candidates they add that a symbol already read takes out leave it at once (<see cref="RemoveCandidatesInside"/>).
+    /// Rows the strided scan skipped are scanned at most once a reading, into the whole list, and the candidates they add that a symbol already read takes out leave it at once (<see cref="RemoveCandidatesInside"/>). At the fast effort they are not scanned.
     /// <paramref name="tried"/> is the triple whose decode gave a verdict on its content, at whichever stage, for a caller that takes its finders out of the list, and empty otherwise.
     /// </remarks>
     private static DecodeStatus DecodeNextSymbol(in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, bool fast, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple tried)
@@ -645,7 +645,6 @@ internal static partial class QRImageDecoder
                     inferred = strideSettled;
                 return result.Report(out charsWritten, out info);
             }
-            // The fast effort leaves the rows between unscanned, and the stages below take the list as it is
             if (!fast)
             {
                 FinderPatternFinder.FindCandidatesInSkippedRows(image.Luminance, image.Width, image.Height, image.Threshold, candidates, ref candidateCount, image.Grey);

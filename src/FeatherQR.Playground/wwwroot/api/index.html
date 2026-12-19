@@ -746,13 +746,13 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.ImageDecodeOptions" data-name="featherqr.imagedecodeoptions" data-text="featherqr.imagedecodeoptions public struct imagedecodeoptions : iequatable&lt;imagedecodeoptions&gt; optional settings for the image decoders. default is the complete default configuration, the decode of a call that passes none, so set only what you need: new imagedecodeoptions { effort = imagedecodeeffort.fast }. a plain value a caller may assign to and copy with with, as the generator options are. each setting's zero is the decode of a call that passes no options. property public imagedecodeeffort effort { get; set; } how much work the decode spends on a symbol it does not find at once. defaults to standard .  property public static imagedecodeoptions default { get; } the default configuration, identical to default. ">
+        <article class="type" id="FeatherQR.ImageDecodeOptions" data-name="featherqr.imagedecodeoptions" data-text="featherqr.imagedecodeoptions public struct imagedecodeoptions : iequatable&lt;imagedecodeoptions&gt; optional settings for the image decoders. default is the complete default configuration, so set only what you need: new imagedecodeoptions { effort = imagedecodeeffort.fast }. each setting's zero is the decode of a call that passes no options. property public imagedecodeeffort effort { get; set; } how much work the decode spends on a symbol it does not find at once. defaults to standard .  property public static imagedecodeoptions default { get; } the default configuration, identical to default. ">
           <h3><a class="anchor" href="#FeatherQR.ImageDecodeOptions" aria-label="Link to FeatherQR.ImageDecodeOptions">#</a><span class="kind">struct</span> <span class="name">ImageDecodeOptions</span></h3>
           <pre class="sig"><code>public struct ImageDecodeOptions : IEquatable&lt;ImageDecodeOptions&gt;</code></pre>
-          <p class="doc">Optional settings for the image decoders. default is the complete default configuration, the decode of a call that passes none, so set only what you need: new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast }.</p>
-          <details class="notes" data-text="a plain value a caller may assign to and copy with with, as the generator options are. each setting's zero is the decode of a call that passes no options.">
+          <p class="doc">Optional settings for the image decoders. default is the complete default configuration, so set only what you need: new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast }.</p>
+          <details class="notes" data-text="each setting's zero is the decode of a call that passes no options.">
             <summary>Notes</summary>
-            <p class="doc remarks">A plain value a caller may assign to and copy with with, as the generator options are. Each setting's zero is the decode of a call that passes no options.</p>
+            <p class="doc remarks">Each setting's zero is the decode of a call that passes no options.</p>
           </details>
           <div class="members">
             <div class="member" data-text="property public imagedecodeeffort effort { get; set; } how much work the decode spends on a symbol it does not find at once. defaults to standard . ">
