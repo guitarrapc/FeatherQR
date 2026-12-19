@@ -172,7 +172,7 @@ public class SymbolDecoderTest
         var stream = new ImageStreamDecodeTest.ReadStream(QRCodeImageBuilder.GetPngBytes("FQR MIXED STREAM"));
 
         // The public call itself, so an exception thrown at the call escapes and fails the test
-        var task = SymbolDecoder.DecodeSymbolsAsync(stream, cancellation.Token);
+        var task = SymbolDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token);
         try
         {
             await task;
@@ -201,7 +201,7 @@ public class SymbolDecoderTest
             },
         };
 
-        var task = SymbolDecoder.DecodeSymbolsAsync(stream, cancellation.Token);
+        var task = SymbolDecoder.DecodeSymbolsAsync(stream, cancellationToken: cancellation.Token);
         await Task.WhenAny(entered.Task, task);
         cancellation.Cancel();
         Exception? caught = null;

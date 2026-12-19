@@ -40,6 +40,8 @@ public class ImageDecodePassesTest
 
         public bool HasReducedScaleSearch => reducedScale;
 
+        public bool WidensDimBlocks => true;
+
         /// <summary>A thousand times the scale on top of the attempt, so a test sees both.</summary>
         public int AtFullScale(in int info, int scale) => info + 1000 * scale;
 

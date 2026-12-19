@@ -11,6 +11,9 @@ internal interface ILuminanceAttempt<TInfo>
     /// and <paramref name="negative"/> says <paramref name="luminance"/> is the binarization of that image's negative, so that its dark pixels are the light ones there.
     /// </summary>
     DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info);
+
+    /// <summary>Whether the regional binarization reads a label in the dim part of an image whose other part is lit (<see cref="LocalBinarizer.TryBinarize(ReadOnlySpan{byte}, int, int, bool, byte, Span{byte}, Span{int}, ref bool, out int, bool)"/>).</summary>
+    bool WidensDimBlocks { get; }
 }
 
 /// <summary>
@@ -71,7 +74,7 @@ internal static class RegionalRetry
     private static DecodeStatus DecodePolarity<TAttempt, TInfo>(ref TAttempt attempt, ReadOnlySpan<byte> luminance, bool negative, byte globalThreshold, Span<byte> binarized, Span<int> scratch, ref bool measured, Span<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info)
         where TAttempt : struct, ILuminanceAttempt<TInfo>
     {
-        if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out var darkCount))
+        if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, globalThreshold, binarized, scratch, ref measured, out var darkCount, attempt.WidensDimBlocks))
         {
             charsWritten = 0;
             info = default!;

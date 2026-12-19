@@ -607,7 +607,7 @@ catch (ArgumentException) { return null; }           // does not fit
 
 ### New in 2.0.0
 
-No migration needed: [plain images without SkiaSharp](../README.md#plain-images-with-featherqr), [binary data](../README.md#binary-data), [async and stream I/O](../README.md#async-and-stream-io), [several symbols in one image](../README.md#several-symbols-in-one-image), [Kanji mode](../README.md#kanji-mode-for-japanese-text), [Structured Append](../README.md#structured-append-one-message-across-several-symbols) and [GS1 data](../README.md#gs1-data).
+No migration needed: [plain images without SkiaSharp](../README.md#plain-images-with-featherqr), [binary data](../README.md#binary-data), [async and stream I/O](../README.md#async-and-stream-io), [several symbols in one image](../README.md#several-symbols-in-one-image), [faster reads for camera frames](../README.md#faster-reads-for-camera-frames), [Kanji mode](../README.md#kanji-mode-for-japanese-text), [Structured Append](../README.md#structured-append-one-message-across-several-symbols) and [GS1 data](../README.md#gs1-data).
 
 ### Upgrading from a 2.0.0 prerelease
 
@@ -621,6 +621,12 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 | Up to | Prerelease | 2.0.0 |
 |---|---|---|
+| rc.2 | `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token)`, also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder` | `DecodeImageSymbols(luminance, width, height, cancellationToken: token)`. The [decode options](../README.md#faster-reads-for-camera-frames) come before the token |
+| rc.2 | `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, destination, token)`, also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder` | `DecodeImageSymbols(luminance, width, height, destination, cancellationToken: token)` |
+| rc.2 | `QRCodeDecoder.DecodeAsync(stream, token)`, also `DecodeSymbolsAsync`, Micro QR, rMQR and `SymbolDecoder` | `DecodeAsync(stream, cancellationToken: token)` |
+| rc.2 | `QRCodeDecoder.DecodeAsync(stream, limits, token)`, also `DecodeSymbolsAsync`, Micro QR, rMQR and `SymbolDecoder` | `DecodeAsync(stream, limits, cancellationToken: token)`. Leaving out `limits` reads under the default limits |
+| rc.2 | `QRCodeDecoder.Decode(stream, new() { MaxPixels = 1_000_000 })` and `DecodeAsync(stream, new() { MaxPixels = 1_000_000 }, token)`, also `DecodeSymbols`, `DecodeSymbolsAsync`, Micro QR, rMQR and `SymbolDecoder` | `Decode(stream, new ImageStreamReadLimits { MaxPixels = 1_000_000 })` and `DecodeAsync(stream, new ImageStreamReadLimits { MaxPixels = 1_000_000 }, cancellationToken: token)`. A bare `new()` there is now `ImageDecodeOptions`, with the token named too |
+| rc.2 | `QRCodeDecoder.DecodeImageSymbols` passed as a method group, also the other image decode methods | A lambda: `(l, w, h, d, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, d, cancellationToken: t)` |
 | rc.2 | `SymbolRenderer.GetFinderPatternRect(data, i, area)`. Up to preview.9: `patternIndex:` and `renderArea:` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
 | rc.2 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
 | rc.2 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using FeatherQR.SkiaSharp.Internals;
 using SkiaSharp;
 using FeatherQR.Internals.ImageDecoders;
@@ -22,25 +23,27 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
-        public static bool TryDecode(SKBitmap bitmap, out string text)
-            => TryDecode(bitmap, out text, out _);
+        public static bool TryDecode(SKBitmap bitmap, out string text, in ImageDecodeOptions options = default)
+            => TryDecode(bitmap, out text, out _, options);
 
         /// <summary>
         /// Finds and decodes a Micro QR code in a bitmap, and reports what it found.
         /// </summary>
         /// <remarks>
-        /// See <see cref="TryDecode(SKBitmap, out string)"/> for the supported image envelope.
+        /// See <see cref="TryDecode(SKBitmap, out string, in ImageDecodeOptions)"/> for the supported image envelope.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
         /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners).</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
-        public static bool TryDecode(SKBitmap bitmap, out string text, out MicroQRCodeDecodeInfo info)
+        public static bool TryDecode(SKBitmap bitmap, out string text, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
         {
             if (bitmap is null)
                 throw new ArgumentNullException(nameof(bitmap));
@@ -61,7 +64,7 @@ public static class MicroQRCodeDecoderExtensions
             {
                 var luminance = rented.AsSpan(0, pixelCount);
                 BitmapLuminanceConverter.Convert(bitmap, luminance);
-                return MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out info);
+                return MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out info, options);
             }
             finally
             {
@@ -73,15 +76,16 @@ public static class MicroQRCodeDecoderExtensions
         /// Finds a Micro QR code in a bitmap and decodes its bytes, as they are in the symbol, with no charset applied.
         /// </summary>
         /// <remarks>
-        /// The bitmap is searched as <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo)"/> searches it, and the bytes are read as <see cref="MicroQRCodeDecoder.TryDecodeBytes(MicroQRCodeData, out byte[], out MicroQRCodeDecodeInfo)"/> reads them.
+        /// The bitmap is searched as <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> searches it, and the bytes are read as <see cref="MicroQRCodeDecoder.TryDecodeBytes(MicroQRCodeData, out byte[], out MicroQRCodeDecodeInfo)"/> reads them.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
-        /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo)"/> reports.</param>
+        /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
-        public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out MicroQRCodeDecodeInfo info)
+        public static bool TryDecodeBytes(SKBitmap bitmap, out byte[] bytes, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
         {
             if (bitmap is null)
                 throw new ArgumentNullException(nameof(bitmap));
@@ -102,7 +106,7 @@ public static class MicroQRCodeDecoderExtensions
             {
                 var luminance = rented.AsSpan(0, pixelCount);
                 BitmapLuminanceConverter.Convert(bitmap, luminance);
-                return MicroQRCodeDecoder.TryDecodeImageBytes(luminance, width, height, out bytes, out info);
+                return MicroQRCodeDecoder.TryDecodeImageBytes(luminance, width, height, out bytes, out info, options);
             }
             finally
             {
@@ -116,43 +120,46 @@ public static class MicroQRCodeDecoderExtensions
         /// <para>
         /// The stream is read to its end through its asynchronous reads alone, so the call reads a stream that refuses synchronous reads, such as a server's request body.
         /// A <see cref="MemoryStream"/> whose buffer is exposed is read in place instead, with no call to its reads.
-        /// The image is then decoded as <see cref="SKBitmap.Decode(Stream)"/> decodes it, with no EXIF orientation applied, and read as <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo)"/> reads that bitmap.
+        /// The image is then decoded as <see cref="SKBitmap.Decode(Stream)"/> decodes it, with no EXIF orientation applied, and read as <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> reads that bitmap.
         /// Called on a thread with a synchronization context, such as a UI thread, or under a task scheduler of the caller's own, the call decodes on the thread pool, so the caller can await it where it is.
         /// There it decodes a copy of an exposed <see cref="MemoryStream"/>'s buffer, so the buffer may be reused once the call returns.
         /// </para>
         /// <para>
         /// The read takes the limits of <see cref="ImageStreamReadLimits.Default"/>: a stream of more than 64 MiB, or an image whose header declares more than 16,777,216 pixels (4,096 × 4,096), is refused before any pixel is allocated.
-        /// Other limits are given with <see cref="DecodeAsync(Stream, ImageStreamReadLimits, CancellationToken)"/>, and a larger image can also be decoded into an <see cref="SKBitmap"/> and read with <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo)"/>.
+        /// Other limits are given with <see cref="DecodeAsync(Stream, ImageStreamReadLimits, in ImageDecodeOptions, CancellationToken)"/>, and a larger image can also be decoded into an <see cref="SKBitmap"/> and read with <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/>.
         /// </para>
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode and during the reads.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Faults the task when the stream holds no image that can be decoded, or one past the limits.</exception>
         /// <exception cref="OperationCanceledException">Cancels the task when <paramref name="cancellationToken"/> is canceled.</exception>
-        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, CancellationToken cancellationToken = default)
-            => DecodeAsync(image, ImageStreamReadLimits.Default, cancellationToken);
+        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
+            => DecodeAsync(image, ImageStreamReadLimits.Default, options, cancellationToken);
 
         /// <summary>
         /// Reads an image from a stream asynchronously under the limits given, and finds and decodes a Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// Reads as <see cref="DecodeAsync(Stream, CancellationToken)"/> does, with <paramref name="limits"/> in place of the default ones.
+        /// Reads as <see cref="DecodeAsync(Stream, in ImageDecodeOptions, CancellationToken)"/> does, with <paramref name="limits"/> in place of the default ones.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode and during the reads.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Faults the task when the stream holds no image that can be decoded, or one past the limits.</exception>
         /// <exception cref="OperationCanceledException">Cancels the task when <paramref name="cancellationToken"/> is canceled.</exception>
-        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits, CancellationToken cancellationToken = default)
+        [OverloadResolutionPriority(-1)]
+        public static Task<MicroQRCodeDecodeResult> DecodeAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
         {
             EncodedImage.ThrowIfUnreadable(image);
-            return EncodedImage.ReadAsync(image, limits ?? ImageStreamReadLimits.Default, ReadOne, cancellationToken);
+            return EncodedImage.ReadAsync(image, limits ?? ImageStreamReadLimits.Default, options, ReadOne, cancellationToken);
         }
 
         /// <summary>
@@ -160,131 +167,139 @@ public static class MicroQRCodeDecoderExtensions
         /// </summary>
         /// <remarks>
         /// <para>
-        /// The synchronous twin of <see cref="DecodeAsync(Stream, CancellationToken)"/>, reading the stream through its synchronous reads under the same limits. Other limits are given with <see cref="Decode(Stream, ImageStreamReadLimits)"/>.
+        /// The synchronous twin of <see cref="DecodeAsync(Stream, in ImageDecodeOptions, CancellationToken)"/>, reading the stream through its synchronous reads under the same limits. Other limits are given with <see cref="Decode(Stream, ImageStreamReadLimits, in ImageDecodeOptions)"/>.
         /// </para>
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Thrown when the stream holds no image that can be decoded, or one past the limits.</exception>
-        public static MicroQRCodeDecodeResult Decode(Stream image)
-            => Decode(image, ImageStreamReadLimits.Default);
+        public static MicroQRCodeDecodeResult Decode(Stream image, in ImageDecodeOptions options = default)
+            => Decode(image, ImageStreamReadLimits.Default, options);
 
         /// <summary>
         /// Reads an image from a stream under the limits given, and finds and decodes a Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// Reads as <see cref="Decode(Stream)"/> does, with <paramref name="limits"/> in place of the default ones.
+        /// Reads as <see cref="Decode(Stream, in ImageDecodeOptions)"/> does, with <paramref name="limits"/> in place of the default ones.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Thrown when the stream holds no image that can be decoded, or one past the limits.</exception>
-        public static MicroQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits)
+        public static MicroQRCodeDecodeResult Decode(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = default)
         {
             EncodedImage.ThrowIfUnreadable(image);
-            return EncodedImage.Read(image, limits ?? ImageStreamReadLimits.Default, ReadOne);
+            return EncodedImage.Read(image, limits ?? ImageStreamReadLimits.Default, options, ReadOne);
         }
 
         /// <summary>
         /// Finds and decodes every Micro QR code in a bitmap.
         /// </summary>
         /// <remarks>
-        /// Reads the bitmap's luminance as <see cref="MicroQRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
+        /// Reads the bitmap's luminance as <see cref="MicroQRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
-        public static MicroQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap)
+        public static MicroQRCodeDecodeResult[] DecodeSymbols(SKBitmap bitmap, in ImageDecodeOptions options = default)
         {
             if (bitmap is null)
                 throw new ArgumentNullException(nameof(bitmap));
 
-            return DecodeEverySymbol(bitmap, CancellationToken.None);
+            return DecodeEverySymbol(bitmap, CancellationToken.None, options);
         }
 
         /// <summary>
         /// Reads an image from a stream asynchronously, and finds and decodes every Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// Reads the stream as <see cref="DecodeAsync(Stream, CancellationToken)"/> does, under the same limits, and the bitmap as <see cref="DecodeSymbols(SKBitmap)"/> does. Other limits are given with <see cref="DecodeSymbolsAsync(Stream, ImageStreamReadLimits, CancellationToken)"/>.
+        /// Reads the stream as <see cref="DecodeAsync(Stream, in ImageDecodeOptions, CancellationToken)"/> does, under the same limits, and the bitmap as <see cref="DecodeSymbols(SKBitmap, in ImageDecodeOptions)"/> does. Other limits are given with <see cref="DecodeSymbolsAsync(Stream, ImageStreamReadLimits, in ImageDecodeOptions, CancellationToken)"/>.
         /// The token is also checked before each finder candidate the search tries, never inside one candidate's read.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the candidates the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Faults the task when the stream holds no image that can be decoded, or one past the limits.</exception>
         /// <exception cref="OperationCanceledException">Cancels the task when <paramref name="cancellationToken"/> is canceled.</exception>
-        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, CancellationToken cancellationToken = default)
-            => DecodeSymbolsAsync(image, ImageStreamReadLimits.Default, cancellationToken);
+        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
+            => DecodeSymbolsAsync(image, ImageStreamReadLimits.Default, options, cancellationToken);
 
         /// <summary>
         /// Reads an image from a stream asynchronously under the limits given, and finds and decodes every Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// Reads as <see cref="DecodeSymbolsAsync(Stream, CancellationToken)"/> does, with <paramref name="limits"/> in place of the default ones.
+        /// Reads as <see cref="DecodeSymbolsAsync(Stream, in ImageDecodeOptions, CancellationToken)"/> does, with <paramref name="limits"/> in place of the default ones.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the candidates the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Faults the task when the stream holds no image that can be decoded, or one past the limits.</exception>
         /// <exception cref="OperationCanceledException">Cancels the task when <paramref name="cancellationToken"/> is canceled.</exception>
-        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, CancellationToken cancellationToken = default)
+        [OverloadResolutionPriority(-1)]
+        public static Task<MicroQRCodeDecodeResult[]> DecodeSymbolsAsync(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
         {
             EncodedImage.ThrowIfUnreadable(image);
-            return EncodedImage.ReadAsync(image, limits ?? ImageStreamReadLimits.Default, DecodeEverySymbol, cancellationToken);
+            return EncodedImage.ReadAsync(image, limits ?? ImageStreamReadLimits.Default, options, DecodeEverySymbol, cancellationToken);
         }
 
         /// <summary>
         /// Reads an image from a stream, and finds and decodes every Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// The synchronous twin of <see cref="DecodeSymbolsAsync(Stream, CancellationToken)"/>, reading the stream as <see cref="Decode(Stream)"/> does. Other limits are given with <see cref="DecodeSymbols(Stream, ImageStreamReadLimits)"/>.
+        /// The synchronous twin of <see cref="DecodeSymbolsAsync(Stream, in ImageDecodeOptions, CancellationToken)"/>, reading the stream as <see cref="Decode(Stream, in ImageDecodeOptions)"/> does. Other limits are given with <see cref="DecodeSymbols(Stream, ImageStreamReadLimits, in ImageDecodeOptions)"/>.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Thrown when the stream holds no image that can be decoded, or one past the limits.</exception>
-        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image)
-            => DecodeSymbols(image, ImageStreamReadLimits.Default);
+        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, in ImageDecodeOptions options = default)
+            => DecodeSymbols(image, ImageStreamReadLimits.Default, options);
 
         /// <summary>
         /// Reads an image from a stream under the limits given, and finds and decodes every Micro QR code in it.
         /// </summary>
         /// <remarks>
-        /// Reads as <see cref="DecodeSymbols(Stream)"/> does, with <paramref name="limits"/> in place of the default ones.
+        /// Reads as <see cref="DecodeSymbols(Stream, in ImageDecodeOptions)"/> does, with <paramref name="limits"/> in place of the default ones.
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
+        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
         /// <exception cref="InvalidDataException">Thrown when the stream holds no image that can be decoded, or one past the limits.</exception>
-        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits)
+        public static MicroQRCodeDecodeResult[] DecodeSymbols(Stream image, ImageStreamReadLimits? limits, in ImageDecodeOptions options = default)
         {
             EncodedImage.ThrowIfUnreadable(image);
-            return EncodedImage.Read(image, limits ?? ImageStreamReadLimits.Default, DecodeEverySymbol);
+            return EncodedImage.Read(image, limits ?? ImageStreamReadLimits.Default, options, DecodeEverySymbol);
         }
     }
 
-    private static MicroQRCodeDecodeResult ReadOne(SKBitmap bitmap, CancellationToken _)
+    private static MicroQRCodeDecodeResult ReadOne(SKBitmap bitmap, CancellationToken _, ImageDecodeOptions options)
     {
-        MicroQRCodeDecoder.TryDecode(bitmap, out var text, out var info);
+        MicroQRCodeDecoder.TryDecode(bitmap, out var text, out var info, options);
         return new MicroQRCodeDecodeResult(text, info);
     }
 
     /// <summary>Every Micro QR code in a bitmap, the token checked between the candidates the search tries.</summary>
-    internal static MicroQRCodeDecodeResult[] DecodeEverySymbol(SKBitmap bitmap, CancellationToken cancellationToken)
+    internal static MicroQRCodeDecodeResult[] DecodeEverySymbol(SKBitmap bitmap, CancellationToken cancellationToken, ImageDecodeOptions options = default)
     {
         var width = bitmap.Width;
         var height = bitmap.Height;
@@ -298,7 +313,7 @@ public static class MicroQRCodeDecoderExtensions
         {
             var luminance = rented.AsSpan(0, pixelCount);
             BitmapLuminanceConverter.Convert(bitmap, luminance);
-            return MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken);
+            return MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, options, cancellationToken);
         }
         finally
         {

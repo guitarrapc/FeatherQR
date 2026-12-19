@@ -1,0 +1,291 @@
+using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.MicroQR;
+using FeatherQR.Internals.StandardQR;
+
+namespace FeatherQR.Tests;
+
+/// <summary>
+/// <see cref="ImageDecodeOptions"/>: the default is the standard effort, and the fast effort leaves out Standard QR's scan of the rows the strided scan skipped and its dim-region rule, keeping every pass.
+/// Micro QR and rMQR read the same at either effort.
+/// </summary>
+public class ImageDecodeOptionsTest
+{
+    internal static readonly ImageDecodeOptions Fast = new() { Effort = ImageDecodeEffort.Fast };
+
+    [Test]
+    public async Task Default_IsTheStandardEffort()
+    {
+        await Assert.That(ImageDecodeOptions.Default).IsEqualTo(default(ImageDecodeOptions));
+        await Assert.That(ImageDecodeOptions.Default.Effort).IsEqualTo(ImageDecodeEffort.Standard);
+        await Assert.That(Fast).IsNotEqualTo(ImageDecodeOptions.Default);
+        await Assert.That(Fast with { Effort = ImageDecodeEffort.Standard }).IsEqualTo(ImageDecodeOptions.Default);
+    }
+
+    [Test]
+    [Arguments(-1)]
+    [Arguments(2)]
+    public async Task Effort_Undefined_Throws(int effort)
+    {
+        await Assert.That(() => new ImageDecodeOptions { Effort = (ImageDecodeEffort)effort }).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>A Standard QR label in the dim part of a photograph (<see cref="DimRegionDecodeTest"/>), which only the dim-region rule reads.</summary>
+    internal static DimRegionDecodeTest.Scene StandardQRDimLabel()
+    {
+        var qr = QRCodeGenerator.Create(DimRegionDecodeTest.Content, QREccLevel.M, new QRCodeGeneratorOptions { Version = 3 });
+        return DimRegionDecodeTest.Render((row, column) => qr[row, column], qr.Size, 4f, 0f);
+    }
+
+    /// <summary>Every core entry that reads Standard QR from an image takes the effort: each reads the dim label at the standard effort and leaves it at the fast one.</summary>
+    [Test]
+    public async Task StandardQR_DimLabel_EveryEntryLeavesItAtFast()
+    {
+        var scene = StandardQRDimLabel();
+
+        await Assert.That(ReadsOfEveryEntry(scene, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(ReadsOfEveryEntry(scene, Fast)).IsEquivalentTo(Enumerable.Repeat(0, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    private static int[] ReadsOfEveryEntry(DimRegionDecodeTest.Scene scene, ImageDecodeOptions options)
+    {
+        var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
+        var chars = new char[QRCodeDecoder.GetMaxDecodedLength(40)];
+        var bytes = new byte[4096];
+        return
+        [
+            QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _, options) ? 1 : 0,
+            QRCodeDecoder.TryDecodeImage(luminance, width, height, chars, out _, out _, options) ? 1 : 0,
+            QRCodeDecoder.TryDecodeImageBytes(luminance, width, height, out byte[] _, out _, options) ? 1 : 0,
+            QRCodeDecoder.TryDecodeImageBytes(luminance, width, height, bytes, out _, out _, options) ? 1 : 0,
+            QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: options).Length,
+            QRCodeDecoder.DecodeImageSymbols(luminance, width, height, new QRCodeDecodeResult[4], options: options),
+            QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: options).Length,
+            QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new QRCodeDecodeBytesResult[4], options: options),
+            SymbolDecoder.DecodeImageSymbols(luminance, width, height, options: options).Length,
+            SymbolDecoder.DecodeImageSymbols(luminance, width, height, new SymbolDecodeResult[4], options: options),
+            SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: options).Length,
+            SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[4], options: options),
+        ];
+    }
+
+    /// <summary>
+    /// A symbol lit by a ramp, which neither global polarity reads (<see cref="UnevenLightingDecodeTest"/>): the fast effort keeps the regional pass, whose binarization without the dim-region rule reads it.
+    /// </summary>
+    [Test]
+    public async Task StandardQR_UnevenLight_FastKeepsTheRegionalPass()
+    {
+        var qr = QRCodeGenerator.Create("FQR 2.0", QREccLevel.M, new QRCodeGeneratorOptions { Version = 3 });
+        var (luminance, width, height) = UnevenLightingRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 4, UnevenLight.Ramp, 180f, 0.8f);
+        await Assert.That(UnevenLightingDecodeTest.GlobalAttemptsRead(UnevenLightingDecodeTest.Symbology.StandardQR, luminance, width, height, fast: true)).IsFalse().Because("a premise: at the fast effort the case needs the regional pass");
+
+        var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Fast);
+
+        await Assert.That(success).IsTrue().Because(info.Status.ToString());
+        await Assert.That(text).IsEqualTo("FQR 2.0");
+    }
+
+    /// <summary>A black and white symbol under a checkerboard finer than its modules reads in no full-size pass, and first reads at half scale (<see cref="ReducedScaleDecodeTest"/>): the fast effort keeps the reduced-scale search.</summary>
+    [Test]
+    public async Task StandardQR_FineTexture_FastKeepsTheReducedSearch()
+    {
+        var qr = QRCodeGenerator.Create("FQR 2.0 REDUCED SCALE", QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(3), QuietZoneSize = 4 });
+        var (luminance, width, height) = FineTextureRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 8, cell: 1, dimmed: 0);
+        var fullSize = ReducedScaleDecodeTest.ThroughThePasses(luminance, width, height, reducedScale: false, fast: true);
+        await Assert.That(fullSize.Status).IsNotEqualTo(DecodeStatus.Success).Because("a premise: at the fast effort no pass reads it at full size");
+
+        var searched = ReducedScaleDecodeTest.ThroughThePasses(luminance, width, height, reducedScale: true, fast: true);
+        await Assert.That(searched.Status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(searched.Log.Calls[^1]).IsEqualTo((width / 2, height / 2, DecodeStatus.Success));
+
+        var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Fast);
+
+        await Assert.That(success).IsTrue().Because(info.Status.ToString());
+        await Assert.That(text).IsEqualTo("FQR 2.0 REDUCED SCALE");
+    }
+
+    /// <summary>
+    /// A symbol missing a finder: the strided scan selects no triple from the two left. At the standard effort the finder search scans the rows the stride skipped, and with them left out its list is the strided scan's, row hits and all.
+    /// </summary>
+    [Test]
+    public async Task FinderSearch_NoStridedTriple_ScansTheSkippedRowsOnlyWhenAsked()
+    {
+        var qr = QRCodeGenerator.Create("FQR 2.0", QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(1), QuietZoneSize = 4 });
+        // The top-right finder and its separator left light
+        bool IsDark(int row, int column) => !(row < 12 && column >= qr.Size - 12) && qr[row, column];
+        var (luminance, width, height) = NearestNeighbourRenderer.Render(IsDark, qr.Size, qr.Size, 4f, 0f, 0f);
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var patterns = new FinderPattern[3];
+        var strided = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var stridedCount = FinderPatternFinder.FindCandidatesStrided(luminance, width, height, threshold, strided, grey);
+        await Assert.That(stridedCount).IsEqualTo(2).Because("a premise: the two finders drawn, and nothing else");
+
+        var standard = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var standardFound = FinderPatternFinder.TryFind(luminance, width, height, threshold, patterns, grey, standard, out var standardCount, out var standardEveryRow);
+        var fast = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var fastFound = FinderPatternFinder.TryFind(luminance, width, height, threshold, patterns, grey, fast, out var fastCount, out var fastEveryRow, scansSkippedRows: false);
+
+        await Assert.That(standardFound).IsFalse();
+        await Assert.That(fastFound).IsFalse();
+        await Assert.That(standardEveryRow).IsTrue();
+        await Assert.That(fastEveryRow).IsTrue().Because("no row is scanned after the list returned");
+        await Assert.That(fast.AsSpan(0, fastCount).ToArray()).IsEquivalentTo(strided.AsSpan(0, stridedCount).ToArray(), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(standard.AsSpan(0, standardCount).ToArray().Sum(static f => f.Count)).IsGreaterThan(fast.AsSpan(0, fastCount).ToArray().Sum(static f => f.Count));
+    }
+
+    /// <summary>
+    /// The tall image whose strided triple fails and whose symbol reads once the skipped rows are scanned (<see cref="TripleSelectionDecodeTest"/>): at the fast effort the stages leave those rows unscanned, in the one-symbol call and in the several-symbol one, and the image halved is undersampled too.
+    /// </summary>
+    [Test]
+    public async Task StandardQR_UndersampledStrideList_FastLeavesTheSkippedRows()
+    {
+        var (luminance, width, height, _) = TripleSelectionDecodeTest.RenderTall(destroyData: false);
+        var histogram = new int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, histogram);
+        var destination = new char[QRCodeDecoder.GetMaxDecodedLength(40)];
+
+        var standard = QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, destination, out _, out _);
+        var fast = QRImageDecoder.DecodeLuminanceCore(luminance, histogram, width, height, destination, out _, out _, fast: true);
+        var standardSymbols = QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length;
+        var fastSymbols = QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length;
+        var fastRead = QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _, Fast);
+
+        await Assert.That(standard).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(fast).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(standardSymbols).IsEqualTo(1);
+        await Assert.That(fastSymbols).IsEqualTo(0);
+        await Assert.That(fastRead).IsFalse();
+    }
+
+    /// <summary>The dim labels of Micro QR and rMQR need the dim-region rule too, and read the same at either effort.</summary>
+    [Test]
+    public async Task MicroQR_DimLabel_ReadsTheSameAtFast()
+    {
+        var qr = MicroQRCodeGenerator.Create("MICRO DIM", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 4 });
+        var scene = DimRegionDecodeTest.Render((row, column) => qr[row, column], qr.Size, 4f, 0f);
+        await Assert.That(RegionalReadsWithoutTheDimRule(scene, static (binarized, histogram, width, height) => MicroQRImageDecoder.DecodeLuminanceCore(binarized, histogram, width, height, new char[64], out _, out _))).IsFalse().Because("a premise: the case needs the dim-region rule");
+
+        var standard = MicroQRCodeDecoder.TryDecodeImage(scene.Luminance, scene.Width, scene.Height, out var standardText, out var standardInfo);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(scene.Luminance, scene.Width, scene.Height, out var fastText, out var fastInfo, Fast);
+        var fastSymbols = MicroQRCodeDecoder.DecodeImageSymbols(scene.Luminance, scene.Width, scene.Height, options: Fast);
+
+        await Assert.That(standard).IsTrue().Because(standardInfo.Status.ToString());
+        await Assert.That(fast).IsTrue();
+        await Assert.That(fastText).IsEqualTo(standardText);
+        await Assert.That(fastInfo).IsEqualTo(standardInfo);
+        await Assert.That(fastSymbols.Length).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task RmQR_DimLabel_ReadsTheSameAtFast()
+    {
+        var qr = RmQRCodeGenerator.Create("RMQR DIM", RmQREccLevel.M, new RmQRCodeGeneratorOptions { QuietZoneSize = 4 });
+        // A square label, the symbol across its top
+        var scene = DimRegionDecodeTest.Render((row, column) => row < qr.Height && qr[row, column], qr.Width, 4f, 0f);
+        await Assert.That(RegionalReadsWithoutTheDimRule(scene, static (binarized, histogram, width, height) => Internals.RmQR.RmQRImageDecoder.DecodeLuminanceCore(binarized, histogram, width, height, new char[64], out _, out _))).IsFalse().Because("a premise: the case needs the dim-region rule");
+
+        var standard = RmQRCodeDecoder.TryDecodeImage(scene.Luminance, scene.Width, scene.Height, out var standardText, out var standardInfo);
+        var fast = RmQRCodeDecoder.TryDecodeImage(scene.Luminance, scene.Width, scene.Height, out var fastText, out var fastInfo, Fast);
+        var fastSymbols = RmQRCodeDecoder.DecodeImageSymbols(scene.Luminance, scene.Width, scene.Height, options: Fast);
+
+        await Assert.That(standard).IsTrue().Because(standardInfo.Status.ToString());
+        await Assert.That(fast).IsTrue();
+        await Assert.That(fastText).IsEqualTo(standardText);
+        await Assert.That(fastInfo).IsEqualTo(standardInfo);
+        await Assert.That(fastSymbols.Length).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// A read of every symbology hands the Standard QR readings' row hits to the Micro QR and rMQR scans of the same readings.
+    /// At Fast the Standard QR regional readings leave the dim-region rule out, so the Micro QR and rMQR scans must not take their hits.
+    /// Taking them, each of these labels read with other corners than at Standard.
+    /// </summary>
+    [Test]
+    public async Task Symbols_MicroQRAndRmQRDimLabels_ReadTheSameAtFast()
+    {
+        var micro = MicroQRCodeGenerator.Create("MICRO DIM", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 4 });
+        var rmqr = RmQRCodeGenerator.Create("RMQR DIM", RmQREccLevel.M, new RmQRCodeGeneratorOptions { QuietZoneSize = 4 });
+        DimRegionDecodeTest.Scene[] scenes =
+        [
+            DimRegionDecodeTest.Render((row, column) => micro[row, column], micro.Size, 4f, 15f),
+            DimRegionDecodeTest.Render((row, column) => micro[row, column], micro.Size, 8f, 30f),
+            DimRegionDecodeTest.Render((row, column) => row < rmqr.Height && rmqr[row, column], rmqr.Width, 3f, 15f),
+            DimRegionDecodeTest.Render((row, column) => row < rmqr.Height && rmqr[row, column], rmqr.Width, 4f, 30f),
+        ];
+        for (var i = 0; i < scenes.Length; i++)
+        {
+            var scene = scenes[i];
+            var standard = SymbolDecoder.DecodeImageSymbols(scene.Luminance, scene.Width, scene.Height).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+            var fast = SymbolDecoder.DecodeImageSymbols(scene.Luminance, scene.Width, scene.Height, Fast).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+
+            await Assert.That(standard.Length).IsEqualTo(1).Because($"scene {i}");
+            await Assert.That(fast).IsEquivalentTo(standard, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"scene {i}");
+        }
+    }
+
+    /// <summary>
+    /// A clear Micro QR symbol in the lit half beside the dim Standard QR label. Once Micro QR has read, the read of every symbology reads Standard QR again, and that read keeps the effort too: the label reads only at the standard effort.
+    /// </summary>
+    [Test]
+    public async Task Symbols_DimQRBesideAMicroQR_ReadsTheQROnlyAtStandard()
+    {
+        var scene = StandardQRDimLabel();
+        var micro = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 });
+        // Whole-pixel modules in ink at 20, in the middle of the lit half, which is as wide as the image is tall
+        const int pixelsPerModule = 4;
+        var origin = (scene.Height - micro.Size * pixelsPerModule) / 2;
+        for (var y = 0; y < micro.Size * pixelsPerModule; y++)
+        {
+            for (var x = 0; x < micro.Size * pixelsPerModule; x++)
+            {
+                if (micro[y / pixelsPerModule, x / pixelsPerModule])
+                    scene.Luminance[(origin + y) * scene.Width + origin + x] = 20;
+            }
+        }
+
+        string[] both = [$"StandardQR {DimRegionDecodeTest.Content}", "MicroQR 12345"];
+        string[] microOnly = ["MicroQR 12345"];
+        foreach (var (options, expected) in new[] { (ImageDecodeOptions.Default, both), (Fast, microOnly) })
+        {
+            foreach (var read in ReadsOfEverySymbolEntry(scene, options))
+                await Assert.That(read.Symbols).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"{read.Entry} at {options.Effort}");
+        }
+    }
+
+    private static (string Entry, string[] Symbols)[] ReadsOfEverySymbolEntry(DimRegionDecodeTest.Scene scene, ImageDecodeOptions options)
+    {
+        var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
+        var room = new SymbolDecodeResult[4];
+        var bytesRoom = new SymbolDecodeBytesResult[4];
+        var intoRoom = SymbolDecoder.DecodeImageSymbols(luminance, width, height, room, options: options);
+        var bytesIntoRoom = SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, bytesRoom, options: options);
+        return
+        [
+            ("array", SymbolDecoder.DecodeImageSymbols(luminance, width, height, options: options).Select(static s => $"{s.Symbology} {s.Text}").ToArray()),
+            ("room", room.Take(intoRoom).Select(static s => $"{s.Symbology} {s.Text}").ToArray()),
+            ("bytes array", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: options).Select(static s => $"{s.Symbology} {System.Text.Encoding.ASCII.GetString(s.Bytes)}").ToArray()),
+            ("bytes room", bytesRoom.Take(bytesIntoRoom).Select(static s => $"{s.Symbology} {System.Text.Encoding.ASCII.GetString(s.Bytes)}").ToArray()),
+        ];
+    }
+
+    private delegate DecodeStatus BinarizedDecode(byte[] binarized, int[] histogram, int width, int height);
+
+    /// <summary>Whether a polarity's regional binarization without the dim-region rule reads the scene.</summary>
+    private static bool RegionalReadsWithoutTheDimRule(DimRegionDecodeTest.Scene scene, BinarizedDecode decode)
+    {
+        var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out _);
+        foreach (var negative in new[] { false, true })
+        {
+            var binarized = new byte[luminance.Length];
+            var measured = false;
+            if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, negative ? (byte)(255 - threshold) : threshold, binarized, new int[LocalBinarizer.ScratchLength(width, height)], ref measured, out var darkCount, widensDimBlocks: false))
+                continue;
+            var histogram = new int[Binarizer.HistogramBins];
+            histogram[LocalBinarizer.Dark] = darkCount;
+            histogram[LocalBinarizer.Light] = binarized.Length - darkCount;
+            if (decode(binarized, histogram, width, height) == DecodeStatus.Success)
+                return true;
+        }
+        return false;
+    }
+}

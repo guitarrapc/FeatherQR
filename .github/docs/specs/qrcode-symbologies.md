@@ -90,6 +90,7 @@ Symbol pass
 - The regional pass is skipped when a side of the image is 32 px or less or the image holds only 0 and 255. A polarity is not decoded when its binarization leaves every pixel in the class its global threshold gave it.
 - The regional pass reads a two-level image, so no stage that measures grey levels on the reading runs in it. A stage that reads grey levels where the binarization placed the symbol takes the grey image the binarization was made from.
 - A Standard QR symbol pass widens its finder search inside the pass, so the widening runs in every pass at every level ([standardqr-decoder.md](standardqr-decoder.md#decisions), Selection among many and Inferred third finder).
+- At `ImageDecodeEffort.Fast` a Standard QR symbol pass does not scan the rows its stride skipped, and its regional pass reads a dim block as flat ([standardqr-decoder.md](standardqr-decoder.md#decisions), Decode effort). Micro QR and rMQR run the same passes at either effort.
 - The midpoint pass is skipped when the midpoint equals the global threshold.
 - The reduced-scale search runs after every pass at full size has ended without a read or a verdict. Each level is read as an image of its own under the same rules, a level that settles ends the search, and a read there reports its corners in the pixels of the full image. The last level is about where a version 1 symbol with its quiet zone is 2 px a module.
 - When no pass reads the symbol or gives a verdict, the result carries the full-size global positive pass's diagnostics, which for Micro QR and rMQR are those of its strided scan.
@@ -195,7 +196,7 @@ The rules are held by tests and by faults planted from [`tools/mutants/single-fi
 - Standard QR's read for every symbol runs first, since a triple that reads is the strongest claim on three finders.
 - Micro QR and rMQR then share one run of the single-finder scan ([every symbol of an image](#every-symbol-of-an-image)), which tries each candidate as a Micro QR symbol and then as an rMQR one. A candidate inside a symbol read so far is decoded by neither.
 - When either reads anything, Standard QR reads again with every symbol read so far taken as read, since Micro QR and rMQR finders can keep the Standard QR stages from reading a QR code.
-- The results come in that order. The histogram is filled once, and the single-finder scan reuses the hits of the strided rows of Standard QR's full-size readings (`SharedRowHits`).
+- The results come in that order. The histogram is filled once, and the single-finder scan reuses the hits of the strided rows of Standard QR's full-size readings (`SharedRowHits`). At `ImageDecodeEffort.Fast` it reuses those of the global readings only, because Standard QR's regional readings then leave out the dim-block rule that the single-finder scan keeps.
 - The span form allocates only the texts. The array form allocates the array it returns and the texts.
 
 On one-symbol renders the call returns the symbology's own read at the same corners and nothing else. The maintainer accepted its cost over Standard QR's read alone.
@@ -308,6 +309,8 @@ I/O is asynchronous where the library does it, and nowhere else ([Why the async 
 - The async writes render into a pooled buffer and send it in one write, so a failed render writes nothing. Neither form flushes the stream.
 
 With C# 14 the reads are extension members on the decoders, and on C# 13 and older they are on `QRCodeDecoderExtensions` and its twins. A null `ImageStreamReadLimits` reads under `ImageStreamReadLimits.Default`.
+
+Every image decode, from luminance, a bitmap or a stream, for one symbol or for every symbol, takes `in ImageDecodeOptions options = default`. It is the last parameter, or the last before the token, because the token stays last wherever there is one. `ImageDecodeOptions` is a `record struct` like the generator options, and its `default` runs every stage, so a setting added later must mean that decode at zero. Where a bare `default` could also take a destination span or `ImageStreamReadLimits`, those forms rank below (`OverloadResolutionPriority(-1)`), so it takes the options, and reads the same.
 
 Bytes go in and come out beside text:
 

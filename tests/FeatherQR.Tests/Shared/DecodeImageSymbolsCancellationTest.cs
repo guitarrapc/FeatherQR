@@ -18,20 +18,20 @@ public class DecodeImageSymbolsCancellationTest
     private static readonly (string Name, Func<SKBitmap> Image, Read Array, Read Span)[] cases =
     [
         ("Standard QR", () => new QRCodeImageBuilder("https://example.com").WithModulePixelSize(6).ToBitmap(),
-            (l, w, h, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, t).Length,
-            (l, w, h, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, new QRCodeDecodeResult[4], t)),
+            (l, w, h, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, cancellationToken: t).Length,
+            (l, w, h, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, new QRCodeDecodeResult[4], cancellationToken: t)),
         ("Micro QR", () => new MicroQRCodeImageBuilder("12345").WithModulePixelSize(6).ToBitmap(),
-            (l, w, h, t) => MicroQRCodeDecoder.DecodeImageSymbols(l, w, h, t).Length,
-            (l, w, h, t) => MicroQRCodeDecoder.DecodeImageSymbols(l, w, h, new MicroQRCodeDecodeResult[4], t)),
+            (l, w, h, t) => MicroQRCodeDecoder.DecodeImageSymbols(l, w, h, cancellationToken: t).Length,
+            (l, w, h, t) => MicroQRCodeDecoder.DecodeImageSymbols(l, w, h, new MicroQRCodeDecodeResult[4], cancellationToken: t)),
         ("rMQR", () => new RmQRCodeImageBuilder("FeatherQR").WithModulePixelSize(6).ToBitmap(),
-            (l, w, h, t) => RmQRCodeDecoder.DecodeImageSymbols(l, w, h, t).Length,
-            (l, w, h, t) => RmQRCodeDecoder.DecodeImageSymbols(l, w, h, new RmQRCodeDecodeResult[4], t)),
+            (l, w, h, t) => RmQRCodeDecoder.DecodeImageSymbols(l, w, h, cancellationToken: t).Length,
+            (l, w, h, t) => RmQRCodeDecoder.DecodeImageSymbols(l, w, h, new RmQRCodeDecodeResult[4], cancellationToken: t)),
         ("every symbology, Standard QR image", () => new QRCodeImageBuilder("https://example.com").WithModulePixelSize(6).ToBitmap(),
-            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, t).Length,
-            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, new SymbolDecodeResult[4], t)),
+            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, cancellationToken: t).Length,
+            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, new SymbolDecodeResult[4], cancellationToken: t)),
         ("every symbology, rMQR image", () => new RmQRCodeImageBuilder("FeatherQR").WithModulePixelSize(6).ToBitmap(),
-            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, t).Length,
-            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, new SymbolDecodeResult[4], t)),
+            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, cancellationToken: t).Length,
+            (l, w, h, t) => SymbolDecoder.DecodeImageSymbols(l, w, h, new SymbolDecodeResult[4], cancellationToken: t)),
     ];
 
     public static IEnumerable<int> Cases() => Enumerable.Range(0, cases.Length);

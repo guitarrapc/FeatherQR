@@ -529,7 +529,7 @@ namespace FeatherQRSample
                 if (decodeToken != token)
                     throw new InvalidOperationException("The decoder got another token than the read.");
                 // A null answer means nothing found, so the read must go on to the next frame.
-                return calls++ == 0 ? null : SymbolDecoder.DecodeImageSymbols(luminance, width, height, decodeToken);
+                return calls++ == 0 ? null : SymbolDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken: decodeToken);
             }, token);
 
             // The decoders read a mirrored code too, so only the corners show a missed row flip.
@@ -557,7 +557,7 @@ namespace FeatherQRSample
             {
                 await camera.ReadSymbolsAsync((luminance, width, height, decodeToken) =>
                 {
-                    var symbols = SymbolDecoder.DecodeImageSymbols(luminance, width, height, decodeToken);
+                    var symbols = SymbolDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken: decodeToken);
                     if (symbols.Length > 0)
                     {
                         cancelledOnFind = true;

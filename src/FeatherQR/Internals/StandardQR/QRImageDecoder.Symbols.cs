@@ -28,7 +28,7 @@ internal static partial class QRImageDecoder
     /// <summary>How many times the passes are run over one image at most.</summary>
     private const int MaxSymbolRounds = 2;
 
-    /// <summary>What one call of <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken)"/> carries through its passes.</summary>
+    /// <summary>What one call of <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken, in ImageDecodeOptions)"/> carries through its passes.</summary>
     private ref struct SymbolSearch
     {
         /// <summary>The room, the first <see cref="Count"/> of it read.</summary>
@@ -60,6 +60,9 @@ internal static partial class QRImageDecoder
 
         /// <summary>Where the first round's full-size readings keep their strided rows' hits for the read that follows this one (<see cref="SharedRowHits"/>). Empty when nothing is handed on.</summary>
         public SharedRowHits Shared;
+
+        /// <summary>Whether the read is at <see cref="ImageDecodeEffort.Fast"/>.</summary>
+        public bool Fast;
 
         public readonly bool IsFull => Growing is null && Count == Symbols.Length;
 
@@ -125,28 +128,28 @@ internal static partial class QRImageDecoder
     /// </remarks>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read so far stay in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> symbols, CancellationToken cancellationToken = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
         if (symbols.IsEmpty)
             return 0;
         QRCodeDecodeResult[]? none = null;
-        return DecodeSymbolsCore(luminance, width, height, symbols, ref none, cancellationToken);
+        return DecodeSymbolsCore(luminance, width, height, symbols, ref none, cancellationToken, options.Effort == ImageDecodeEffort.Fast);
     }
 
     /// <summary>
-    /// Decodes every QR code of a grayscale image, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken)"/> does with room for all of them.
+    /// Decodes every QR code of a grayscale image, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken, in ImageDecodeOptions)"/> does with room for all of them.
     /// </summary>
     /// <remarks>
     /// The room grows as it fills instead of ending the passes, so the image is read once however many symbols it holds.
     /// The array returned and the texts are allocated, and nothing else: the room is rented.
     /// </remarks>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static QRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    internal static QRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
         var room = ArrayPool<QRCodeDecodeResult>.Shared.Rent(GrowingRoom);
         try
         {
-            var count = DecodeSymbolsGrowing(luminance, width, height, ref room, cancellationToken);
+            var count = DecodeSymbolsGrowing(luminance, width, height, ref room, cancellationToken, options.Effort == ImageDecodeEffort.Fast);
             return count == 0 ? [] : room.AsSpan(0, count).ToArray();
         }
         finally
@@ -159,12 +162,12 @@ internal static partial class QRImageDecoder
     /// <summary>
     /// The array form's read into <paramref name="room"/>, an array rented from <see cref="ArrayPool{T}.Shared"/>: each time it fills, a rental of twice its length takes its place and it goes back to the pool cleared. The caller returns the last, after a cancel too.
     /// </summary>
-    private static int DecodeSymbolsGrowing(ReadOnlySpan<byte> luminance, int width, int height, ref QRCodeDecodeResult[] room, CancellationToken cancellationToken)
+    private static int DecodeSymbolsGrowing(ReadOnlySpan<byte> luminance, int width, int height, ref QRCodeDecodeResult[] room, CancellationToken cancellationToken, bool fast)
     {
         QRCodeDecodeResult[]? growing = room;
         try
         {
-            return DecodeSymbolsCore(luminance, width, height, room, ref growing, cancellationToken);
+            return DecodeSymbolsCore(luminance, width, height, room, ref growing, cancellationToken, fast);
         }
         finally
         {
@@ -175,7 +178,7 @@ internal static partial class QRImageDecoder
     /// <summary>
     /// The rounds into <paramref name="symbols"/>. <paramref name="growing"/> is the array form's room, replaced by the one the rounds ended with, after a cancel too, so that the caller returns that one, and <c>null</c> for the caller's room.
     /// </summary>
-    private static int DecodeSymbolsCore(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> symbols, ref QRCodeDecodeResult[]? growing, CancellationToken cancellationToken)
+    private static int DecodeSymbolsCore(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> symbols, ref QRCodeDecodeResult[]? growing, CancellationToken cancellationToken, bool fast)
     {
         if (!ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return 0;
@@ -185,7 +188,7 @@ internal static partial class QRImageDecoder
         var maxChars = QRMatrixDecoder.GetMaxCharCount(40);
         var rentedChars = ArrayPool<char>.Shared.Rent(maxChars);
         Span<FinderPattern> left = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
-        var search = new SymbolSearch { Symbols = symbols, Growing = growing, Token = cancellationToken, Chars = rentedChars.AsSpan(0, maxChars), Left = left };
+        var search = new SymbolSearch { Symbols = symbols, Growing = growing, Token = cancellationToken, Chars = rentedChars.AsSpan(0, maxChars), Left = left, Fast = fast };
         try
         {
             for (var round = 0; round < MaxSymbolRounds; round++)
@@ -222,49 +225,50 @@ internal static partial class QRImageDecoder
     /// <param name="seeded">How many symbols at the start of <paramref name="symbols"/> are taken as read.</param>
     /// <param name="cancellationToken">Checked before each code is tried.</param>
     /// <param name="mixedDestination">The mixed caller's destination, with the same length as <paramref name="symbols"/>, or an empty span.</param>
+    /// <param name="fast">The fast effort (<see cref="SymbolSearch.Fast"/>).</param>
     /// <returns>How many symbols the room holds, the seeded ones included.</returns>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, CancellationToken cancellationToken = default, Span<SymbolDecodeResult> mixedDestination = default)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, CancellationToken cancellationToken = default, Span<SymbolDecodeResult> mixedDestination = default, bool fast = false)
     {
         var nothing = default(SharedRowHits);
-        return DecodeSymbolsBeside(luminance, width, height, histogram, symbols, seeded, ref nothing, cancellationToken, mixedDestination);
+        return DecodeSymbolsBeside(luminance, width, height, histogram, symbols, seeded, ref nothing, cancellationToken, mixedDestination, fast);
     }
 
     /// <summary>
-    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult})"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>).
+    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult}, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round, for a read of the same readings that follows (<see cref="SharedRowHits"/>). At the fast effort it keeps only the global readings' hits.
     /// </summary>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken = default, Span<SymbolDecodeResult> mixedDestination = default)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken = default, Span<SymbolDecodeResult> mixedDestination = default, bool fast = false)
     {
         if (seeded >= symbols.Length)
             return seeded;
         QRCodeDecodeResult[]? none = null;
-        return DecodeSymbolsBesideCore(luminance, width, height, histogram, symbols, seeded, ref none, ref shared, cancellationToken, mixedDestination);
+        return DecodeSymbolsBesideCore(luminance, width, height, histogram, symbols, seeded, ref none, ref shared, cancellationToken, mixedDestination, fast);
     }
 
     /// <summary>
-    /// Decodes every QR code of a grayscale image that is not one of the first <paramref name="seeded"/> symbols of <paramref name="room"/>, as <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult})"/> does in a room that grows as it fills.
+    /// Decodes every QR code of a grayscale image that is not one of the first <paramref name="seeded"/> symbols of <paramref name="room"/>, as <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, Span{QRCodeDecodeResult}, int, CancellationToken, Span{SymbolDecodeResult}, bool)"/> does in a room that grows as it fills.
     /// </summary>
     /// <remarks>
     /// <paramref name="room"/> is an array rented from <see cref="ArrayPool{T}.Shared"/> holding the seeded symbols: each time it fills, a rental of twice its length takes its place and it goes back to the pool cleared. The caller returns the last, after a cancel too.
     /// </remarks>
     /// <returns>How many symbols the room holds, the seeded ones included.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, ref QRCodeDecodeResult[] room, int seeded, CancellationToken cancellationToken)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, ref QRCodeDecodeResult[] room, int seeded, CancellationToken cancellationToken, bool fast = false)
     {
         var nothing = default(SharedRowHits);
-        return DecodeSymbolsBeside(luminance, width, height, histogram, ref room, seeded, ref nothing, cancellationToken);
+        return DecodeSymbolsBeside(luminance, width, height, histogram, ref room, seeded, ref nothing, cancellationToken, fast);
     }
 
     /// <summary>
-    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, ref QRCodeDecodeResult[], int, CancellationToken)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round (<see cref="SharedRowHits"/>).
+    /// <see cref="DecodeSymbolsBeside(ReadOnlySpan{byte}, int, int, ReadOnlySpan{int}, ref QRCodeDecodeResult[], int, CancellationToken, bool)"/>, keeping in <paramref name="shared"/> the strided rows' hits of each full-size reading of its first round (<see cref="SharedRowHits"/>). At the fast effort it keeps only the global readings' hits.
     /// </summary>
-    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, ref QRCodeDecodeResult[] room, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken)
+    internal static int DecodeSymbolsBeside(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, ref QRCodeDecodeResult[] room, int seeded, ref SharedRowHits shared, CancellationToken cancellationToken, bool fast = false)
     {
         // The room doubles as it fills, so an empty one could not grow
         System.Diagnostics.Debug.Assert(room.Length > 0);
         QRCodeDecodeResult[]? growing = room;
         try
         {
-            return DecodeSymbolsBesideCore(luminance, width, height, histogram, room, seeded, ref growing, ref shared, cancellationToken);
+            return DecodeSymbolsBesideCore(luminance, width, height, histogram, room, seeded, ref growing, ref shared, cancellationToken, fast: fast);
         }
         finally
         {
@@ -274,7 +278,7 @@ internal static partial class QRImageDecoder
 
     /// <summary><see cref="DecodeSymbolsCore"/> with the first <paramref name="seeded"/> symbols of the room taken as read, the image's histogram given, and the first round's strided rows kept in <paramref name="shared"/>.</summary>
     /// <remarks>The rounds are that method's, written out again, since a shared method the JIT inlines grows that method's stack frame.</remarks>
-    private static int DecodeSymbolsBesideCore(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref QRCodeDecodeResult[]? growing, ref SharedRowHits shared, CancellationToken cancellationToken, Span<SymbolDecodeResult> mixedDestination = default)
+    private static int DecodeSymbolsBesideCore(ReadOnlySpan<byte> luminance, int width, int height, ReadOnlySpan<int> histogram, Span<QRCodeDecodeResult> symbols, int seeded, ref QRCodeDecodeResult[]? growing, ref SharedRowHits shared, CancellationToken cancellationToken, Span<SymbolDecodeResult> mixedDestination = default, bool fast = false)
     {
         if (!ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return seeded;
@@ -283,7 +287,7 @@ internal static partial class QRImageDecoder
         var maxChars = QRMatrixDecoder.GetMaxCharCount(40);
         var rentedChars = ArrayPool<char>.Shared.Rent(maxChars);
         Span<FinderPattern> left = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
-        var search = new SymbolSearch { Symbols = symbols, MixedDestination = mixedDestination, Count = seeded, Growing = growing, Token = cancellationToken, Chars = rentedChars.AsSpan(0, maxChars), Left = left, Shared = shared };
+        var search = new SymbolSearch { Symbols = symbols, MixedDestination = mixedDestination, Count = seeded, Growing = growing, Token = cancellationToken, Chars = rentedChars.AsSpan(0, maxChars), Left = left, Shared = shared, Fast = fast };
         try
         {
             for (var round = 0; round < MaxSymbolRounds; round++)
@@ -389,6 +393,7 @@ internal static partial class QRImageDecoder
     /// <remarks>
     /// <paramref name="buffer"/>, one byte a pixel, takes the inverted image and then each binarization, and <paramref name="histogram"/>, the positive's, is overwritten.
     /// <paramref name="firstReading"/> is the negative reading's place in <see cref="SharedRowHits"/>, the regional ones following, or -1 where nothing is handed on.
+    /// At the fast effort the regional readings hand nothing on, because they leave out the dim-block rule and the single-finder scan does not.
     /// </remarks>
     private static void DecodeSymbolsAfterPositive(ref SymbolSearch search, scoped ReadOnlySpan<byte> luminance, scoped Span<int> histogram, int width, int height, int scale, scoped Span<byte> buffer, int firstReading)
     {
@@ -417,12 +422,12 @@ internal static partial class QRImageDecoder
             for (var polarity = 0; polarity < 2 && !search.IsFull; polarity++)
             {
                 var negative = polarity == 1;
-                if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, negative ? negativeThreshold : positiveThreshold, inverted, rentedScratch, ref measured, out var darkCount))
+                if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, negative ? negativeThreshold : positiveThreshold, inverted, rentedScratch, ref measured, out var darkCount, widensDimBlocks: !search.Fast))
                     continue;
                 histogram.Clear();
                 histogram[LocalBinarizer.Dark] = darkCount;
                 histogram[LocalBinarizer.Light] = inverted.Length - darkCount;
-                DecodeSymbolsOfReading(ref search, inverted, luminance, negative, histogram, width, height, scale, firstReading < 0 ? -1 : firstReading + 1 + polarity);
+                DecodeSymbolsOfReading(ref search, inverted, luminance, negative, histogram, width, height, scale, firstReading < 0 || search.Fast ? -1 : firstReading + 1 + polarity);
             }
         }
         finally
@@ -432,7 +437,7 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>
-    /// One reading of the image, as <see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo)"/> takes it: every symbol its finder candidates give that is not read yet.
+    /// One reading of the image, as <see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo, bool)"/> takes it: every symbol its finder candidates give that is not read yet.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -443,7 +448,7 @@ internal static partial class QRImageDecoder
     /// The stages read the head of the list, as many candidates as the one-symbol search holds. When they give up on a head with more of the list behind it, that head leaves the list and the stages go on with the next, so symbols that do not read cannot hide the ones scanned after them.
     /// </para>
     /// <para>
-    /// <paramref name="scale"/> is how many pixels of the image given to <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken)"/> one pixel of this reading is, along each axis. The symbols are kept in that image's pixels.
+    /// <paramref name="scale"/> is how many pixels of the image given to <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{QRCodeDecodeResult}, CancellationToken, in ImageDecodeOptions)"/> one pixel of this reading is, along each axis. The symbols are kept in that image's pixels.
     /// </para>
     /// <para>
     /// <paramref name="reading"/> is this reading's place in <see cref="SharedRowHits"/>, or -1. A reading with a place keeps its strided rows' hits there, scanned by the variant that keeps them, whose list is the strided scan's bit for bit.
@@ -481,7 +486,7 @@ internal static partial class QRImageDecoder
                 {
                     // Every reading enters this loop once at least, so an image where nothing reads still sees the token
                     search.Token.ThrowIfCancellationRequested();
-                    var status = DecodeNextSymbol(image, candidates, ref candidateCount, ref everyRowScanned, search.Read, scale, ref modules, search.Chars, out var charsWritten, out var info, out var tried);
+                    var status = DecodeNextSymbol(image, candidates, ref candidateCount, ref everyRowScanned, search.Read, scale, search.Fast, ref modules, search.Chars, out var charsWritten, out var info, out var tried);
                     if (status == DecodeStatus.Success)
                     {
                         var read = scale == 1 ? info : info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
@@ -560,17 +565,17 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>
-    /// The next symbol of a candidate list: the stages of <see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo)"/> in their order, on the first <see cref="FinderPatternFinder.MaxFinderCandidates"/> of a list kept between symbols, where that method scans one for itself.
+    /// The next symbol of a candidate list: the stages of <see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo, bool)"/> in their order, on the first <see cref="FinderPatternFinder.MaxFinderCandidates"/> of a list kept between symbols, where that method scans one for itself.
     /// </summary>
     /// <remarks>
     /// The two are kept apart so that the one-symbol call carries nothing this entry keeps between symbols. A stage added to one is added to the other, and <c>SeveralSymbolsDecodeTest</c> holds the first symbol of this one to that call's read.
-    /// Rows the strided scan skipped are scanned once a reading, into the whole list, and the candidates they add that a symbol already read takes out leave it at once (<see cref="RemoveCandidatesInside"/>).
+    /// Rows the strided scan skipped are scanned at most once a reading, into the whole list, and the candidates they add that a symbol already read takes out leave it at once (<see cref="RemoveCandidatesInside"/>). At the fast effort they are not scanned.
     /// <paramref name="tried"/> is the triple whose decode gave a verdict on its content, at whichever stage, for a caller that takes its finders out of the list, and empty otherwise.
     /// </remarks>
-    private static DecodeStatus DecodeNextSymbol(in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple tried)
+    private static DecodeStatus DecodeNextSymbol(in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, bool fast, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple tried)
     {
         var corners = new VerdictCorners();
-        var status = DecodeNextSymbolStages(ref corners, image, candidates, ref candidateCount, ref everyRowScanned, read, scale, ref modules, destination, out charsWritten, out info, out var inferred);
+        var status = DecodeNextSymbolStages(ref corners, image, candidates, ref candidateCount, ref everyRowScanned, read, scale, fast, ref modules, destination, out charsWritten, out info, out var inferred);
         tried = !IsContentVerdict(status) ? default : corners.Verdict.HasValue ? corners.Verdict : inferred;
         return status;
     }
@@ -596,14 +601,14 @@ internal static partial class QRImageDecoder
     }
 
     /// <summary>The stages of <see cref="DecodeNextSymbol"/>. <paramref name="inferred"/> is the triple the inferred stage settled on, when that stage reported.</summary>
-    private static DecodeStatus DecodeNextSymbolStages(ref VerdictCorners corners, in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple inferred)
+    private static DecodeStatus DecodeNextSymbolStages(ref VerdictCorners corners, in ImageView image, Span<FinderPattern> candidates, ref int candidateCount, ref bool everyRowScanned, ReadOnlySpan<QRCodeDecodeResult> read, int scale, bool fast, ref ModuleWorkspace modules, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, out SelectedTriple inferred)
     {
         charsWritten = 0;
         inferred = default;
 
         Span<FinderPattern> patterns = stackalloc FinderPattern[3];
         var swept = everyRowScanned;
-        var found = FinderPatternFinder.TrySelectFromList(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidates, ref candidateCount, ref everyRowScanned, patterns);
+        var found = FinderPatternFinder.TrySelectFromList(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, candidates, ref candidateCount, ref everyRowScanned, patterns, scansSkippedRows: !fast);
         if (everyRowScanned != swept && RemoveCandidatesOfSymbols(candidates, ref candidateCount, read, scale))
             found = FinderPatternFinder.TrySelectKeepingList(candidates.Slice(0, Math.Min(candidateCount, FinderPatternFinder.MaxFinderCandidates)), patterns);
 
@@ -640,24 +645,27 @@ internal static partial class QRImageDecoder
                     inferred = strideSettled;
                 return result.Report(out charsWritten, out info);
             }
-            FinderPatternFinder.FindCandidatesInSkippedRows(image.Luminance, image.Width, image.Height, image.Threshold, candidates, ref candidateCount, image.Grey);
-            everyRowScanned = true;
-            RemoveCandidatesOfSymbols(candidates, ref candidateCount, read, scale);
-            held = candidates.Slice(0, Math.Min(candidateCount, FinderPatternFinder.MaxFinderCandidates));
-
-            Span<FinderPattern> sweptPatterns = stackalloc FinderPattern[3];
-            if (FinderPatternFinder.TrySelectKeepingList(held, sweptPatterns) && !SameTriple(sweptPatterns, patterns))
+            if (!fast)
             {
-                var sweptStatus = DecodeTriple(ref corners, image, sweptPatterns, ref modules, destination, out var sweptCharsWritten, out var sweptInfo);
-                if (result.Other(sweptStatus, sweptCharsWritten, sweptInfo))
-                    return result.Report(out charsWritten, out info);
-                if (held.Length > 3)
+                FinderPatternFinder.FindCandidatesInSkippedRows(image.Luminance, image.Width, image.Height, image.Threshold, candidates, ref candidateCount, image.Grey);
+                everyRowScanned = true;
+                RemoveCandidatesOfSymbols(candidates, ref candidateCount, read, scale);
+                held = candidates.Slice(0, Math.Min(candidateCount, FinderPatternFinder.MaxFinderCandidates));
+
+                Span<FinderPattern> sweptPatterns = stackalloc FinderPattern[3];
+                if (FinderPatternFinder.TrySelectKeepingList(held, sweptPatterns) && !SameTriple(sweptPatterns, patterns))
                 {
-                    sweptStatus = DecodeAlternativeTriples(ref corners, image, held, sweptPatterns, ref modules, destination, sweptStatus, ref sweptCharsWritten, ref sweptInfo);
+                    var sweptStatus = DecodeTriple(ref corners, image, sweptPatterns, ref modules, destination, out var sweptCharsWritten, out var sweptInfo);
                     if (result.Other(sweptStatus, sweptCharsWritten, sweptInfo))
                         return result.Report(out charsWritten, out info);
+                    if (held.Length > 3)
+                    {
+                        sweptStatus = DecodeAlternativeTriples(ref corners, image, held, sweptPatterns, ref modules, destination, sweptStatus, ref sweptCharsWritten, ref sweptInfo);
+                        if (result.Other(sweptStatus, sweptCharsWritten, sweptInfo))
+                            return result.Report(out charsWritten, out info);
+                    }
+                    sweptPatterns.CopyTo(patterns);
                 }
-                sweptPatterns.CopyTo(patterns);
             }
         }
 
