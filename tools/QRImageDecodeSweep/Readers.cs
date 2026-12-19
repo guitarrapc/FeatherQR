@@ -16,19 +16,19 @@ internal static class Readers
         {
             case Symbologies.StandardQr:
                 {
-                    success = QRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info);
+                    success = QRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info, Effort.Options);
                     status = info.Status;
                     break;
                 }
             case Symbologies.MicroQr:
                 {
-                    success = MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info);
+                    success = MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info, Effort.Options);
                     status = info.Status;
                     break;
                 }
             default:
                 {
-                    success = RmQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info);
+                    success = RmQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out text, out var info, Effort.Options);
                     status = info.Status;
                     break;
                 }
