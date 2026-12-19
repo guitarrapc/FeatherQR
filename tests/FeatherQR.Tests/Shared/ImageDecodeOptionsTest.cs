@@ -46,6 +46,31 @@ public class ImageDecodeOptionsTest
         await Assert.That(ReadsOfEveryEntry(scene, Fast)).IsEquivalentTo(Enumerable.Repeat(0, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
+    /// <summary>A Standard QR label, black on white at whole-pixel modules.</summary>
+    internal static DimRegionDecodeTest.Scene StandardQRClearLabel()
+    {
+        var qr = QRCodeGenerator.Create(DimRegionDecodeTest.Content, QREccLevel.M, new QRCodeGeneratorOptions { Version = 3 });
+        const int pixelsPerModule = 4;
+        var side = qr.Size * pixelsPerModule;
+        var luminance = new byte[side * side];
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+                luminance[y * side + x] = qr[y / pixelsPerModule, x / pixelsPerModule] ? (byte)0 : (byte)255;
+        }
+        return new DimRegionDecodeTest.Scene(luminance, side, side, []);
+    }
+
+    /// <summary>A clear label reads before any stage the fast effort leaves out, so every entry reads it at both efforts.</summary>
+    [Test]
+    public async Task StandardQR_ClearLabel_EveryEntryReadsItAtBothEfforts()
+    {
+        var scene = StandardQRClearLabel();
+
+        await Assert.That(ReadsOfEveryEntry(scene, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(ReadsOfEveryEntry(scene, Fast)).IsEquivalentTo(Enumerable.Repeat(1, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
     private static int[] ReadsOfEveryEntry(DimRegionDecodeTest.Scene scene, ImageDecodeOptions options)
     {
         var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);

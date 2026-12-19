@@ -4,7 +4,7 @@ using SkiaSharp;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// Every bitmap and stream entry that reads Standard QR takes the effort through to the decode: each reads a dim label at the standard effort and leaves it at the fast one (<see cref="ImageDecodeOptionsTest"/>).
+/// Every bitmap and stream entry that reads Standard QR takes the effort through to the decode: each reads a dim label at the standard effort and leaves it at the fast one, and reads a clear label at both (<see cref="ImageDecodeOptionsTest"/>).
 /// </summary>
 public class ImageDecodeOptionsExtensionsTest
 {
@@ -12,14 +12,37 @@ public class ImageDecodeOptionsExtensionsTest
     public async Task StandardQR_DimLabel_EveryEntryLeavesItAtFast()
     {
         var scene = ImageDecodeOptionsTest.StandardQRDimLabel();
-        using var bitmap = new SKBitmap(new SKImageInfo(scene.Width, scene.Height, SKColorType.Gray8, SKAlphaType.Opaque));
-        for (var row = 0; row < scene.Height; row++)
-            scene.Luminance.AsSpan(row * scene.Width, scene.Width).CopyTo(bitmap.GetPixelSpan().Slice(row * bitmap.RowBytes, scene.Width));
-        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-        var png = data.ToArray();
+        using var bitmap = ToBitmap(scene);
+        var png = ToPng(bitmap);
 
         await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptionsTest.Fast)).IsEquivalentTo(Enumerable.Repeat(0, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>A clear label reads before any stage the fast effort leaves out, so every entry reads it at both efforts.</summary>
+    [Test]
+    public async Task StandardQR_ClearLabel_EveryEntryReadsItAtBothEfforts()
+    {
+        var scene = ImageDecodeOptionsTest.StandardQRClearLabel();
+        using var bitmap = ToBitmap(scene);
+        var png = ToPng(bitmap);
+
+        await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptionsTest.Fast)).IsEquivalentTo(Enumerable.Repeat(1, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    private static SKBitmap ToBitmap(DimRegionDecodeTest.Scene scene)
+    {
+        var bitmap = new SKBitmap(new SKImageInfo(scene.Width, scene.Height, SKColorType.Gray8, SKAlphaType.Opaque));
+        for (var row = 0; row < scene.Height; row++)
+            scene.Luminance.AsSpan(row * scene.Width, scene.Width).CopyTo(bitmap.GetPixelSpan().Slice(row * bitmap.RowBytes, scene.Width));
+        return bitmap;
+    }
+
+    private static byte[] ToPng(SKBitmap bitmap)
+    {
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 
     private static async Task<int[]> ReadsOfEveryEntry(SKBitmap bitmap, byte[] png, ImageDecodeOptions options)
