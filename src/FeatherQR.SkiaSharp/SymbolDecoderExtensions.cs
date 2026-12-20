@@ -20,7 +20,7 @@ public static class SymbolDecoderExtensions
         /// Reads the bitmap's luminance as <see cref="SymbolDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> reads it: each symbol that decodes, once, as its own symbology.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
-        /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
+        /// <param name="options">Optional settings for the decode. Every symbology reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -41,7 +41,7 @@ public static class SymbolDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
+        /// <param name="options">Optional settings for the decode. Every symbology reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the symbols the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -62,7 +62,7 @@ public static class SymbolDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. <see cref="ImageDecodeOptions.Effort"/> applies to the Standard QR codes. Micro QR and rMQR codes read the same at every effort.</param>
+        /// <param name="options">Optional settings for the decode. Every symbology reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>

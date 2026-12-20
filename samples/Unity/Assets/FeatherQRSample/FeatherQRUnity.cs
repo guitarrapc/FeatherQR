@@ -153,7 +153,7 @@ namespace FeatherQRSample
         /// <summary>
         /// Reads the camera's frames until one holds a QR Code, Micro QR or rMQR symbol, and returns every symbol in that frame.
         /// It looks for three symbologies, so a frame without a symbol takes longer than with <see cref="ReadQRCodeAsync"/>.
-        /// It decodes at <see cref="ImageDecodeEffort.Standard"/>, because it stops at that frame and a symbol the fast effort misses there is not tried again.
+        /// <see cref="SymbolDecoder"/> reads the same at every effort, so it passes none.
         /// It runs as <see cref="ReadQRCodeAsync"/> does.
         /// </summary>
         public static Awaitable<SymbolDecodeResult[]> ReadSymbolsAsync(this WebCamTexture camera, CancellationToken cancellationToken = default)

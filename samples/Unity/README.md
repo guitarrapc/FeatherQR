@@ -401,7 +401,7 @@ On every backend, the call you pick sets how long a camera frame takes:
 - `DecodeImageSymbols` goes on looking after a read, so a frame with one QR Code takes about as long as a frame without a symbol. Give it a `Span` with room for one result, and it stops at the first read too. `ReadQRCodeAsync` calls `QRCodeDecoder.DecodeImageSymbols` with room for one result.
 - `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two and a half to a little over three times as long as `QRCodeDecoder`.
 - `MicroQRCodeDecoder` alone takes about as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
-- `ReadQRCodeAsync` and the scan scene decode at `ImageDecodeEffort.Fast`, which leaves out two Standard QR stages that read few symbols, so a frame without a symbol returns sooner. `ReadSymbolsAsync` decodes at `Standard`, because it returns the symbols of one frame and a symbol Fast misses there is not tried again. Pass `new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast }` to a decoder you give `ReadSymbolsAsync` for the speed.
+- `ReadQRCodeAsync` and the scan scene decode at `ImageDecodeEffort.Fast`, which leaves out two `QRCodeDecoder` stages that read few symbols, so a frame without a symbol returns sooner. Only the QR Code target of the scan scene gains from it: `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read the same at either effort, so the scene's other targets and `ReadSymbolsAsync` take as long as at `Standard`.
 
 ## Compared with ZXing.Net
 

@@ -1,13 +1,10 @@
-using BenchmarkDotNet.Configs;
-
 /// <summary>
 /// Compares <see cref="ImageDecodeEffort.Fast"/> with <see cref="ImageDecodeEffort.Standard"/> on camera frames with no symbol, a clear symbol, and a dim label only Standard reads.
 /// </summary>
 /// <remarks>
 /// Fast pays off on a frame that does not read. On the dim label it reads nothing and runs every stage it keeps, so it takes longer than Standard, which reads.
-/// The every-symbology rows search for Micro QR and rMQR at the finders Standard QR leaves unread, so a miss costs more there.
+/// The read of every symbology reads the same at either effort, so it has no rows here.
 /// </remarks>
-[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 public class ImageDecodeEffortEndToEnd
 {
     private static readonly ImageDecodeOptions Fast = new() { Effort = ImageDecodeEffort.Fast };
@@ -16,7 +13,6 @@ public class ImageDecodeEffortEndToEnd
     private int _width;
     private int _height;
     private char[] _chars = default!;
-    private readonly SymbolDecodeResult[] _first = new SymbolDecodeResult[1];
 
     [Params("none-gradient", "none-noise", "v6-4px", "dim-label")]
     public string Shape { get; set; } = default!;
@@ -36,21 +32,15 @@ public class ImageDecodeEffortEndToEnd
 
         // A shape whose reads move would go on being measured as another case.
         var expected = Shape switch { "v6-4px" => (true, true), "dim-label" => (true, false), _ => (false, false) };
-        if ((QR_Standard(), QR_Fast()) != expected || (Symbols_Standard() == 1, Symbols_Fast() == 1) != expected)
+        if ((QR_Standard(), QR_Fast()) != expected)
             throw new InvalidOperationException($"shape {Shape}: the efforts no longer read it as expected");
     }
 
-    [Benchmark(Baseline = true, Description = "QR, Standard"), BenchmarkCategory("1_QR")]
+    [Benchmark(Baseline = true, Description = "QR, Standard")]
     public bool QR_Standard() => QRCodeDecoder.TryDecodeImage(_luminance, _width, _height, _chars, out _, out _);
 
-    [Benchmark(Description = "QR, Fast"), BenchmarkCategory("1_QR")]
+    [Benchmark(Description = "QR, Fast")]
     public bool QR_Fast() => QRCodeDecoder.TryDecodeImage(_luminance, _width, _height, _chars, out _, out _, Fast);
-
-    [Benchmark(Baseline = true, Description = "Every symbology, room 1, Standard"), BenchmarkCategory("2_Symbols")]
-    public int Symbols_Standard() => SymbolDecoder.DecodeImageSymbols(_luminance, _width, _height, _first);
-
-    [Benchmark(Description = "Every symbology, room 1, Fast"), BenchmarkCategory("2_Symbols")]
-    public int Symbols_Fast() => SymbolDecoder.DecodeImageSymbols(_luminance, _width, _height, _first, Fast);
 
     private const int FrameWidth = 1280;
     private const int FrameHeight = 720;

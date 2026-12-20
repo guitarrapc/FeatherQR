@@ -232,7 +232,7 @@ namespace FeatherQRSample
                 return found;
             }, token);
 
-        // A camera tries again on the next frame, so the scans trade a few symbols for speed.
+        // A camera tries again on the next frame, so the scans trade a few symbols for speed. Only QRCodeDecoder reads faster at it.
         private static readonly ImageDecodeOptions Fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };
 
         // A scan for one symbol gives the decoder room for one result, so the search stops at the first read.

@@ -4,19 +4,20 @@ using SkiaSharp;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// Every bitmap and stream entry that reads Standard QR takes the effort through to the decode: each reads a dim label at the standard effort and leaves it at the fast one, and reads a clear label at both (<see cref="ImageDecodeOptionsTest"/>).
+/// Every bitmap and stream entry that reads Standard QR takes the effort through to the decode (<see cref="ImageDecodeOptionsTest"/>).
+/// Each Standard QR entry reads a dim label at the standard effort and leaves it at the fast one, and each entry of every symbology reads it at both. Every entry reads a clear label at both.
 /// </summary>
 public class ImageDecodeOptionsExtensionsTest
 {
     [Test]
-    public async Task StandardQR_DimLabel_EveryEntryLeavesItAtFast()
+    public async Task StandardQR_DimLabel_OnlyTheQRCodeEntriesLeaveItAtFast()
     {
         var scene = ImageDecodeOptionsTest.StandardQRDimLabel();
         using var bitmap = ToBitmap(scene);
         var png = ToPng(bitmap);
 
         await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptionsTest.Fast)).IsEquivalentTo(Enumerable.Repeat(0, 17), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(await ReadsOfEveryEntry(bitmap, png, ImageDecodeOptionsTest.Fast)).IsEquivalentTo([.. Enumerable.Repeat(0, 12), .. Enumerable.Repeat(1, 5)], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>A clear label reads before any stage the fast effort leaves out, so every entry reads it at both efforts.</summary>

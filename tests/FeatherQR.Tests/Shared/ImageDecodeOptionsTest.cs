@@ -6,7 +6,7 @@ namespace FeatherQR.Tests;
 
 /// <summary>
 /// <see cref="ImageDecodeOptions"/>: the default is the standard effort, and the fast effort leaves out Standard QR's scan of the rows the strided scan skipped and its dim-region rule, keeping every pass.
-/// Micro QR and rMQR read the same at either effort.
+/// Micro QR, rMQR and the read of every symbology read the same at either effort.
 /// </summary>
 public class ImageDecodeOptionsTest
 {
@@ -36,14 +36,17 @@ public class ImageDecodeOptionsTest
         return DimRegionDecodeTest.Render((row, column) => qr[row, column], qr.Size, 4f, 0f);
     }
 
-    /// <summary>Every core entry that reads Standard QR from an image takes the effort: each reads the dim label at the standard effort and leaves it at the fast one.</summary>
+    /// <summary>
+    /// Every core Standard QR entry that reads an image takes the effort: each reads the dim label at the standard effort and leaves it at the fast one.
+    /// The read of every symbology reads Standard QR at the standard effort at either effort, so its entries read the label at both.
+    /// </summary>
     [Test]
-    public async Task StandardQR_DimLabel_EveryEntryLeavesItAtFast()
+    public async Task StandardQR_DimLabel_OnlyTheQRCodeEntriesLeaveItAtFast()
     {
         var scene = StandardQRDimLabel();
 
         await Assert.That(ReadsOfEveryEntry(scene, ImageDecodeOptions.Default)).IsEquivalentTo(Enumerable.Repeat(1, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(ReadsOfEveryEntry(scene, Fast)).IsEquivalentTo(Enumerable.Repeat(0, 12), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(ReadsOfEveryEntry(scene, Fast)).IsEquivalentTo([.. Enumerable.Repeat(0, 8), .. Enumerable.Repeat(1, 4)], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>A Standard QR label, black on white at whole-pixel modules.</summary>
@@ -159,6 +162,7 @@ public class ImageDecodeOptionsTest
 
     /// <summary>
     /// The tall image whose strided triple fails and whose symbol reads once the skipped rows are scanned (<see cref="TripleSelectionDecodeTest"/>): at the fast effort the stages leave those rows unscanned, in the one-symbol call and in the several-symbol one, and the image halved is undersampled too.
+    /// The read of every symbology scans them at either effort.
     /// </summary>
     [Test]
     public async Task StandardQR_UndersampledStrideList_FastLeavesTheSkippedRows()
@@ -173,12 +177,16 @@ public class ImageDecodeOptionsTest
         var standardSymbols = QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length;
         var fastSymbols = QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length;
         var fastRead = QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _, Fast);
+        var standardEvery = SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(static s => (s.Symbology, s.Text, s.Corners)).ToArray();
+        var fastEvery = SymbolDecoder.DecodeImageSymbols(luminance, width, height, Fast).Select(static s => (s.Symbology, s.Text, s.Corners)).ToArray();
 
         await Assert.That(standard).IsEqualTo(DecodeStatus.Success);
         await Assert.That(fast).IsNotEqualTo(DecodeStatus.Success);
         await Assert.That(standardSymbols).IsEqualTo(1);
         await Assert.That(fastSymbols).IsEqualTo(0);
         await Assert.That(fastRead).IsFalse();
+        await Assert.That(standardEvery.Length).IsEqualTo(1);
+        await Assert.That(fastEvery).IsEquivalentTo(standardEvery, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>The dim labels of Micro QR and rMQR need the dim-region rule too, and read the same at either effort.</summary>
@@ -220,9 +228,8 @@ public class ImageDecodeOptionsTest
     }
 
     /// <summary>
-    /// A read of every symbology hands the Standard QR readings' row hits to the Micro QR and rMQR scans of the same readings.
-    /// At Fast the Standard QR regional readings leave the dim-region rule out, so the Micro QR and rMQR scans must not take their hits.
-    /// Taking them, each of these labels read with other corners than at Standard.
+    /// A read of every symbology hands the Standard QR readings' row hits to the Micro QR and rMQR scans of the same readings, the regional ones with the dim-region rule.
+    /// Each of these labels reads with the same corners at either effort.
     /// </summary>
     [Test]
     public async Task Symbols_MicroQRAndRmQRDimLabels_ReadTheSameAtFast()
@@ -248,10 +255,11 @@ public class ImageDecodeOptionsTest
     }
 
     /// <summary>
-    /// A clear Micro QR symbol in the lit half beside the dim Standard QR label. Once Micro QR has read, the read of every symbology reads Standard QR again, and that read keeps the effort too: the label reads only at the standard effort.
+    /// A clear Micro QR symbol in the lit half beside the dim Standard QR label. Once Micro QR has read, the read of every symbology reads Standard QR again.
+    /// Both Standard QR reads are at the standard effort at either effort, so both symbols read at both.
     /// </summary>
     [Test]
-    public async Task Symbols_DimQRBesideAMicroQR_ReadsTheQROnlyAtStandard()
+    public async Task Symbols_DimQRBesideAMicroQR_ReadsBothAtEitherEffort()
     {
         var scene = StandardQRDimLabel();
         var micro = MicroQRCodeGenerator.Create("12345", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2 });
@@ -268,11 +276,10 @@ public class ImageDecodeOptionsTest
         }
 
         string[] both = [$"StandardQR {DimRegionDecodeTest.Content}", "MicroQR 12345"];
-        string[] microOnly = ["MicroQR 12345"];
-        foreach (var (options, expected) in new[] { (ImageDecodeOptions.Default, both), (Fast, microOnly) })
+        foreach (var options in new[] { ImageDecodeOptions.Default, Fast })
         {
             foreach (var read in ReadsOfEverySymbolEntry(scene, options))
-                await Assert.That(read.Symbols).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"{read.Entry} at {options.Effort}");
+                await Assert.That(read.Symbols).IsEquivalentTo(both, TUnit.Assertions.Enums.CollectionOrdering.Matching).Because($"{read.Entry} at {options.Effort}");
         }
     }
 
