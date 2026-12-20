@@ -7,21 +7,31 @@ internal static class Effort
 {
     public static ImageDecodeOptions Options { get; private set; }
 
-    /// <summary>Takes <c>--effort standard|fast</c> out of the arguments. False, with a message, when the value is neither.</summary>
+    /// <summary>Takes <c>--effort standard|fast</c> out of the arguments. False, with a message, when the value is neither or the option is given twice.</summary>
     public static bool TryTake(ref string[] args, out string? error)
     {
         error = null;
         var at = Array.IndexOf(args, "--effort");
         if (at < 0)
             return true;
-        // A number parses as an effort too, and a typo must not pass for a run at the default
-        if (at + 1 >= args.Length || !Enum.TryParse<ImageDecodeEffort>(args[at + 1], ignoreCase: true, out var effort) || !Enum.IsDefined(effort) || char.IsDigit(args[at + 1][0]))
+        // The names only: an enum parse also takes "+1" and "Standard,Fast", which would run at Fast
+        var value = at + 1 < args.Length ? args[at + 1] : "";
+        ImageDecodeEffort? effort = value.Equals("standard", StringComparison.OrdinalIgnoreCase) ? ImageDecodeEffort.Standard
+            : value.Equals("fast", StringComparison.OrdinalIgnoreCase) ? ImageDecodeEffort.Fast
+            : null;
+        if (effort is null)
         {
-            error = $"--effort takes standard or fast; got '{(at + 1 < args.Length ? args[at + 1] : "")}'";
+            error = $"--effort takes standard or fast; got '{value}'";
             return false;
         }
-        Options = new ImageDecodeOptions { Effort = effort };
         args = [.. args.Take(at), .. args.Skip(at + 2)];
+        // A second one would stay in the arguments, where a command reads it as its output directory
+        if (Array.IndexOf(args, "--effort") >= 0)
+        {
+            error = "--effort is given more than once";
+            return false;
+        }
+        Options = new ImageDecodeOptions { Effort = effort.Value };
         return true;
     }
 }

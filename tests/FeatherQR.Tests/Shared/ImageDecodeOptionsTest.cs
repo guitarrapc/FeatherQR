@@ -29,6 +29,72 @@ public class ImageDecodeOptionsTest
         await Assert.That(() => new ImageDecodeOptions { Effort = (ImageDecodeEffort)effort }).Throws<ArgumentOutOfRangeException>();
     }
 
+    /// <summary>
+    /// A bare <c>default</c> or <c>new()</c> as the fourth argument of an image decode is the options, also with an argument after it, as the third of a bytes <c>Create</c> is.
+    /// The results are taken as <c>object</c>, so a call bound to the form with a destination shows as an int.
+    /// Only <c>destination:</c> by name passes an empty room.
+    /// </summary>
+    [Test]
+    public async Task EveryImageDecode_ADefaultOrTargetTypedFourthArgument_IsTheOptions()
+    {
+        var scene = StandardQRClearLabel();
+        var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
+        var token = CancellationToken.None;
+
+        (string Call, object Result)[] options =
+        [
+            ("QR default", QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default)),
+            ("QR new()", QRCodeDecoder.DecodeImageSymbols(luminance, width, height, new())),
+            ("QR default, token", QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)),
+            ("QR default, default", QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, default)),
+            ("QR bytes default", QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default)),
+            ("QR bytes new()", QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new())),
+            ("QR bytes default, token", QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, cancellationToken: token)),
+            ("QR bytes default, default", QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, default)),
+            ("Micro QR default", MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default)),
+            ("Micro QR new()", MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, new())),
+            ("Micro QR default, token", MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)),
+            ("Micro QR default, default", MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, default)),
+            ("Micro QR bytes default", MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default)),
+            ("Micro QR bytes new()", MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new())),
+            ("Micro QR bytes default, token", MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, cancellationToken: token)),
+            ("Micro QR bytes default, default", MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, default)),
+            ("rMQR default", RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default)),
+            ("rMQR new()", RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, new())),
+            ("rMQR default, token", RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)),
+            ("rMQR default, default", RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, default)),
+            ("rMQR bytes default", RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default)),
+            ("rMQR bytes new()", RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, new())),
+            ("rMQR bytes default, token", RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, cancellationToken: token)),
+            ("rMQR bytes default, default", RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, default)),
+            ("every default", SymbolDecoder.DecodeImageSymbols(luminance, width, height, default)),
+            ("every new()", SymbolDecoder.DecodeImageSymbols(luminance, width, height, new())),
+            ("every default, token", SymbolDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)),
+            ("every default, default", SymbolDecoder.DecodeImageSymbols(luminance, width, height, default, default)),
+            ("every bytes default", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, default)),
+            ("every bytes new()", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new())),
+            ("every bytes default, token", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, cancellationToken: token)),
+            ("every bytes default, default", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, default, default)),
+        ];
+        foreach (var (call, result) in options)
+            await Assert.That(result is Array).IsTrue().Because($"{call} must read into an array");
+        await Assert.That(((QRCodeDecodeResult[])options[0].Result).Length).IsEqualTo(1).Because("the options form read the label");
+
+        (string Call, object Result)[] emptyRooms =
+        [
+            ("QR", QRCodeDecoder.DecodeImageSymbols(luminance, width, height, destination: default, cancellationToken: token)),
+            ("QR bytes", QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, destination: default, cancellationToken: token)),
+            ("Micro QR", MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, destination: default, cancellationToken: token)),
+            ("Micro QR bytes", MicroQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, destination: default, cancellationToken: token)),
+            ("rMQR", RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, destination: default, cancellationToken: token)),
+            ("rMQR bytes", RmQRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, destination: default, cancellationToken: token)),
+            ("every", SymbolDecoder.DecodeImageSymbols(luminance, width, height, destination: default, cancellationToken: token)),
+            ("every bytes", SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, destination: default, cancellationToken: token)),
+        ];
+        foreach (var (call, result) in emptyRooms)
+            await Assert.That(result).IsEqualTo((object)0).Because($"{call} with destination: named writes nothing into the empty room");
+    }
+
     /// <summary>A Standard QR label in the dim part of a photograph (<see cref="DimRegionDecodeTest"/>), which only the dim-region rule reads.</summary>
     internal static DimRegionDecodeTest.Scene StandardQRDimLabel()
     {
@@ -305,12 +371,17 @@ public class ImageDecodeOptionsTest
     private static bool RegionalReadsWithoutTheDimRule(DimRegionDecodeTest.Scene scene, BinarizedDecode decode)
     {
         var (luminance, width, height) = (scene.Luminance, scene.Width, scene.Height);
-        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out _);
+        // Each polarity's global threshold is the one the regional pass is given: Otsu's of that polarity's histogram
+        var levels = new int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, levels);
+        var positiveThreshold = Binarizer.ComputeOtsuThresholdFromHistogram(levels, out _);
+        Binarizer.InvertHistogram(levels);
+        var negativeThreshold = Binarizer.ComputeOtsuThresholdFromHistogram(levels, out _);
         foreach (var negative in new[] { false, true })
         {
             var binarized = new byte[luminance.Length];
             var measured = false;
-            if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, negative ? (byte)(255 - threshold) : threshold, binarized, new int[LocalBinarizer.ScratchLength(width, height)], ref measured, out var darkCount, widensDimBlocks: false))
+            if (!LocalBinarizer.TryBinarize(luminance, width, height, negative, negative ? negativeThreshold : positiveThreshold, binarized, new int[LocalBinarizer.ScratchLength(width, height)], ref measured, out var darkCount, widensDimBlocks: false))
                 continue;
             var histogram = new int[Binarizer.HistogramBins];
             histogram[LocalBinarizer.Dark] = darkCount;

@@ -859,7 +859,7 @@ A search for every symbol takes longer than a decode of one, even with one symbo
 
 ### Faster Reads for Camera Frames
 
-A camera that misses a frame reads the next one, so a quick answer matters more there than a read of every hard frame. `ImageDecodeEffort.Fast` leaves out two Standard QR stages that read few symbols but take much of the time of a frame that does not read: a scan of the rows the first finder search skipped, and a rule that reads a label in a dim part of an image whose other part is lit. A symbol that only those stages read is missed, and its frame takes longer than at `Standard`, where it reads. `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read as at `Standard`. `SymbolDecoder` would try each finder of a QR code it missed as Micro QR and rMQR, which takes longer than the stages left out.
+A camera that misses a frame reads the next one, so a quick answer matters more there than a read of every hard frame. `ImageDecodeEffort.Fast` leaves out two Standard QR stages that read few symbols but take much of the time of a frame that does not read: a scan of the rows the first finder search skipped, and a rule that reads a label in a dim part of an image whose other part is lit. A symbol that only those stages read is missed. On its frame, a read that stops at the first symbol usually takes longer than at `Standard`, where it reads. `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read as at `Standard`. `SymbolDecoder` would try each finder of a QR code it missed as Micro QR and rMQR, which takes longer than the stages left out.
 
 ```csharp
 var fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };
