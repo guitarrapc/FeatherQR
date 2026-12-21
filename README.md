@@ -1100,7 +1100,7 @@ All libraries follow the same benchmark rules.
 
 - Workload: Readers get identical 8-bit greyscale pixels or module matrices in memory. Writers encode the same payload at the same version and error correction level. Timing excludes file decoding, colour conversion, and rendering.
 - Timing: Each CLI uses the same warmup and batch loop across languages. One collector computes all statistics. Independent whole-process timings, with no timing code in the CLI, validate each loop.
-- Defaults: Each library uses its documented defaults, without retries or slower, more aggressive modes. Read counts make one call per image.
+- Defaults: Each library uses its documented defaults, without retries or slower, more aggressive modes. FeatherQR's Standard QR image decode is also timed and counted at `ImageDecodeEffort.Fast`. Read counts make one call per image.
 - Correctness: Decoding must return the original payload. Encoded matrices must decode back to it.
 - Environment: All libraries run interleaved on two CPUs in one Docker image with pinned toolchains and library versions. Compare ratios only within a run, as they vary by CPU model.
 - Real images: Read counts use zxing-cpp samples and BoofCV photographs. Charts identify libraries developed against each dataset, including FeatherQR. Local builds add held-out photographs unseen during development by any library.

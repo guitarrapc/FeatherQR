@@ -11,7 +11,7 @@ This record covers `tools/CrossLanguageBenchmark/`, which times this library aga
 | Speed of encode (payload to module matrix) and decode (matrix to text, and 8-bit grey image to text), single thread, steady state | Read rates on generated renders, blurred, turned or drawn small. They stay with `tools/QRImageDecodeSweep` ([qrcode-test-fixtures.md](qrcode-test-fixtures.md)) |
 | Images read: how many of zxing-cpp's sample images and BoofCV's photographs each image reader reads, and in a local build a held-out set of photographs, through the call the run times | Reading with options the timed call does not use, such as ZXing's `TRY_HARDER` |
 | The cold first call: process start to first result, minus the same CLI started with nothing to do | Rendering to PNG or SVG, file decoding and colour conversion. Every library draws differently, and none of it is QR work |
-| FeatherQR under the JIT, the JIT without AVX, NativeAOT for the default target and NativeAOT for `x86-64-v3` | Multi-threaded throughput |
+| FeatherQR under the JIT, the JIT without AVX, NativeAOT for the default target and NativeAOT for `x86-64-v3`, and its Standard QR image decode at `ImageDecodeEffort.Fast` | Multi-threaded throughput |
 | linux-x64 and linux-arm64, from one Docker image built for both | Windows and macOS as platforms. Docker Desktop runs the Linux image in a VM there, and an amd64 image on Apple silicon is emulated |
 
 The corpus holds the payloads and symbols of the benchmark project's `Simple*` classes other than the two `SimpleCorpus*` ones. These are five Standard QR payloads (numeric, alphanumeric, a URL, Unicode text and a Wi-Fi string), three Micro QR and three rMQR. Each is encoded, decoded as a matrix and decoded as an image, 33 entries in all. FeatherQR writes the inputs, and the corpus command fails if FeatherQR cannot read its own inputs back.
@@ -27,7 +27,7 @@ The accuracy pass reads two sets of real images, which no library in the run dre
 Every reader gets the same grey pixels. SkiaSharp decodes the file and draws it onto a white 8-bit grey canvas, as the image decode sweep does, and a turn moves the grey pixels. Each reader is told the symbology and makes the call `run` times, once, with no retry.
 
 - A sample-set read counts when its text equals the sample's text file. Any other text is "another text". On these samples it was never a misread: it was Shift_JIS text without an ECI decoded in another character set, zxing-cpp's default text format (GS1 fields in brackets, control characters as `<SOH>`), or the other symbol of an image that holds two. A caller gets that text, so it is not counted.
-- A text from BoofCV's set counts when the set holds it at least twice among every reader's reads: another library read it from the same photograph, or any library read it from another one. The ZXingCpp package wraps the zxing-cpp build, and a library's builds share its code, so none of them confirms another's read of the same photograph. The rest are "unconfirmed". A correct read that nothing confirms is left out, so the count is a floor.
+- A text from BoofCV's set counts when the set holds it at least twice among every reader's reads: another library read it from the same photograph, or any library read it from another one. The ZXingCpp package wraps the zxing-cpp build, a library's builds share its code, and FeatherQR Fast is FeatherQR's decoder at another effort, so none of them confirms another's read of the same photograph. The rest are "unconfirmed". A correct read that nothing confirms is left out, so the count is a floor.
 - A read from the held-out set counts when its text equals the symbol's text.
 
 ### Libraries
@@ -56,7 +56,7 @@ Every reader gets the same grey pixels. SkiaSharp decodes the file and draws it 
 
 The .NET packages are the versions `Directory.Packages.props` pins for the whole repository, so the benchmark project measures the same ones.
 
-Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The other .NET libraries run on the JIT with FeatherQR's runtime settings. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.4.
+Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64, and on the JIT at `ImageDecodeEffort.Fast`, the effort for camera frames. At `Fast` it offers only the Standard QR image decode, the one operation that effort changes, and names itself FeatherQR Fast, so the accuracy pass and the charts give it a row of its own. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The other .NET libraries run on the JIT with FeatherQR's runtime settings. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.4.
 
 Each library answers a question:
 
@@ -129,7 +129,7 @@ Every run is on the [`benchmark-results` branch](https://github.com/guitarrapc/F
 - A chart per operation gives that ratio for every entry, and FeatherQR's own median per call. Each column names its symbology, payload, version and level.
 - The accuracy chart has a panel per image set and symbology, and in it a bar per library: the share of the set's images it read, on a linear axis from 0 to 100 %, with the count and any reads that were not counted. Its caption says which libraries test or were developed against which set.
 - The BoofCV chart gives each library's reads in each of the set's categories.
-- A library is drawn by its first CLI in `clis.tsv`, its default build. The other builds and the wrapper variants stay in the reports.
+- A library is drawn by its first CLI in `clis.tsv`, its default build. FeatherQR Fast names itself a library, so it is drawn beside FeatherQR. The other builds and the wrapper variants stay in the reports.
 - `charts.cs` holds the corpus cases' versions, levels, sizes and payloads, since a run's results keep only the entry's ID. A case's ID names its content, so a changed case takes a new ID and the table holds for every run kept.
 
 `publish-results.sh` draws every run again each time, so a change to the charts reaches every run.

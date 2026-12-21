@@ -7,6 +7,9 @@ featherqr-jit	/opt/xlang/featherqr-jit/featherqr-cli
 featherqr-jit-noavx	env	DOTNET_EnableAVX=0	/opt/xlang/featherqr-jit/featherqr-cli
 featherqr-aot-default	/opt/xlang/featherqr-aot/default/featherqr-cli
 featherqr-aot-v3	/opt/xlang/featherqr-aot/x86-64-v3/featherqr-cli
+# featherqr-jit's binary with ImageDecodeEffort.Fast. It offers the Standard QR image decode only, since nothing else differs at that effort.
+# It names itself a library of its own, so the accuracy pass reads through it too.
+featherqr-jit-fast	/opt/xlang/featherqr-jit/featherqr-cli	--effort	fast
 rqrr-default	/opt/xlang/rust/default/rqrr-cli
 rqrr-v3	/opt/xlang/rust/x86-64-v3/rqrr-cli
 fast_qr-default	/opt/xlang/rust/default/fast_qr-cli

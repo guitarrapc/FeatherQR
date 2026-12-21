@@ -16,10 +16,17 @@ internal static class Operations
         ("decode-matrix", "qr") => DecodeMatrixQR(ReadMatrix(input, square: true)),
         ("decode-matrix", "microqr") => DecodeMatrixMicroQR(ReadMatrix(input, square: true)),
         ("decode-matrix", "rmqr") => DecodeMatrixRmQR(ReadMatrix(input, square: false)),
-        ("decode-image", "qr") => DecodeImageQR(Pgm.Read(input)),
+        ("decode-image", "qr") => DecodeImageQR(Pgm.Read(input), ImageDecodeOptions.Default),
         ("decode-image", "microqr") => DecodeImageMicroQR(Pgm.Read(input)),
         ("decode-image", "rmqr") => DecodeImageRmQR(Pgm.Read(input)),
         _ => throw new NotSupportedException($"{op} {symbology}"),
+    };
+
+    /// <summary>The one operation that differs at <see cref="ImageDecodeEffort.Fast"/>. The rest are unsupported, so they are not measured twice.</summary>
+    public static Operation LoadFast(string op, string symbology, string input, string? ecc, string? version) => (op, symbology) switch
+    {
+        ("decode-image", "qr") => DecodeImageQR(Pgm.Read(input), new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast }),
+        _ => throw new NotSupportedException($"{op} {symbology} at Fast"),
     };
 
     private static Operation EncodeQR(string text, QREccLevel level, int version)
@@ -82,13 +89,13 @@ internal static class Operations
         },
         () => RmQRCodeDecoder.TryDecode(m.Modules, m.Width, m.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
 
-    private static Operation DecodeImageQR((byte[] Pixels, int Width, int Height) image) => new(
+    private static Operation DecodeImageQR((byte[] Pixels, int Width, int Height) image, ImageDecodeOptions options) => new(
         () =>
         {
-            QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _);
+            QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _, options);
             return Protocol.Fold(text);
         },
-        () => QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _) ? Protocol.Decoded(text) : Protocol.Failed);
+        () => QRCodeDecoder.TryDecodeImage(image.Pixels, image.Width, image.Height, out var text, out _, options) ? Protocol.Decoded(text) : Protocol.Failed);
 
     private static Operation DecodeImageMicroQR((byte[] Pixels, int Width, int Height) image) => new(
         () =>

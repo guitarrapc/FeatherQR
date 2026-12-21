@@ -315,6 +315,9 @@ static class Svg
     // The time chart's entry: a URL in a Standard QR code, which every library reads and writes.
     const string TimeEntry = "qr-url";
 
+    // The name featherqr-cli gives itself with --effort fast.
+    const string FastLibrary = "FeatherQR Fast";
+
     public static string Summary(BenchmarkRun run)
     {
         var body = new StringBuilder();
@@ -394,14 +397,21 @@ static class Svg
     public static string Accuracy(AccuracyRun run)
     {
         var body = new StringBuilder();
-        var y = Header(body, $"Images read, {run.Machine}", run.Caption,
+        List<string> lines =
+        [
             "Each bar is the share of a set's images a library read, with their count. The axis is linear from 0 to 100 %.",
             "Every library is handed the same grey pixels, told the symbology, and makes the call the time charts time.",
             "A sample set's image is read upright and at the three other right angles. Its text file names one text, and a read with",
             "another text was the symbol in another character set or text format, or another symbol in the image.",
             "BoofCV's photographs are labelled with corners, not texts, so a text counts only when another read in the set gives it too.",
             "zxing-cpp tests against its sample sets, BoofCV against its photographs, and go-qr tuned its decoder on BoofCV's photographs.",
-            $"{run.Baseline}'s tests read the sample sets, and its development measured both.");
+            $"{run.Baseline}'s tests read the sample sets, and its development measured both.",
+        ];
+        if (run.Readers.Any(r => r.Library.Name == FastLibrary))
+        {
+            lines.Add($"{FastLibrary} is {run.Baseline} at ImageDecodeEffort.Fast, which gives up sooner on a frame it cannot read.");
+        }
+        var y = Header(body, $"Images read, {run.Machine}", run.Caption, [.. lines]);
         foreach (var set in run.Sets.OrderBy(s => s.Source == "boofcv" ? 0 : 1))
         {
             var bars = run.Readers
