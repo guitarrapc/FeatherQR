@@ -32,18 +32,18 @@ internal sealed class EncodedImage : IDisposable
             throw new ArgumentException("Image stream must be readable", nameof(image));
     }
 
-    /// <summary>Reads the stream to its end, decodes the image and hands the bitmap to <paramref name="read"/>, with no token.</summary>
-    public static TResult Read<TResult>(Stream image, ImageStreamReadLimits limits, Func<SKBitmap, CancellationToken, TResult> read)
+    /// <summary>Reads the stream to its end, decodes the image and hands the bitmap and <paramref name="options"/> to <paramref name="read"/>, with no token.</summary>
+    public static TResult Read<TResult>(Stream image, ImageStreamReadLimits limits, ImageDecodeOptions options, Func<SKBitmap, CancellationToken, ImageDecodeOptions, TResult> read)
     {
         SKBitmap bitmap;
         using (var encoded = ReadToEnd(image, limits))
             bitmap = Decode(encoded.Bytes, limits);
         using (bitmap)
-            return read(bitmap, CancellationToken.None);
+            return read(bitmap, CancellationToken.None, options);
     }
 
-    /// <summary>Reads the stream to its end through its async reads, then decodes the image and hands the bitmap and the token to <paramref name="read"/>, off the caller's context.</summary>
-    public static async Task<TResult> ReadAsync<TResult>(Stream image, ImageStreamReadLimits limits, Func<SKBitmap, CancellationToken, TResult> read, CancellationToken cancellationToken)
+    /// <summary>Reads the stream to its end through its async reads, then decodes the image and hands the bitmap, the token and <paramref name="options"/> to <paramref name="read"/>, off the caller's context.</summary>
+    public static async Task<TResult> ReadAsync<TResult>(Stream image, ImageStreamReadLimits limits, ImageDecodeOptions options, Func<SKBitmap, CancellationToken, ImageDecodeOptions, TResult> read, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -65,7 +65,7 @@ internal sealed class EncodedImage : IDisposable
             encoded.Dispose();
         }
         using (bitmap)
-            return read(bitmap, cancellationToken);
+            return read(bitmap, cancellationToken, options);
     }
 
     /// <summary>The image in a buffer of its own: a borrowed buffer is copied into one of its size, and one already its own is kept.</summary>

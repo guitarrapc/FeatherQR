@@ -45,8 +45,8 @@ public class UnevenLightingDecodeTest
         await Assert.That(GlobalAttemptsRead(symbology, luminance, width, height)).IsEqualTo(global).Because(global ? "listed as read by the global threshold" : "needs the regional pass");
     }
 
-    /// <summary>Whether either global polarity reads the image, sweep included: the attempts made before the regional pass.</summary>
-    internal static bool GlobalAttemptsRead(Symbology symbology, byte[] luminance, int width, int height)
+    /// <summary>Whether either global polarity reads the image, sweep included: the attempts made before the regional pass. <paramref name="fast"/> reads Standard QR at the fast effort, without its sweep.</summary>
+    internal static bool GlobalAttemptsRead(Symbology symbology, byte[] luminance, int width, int height, bool fast = false)
     {
         var histogram = new int[Binarizer.HistogramBins];
         Binarizer.FillHistogram(luminance, histogram);
@@ -60,7 +60,7 @@ public class UnevenLightingDecodeTest
         {
             var status = symbology switch
             {
-                Symbology.StandardQR => QRImageDecoder.DecodeLuminanceCore(image, bins, width, height, destination, out _, out _),
+                Symbology.StandardQR => QRImageDecoder.DecodeLuminanceCore(image, bins, width, height, destination, out _, out _, fast),
                 Symbology.MicroQR => MicroQRImageDecoder.DecodeLuminanceCore(image, bins, width, height, destination, out _, out _),
                 _ => RmQRImageDecoder.DecodeLuminanceCore(image, bins, width, height, destination, out _, out _),
             };

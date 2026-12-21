@@ -255,7 +255,7 @@ text = symbols[0].Text;
 
 ```csharp
 var codes = await camera.ReadSymbolsAsync(
-    (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token), scan.Token);
+    (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken: token), scan.Token);
 ```
 
 To collect each symbol once, drop the ones you have in the delegate, and call it in a loop. Each call returns when a frame holds a new symbol:
@@ -265,7 +265,7 @@ var seen = new HashSet<string>();
 while (true)
 {
     var added = await camera.ReadSymbolsAsync(
-        (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token)
+        (luminance, width, height, token) => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, cancellationToken: token)
             .Where(s => seen.Add(s.Text)).ToArray(), scan.Token);
     // Show the new symbols here.
 }
@@ -401,6 +401,7 @@ On every backend, the call you pick sets how long a camera frame takes:
 - `DecodeImageSymbols` goes on looking after a read, so a frame with one QR Code takes about as long as a frame without a symbol. Give it a `Span` with room for one result, and it stops at the first read too. `ReadQRCodeAsync` calls `QRCodeDecoder.DecodeImageSymbols` with room for one result.
 - `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two and a half to a little over three times as long as `QRCodeDecoder`.
 - `MicroQRCodeDecoder` alone takes about as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
+- `ReadQRCodeAsync` and the scan scene decode at `ImageDecodeEffort.Fast`, which leaves out two `QRCodeDecoder` stages that read few symbols, so a frame without a symbol returns sooner. Only the QR Code target of the scan scene gains from it: `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read the same at either effort, so the scene's other targets and `ReadSymbolsAsync` take as long as at `Standard`.
 
 ## Compared with ZXing.Net
 
@@ -416,7 +417,7 @@ A frame with no symbol is where FeatherQR is not ahead. Before it gives up, it a
 
 ### Reading a camera frame
 
-Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, the work `ReadQRCodeAsync` does on its worker thread. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
+Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, as `ReadQRCodeAsync` does on its worker thread. Version rc.2 had no decode effort and scanned the rows its strided finder search skipped, which `ReadQRCodeAsync` leaves out at `Fast`. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
 
 | Unity | Backend | QR Code, FeatherQR | QR Code, ZXing.Net | No symbol, FeatherQR | No symbol, ZXing.Net |
 | --- | --- | --- | --- | --- | --- |

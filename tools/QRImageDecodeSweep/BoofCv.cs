@@ -129,8 +129,8 @@ internal static class BoofCv
 
         // A read from result lines lies inside no label unless its line says where it is
         var fromLines = lines.Readers.Select(reader => lines.Find(reader, category, Path.GetFileName(path)) is { } line ? line.Texts.Select((t, i) => new Read(t, line.Centres?[i].X ?? double.NaN, line.Centres?[i].Y ?? double.NaN)).ToArray() : []);
-        Read[] entry = [.. QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => Centre(r.Text, r.Info.Corners, Symbology.StandardQR))];
-        Read[] every = [.. SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => Centre(r.Text, r.Corners, r.Symbology))];
+        Read[] entry = [.. QRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => Centre(r.Text, r.Info.Corners, Symbology.StandardQR))];
+        Read[] every = [.. SymbolDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => Centre(r.Text, r.Corners, r.Symbology))];
         return new Photo(category, Path.GetFileName(path), width, height, labels, firstStatus, [own, ZXingCpp(luminance, width, height), ZXingNet(luminance, width, height), .. fromLines], again, lastStatus, alone, entry, every);
     }
 
@@ -150,7 +150,7 @@ internal static class BoofCv
         firstStatus = lastStatus = "";
         while (reads.Count < ReadAgainLimit)
         {
-            var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info);
+            var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Effort.Options);
             lastStatus = success ? "Success" : info.Status.ToString();
             if (reads.Count == 0)
                 firstStatus = lastStatus;
@@ -234,14 +234,14 @@ internal static class BoofCv
         var cut = new byte[cutWidth * cutHeight];
         for (var y = 0; y < cutHeight; y++)
             luminance.AsSpan((top + y) * width + left, cutWidth).CopyTo(cut.AsSpan(y * cutWidth, cutWidth));
-        return QRCodeDecoder.TryDecodeImage(cut, cutWidth, cutHeight, out var text, out var info) ? new Cut("Success", text) : new Cut(info.Status.ToString(), null);
+        return QRCodeDecoder.TryDecodeImage(cut, cutWidth, cutHeight, out var text, out var info, Effort.Options) ? new Cut("Success", text) : new Cut(info.Status.ToString(), null);
     }
 
     private static void Time(Photo photo, string path)
     {
         using var bitmap = SKBitmap.Decode(path) ?? throw new InvalidDataException($"cannot decode {path}");
         var (luminance, width, height) = Pixels.ToLuminance(bitmap);
-        photo.FeatherQrMs = Fastest(() => QRCodeDecoder.TryDecodeImage(luminance, width, height, out _, out _));
+        photo.FeatherQrMs = Fastest(() => QRCodeDecoder.TryDecodeImage(luminance, width, height, out _, out _, Effort.Options));
         photo.ZXingCppMs = Fastest(() => ZXingCpp(luminance, width, height));
 
         // Each run paints, so each starts from a copy made outside its time
@@ -255,8 +255,8 @@ internal static class BoofCv
                 best = Math.Min(best, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
         photo.FeatherQrAgainMs = best;
-        photo.EntryMs = Fastest(() => QRCodeDecoder.DecodeImageSymbols(luminance, width, height));
-        photo.EveryMs = Fastest(() => SymbolDecoder.DecodeImageSymbols(luminance, width, height));
+        photo.EntryMs = Fastest(() => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options));
+        photo.EveryMs = Fastest(() => SymbolDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options));
     }
 
     private static double Fastest(Action call)

@@ -857,6 +857,24 @@ static void ReadAll(byte[] luminance, int width, int height)
 
 A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than the decoder for the type in the image, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type. On an image of another type, the Micro QR and rMQR decoders can take longer than `SymbolDecoder`: `SymbolDecoder` skips finder patterns inside Standard QR Codes it has already decoded. The Micro QR decoder can also skip its orientation search when two estimates of a finder's axes indicate a longer symbol.
 
+### Faster Reads for Camera Frames
+
+A camera that misses a frame reads the next one, so a quick answer matters more there than a read of every hard frame. `ImageDecodeEffort.Fast` leaves out two Standard QR stages that read few symbols but take much of the time of a frame that does not read: a scan of the rows the first finder search skipped, and a rule that reads a label in a dim part of an image whose other part is lit. A symbol that only those stages read is missed. On its frame, a read that stops at the first symbol usually takes longer than at `Standard`, where it reads. `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read as at `Standard`. `SymbolDecoder` would try each finder of a QR code it missed as Micro QR and rMQR, which takes longer than the stages left out.
+
+```csharp
+var fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };
+
+// Each camera frame
+if (QRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out _, fast))
+    Console.WriteLine(text);
+
+// The options come before the token
+var results = new QRCodeDecodeResult[1];
+var count = QRCodeDecoder.DecodeImageSymbols(luminance, width, height, results, fast, cancellationToken);
+```
+
+`Standard`, the default, is for an image read once and for a batch of images.
+
 ## Async and Stream I/O
 
 Only methods that do I/O have an async version. These are in `FeatherQR.SkiaSharp`. The core reads pixels, not image files, so it has no stream overloads.
@@ -896,7 +914,7 @@ app.MapPost("/scan", async (HttpRequest request, CancellationToken cancellationT
 {
     try
     {
-        var result = await QRCodeDecoder.DecodeAsync(request.Body, cancellationToken);
+        var result = await QRCodeDecoder.DecodeAsync(request.Body, cancellationToken: cancellationToken);
         return result.Success
             ? Results.Text(result.Text)
             : Results.Text(result.Info.Status.ToString(), statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -923,6 +941,8 @@ var limits = new ImageStreamReadLimits { MaxPixels = 16_384L * 16_384, MaxBytes 
 await using var photo = File.OpenRead("photo.jpg");
 var result = await QRCodeDecoder.DecodeAsync(photo, limits);
 ```
+
+The limits come before the [decode options](#faster-reads-for-camera-frames). To pass only the options, name them: `QRCodeDecoder.DecodeAsync(photo, options: fast)`.
 
 ## Micro QR and rMQR
 

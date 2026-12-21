@@ -232,6 +232,9 @@ namespace FeatherQRSample
                 return found;
             }, token);
 
+        // A camera tries again on the next frame, so the scans trade a few symbols for speed. Only QRCodeDecoder reads faster at it.
+        private static readonly ImageDecodeOptions Fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };
+
         // A scan for one symbol gives the decoder room for one result, so the search stops at the first read.
         private static ScannedSymbol[] DecodeFirst(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
             => target switch
@@ -242,22 +245,22 @@ namespace FeatherQRSample
                 _ => First<SymbolDecodeResult>(SymbolDecoder.DecodeImageSymbols, ScannedSymbol.From, luminance, width, height, token),
             };
 
-        private delegate int DecodeInto<T>(ReadOnlySpan<byte> luminance, int width, int height, Span<T> destination, CancellationToken token);
+        private delegate int DecodeInto<T>(ReadOnlySpan<byte> luminance, int width, int height, Span<T> destination, in ImageDecodeOptions options, CancellationToken token);
 
         private static ScannedSymbol[] First<T>(DecodeInto<T> decode, Func<T, ScannedSymbol> from, byte[] luminance, int width, int height, CancellationToken token)
         {
             var room = new T[1];
-            return decode(luminance, width, height, room, token) == 0 ? Array.Empty<ScannedSymbol>() : new[] { from(room[0]) };
+            return decode(luminance, width, height, room, Fast, token) == 0 ? Array.Empty<ScannedSymbol>() : new[] { from(room[0]) };
         }
 
         // Collecting takes every symbol in the frame, so two symbols held up together are both added.
         private static ScannedSymbol[] DecodeEvery(ScanTarget target, byte[] luminance, int width, int height, CancellationToken token)
             => target switch
             {
-                ScanTarget.StandardQR => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
-                ScanTarget.MicroQR => MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
-                ScanTarget.RmQR => RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
-                _ => SymbolDecoder.DecodeImageSymbols(luminance, width, height, token).Select(ScannedSymbol.From).ToArray(),
+                ScanTarget.StandardQR => QRCodeDecoder.DecodeImageSymbols(luminance, width, height, Fast, token).Select(ScannedSymbol.From).ToArray(),
+                ScanTarget.MicroQR => MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Fast, token).Select(ScannedSymbol.From).ToArray(),
+                ScanTarget.RmQR => RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Fast, token).Select(ScannedSymbol.From).ToArray(),
+                _ => SymbolDecoder.DecodeImageSymbols(luminance, width, height, Fast, token).Select(ScannedSymbol.From).ToArray(),
             };
 
         // Textures can only be made on the main thread.

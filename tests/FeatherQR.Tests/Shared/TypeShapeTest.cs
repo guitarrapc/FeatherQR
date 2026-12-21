@@ -599,7 +599,7 @@ public class TypeShapeTest
 
     private const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-    // The option structs: the three generator options and the image options. Every rule about
+    // The option structs: the three generator options, the image options and the decode options. Every rule about
     // them below reads this list, and OptionStructs_AreTheOnlyStructsACallerAssignsTo holds it
     // against what the two assemblies export, so a struct added to it on purpose meets every
     // one of those rules.
@@ -609,6 +609,7 @@ public class TypeShapeTest
         typeof(QRCodeGeneratorOptions),
         typeof(RmQRCodeGeneratorOptions),
         typeof(SymbolImageOptions),
+        typeof(ImageDecodeOptions),
     ];
 
     // Func<Type>, for the reason on InitOnlySettingsObjects.

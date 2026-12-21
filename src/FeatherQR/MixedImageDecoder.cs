@@ -22,6 +22,9 @@ namespace FeatherQR;
 /// An image where neither reads, a photograph of Standard QR codes among them, pays nothing for it.
 /// </para>
 /// <para>
+/// Standard QR reads at the standard effort, whatever the caller's: each finder of a QR code a faster read missed would be decoded as a Micro QR and an rMQR candidate, which takes longer than the stages the faster read leaves out.
+/// </para>
+/// <para>
 /// The results are in that order: Standard QR's first reads, then Micro QR's and rMQR's as found, then the codes Standard QR's second read adds.
 /// </para>
 /// <para>

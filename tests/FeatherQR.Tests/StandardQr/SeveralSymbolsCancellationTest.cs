@@ -62,9 +62,9 @@ public class SeveralSymbolsCancellationTest
         try
         {
             if (mixed)
-                SymbolDecoder.DecodeImageSymbols(luminance, width, height, mixedRoom, cancellation.Token);
+                SymbolDecoder.DecodeImageSymbols(luminance, width, height, mixedRoom, cancellationToken: cancellation.Token);
             else
-                QRCodeDecoder.DecodeImageSymbols(luminance, width, height, room, cancellation.Token);
+                QRCodeDecoder.DecodeImageSymbols(luminance, width, height, room, cancellationToken: cancellation.Token);
         }
         catch (Exception e)
         {
@@ -126,8 +126,8 @@ public class SeveralSymbolsCancellationTest
         CancellationToken viaAsync = default;
         var viaSync = new CancellationTokenSource().Token;
 
-        await EncodedImage.ReadAsync(new MemoryStream(png), ImageStreamReadLimits.Default, (_, token) => viaAsync = token, cancellation.Token);
-        EncodedImage.Read(new MemoryStream(png), ImageStreamReadLimits.Default, (_, token) => viaSync = token);
+        await EncodedImage.ReadAsync(new MemoryStream(png), ImageStreamReadLimits.Default, default, (_, token, _) => viaAsync = token, cancellation.Token);
+        EncodedImage.Read(new MemoryStream(png), ImageStreamReadLimits.Default, default, (_, token, _) => viaSync = token);
 
         await Assert.That(viaAsync).IsEqualTo(cancellation.Token);
         await Assert.That(viaSync).IsEqualTo(CancellationToken.None);

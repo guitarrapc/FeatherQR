@@ -147,22 +147,22 @@ internal static class Sheets
 
     /// <summary>The call that reads every symbol of an image.</summary>
     public static Found[] Every(string symbology, byte[] luminance, int width, int height) => symbology == Symbologies.MicroQr
-        ? [.. MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Found(r.Text, r.Info.Corners, 2 * (int)r.Info.Version + 9, 2 * (int)r.Info.Version + 9))]
-        : [.. RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Found(r.Text, r.Info.Corners, 0, 0))];
+        ? [.. MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Found(r.Text, r.Info.Corners, 2 * (int)r.Info.Version + 9, 2 * (int)r.Info.Version + 9))]
+        : [.. RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Found(r.Text, r.Info.Corners, 0, 0))];
 
     /// <summary>The one-symbol call's read of an image, or null.</summary>
     public static Found? ReadOne(string symbology, byte[] luminance, int width, int height, out string status)
     {
         if (symbology == Symbologies.MicroQr)
         {
-            var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info);
+            var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Effort.Options);
             status = read ? "Success" : info.Status.ToString();
             var size = 2 * (int)info.Version + 9;
             return read ? new Found(text, info.Corners, size, size) : null;
         }
         else
         {
-            var read = RmQRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info);
+            var read = RmQRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Effort.Options);
             status = read ? "Success" : info.Status.ToString();
             if (!read)
                 return null;

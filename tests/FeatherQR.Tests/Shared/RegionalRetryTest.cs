@@ -22,6 +22,8 @@ public class RegionalRetryTest
         public Calls Calls;
         public DecodeStatus[] Results;
 
+        public readonly bool WidensDimBlocks => true;
+
         public readonly DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out int info)
         {
             var index = Calls.Inputs.Count;

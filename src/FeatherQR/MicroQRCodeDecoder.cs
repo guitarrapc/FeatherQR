@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using FeatherQR.Internals.BinaryDecoders;
 using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.MicroQR;
@@ -139,10 +140,11 @@ public static class MicroQRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners).</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out MicroQRCodeDecodeInfo info)
+    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         char[]? rentedChars = null;
         try
@@ -151,7 +153,7 @@ public static class MicroQRCodeDecoder
             var maxChars = MicroQRMatrixDecoder.GetMaxCharCount(MicroQRVersion.M4);
             rentedChars = ArrayPool<char>.Shared.Rent(maxChars);
 
-            var success = TryDecodeImage(luminance, width, height, rentedChars.AsSpan(0, maxChars), out var charsWritten, out info);
+            var success = TryDecodeImage(luminance, width, height, rentedChars.AsSpan(0, maxChars), out var charsWritten, out info, options);
             text = success ? rentedChars.AsSpan(0, charsWritten).ToString() : string.Empty;
             return success;
         }
@@ -171,10 +173,11 @@ public static class MicroQRCodeDecoder
     /// <param name="destination">Destination buffer for decoded characters. Use <see cref="GetMaxDecodedLength"/> to size it.</param>
     /// <param name="charsWritten">How many characters were written. It is 0 when the image does not decode, though <paramref name="destination"/> may still hold text from an attempt that was not kept.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners).</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info)
+    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
@@ -190,18 +193,19 @@ public static class MicroQRCodeDecoder
     /// Only symbols that decode are returned. One whose content cannot be given as text (<see cref="DecodeStatus.UnmappedCharacter"/>) is left out, and so is one that lies inside a symbol already read.
     /// </para>
     /// <para>
-    /// The search goes on past the first symbol it reads, so it takes longer than <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo)"/> on an image of one symbol.
+    /// The search goes on past the first symbol it reads, so it takes longer than <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> on an image of one symbol.
     /// </para>
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and a Micro QR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static MicroQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static MicroQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
         return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
@@ -212,7 +216,7 @@ public static class MicroQRCodeDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
+    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
     /// A full room does not say whether the image held more.
     /// </para>
     /// <para>
@@ -223,12 +227,14 @@ public static class MicroQRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
         return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
@@ -238,18 +244,19 @@ public static class MicroQRCodeDecoder
     /// Finds every Micro QR code in a grayscale image and decodes its bytes.
     /// </summary>
     /// <remarks>
-    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
+    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
     /// So a symbol whose content cannot be given as text, which that call leaves out, is returned here.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static MicroQRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static MicroQRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
@@ -267,19 +274,21 @@ public static class MicroQRCodeDecoder
     /// Finds the Micro QR codes in a grayscale image and decodes their bytes into the room you provide, as many as it holds.
     /// </summary>
     /// <remarks>
-    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
+    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
     /// A full room does not say whether the image held more.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeBytesResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
         if (destination.IsEmpty)
@@ -425,18 +434,19 @@ public static class MicroQRCodeDecoder
     /// Finds a Micro QR code in a grayscale image and decodes its bytes, as <see cref="TryDecodeBytes(MicroQRCodeData, out byte[], out MicroQRCodeDecodeInfo)"/> reads them.
     /// </summary>
     /// <remarks>
-    /// The image is searched as <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo)"/> searches it, but the two calls do not judge every symbol's content alike.
+    /// The image is searched as <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> searches it, but the two calls do not judge every symbol's content alike.
     /// The bytes calls read symbols the text calls refuse, such as one holding a Kanji cell outside JIS X 0208, so in an image of several symbols the two calls can return different ones.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
-    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo)"/> reports.</param>
+    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out MicroQRCodeDecodeInfo info)
+    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         var maxBytes = MicroQRMatrixDecoder.GetMaxCharCount(MicroQRVersion.M4);
         var rentedChars = ArrayPool<char>.Shared.Rent(maxBytes);
@@ -446,7 +456,7 @@ public static class MicroQRCodeDecoder
             bool success;
             int written;
             using (PayloadOutput.Bytes())
-                success = TryDecodeImage(luminance, width, height, chars, out written, out info);
+                success = TryDecodeImage(luminance, width, height, chars, out written, out info, options);
             bytes = success ? PayloadOutput.ToArray(chars.Slice(0, written)) : [];
             return success;
         }
@@ -457,18 +467,19 @@ public static class MicroQRCodeDecoder
     }
 
     /// <summary>
-    /// Finds a Micro QR code in a grayscale image and decodes its bytes into the buffer you provide, as <see cref="TryDecodeImageBytes(ReadOnlySpan{byte}, int, int, out byte[], out MicroQRCodeDecodeInfo)"/> does.
+    /// Finds a Micro QR code in a grayscale image and decodes its bytes into the buffer you provide, as <see cref="TryDecodeImageBytes(ReadOnlySpan{byte}, int, int, out byte[], out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> does.
     /// </summary>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Destination buffer for the decoded bytes. <see cref="GetMaxDecodedLength"/> sizes it for bytes too.</param>
     /// <param name="bytesWritten">How many bytes were written. 0 when the image does not decode, and <paramref name="destination"/> is then left as it was.</param>
-    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out MicroQRCodeDecodeInfo)"/> reports.</param>
+    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
+    /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
     /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out MicroQRCodeDecodeInfo info)
+    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         // No symbol holds more bytes than the largest version, so a longer destination needs no longer buffer.
         var room = Math.Min(destination.Length, MicroQRMatrixDecoder.GetMaxCharCount(MicroQRVersion.M4));
@@ -478,7 +489,7 @@ public static class MicroQRCodeDecoder
             var chars = rentedChars.AsSpan(0, room);
             bool success;
             using (PayloadOutput.Bytes())
-                success = TryDecodeImage(luminance, width, height, chars, out bytesWritten, out info);
+                success = TryDecodeImage(luminance, width, height, chars, out bytesWritten, out info, options);
             PayloadOutput.Narrow(chars.Slice(0, bytesWritten), destination);
             return success;
         }

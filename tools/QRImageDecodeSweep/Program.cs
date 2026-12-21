@@ -20,9 +20,18 @@ using QRImageDecodeSweep;
 //     mixed: sheets of two and three symbologies, read by the call for every symbology and by the three calls for every symbol
 //   again [micro|rmqr|all] [cases] [outDir] [--time]     one-symbol renders and real images, each read painted over and read again
 //   import-corpus <zxing-cpp-root> <commit>      copies the sample sets in, with provenance
+//   --effort standard|fast                       with any command, every read of this library at that effort (standard when left out), for compare against a run at the other
 
 if (Libzint.IsWorker(args))
     return Libzint.RunAsWorker(args);
+
+if (!Effort.TryTake(ref args, out var effortError))
+{
+    Console.Error.WriteLine(effortError);
+    return 1;
+}
+if (Effort.Options.Effort != FeatherQR.ImageDecodeEffort.Standard)
+    Console.WriteLine($"This library reads at {Effort.Options.Effort}");
 
 var command = args.Length == 0 ? "sweep" : args[0];
 var repoRoot = FindRepoRoot();
@@ -160,7 +169,7 @@ switch (command)
     case "import-corpus" when args.Length == 3:
         return CorpusImporter.Run(repoRoot, args[1], args[2]);
     default:
-        Console.Error.WriteLine("Usage: sweep [qr|micro|rmqr|all] [cases] [outDir] [--dump <dir>] [--lines <file>] | corpus [outDir] | photos <root> [outDir] [--time] [--lines <file>] | boofcv <detection-dir> [outDir] [--time] [--lines <file>] | grey <root> <outDir> | compare <before.csv> <after.csv> | destination [micro|rmqr|all] [count] [outDir] | compare-destination <before.csv> <after.csv> | sheets [micro|rmqr|mixed|all] [perCell] [outDir] [--time] | again [micro|rmqr|all] [cases] [outDir] [--time] | import-corpus <zxing-cpp-root> <commit>");
+        Console.Error.WriteLine("Usage: sweep [qr|micro|rmqr|all] [cases] [outDir] [--dump <dir>] [--lines <file>] | corpus [outDir] | photos <root> [outDir] [--time] [--lines <file>] | boofcv <detection-dir> [outDir] [--time] [--lines <file>] | grey <root> <outDir> | compare <before.csv> <after.csv> | destination [micro|rmqr|all] [count] [outDir] | compare-destination <before.csv> <after.csv> | sheets [micro|rmqr|mixed|all] [perCell] [outDir] [--time] | again [micro|rmqr|all] [cases] [outDir] [--time] | import-corpus <zxing-cpp-root> <commit>, each with [--effort standard|fast]");
         return 1;
 }
 

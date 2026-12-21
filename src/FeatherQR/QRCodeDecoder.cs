@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using FeatherQR.Internals.BinaryDecoders;
 using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.StandardQR;
@@ -148,10 +149,11 @@ public static class QRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners), the Structured Append header when the symbol is one of a set (<see cref="QRCodeDecodeInfo.StructuredAppend"/>) and the FNC1 mode when it carries one (<see cref="QRCodeDecodeInfo.Fnc1"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out QRCodeDecodeInfo info)
+    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, out string text, out QRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         char[]? rentedChars = null;
         try
@@ -160,7 +162,7 @@ public static class QRCodeDecoder
             var maxChars = QRMatrixDecoder.GetMaxCharCount(40);
             rentedChars = ArrayPool<char>.Shared.Rent(maxChars);
 
-            var success = TryDecodeImage(luminance, width, height, rentedChars.AsSpan(0, maxChars), out var charsWritten, out info);
+            var success = TryDecodeImage(luminance, width, height, rentedChars.AsSpan(0, maxChars), out var charsWritten, out info, options);
             text = success ? rentedChars.AsSpan(0, charsWritten).ToString() : string.Empty;
             return success;
         }
@@ -180,14 +182,15 @@ public static class QRCodeDecoder
     /// <param name="destination">Destination buffer for decoded characters. Use <see cref="GetMaxDecodedLength"/> to size it.</param>
     /// <param name="charsWritten">How many characters were written. 0 when the image does not decode, though <paramref name="destination"/> may still hold text from an attempt that was not kept.</param>
     /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners), the Structured Append header when the symbol is one of a set (<see cref="QRCodeDecodeInfo.StructuredAppend"/>) and the FNC1 mode when it carries one (<see cref="QRCodeDecodeInfo.Fnc1"/>).</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
+    public static bool TryDecodeImage(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
-        return QRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info) == DecodeStatus.Success;
+        return QRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options) == DecodeStatus.Success;
     }
 
     /// <summary>
@@ -200,21 +203,22 @@ public static class QRCodeDecoder
     /// A QR code drawn inside another is returned too when its modules measure from 0.15 to under 0.6 times the outer one's in the image. One outside that range can be left out, and so is any other symbol inside a symbol already read.
     /// </para>
     /// <para>
-    /// The search goes on past the first symbol it reads, so it takes longer than <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo)"/> on an image of one symbol.
+    /// The search goes on past the first symbol it reads, so it takes longer than <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> on an image of one symbol.
     /// </para>
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and a QR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static QRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+        return QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
     }
 
     /// <summary>
@@ -222,7 +226,7 @@ public static class QRCodeDecoder
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
+    /// Reads as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full, so a caller who expects a number of symbols pays for no more.
     /// A full room does not say whether the image held more.
     /// </para>
     /// <para>
@@ -233,39 +237,42 @@ public static class QRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return QRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
+        return QRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options);
     }
 
     /// <summary>
     /// Finds every QR code in a grayscale image and decodes its bytes.
     /// </summary>
     /// <remarks>
-    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
+    /// The image is searched as <see cref="DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> searches it, and each symbol's bytes are read as <c>TryDecodeBytes</c> reads them.
     /// So a symbol whose content cannot be given as text, which that call leaves out, is returned here.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    public static QRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    public static QRCodeDecodeBytesResult[] DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
         QRCodeDecodeResult[] read;
         using (PayloadOutput.Bytes())
-            read = QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            read = QRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
         if (read.Length == 0)
             return [];
         var symbols = new QRCodeDecodeBytesResult[read.Length];
@@ -277,19 +284,21 @@ public static class QRCodeDecoder
     /// Finds the QR codes in a grayscale image and decodes their bytes into the room you provide, as many as it holds.
     /// </summary>
     /// <remarks>
-    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
+    /// Reads as <see cref="DecodeImageSymbolsBytes(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> does, and stops once <paramref name="destination"/> is full.
     /// A full room does not say whether the image held more.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read until then are left in <paramref name="destination"/>.</exception>
-    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeBytesResult> destination, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public static int DecodeImageSymbolsBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<QRCodeDecodeBytesResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
         if (destination.IsEmpty)
@@ -303,7 +312,7 @@ public static class QRCodeDecoder
         try
         {
             using (PayloadOutput.Bytes())
-                QRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken);
+                QRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options);
         }
         finally
         {
@@ -445,18 +454,19 @@ public static class QRCodeDecoder
     /// Finds a QR code in a grayscale image and decodes its bytes, as <see cref="TryDecodeBytes(QRCodeData, out byte[], out QRCodeDecodeInfo)"/> reads them.
     /// </summary>
     /// <remarks>
-    /// The image is searched as <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo)"/> searches it, but the two calls do not judge every symbol's content alike.
+    /// The image is searched as <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> searches it, but the two calls do not judge every symbol's content alike.
     /// The bytes calls read symbols the text calls refuse, such as one under an assignment with no charset here, and refuse one whose bytes fall under two assignments, so in an image of several symbols the two calls can return different ones.
     /// </remarks>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
-    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo)"/> reports.</param>
+    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out QRCodeDecodeInfo info)
+    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, out byte[] bytes, out QRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         var maxBytes = QRMatrixDecoder.GetMaxCharCount(40);
         var rentedChars = ArrayPool<char>.Shared.Rent(maxBytes);
@@ -466,7 +476,7 @@ public static class QRCodeDecoder
             bool success;
             int written;
             using (PayloadOutput.Bytes())
-                success = TryDecodeImage(luminance, width, height, chars, out written, out info);
+                success = TryDecodeImage(luminance, width, height, chars, out written, out info, options);
             bytes = success ? PayloadOutput.ToArray(chars.Slice(0, written)) : [];
             return success;
         }
@@ -477,18 +487,19 @@ public static class QRCodeDecoder
     }
 
     /// <summary>
-    /// Finds a QR code in a grayscale image and decodes its bytes into the buffer you provide, as <see cref="TryDecodeImageBytes(ReadOnlySpan{byte}, int, int, out byte[], out QRCodeDecodeInfo)"/> does.
+    /// Finds a QR code in a grayscale image and decodes its bytes into the buffer you provide, as <see cref="TryDecodeImageBytes(ReadOnlySpan{byte}, int, int, out byte[], out QRCodeDecodeInfo, in ImageDecodeOptions)"/> does.
     /// </summary>
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Destination buffer for the decoded bytes. <see cref="GetMaxDecodedLength"/> sizes it for bytes too.</param>
     /// <param name="bytesWritten">How many bytes were written. 0 when the image does not decode, and <paramref name="destination"/> is then left as it was.</param>
-    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out QRCodeDecodeInfo)"/> reports.</param>
+    /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out QRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
+    /// <param name="options">Optional settings for the decode. <c>default</c> reads at <see cref="ImageDecodeEffort.Standard"/>.</param>
     /// <returns><c>true</c> when a QR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
-    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out QRCodeDecodeInfo info)
+    public static bool TryDecodeImageBytes(ReadOnlySpan<byte> luminance, int width, int height, Span<byte> destination, out int bytesWritten, out QRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
         // No symbol holds more bytes than the largest version, so a longer destination needs no longer buffer.
         var room = Math.Min(destination.Length, QRMatrixDecoder.GetMaxCharCount(40));
@@ -498,7 +509,7 @@ public static class QRCodeDecoder
             var chars = rentedChars.AsSpan(0, room);
             bool success;
             using (PayloadOutput.Bytes())
-                success = TryDecodeImage(luminance, width, height, chars, out bytesWritten, out info);
+                success = TryDecodeImage(luminance, width, height, chars, out bytesWritten, out info, options);
             PayloadOutput.Narrow(chars.Slice(0, bytesWritten), destination);
             return success;
         }

@@ -160,9 +160,9 @@ public class TripleSelectionDecodeTest
     internal const string TallContent = "FQR STRIDE 1";
 
     /// <summary>
-    /// A 600 by 4,000 px white image: the version 1 symbol with its 4-module quiet zone at 4 px/module with its top-left module at (100, 100), so the stride rows (every 16th) cross the top finders' centre bands at row 128 and the bottom-left one's (rows 180 to 191) not at all, and a lone finder pattern centred at (130, 70), crossed at row 64, a right angle from the top-left finder.
+    /// A 600 by 4,000 px white image: the version 1 symbol with its 4-module quiet zone at 4 px/module with its top-left module at (100, 100), so the stride rows (every 16th) cross the top finders' centre bands at row 128 and the bottom-left one's (rows 180 to 191) not at all, and unless left out a lone finder pattern centred at (130, 70), crossed at row 64, a right angle from the top-left finder.
     /// </summary>
-    internal static (byte[] Luminance, int Width, int Height, (float X, float Y)[] Drawn) RenderTall(bool destroyData)
+    internal static (byte[] Luminance, int Width, int Height, (float X, float Y)[] Drawn) RenderTall(bool destroyData, bool loneFinder = true)
     {
         const int width = 600, height = 4000, pixels = 4, left = 100, top = 100;
         var qr = QRCodeGenerator.Create(TallContent, QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(1), QuietZoneSize = 4 });
@@ -184,7 +184,7 @@ public class TripleSelectionDecodeTest
         }
 
         // The lone finder: 7 by 7 modules, dark ring, light ring, dark centre, centred at (130, 70)
-        for (var row = 0; row < 7; row++)
+        for (var row = 0; loneFinder && row < 7; row++)
         {
             for (var column = 0; column < 7; column++)
             {

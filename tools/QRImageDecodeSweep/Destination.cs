@@ -83,10 +83,10 @@ internal static class Destination
     {
         if (symbology == Symbologies.MicroQr)
         {
-            MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out var written, out var info);
+            MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out var written, out var info, Effort.Options);
             return (info.Status, info.Version.ToString(), written);
         }
-        RmQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out var rmqrWritten, out var rmqrInfo);
+        RmQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out var rmqrWritten, out var rmqrInfo, Effort.Options);
         return (rmqrInfo.Status, rmqrInfo.Version.ToString(), rmqrWritten);
     }
 

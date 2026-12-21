@@ -44,21 +44,24 @@ internal static partial class QRImageDecoder
     /// <param name="destination">Destination buffer for decoded characters.</param>
     /// <param name="charsWritten">Number of characters written.</param>
     /// <param name="info">Diagnostic information.</param>
-    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
+    /// <param name="options">The effort (<see cref="ImageDecodeEffort"/>).</param>
+    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
-        var pass = new SymbolPass();
+        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast);
         return ImageDecodePasses.Decode<SymbolPass, QRCodeDecodeInfo>(ref pass, luminance, width, height, destination, out charsWritten, out info);
     }
 
     /// <summary>
-    /// This decoder's pass through the shared image decode passes: the finder triple and the stages from it (<see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo)"/>).
+    /// This decoder's pass through the shared image decode passes: the finder triple and the stages from it (<see cref="DecodeLuminanceCore(ReadOnlySpan{byte}, ReadOnlySpan{byte}, bool, ReadOnlySpan{int}, int, int, Span{char}, out int, out QRCodeDecodeInfo, bool)"/>).
     /// No midpoint pass: the finder sweep reads the blurred finders that pass is for.
     /// </summary>
-    private readonly struct SymbolPass : ISymbolPass<QRCodeDecodeInfo>
+    private readonly struct SymbolPass(bool fast) : ISymbolPass<QRCodeDecodeInfo>
     {
         public bool HasMidpointPass => false;
 
         public bool HasReducedScaleSearch => true;
+
+        public bool WidensDimBlocks => !fast;
 
         public QRCodeDecodeInfo AtFullScale(in QRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
 
@@ -69,11 +72,11 @@ internal static partial class QRImageDecoder
             noFinder = false;
             threshold = 0;
             grey = default;
-            return DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info);
+            return DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info, fast);
         }
 
         public DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
-            => DecodeLuminanceCore(luminance, source, negative, histogram, width, height, destination, out charsWritten, out info);
+            => DecodeLuminanceCore(luminance, source, negative, histogram, width, height, destination, out charsWritten, out info, fast);
 
         public DecodeStatus DecodeAtMidpoint(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
         {
@@ -83,11 +86,11 @@ internal static partial class QRImageDecoder
         }
     }
 
-    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
-        => DecodeLuminanceCore(luminance, default, false, histogram, width, height, destination, out charsWritten, out info);
+    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, bool fast = false)
+        => DecodeLuminanceCore(luminance, default, false, histogram, width, height, destination, out charsWritten, out info, fast);
 
-    /// <summary>The stages from the finder triple on <paramref name="luminance"/>. <paramref name="source"/> is the grey image it was binarized from, empty when it is the image itself, and <paramref name="negative"/> says it was binarized from that image's negative.</summary>
-    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info)
+    /// <summary>The stages from the finder triple on <paramref name="luminance"/>. <paramref name="source"/> is the grey image it was binarized from, empty when it is the image itself, and <paramref name="negative"/> says it was binarized from that image's negative. <paramref name="fast"/> leaves the skipped rows unscanned.</summary>
+    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out QRCodeDecodeInfo info, bool fast = false)
     {
         charsWritten = 0;
 
@@ -95,7 +98,7 @@ internal static partial class QRImageDecoder
 
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         Span<FinderPattern> patterns = stackalloc FinderPattern[3];
-        var found = FinderPatternFinder.TryFind(luminance, width, height, threshold, patterns, grey, candidates, out var candidateCount, out var everyRowScanned);
+        var found = FinderPatternFinder.TryFind(luminance, width, height, threshold, patterns, grey, candidates, out var candidateCount, out var everyRowScanned, scansSkippedRows: !fast);
         if (!found && (!everyRowScanned || candidateCount < 2))
         {
             info = NotDetectedInfo;
@@ -123,7 +126,7 @@ internal static partial class QRImageDecoder
             var result = NewResult();
             result.Main(status, charsWritten, info);
 
-            // The strided scan's triple failed. Where the stride could not have confirmed its finders, or the list is crowded, the rows between are scanned and the completed list selected from again. The stages below are judged on how many rows confirmed each candidate, which only a list of every row's says.
+            // The strided scan's triple failed. Where the stride could not have confirmed its finders, or the list is crowded, the rows between are scanned and the completed list selected from again. The stages below are judged on how many rows confirmed each candidate, which only a list of every row's says. The fast effort scans none.
             if (!everyRowScanned)
             {
                 if (!FinderPatternFinder.IsUndersampled(patterns, height) && !IsCrowded(candidates.Slice(0, candidateCount)))
@@ -136,7 +139,7 @@ internal static partial class QRImageDecoder
                     return result.Report(out charsWritten, out info);
                 }
                 Span<FinderPattern> swept = stackalloc FinderPattern[3];
-                var sweptFound = FinderPatternFinder.TryFindSkippedRows(luminance, width, height, threshold, grey, candidates, ref candidateCount, swept);
+                var sweptFound = !fast && FinderPatternFinder.TryFindSkippedRows(luminance, width, height, threshold, grey, candidates, ref candidateCount, swept);
                 if (sweptFound && !SameTriple(swept, patterns))
                 {
                     var sweptStatus = DecodeTriple(ref corners, image, swept, ref modules, destination, out var sweptCharsWritten, out var sweptInfo);

@@ -55,7 +55,7 @@ internal enum FinderRowKernel
 /// </para>
 /// <para>
 /// The scan strides over rows. The band of rows showing the 1:1:3:1:1 signature is 3 modules tall for an axis-aligned symbol, and narrower under rotation, where the ratios drift off-centre (see CandidateRowStride). The module size is unknown before detection, but the worst case, a version-40 symbol filling the frame, bounds it from below. So a stride of 3·height/(4·177) hits the band of every supported axis-aligned symbol.
-/// When TryFind's stride pass cannot select a consistent triple, or selects a poor one with once-seen candidates left out, the rows it skipped are scanned as a complementary pass, together exactly one full-image sweep, so its striding cannot lose a symbol a full scan would find. That fallback, not the stride arithmetic, is what makes TryFind safe under rotation too.
+/// When TryFind's stride pass cannot select a consistent triple, or selects a poor one with once-seen candidates left out, the rows it skipped are scanned as a complementary pass, together exactly one full-image sweep, so its striding cannot lose a symbol a full scan would find. That fallback, not the stride arithmetic, is what makes TryFind safe under rotation too. A caller that passes scansSkippedRows false gives up the fallback and takes the strided list as the whole one.
 /// The automatic scan uses an edge list for widths 32 to 4,095. It classifies several windows at once with accelerated vectors, or one at a time with the scalar edge list.
 /// Outside that range, accelerated 128-bit vectors let rows of at least 16 pixels use the mask walk. The remaining rows use the pixel walk.
 /// </para>
@@ -100,9 +100,10 @@ internal static partial class FinderPatternFinder
 
     /// <summary>
     /// <see cref="TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int)"/>, saying whether the list is every row's: false when the stride pass selected the triple and the rows between were never scanned, so each candidate's count is a third of its rows or less.
+    /// With <paramref name="scansSkippedRows"/> false the rows between are never scanned, and <paramref name="everyRowScanned"/> is true when the stride pass selects no confirmed triple, so the caller takes the strided list as the whole one.
     /// </summary>
-    public static bool TryFind(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> patterns, in GreyLevels grey, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned)
-        => TryFindCore(luminance, width, height, threshold, grey, FinderRowKernel.Auto, candidates, out candidateCount, out everyRowScanned, patterns);
+    public static bool TryFind(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> patterns, in GreyLevels grey, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, bool scansSkippedRows = true)
+        => TryFindCore(luminance, width, height, threshold, grey, FinderRowKernel.Auto, candidates, out candidateCount, out everyRowScanned, patterns, scansSkippedRows);
 
     /// <summary>Reference entry for parity tests: the scalar row walk and the reference cross-check walks. It behaves as <see cref="TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels)"/> does.</summary>
     internal static bool TryFindScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> patterns, in GreyLevels grey)
@@ -434,13 +435,13 @@ internal static partial class FinderPatternFinder
         return false;
     }
 
-    private static bool TryFindCore(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, FinderRowKernel kernel, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, Span<FinderPattern> patterns)
+    private static bool TryFindCore(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, FinderRowKernel kernel, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, Span<FinderPattern> patterns, bool scansSkippedRows = true)
     {
         // One rental a search, not a row: the edge-list kernel's buffer
         var rentedEdges = RentEdgeBuffer(kernel, width);
         try
         {
-            return TryFindRows(luminance, width, height, threshold, grey, kernel, rentedEdges, candidates.Slice(0, MaxCandidates), out candidateCount, out everyRowScanned, patterns);
+            return TryFindRows(luminance, width, height, threshold, grey, kernel, rentedEdges, candidates.Slice(0, MaxCandidates), out candidateCount, out everyRowScanned, patterns, scansSkippedRows);
         }
         finally
         {
@@ -468,7 +469,7 @@ internal static partial class FinderPatternFinder
     private const float FinderFloorPixels = 2f;
 
     /// <summary>
-    /// Scans the rows the strided scan skipped, merging into its candidates, and selects the best three from the completed list: what <see cref="TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int, out bool)"/> does when it finds no triple, for a caller whose strided triple failed.
+    /// Scans the rows the strided scan skipped, merging into its candidates, and selects the best three from the completed list: what <see cref="TryFind(ReadOnlySpan{byte}, int, int, byte, Span{FinderPattern}, in GreyLevels, Span{FinderPattern}, out int, out bool, bool)"/> does when it finds no triple, for a caller whose strided triple failed.
     /// </summary>
     public static bool TryFindSkippedRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<FinderPattern> candidates, ref int candidateCount, Span<FinderPattern> patterns)
     {
@@ -500,7 +501,7 @@ internal static partial class FinderPatternFinder
         }
     }
 
-    private static bool TryFindRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, FinderRowKernel kernel, Span<short> edges, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, Span<FinderPattern> patterns)
+    private static bool TryFindRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, FinderRowKernel kernel, Span<short> edges, Span<FinderPattern> candidates, out int candidateCount, out bool everyRowScanned, Span<FinderPattern> patterns, bool scansSkippedRows)
     {
         everyRowScanned = true;
         var stride = RowStride(height);
@@ -522,6 +523,8 @@ internal static partial class FinderPatternFinder
             everyRowScanned = false;
             return true;
         }
+        if (!scansSkippedRows)
+            return strideSelected;
 
         // Only the rows the stride pass skipped, keeping its candidates: one full sweep in total, so the stride loses no symbol a full scan finds.
         ScanSkippedRows(luminance, width, height, threshold, grey, kernel, edges, candidates, ref candidateCount);

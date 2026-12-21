@@ -70,6 +70,8 @@ internal static partial class MicroQRImageDecoder
 
         public bool HasReducedScaleSearch => false;
 
+        public bool WidensDimBlocks => true;
+
         public MicroQRCodeDecodeInfo AtFullScale(in MicroQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
 
         public MicroQRCodeDecodeInfo NotDetected => new CandidateDecoder().NotDetected;

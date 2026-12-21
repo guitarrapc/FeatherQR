@@ -104,14 +104,14 @@ internal static class MixedSheets
     /// <summary>The three calls for every symbol in turn, their reads together.</summary>
     private static Read[] Calls(byte[] luminance, int width, int height) =>
     [
-        .. QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Read(Symbologies.StandardQr, r.Text)),
-        .. MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Read(Symbologies.MicroQr, r.Text)),
-        .. RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Read(Symbologies.RmQr, r.Text)),
+        .. QRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Read(Symbologies.StandardQr, r.Text)),
+        .. MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Read(Symbologies.MicroQr, r.Text)),
+        .. RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Read(Symbologies.RmQr, r.Text)),
     ];
 
     /// <summary>The call for every symbology.</summary>
     private static Read[] Every(byte[] luminance, int width, int height) =>
-        [.. SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(static r => new Read(r.Symbology switch
+        [.. SymbolDecoder.DecodeImageSymbols(luminance, width, height, Effort.Options).Select(static r => new Read(r.Symbology switch
         {
             Symbology.StandardQR => Symbologies.StandardQr,
             Symbology.MicroQR => Symbologies.MicroQr,
