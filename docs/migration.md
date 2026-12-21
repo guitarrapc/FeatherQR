@@ -108,6 +108,7 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 | `GetFinderPatternRect(data, i, area)`, also with `patternIndex:` and `renderArea:` | `GetFinderPatternRectangle(data, area, i)`. The area now comes before the index |
 | `WithModuleShape(shape, 0.9f)`, `Render(..., moduleSizePercent: 0.9f)`, `new RoundedRectangleModuleShape(0.3f)` | [Percentages](#percentages) |
 | `QRCodeDecoder.TryDecode(bitmap, ...)` on C# 13 or earlier | [Decoding an SKBitmap](#decoding-an-skbitmap) |
+| `QRCodeDecoder.TryDecode(bitmap, ...)` or `TryDecodeImage` passed as a method group, also Micro QR and rMQR | A lambda, such as `(SKBitmap b, out string text) => QRCodeDecoder.TryDecode(b, out text)` |
 | `new QRCodeData(version, quietZoneSize)`, also Micro QR and rMQR | Removed. Create the data with a generator. The side of a Standard QR symbol is `17 + 4 * version + 2 * quietZoneSize` |
 | `new QRCodeData(rawDataSpan: bytes, ...)` | `new QRCodeData(rawData: bytes, ...)` |
 | `new QRCodeImageBuilder(content: text)`, `GetPngBytes(content: text)`, `GetSvgString(content: text)`, also Micro QR and rMQR | `text: text` |
@@ -125,6 +126,7 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 | CS8370 or CS8400 on `new IconData { ... }` or `icon with { ... }` | Below C# 9 | `new IconData(shape, IconSize.Percent(15))` |
 | CS0619 on `new IconData { ... }` | A compiler older than Roslyn 4.3 (.NET SDK 6.0.4xx, Visual Studio 2022 17.3) | Update the SDK, or use the constructor |
 | An error on `options with { ... }` | Below C# 10 | `var o = options; o.QuietZoneSize = 0;` |
+| CS0117 on `DecodeImageSymbols(luminance, width, height, new() { Effort = ... })`, also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder` | On C# 12 or earlier | `new ImageDecodeOptions { Effort = ... }` |
 
 Or raise the language version. C# 14 needs the .NET 10 SDK.
 
@@ -618,7 +620,7 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 5. In FeatherQR.Gs1, `TryGetRequiredBufferSizeGs1` and `TryGetRequiredBufferSizeGs1DigitalLink` throw the same `Gs1FormatException` as `CreateGs1` and `CreateGs1DigitalLink` for data that is not valid GS1 data, or that a Digital Link URI cannot carry. `false` now means only that the data does not fit. To test the data without an exception, call `Gs1ElementString.TryFromHri`, `TryValidate` or `TryToDigitalLink` first.
 6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the prereleases it selected the destination overload and threw for the empty buffer.
 7. In FeatherQR.Gs1, `CreateGs1` and `TryGetRequiredBufferSizeGs1` throw `ArgumentException` for an `EciMode` other than the default. In the prereleases they wrote the ECI header asked for, which a GS1 QR Code does not carry. `CreateGs1DigitalLink` still writes the ECI header asked for.
-8. A `default` as the fourth argument of an image decode, followed by a token or another `default`, such as `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)`, now selects the decode options and returns every symbol in an array. In the prereleases it selected the form with a destination, which read nothing into the empty room and returned 0. Also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder`. With C# 12 or earlier, such as Unity, a bare `default` or `new()` as the fourth argument selects the form with a destination and returns 0. Pass `ImageDecodeOptions.Default` instead.
+8. A `default` as the fourth argument of an image decode, followed by a token or another `default`, such as `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)`, now selects the decode options and returns every symbol in an array. In the prereleases it selected the form with a destination, which read nothing into the empty room and returned 0. Also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder`. With C# 12 or earlier, such as Unity, a bare `default` or `new()` as the fourth argument with nothing after it now selects the form with a destination and returns 0, where the prereleases returned every symbol. Pass `ImageDecodeOptions.Default` instead.
 
 | Up to | Prerelease | 2.0.0 |
 |---|---|---|
@@ -626,7 +628,8 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 | rc.2 | `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, destination, token)`, also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder` | `DecodeImageSymbols(luminance, width, height, destination, cancellationToken: token)` |
 | rc.2 | `QRCodeDecoder.DecodeAsync(stream, token)`, also `DecodeSymbolsAsync`, Micro QR, rMQR and `SymbolDecoder` | `DecodeAsync(stream, cancellationToken: token)` |
 | rc.2 | `QRCodeDecoder.DecodeAsync(stream, limits, token)`, also `DecodeSymbolsAsync`, Micro QR, rMQR and `SymbolDecoder` | `DecodeAsync(stream, limits, cancellationToken: token)`. Leaving out `limits` reads under the default limits |
-| rc.2 | `QRCodeDecoder.DecodeImageSymbols` passed as a method group, also the other image decode methods | A lambda: `(l, w, h, d, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, d, cancellationToken: t)` |
+| rc.2 | An image read passed as a method group, such as `QRCodeDecoder.DecodeImageSymbols` or `bitmaps.Select(QRCodeDecoder.DecodeSymbols)`. Also the other luminance, `SKBitmap` and stream reads, Micro QR, rMQR and `SymbolDecoder` | A lambda, such as `(l, w, h, d, t) => QRCodeDecoder.DecodeImageSymbols(l, w, h, d, cancellationToken: t)` or `b => QRCodeDecoder.DecodeSymbols(b)` |
+| rc.2 | An image read in an expression tree, such as `s => QRCodeDecoderExtensions.Decode(s)` on C# 13 or earlier. Also the other luminance, `SKBitmap` and stream reads, Micro QR, rMQR and `SymbolDecoder` | Every argument in order, such as `s => QRCodeDecoderExtensions.Decode(s, null, ImageDecodeOptions.Default)` |
 | rc.2 | `SymbolRenderer.GetFinderPatternRect(data, i, area)`. Up to preview.9: `patternIndex:` and `renderArea:` | `SymbolRenderer.GetFinderPatternRectangle(data, area, i)` |
 | rc.2 | `SymbolRenderer.GetIconRects(data, area, icon)` | `SymbolRenderer.GetIconRectangles(data, area, icon)` |
 | rc.2 | `WithModuleShape(shape, 0.8f)`, `SymbolRenderer.Render(..., moduleSizePercent: 0.8f)` | `WithModuleShape(shape, 80)`, `SymbolRenderer.Render(..., moduleScalePercent: 80)`. See [Percentages](#percentages) |

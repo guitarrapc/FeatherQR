@@ -45,7 +45,7 @@ public class UnevenLightingDecodeTest
         await Assert.That(GlobalAttemptsRead(symbology, luminance, width, height)).IsEqualTo(global).Because(global ? "listed as read by the global threshold" : "needs the regional pass");
     }
 
-    /// <summary>Whether either global polarity reads the image, sweep included: the attempts made before the regional pass. <paramref name="fast"/> reads Standard QR at the fast effort.</summary>
+    /// <summary>Whether either global polarity reads the image, sweep included: the attempts made before the regional pass. <paramref name="fast"/> reads Standard QR at the fast effort, without its sweep.</summary>
     internal static bool GlobalAttemptsRead(Symbology symbology, byte[] luminance, int width, int height, bool fast = false)
     {
         var histogram = new int[Binarizer.HistogramBins];

@@ -95,18 +95,27 @@ public class FinderKeptListParityTest
     [Test]
     [MethodDataSource(nameof(Scenes))]
     public async Task SelectionFromAKeptList_IsTheSearchsOwn(string name, byte[] luminance, int width, int height)
+        => await AssertSelectionIsTheSearchsOwn(name, luminance, width, height, scansSkippedRows: true);
+
+    /// <summary>With the skipped rows left out of both, as at the fast effort, the selection and the list are still the search's own.</summary>
+    [Test]
+    [MethodDataSource(nameof(Scenes))]
+    public async Task SelectionFromAKeptList_LeavingTheSkippedRows_IsTheSearchsOwn(string name, byte[] luminance, int width, int height)
+        => await AssertSelectionIsTheSearchsOwn(name, luminance, width, height, scansSkippedRows: false);
+
+    private static async Task AssertSelectionIsTheSearchsOwn(string name, byte[] luminance, int width, int height, bool scansSkippedRows)
     {
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
 
         var searched = new FinderPattern[3];
         var held = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
-        var found = FinderPatternFinder.TryFind(luminance, width, height, threshold, searched, grey, held, out var heldCount, out var everyRowScanned);
+        var found = FinderPatternFinder.TryFind(luminance, width, height, threshold, searched, grey, held, out var heldCount, out var everyRowScanned, scansSkippedRows);
 
         var selected = new FinderPattern[3];
         var kept = new FinderPattern[ListLength];
         var keptCount = FinderPatternFinder.FindCandidatesStrided(luminance, width, height, threshold, kept, grey);
         var keptEveryRow = false;
-        var keptFound = FinderPatternFinder.TrySelectFromList(luminance, width, height, threshold, grey, kept, ref keptCount, ref keptEveryRow, selected);
+        var keptFound = FinderPatternFinder.TrySelectFromList(luminance, width, height, threshold, grey, kept, ref keptCount, ref keptEveryRow, selected, scansSkippedRows);
 
         await Assert.That(keptFound).IsEqualTo(found).Because(name);
         await Assert.That(keptEveryRow).IsEqualTo(everyRowScanned).Because(name);

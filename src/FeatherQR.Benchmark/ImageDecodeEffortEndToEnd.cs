@@ -1,5 +1,5 @@
 /// <summary>
-/// Compares <see cref="ImageDecodeEffort.Fast"/> with <see cref="ImageDecodeEffort.Standard"/> on camera frames with no symbol, a clear symbol, and a dim label only Standard reads.
+/// Compares <see cref="ImageDecodeEffort.Fast"/> with <see cref="ImageDecodeEffort.Standard"/> on camera frames with no symbol and with a clear symbol, and on a dim label only Standard reads.
 /// </summary>
 /// <remarks>
 /// Fast pays off on a frame that does not read. On the dim label it reads nothing and runs every stage it keeps, so it takes longer than Standard, which reads.

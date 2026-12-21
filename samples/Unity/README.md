@@ -417,7 +417,7 @@ A frame with no symbol is where FeatherQR is not ahead. Before it gives up, it a
 
 ### Reading a camera frame
 
-Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, the work `ReadQRCodeAsync` does on its worker thread. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
+Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, as `ReadQRCodeAsync` does on its worker thread. Version rc.2 had no decode effort and scanned the rows its strided finder search skipped, which `ReadQRCodeAsync` leaves out at `Fast`. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
 
 | Unity | Backend | QR Code, FeatherQR | QR Code, ZXing.Net | No symbol, FeatherQR | No symbol, ZXing.Net |
 | --- | --- | --- | --- | --- | --- |

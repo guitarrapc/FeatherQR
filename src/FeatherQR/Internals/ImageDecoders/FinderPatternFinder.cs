@@ -55,7 +55,7 @@ internal enum FinderRowKernel
 /// </para>
 /// <para>
 /// The scan strides over rows. The band of rows showing the 1:1:3:1:1 signature is 3 modules tall for an axis-aligned symbol, and narrower under rotation, where the ratios drift off-centre (see CandidateRowStride). The module size is unknown before detection, but the worst case, a version-40 symbol filling the frame, bounds it from below. So a stride of 3·height/(4·177) hits the band of every supported axis-aligned symbol.
-/// When TryFind's stride pass cannot select a consistent triple, or selects a poor one with once-seen candidates left out, the rows it skipped are scanned as a complementary pass, together exactly one full-image sweep, so its striding cannot lose a symbol a full scan would find. That fallback, not the stride arithmetic, is what makes TryFind safe under rotation too.
+/// When TryFind's stride pass cannot select a consistent triple, or selects a poor one with once-seen candidates left out, the rows it skipped are scanned as a complementary pass, together exactly one full-image sweep, so its striding cannot lose a symbol a full scan would find. That fallback, not the stride arithmetic, is what makes TryFind safe under rotation too. A caller that passes scansSkippedRows false gives up the fallback and takes the strided list as the whole one.
 /// The automatic scan uses an edge list for widths 32 to 4,095. It classifies several windows at once with accelerated vectors, or one at a time with the scalar edge list.
 /// Outside that range, accelerated 128-bit vectors let rows of at least 16 pixels use the mask walk. The remaining rows use the pixel walk.
 /// </para>

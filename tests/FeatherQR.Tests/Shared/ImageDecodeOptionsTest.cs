@@ -30,7 +30,8 @@ public class ImageDecodeOptionsTest
     }
 
     /// <summary>
-    /// A bare <c>default</c> or <c>new()</c> as the fourth argument of an image decode is the options, also with an argument after it, as the third of a bytes <c>Create</c> is.
+    /// A bare <c>default</c> or <c>new()</c> as the fourth argument of an image decode is the options, also with an argument after it.
+    /// The suite compiles at C# 14. C# 12 and older ignore overload priority, so there one with nothing after it takes the form with a destination.
     /// The results are taken as <c>object</c>, so a call bound to the form with a destination shows as an int.
     /// Only <c>destination:</c> by name passes an empty room.
     /// </summary>
@@ -163,7 +164,7 @@ public class ImageDecodeOptionsTest
     }
 
     /// <summary>
-    /// A symbol lit by a ramp, which neither global polarity reads (<see cref="UnevenLightingDecodeTest"/>): the fast effort keeps the regional pass, whose binarization without the dim-region rule reads it.
+    /// A symbol lit by a ramp, which neither global polarity reads (<see cref="UnevenLightingDecodeTest"/>): the fast effort keeps the regional pass, whose binarization without the dim-region rule reads it, in the one-symbol and the several-symbol calls.
     /// </summary>
     [Test]
     public async Task StandardQR_UnevenLight_FastKeepsTheRegionalPass()
@@ -171,14 +172,17 @@ public class ImageDecodeOptionsTest
         var qr = QRCodeGenerator.Create("FQR 2.0", QREccLevel.M, new QRCodeGeneratorOptions { Version = 3 });
         var (luminance, width, height) = UnevenLightingRenderer.Render((row, column) => qr[row, column], qr.Size, qr.Size, 4, UnevenLight.Ramp, 180f, 0.8f);
         await Assert.That(UnevenLightingDecodeTest.GlobalAttemptsRead(UnevenLightingDecodeTest.Symbology.StandardQR, luminance, width, height, fast: true)).IsFalse().Because("a premise: at the fast effort the case needs the regional pass");
+        await Assert.That(ReducedScaleDecodeTest.ThroughThePasses(luminance, width, height, reducedScale: false, fast: true).Status).IsEqualTo(DecodeStatus.Success).Because("a premise: at the fast effort a pass at full size reads it, so the reduced-scale search is not what reads it");
 
         var success = QRCodeDecoder.TryDecodeImage(luminance, width, height, out var text, out var info, Fast);
 
         await Assert.That(success).IsTrue().Because(info.Status.ToString());
         await Assert.That(text).IsEqualTo("FQR 2.0");
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length).IsEqualTo(1);
+        await Assert.That(QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: Fast).Length).IsEqualTo(1);
     }
 
-    /// <summary>A black and white symbol under a checkerboard finer than its modules reads in no full-size pass, and first reads at half scale (<see cref="ReducedScaleDecodeTest"/>): the fast effort keeps the reduced-scale search.</summary>
+    /// <summary>A black and white symbol under a checkerboard finer than its modules reads in no full-size pass, and first reads at half scale (<see cref="ReducedScaleDecodeTest"/>): the fast effort keeps the reduced-scale search, in the one-symbol and the several-symbol calls.</summary>
     [Test]
     public async Task StandardQR_FineTexture_FastKeepsTheReducedSearch()
     {
@@ -195,6 +199,8 @@ public class ImageDecodeOptionsTest
 
         await Assert.That(success).IsTrue().Because(info.Status.ToString());
         await Assert.That(text).IsEqualTo("FQR 2.0 REDUCED SCALE");
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length).IsEqualTo(1);
+        await Assert.That(QRCodeDecoder.DecodeImageSymbolsBytes(luminance, width, height, options: Fast).Length).IsEqualTo(1);
     }
 
     /// <summary>
@@ -253,6 +259,54 @@ public class ImageDecodeOptionsTest
         await Assert.That(fastRead).IsFalse();
         await Assert.That(standardEvery.Length).IsEqualTo(1);
         await Assert.That(fastEvery).IsEquivalentTo(standardEvery, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>
+    /// The tall image without its lone finder, which holds only 0 and 255, so no regional pass runs. The stride rows cross each of the two top finders once, so the strided scan selects no triple and confirms neither finder, which the inferred stage needs. The symbol reads once the skipped rows are scanned.
+    /// At the fast effort they stay unscanned, in the one-symbol call and in the several-symbol one.
+    /// </summary>
+    [Test]
+    public async Task StandardQR_NoStridedTriple_FastLeavesTheSkippedRows()
+    {
+        var (luminance, width, height, _) = TripleSelectionDecodeTest.RenderTall(destroyData: false, loneFinder: false);
+        await Assert.That(luminance.All(static l => l is 0 or 255)).IsTrue().Because("a premise: the dim-region rule plays no part");
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var strided = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var stridedCount = FinderPatternFinder.FindCandidatesStrided(luminance, width, height, threshold, strided, grey);
+        await Assert.That(stridedCount).IsEqualTo(2).Because("a premise: the strided scan finds the two top finders and no triple");
+        await Assert.That(strided.AsSpan(0, stridedCount).ToArray().All(static f => f.Count == 1)).IsTrue().Because("a premise: each on one row, so the inferred stage finds no confirmed pair in the strided list");
+
+        await Assert.That(QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _)).IsTrue();
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length).IsEqualTo(1);
+        await Assert.That(QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _, Fast)).IsFalse();
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length).IsEqualTo(0);
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, new QRCodeDecodeResult[1], Fast)).IsEqualTo(0);
+    }
+
+    /// <summary>
+    /// The tall image under light that falls across the symbol: at the fast effort neither global polarity reads it, and the regional binarization without the dim-region rule reads it once the skipped rows are scanned.
+    /// At the fast effort the regional pass leaves them unscanned too, in the one-symbol call and in the several-symbol one.
+    /// </summary>
+    [Test]
+    public async Task StandardQR_StrideListUnderFallingLight_FastLeavesTheSkippedRowsInTheRegionalPass()
+    {
+        var (luminance, width, height, _) = TripleSelectionDecodeTest.RenderTall(destroyData: false);
+        // The paper falls from 255 at the symbol's left edge to a quarter of it at its right edge
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+                luminance[y * width + x] = (byte)(luminance[y * width + x] * (1f - 0.75f * Math.Clamp((x - 100) / 116f, 0f, 1f)));
+        }
+        var scene = new DimRegionDecodeTest.Scene(luminance, width, height, []);
+        await Assert.That(UnevenLightingDecodeTest.GlobalAttemptsRead(UnevenLightingDecodeTest.Symbology.StandardQR, luminance, width, height, fast: true)).IsFalse().Because("a premise: at the fast effort the case reaches the regional pass");
+        await Assert.That(RegionalReadsWithoutTheDimRule(scene, static (binarized, histogram, width, height) => QRImageDecoder.DecodeLuminanceCore(binarized, histogram, width, height, new char[64], out _, out _))).IsTrue().Because("a premise: the regional binarization reads it with the skipped rows");
+        await Assert.That(RegionalReadsWithoutTheDimRule(scene, static (binarized, histogram, width, height) => QRImageDecoder.DecodeLuminanceCore(binarized, histogram, width, height, new char[64], out _, out _, fast: true))).IsFalse().Because("a premise: and only with them");
+
+        await Assert.That(QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _)).IsTrue();
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length).IsEqualTo(1);
+        await Assert.That(QRCodeDecoder.TryDecodeImage(luminance, width, height, out string _, out _, Fast)).IsFalse();
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, options: Fast).Length).IsEqualTo(0);
+        await Assert.That(QRCodeDecoder.DecodeImageSymbols(luminance, width, height, new QRCodeDecodeResult[1], Fast)).IsEqualTo(0);
     }
 
     /// <summary>The dim labels of Micro QR and rMQR need the dim-region rule too, and read the same at either effort.</summary>
