@@ -192,6 +192,8 @@ public class FinderCandidatesOneRowPassParityTest
 
         var mismatch = Compare(luminance, width, height, threshold, grey, KeptRoom, out _, out _);
         await Assert.That(mismatch).IsNull();
+        await Assert.That(CompareMarked(luminance, width, height, threshold, grey, new ulong[32], KeptRoom, KeptRoom, out _, out var rowsScannedAgain)).IsNull();
+        await Assert.That(rowsScannedAgain).IsGreaterThan(0);
 
         // The premise: every finder is found, all on one band of rows, so each strided row through the band holds a hit of every finder, more than the row's list holds
         var strided = new FinderPattern[4096];
@@ -225,6 +227,9 @@ public class FinderCandidatesOneRowPassParityTest
 
         var mismatch = Compare(luminance, width, height, threshold, grey, KeptRoom, out _, out _);
         await Assert.That(mismatch).IsNull();
+        await Assert.That(CompareMarked(luminance, width, height, threshold, grey, new ulong[32], KeptRoom, KeptRoom, out var rowsKept, out var rowsScannedAgain)).IsNull();
+        await Assert.That(rowsScannedAgain).IsGreaterThan(0);
+        await Assert.That(rowsKept).IsGreaterThan(1);
 
         // The premise: a strided row is kept after a row scanned again, while hits of the rows before are kept, so the sweep has to skip past them
         var kept = new FinderPattern[KeptRoom];
