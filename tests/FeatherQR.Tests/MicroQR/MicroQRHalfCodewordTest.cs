@@ -1,12 +1,13 @@
 using FeatherQR.Internals;
 using FeatherQR.Internals.BinaryEncoders;
 using FeatherQR.Internals.MicroQR;
+using SkiaSharp;
 
 namespace FeatherQR.Tests;
 
 /// <summary>
 /// The last data codeword of M1 and M3 is four bits long. Reed-Solomon runs over it as a byte whose low nibble is zero, and a symbol has no modules for that nibble.
-/// Some encoders compute the error correction over a nonzero low nibble. The decoder reads that nibble as zero, so the byte is one codeword error, corrected within the capacity like any other.
+/// Some photographed symbols carry error correction computed over a nonzero low nibble. The decoder reads that nibble as zero, so the byte is one codeword error, corrected within the capacity like any other.
 /// </summary>
 /// <remarks>
 /// Each forged symbol is placed from its own data codewords with the error correction codewords of another data block, which differs in the last data codeword.
@@ -94,6 +95,22 @@ public class MicroQRHalfCodewordTest
         await Assert.That(decoded).IsTrue();
         await Assert.That(text).IsEqualTo(Text);
         await Assert.That(info.ErrorsCorrected).IsEqualTo(otherErrors + 1);
+    }
+
+    /// <summary>Photographs from the real-image fixtures (Apache-2.0) whose error correction was computed over 0xFF in the half codeword, where the symbol carries 0000.</summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task RealImageCorrectedIntoTheMissingNibble_Reads([Matrix("7.webp", "9.webp")] string file, [Matrix(0, 1, 2, 3)] int quarterTurns)
+    {
+        var path = Path.Combine(FixtureLoader.FixtureRoot, "RealImages", "zxing-cpp-samples", "microqrcode-1", file);
+        var expected = File.ReadAllText(Path.ChangeExtension(path, ".txt"));
+        using var bitmap = SKBitmap.Decode(path);
+        var (luminance, width, height) = NearestNeighbourRenderer.Turn(DecodeImageSymbolsTest.Luminance(bitmap), bitmap.Width, bitmap.Height, quarterTurns, mirror: false);
+
+        var decoded = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out string text, out var info);
+
+        await Assert.That(decoded).IsTrue().Because(info.Status.ToString());
+        await Assert.That(text).IsEqualTo(expected);
     }
 
     /// <summary>

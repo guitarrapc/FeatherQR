@@ -94,8 +94,8 @@ internal static class MicroQRMatrixDecoder
         var dataCodewords = MicroQRConstants.GetDataCodewordCount(version, eccLevel);
         var eccCodewords = MicroQRConstants.GetEccCodewordCount(version, eccLevel);
 
-        // Single block [data | ecc]. The M1/M3 half codeword occupies a full byte
-        // with a zero low nibble (the same byte value Reed-Solomon was computed over).
+        // Single block [data | ecc]. The symbol carries only the high nibble of the last
+        // data codeword in M1 and M3, so the low nibble starts at zero.
         Span<byte> block = stackalloc byte[MaxTotalCodewords].Slice(0, dataCodewords + eccCodewords);
 
         ExtractCodewords(pixels, modules, size, maskPattern, dataBitCount, dataCodewords, block);
