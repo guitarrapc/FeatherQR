@@ -393,7 +393,7 @@ internal static class AccuracyCommand
             : throw new InvalidDataException($"'{name}' is not a plain file name.");
     }
 
-    // A wrapper reads through the library it wraps, and an effort through the same decoder, so each pair is one engine and confirms nothing for each other.
+    // A wrapper reads through the library it wraps, and an effort through the same decoder, so the two of a pair are one engine and neither confirms the other's read.
     private static readonly Dictionary<string, string> wrapped = new(StringComparer.Ordinal) { ["ZXingCpp"] = "zxing-cpp", ["FeatherQR Fast"] = "FeatherQR" };
 
     private static string Engine(string library) => wrapped.GetValueOrDefault(library, library);
@@ -440,7 +440,7 @@ internal static class AccuracyCommand
         md.AppendLine("# Accuracy");
         md.AppendLine();
         md.AppendLine("Every library reads every image once, untimed, through its default build. Each is handed the same grey pixels, told the symbology, and makes the call the run times.");
-        md.AppendLine("A sample set's image is read upright and at the three other right angles. Its text file names one text, and another text is the symbol in another character set or text format, or another symbol in the image. BoofCV's photographs are labelled with corners, not texts, so a text counts only when the set holds it twice: another library read it from the same photograph, or any library from another one. The ZXingCpp package wraps zxing-cpp, and FeatherQR Fast is FeatherQR at ImageDecodeEffort.Fast, so neither pair confirms anything for each other.");
+        md.AppendLine("A sample set's image is read upright and at the three other right angles. Its text file names one text, and another text is the symbol in another character set or text format, or another symbol in the image. BoofCV's photographs are labelled with corners, not texts, so a text counts only when the set holds it twice: another library read it from the same photograph, or any library from another one. The ZXingCpp package wraps zxing-cpp, and FeatherQR Fast is FeatherQR at ImageDecodeEffort.Fast, so neither of a pair confirms the other's read.");
         if (report.Sets.Any(s => s.HeldOut))
             md.AppendLine("The photographs of QR codes on surfaces (Benito-Altamirano and Martínez-Carpena, Universitat de Barcelona, CC BY 4.0, doi:10.17632/m6mfwc52vk.1) are read as they are, each against its symbol's text. The set is held out from FeatherQR's development, so only its counts are given.");
         var baseline = report.Readers.FirstOrDefault();
