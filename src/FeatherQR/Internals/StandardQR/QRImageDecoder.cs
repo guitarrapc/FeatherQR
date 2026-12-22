@@ -813,6 +813,7 @@ internal static partial class QRImageDecoder
     /// <summary>
     /// Decodes the sampled matrix, retrying once transposed (a mirrored capture) unless the first grid settled it.
     /// The grid as sampled is the main path, so on failure its diagnostics are reported, or the mirrored grid's result when that settles: its verdict on the content says more than the other's failure to read it.
+    /// A grid that does not settle is left transposed.
     /// <paramref name="transposed"/> is true when the transposed grid read, because the transpose swaps the grid's axes relative to the symbol's and the corners of the read have to follow.
     /// </summary>
     /// <remarks>
@@ -827,13 +828,17 @@ internal static partial class QRImageDecoder
         var status = QRMatrixDecoder.DecodeMatrix(modules, dimension, destination, out charsWritten, out info);
         // A stream that fails with every block clean is the symbol's own, not a misread: noise passes no block without a correction.
         // Its transpose is not tried, since a nearly empty symbol's transpose can correct to the all-zero codeword and read as an empty text.
-        if (IsSettled(status) || (status == DecodeStatus.InvalidBitstream && info.ErrorsCorrected == 0))
+        if (IsSettled(status))
+            return status;
+
+        // Transposed whatever the failure: the caller compares its next grids with the failed one as the retry leaves it
+        TransposeInPlace(modules, dimension);
+        if (status == DecodeStatus.InvalidBitstream && info.ErrorsCorrected == 0)
             return status;
 
         var result = NewResult();
         result.Main(status, charsWritten, info);
 
-        TransposeInPlace(modules, dimension);
         var mirroredStatus = QRMatrixDecoder.DecodeMatrix(modules, dimension, destination, out var mirroredCharsWritten, out var mirroredInfo);
         result.Other(mirroredStatus, mirroredCharsWritten, mirroredInfo);
         transposed = mirroredStatus == DecodeStatus.Success;

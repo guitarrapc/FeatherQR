@@ -95,9 +95,51 @@ public class SampleMeshTest
 
         var built = BuildMesh(luminance, width, height, dimension, truth, new float[49], new float[49], out _, out var searchedNodes, out var foundNodes);
 
-        await Assert.That(searchedNodes).IsEqualTo(4);
-        await Assert.That(foundNodes).IsEqualTo(4 - paintedOver);
+        // The third one missing ends the search, with the fourth, which is drawn, not looked for
+        await Assert.That(searchedNodes).IsEqualTo(expected ? 4 : 3);
+        await Assert.That(foundNodes).IsEqualTo(expected ? 4 - paintedOver : 0);
         await Assert.That(built).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// Every lattice from version 7 with some interior patterns painted over: the mesh is used when half the interior nodes are found, and the search ends at the node after which half can no longer be, or at the last.
+    /// </summary>
+    [Test]
+    [Arguments(7)]
+    [Arguments(14)]
+    [Arguments(24)]
+    [Arguments(40)]
+    public async Task Mesh_SearchEndsOnceHalfCannotBeFound(int version)
+    {
+        const float PixelsPerModule = 4f;
+        var qr = QRCodeGenerator.Create("FQR MESH 0123", QREccLevel.M, new QRCodeGeneratorOptions { Version = QRVersionRange.Exactly(version), QuietZoneSize = 0 });
+        var dimension = qr.Size;
+        var centres = LatticeCoordinates(version).Select(c => (int)c).ToArray();
+        var side = centres.Length - 1;
+        var total = side * side;
+        for (var painted = 0; painted <= total; painted++)
+        {
+            // Painted from the first searched on, so the missing nodes come before the found ones
+            var gone = painted;
+            bool IsDark(int row, int column)
+            {
+                for (var node = 0; node < gone; node++)
+                {
+                    if (Math.Abs(row - centres[node / side + 1]) <= 4 && Math.Abs(column - centres[node % side + 1]) <= 4)
+                        return false;
+                }
+                return qr[row, column];
+            }
+            var (luminance, width, height) = SupersampledRenderer.Render(IsDark, dimension, dimension, PixelsPerModule, 0f, 0f);
+            var truth = SupersampledGeometry.GridToPixel(dimension, dimension, PixelsPerModule, 0f, 0f);
+
+            var built = BuildMesh(luminance, width, height, dimension, truth, new float[49], new float[49], out _, out var searched, out var found);
+
+            var usable = 2 * (total - painted) >= total;
+            // The first count of missing nodes that leaves less than half
+            var endsAt = usable ? total : total / 2 + 1;
+            await Assert.That((built, searched)).IsEqualTo((usable, endsAt)).Because($"{painted} of {total} painted over, {found} found");
+        }
     }
 
     /// <summary>A symbol bowed three and a half modules at its middle puts the middle nodes further from where the frame and their neighbours put them than the tight window reaches. The wider one finds them, each where the render drew it.</summary>

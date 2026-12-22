@@ -13,7 +13,7 @@ internal static partial class QRImageDecoder
     /// Then the patterns on the timing lines, outward from the top-left corner, each with the offset of the node before it on its line, and the interior row by row, each node with the offsets of the three neighbours already placed (left + above − diagonal).
     /// A pattern is searched within four modules of its prediction, and a node not found keeps the prediction.
     /// </remarks>
-    /// <returns>True when the mesh should be used: at least half of the interior nodes were found. Below that the nodes are mostly predictions, and the caller keeps the grid it has.</returns>
+    /// <returns>True when the mesh should be used: at least half of the interior nodes were found. Below that the nodes are mostly predictions, and the caller keeps the grid it has. The search ends as soon as the nodes left cannot make up half, <c>searchedNodes</c> counting those searched.</returns>
     internal static bool TryBuildLatticeMesh(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, in FinderFrame frame, int dimension, Span<float> gridCoords, Span<float> nodeXs, Span<float> nodeYs, out int meshSize, out int searchedNodes, out int foundNodes)
     {
         meshSize = 0;
@@ -53,6 +53,7 @@ internal static partial class QRImageDecoder
             _ = TryLocateNode(luminance, width, height, threshold, grey, frame, dimension, gridCoords[0], gridCoords[k], ref offsetXs[left], ref offsetYs[left]);
         }
 
+        var interiorNodes = last * last;
         for (var j = 1; j < count; j++)
         {
             for (var i = 1; i < count; i++)
@@ -64,10 +65,11 @@ internal static partial class QRImageDecoder
                 searchedNodes++;
                 if (found)
                     foundNodes++;
+                // Half can no longer be found, even if every node left is
+                else if ((foundNodes + interiorNodes - searchedNodes) * 2 < interiorNodes)
+                    return false;
             }
         }
-        if (foundNodes * 2 < searchedNodes)
-            return false;
 
         for (var j = 0; j < count; j++)
         {
