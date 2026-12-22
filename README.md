@@ -2,26 +2,43 @@
 
 Every run of the `Cross-language benchmark` workflow, newest first. [The spec](https://github.com/guitarrapc/FeatherQR/blob/main/.github/docs/specs/qrcode-cross-language-benchmark.md) describes what is measured and how to read it: only ratios within one run are results, since a hosted runner's CPU model changes between jobs.
 
-## 2026-12-14: FeatherQR 2.0.0-rc.2 on `main`
+## 2026-12-22: FeatherQR 2.0.0-rc.3 on `main`
 
-[The run](2026-12-14-49243819183/README.md) has every entry of every operation.
+[The run](2026-12-22-50953083070/README.md) has the reports these charts are drawn from.
 
-![linux-arm64 summary](2026-12-14-49243819183/linux-arm64/charts/summary.svg)
+### linux-arm64, Neoverse-N2
 
-![linux-arm64 time](2026-12-14-49243819183/linux-arm64/charts/time.svg)
+![linux-arm64 encode](2026-12-22-50953083070/linux-arm64/charts/encode.svg)
 
-![linux-arm64 accuracy](2026-12-14-49243819183/linux-arm64/charts/accuracy.svg)
+![linux-arm64 decode-matrix](2026-12-22-50953083070/linux-arm64/charts/decode-matrix.svg)
 
-![linux-x64 summary](2026-12-14-49243819183/linux-x64/charts/summary.svg)
+![linux-arm64 decode-image](2026-12-22-50953083070/linux-arm64/charts/decode-image.svg)
 
-![linux-x64 time](2026-12-14-49243819183/linux-x64/charts/time.svg)
+![linux-arm64 summary](2026-12-22-50953083070/linux-arm64/charts/summary.svg)
 
-![linux-x64 accuracy](2026-12-14-49243819183/linux-x64/charts/accuracy.svg)
+![linux-arm64 time](2026-12-22-50953083070/linux-arm64/charts/time.svg)
+
+![linux-arm64 accuracy](2026-12-22-50953083070/linux-arm64/charts/accuracy.svg)
+
+### linux-x64, AMD EPYC 9V45 96-Core Processor
+
+![linux-x64 encode](2026-12-22-50953083070/linux-x64/charts/encode.svg)
+
+![linux-x64 decode-matrix](2026-12-22-50953083070/linux-x64/charts/decode-matrix.svg)
+
+![linux-x64 decode-image](2026-12-22-50953083070/linux-x64/charts/decode-image.svg)
+
+![linux-x64 summary](2026-12-22-50953083070/linux-x64/charts/summary.svg)
+
+![linux-x64 time](2026-12-22-50953083070/linux-x64/charts/time.svg)
+
+![linux-x64 accuracy](2026-12-22-50953083070/linux-x64/charts/accuracy.svg)
 
 ## Runs
 
 | Date | FeatherQR | Commit | Branch | Machines | Actions run |
 |---|---|---|---|---|---|
+| [2026-12-22](2026-12-22-50953083070/README.md) | 2.0.0-rc.3 | [0df5e03](https://github.com/guitarrapc/FeatherQR/commit/0df5e034d5c561976a8d31bb43bce43e9081ff27) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 9V45 96-Core Processor | [50953083070](https://github.com/guitarrapc/FeatherQR/actions/runs/50953083070) |
 | [2026-12-14](2026-12-14-49243819183/README.md) | 2.0.0-rc.2 | [20bacc9](https://github.com/guitarrapc/FeatherQR/commit/20bacc9e4d92d8735029cbb03dadf9247aa92221) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [49243819183](https://github.com/guitarrapc/FeatherQR/actions/runs/49243819183) |
 | [2026-12-10](2026-12-10-48476136138/README.md) | 2.0.0-rc.2 | [f9b7ab8](https://github.com/guitarrapc/FeatherQR/commit/f9b7ab819d43dcaad3842840313b0e1fd931ced4) | `cross-language-accuracy` | linux-arm64 Neoverse-N2<br>linux-x64 Intel(R) Xeon(R) 6975P-C | [48476136138](https://github.com/guitarrapc/FeatherQR/actions/runs/48476136138) |
 | [2026-12-08](2026-12-08-48151019924/README.md) | 2.0.0-rc.2 | [c0386ed](https://github.com/guitarrapc/FeatherQR/commit/c0386ed279efbda66423c5bbba471ccb91789685) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 9V45 96-Core Processor | [48151019924](https://github.com/guitarrapc/FeatherQR/actions/runs/48151019924) |

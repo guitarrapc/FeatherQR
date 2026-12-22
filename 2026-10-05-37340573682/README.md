@@ -11,24 +11,24 @@ Each architecture folder also holds every report's JSON, gzipped. The collector'
 
 ## linux-arm64, Neoverse-N2
 
-![linux-arm64 summary](linux-arm64/charts/summary.svg)
-
-![linux-arm64 time](linux-arm64/charts/time.svg)
-
 ![linux-arm64 encode](linux-arm64/charts/encode.svg)
 
 ![linux-arm64 decode-matrix](linux-arm64/charts/decode-matrix.svg)
 
 ![linux-arm64 decode-image](linux-arm64/charts/decode-image.svg)
 
+![linux-arm64 summary](linux-arm64/charts/summary.svg)
+
+![linux-arm64 time](linux-arm64/charts/time.svg)
+
 ## linux-x64, AMD EPYC 9V45 96-Core Processor
-
-![linux-x64 summary](linux-x64/charts/summary.svg)
-
-![linux-x64 time](linux-x64/charts/time.svg)
 
 ![linux-x64 encode](linux-x64/charts/encode.svg)
 
 ![linux-x64 decode-matrix](linux-x64/charts/decode-matrix.svg)
 
 ![linux-x64 decode-image](linux-x64/charts/decode-image.svg)
+
+![linux-x64 summary](linux-x64/charts/summary.svg)
+
+![linux-x64 time](linux-x64/charts/time.svg)
