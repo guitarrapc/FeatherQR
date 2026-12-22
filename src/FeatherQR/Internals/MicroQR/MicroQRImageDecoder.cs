@@ -144,9 +144,9 @@ internal static partial class MicroQRImageDecoder
 
     /// <summary>
     /// One finder candidate: the frames along the image axes at each right angle, then the arbitrary-orientation path.
-    /// A terminal result ends the candidate, a read that does not fit the destination as well as one that does: its grids are
+    /// A settled result ends the candidate, a read that does not fit the destination as well as one that does: its grids are
     /// tried in the same order whatever the destination, so the read that does not fit is the one a sized call returns, its content permitting (<see cref="AttemptStatus.Progress"/>), and a
-    /// later grid could only read something else.
+    /// later grid could only read something else. So does a verdict on the content, which the other grids of the same symbol would only give again, at up to hundreds of times the cost.
     /// In an image without grey levels, a candidate none of whose square frames reads as a finder (<see cref="FinderShapeProbe.SquareFramesFollow"/>) is not decoded.
     /// </summary>
     /// <remarks>
@@ -192,7 +192,7 @@ internal static partial class MicroQRImageDecoder
                 SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
                 var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
                 var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out _);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
             }
 
@@ -206,7 +206,7 @@ internal static partial class MicroQRImageDecoder
                 SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, timingOriginX, timingOriginY, tuX, tuY, tvX, tvY, timingSize, modules);
                 var grid = new AffineGrid(timingOriginX, timingOriginY, tuX, tuY, tvX, tvY);
                 var timingStatus = DecodeBothWays(modules, grid, timingSize, image, destination, out charsWritten, out info, ref best, out _, out _, out _);
-                if (IsTerminal(timingStatus))
+                if (IsSettled(timingStatus))
                     return timingStatus;
             }
 
@@ -223,7 +223,7 @@ internal static partial class MicroQRImageDecoder
 
                 var grid = new BoundaryGrid(quietZoneDark, boundaryOriginX, boundaryOriginY, pitchU * frame.UX, pitchU * frame.UY, pitchV * frame.VX, pitchV * frame.VY);
                 var boundaryStatus = DecodeBothWays(modules, grid, boundarySize, image, destination, out charsWritten, out info, ref best, out _, out _, out _);
-                if (IsTerminal(boundaryStatus))
+                if (IsSettled(boundaryStatus))
                     return boundaryStatus;
             }
         }
@@ -290,7 +290,7 @@ internal static partial class MicroQRImageDecoder
                     var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
                     attemptsRemaining -= 2;
                     var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out var pastFormat, out var readByCoverage);
-                    if (IsTerminal(status))
+                    if (IsSettled(status))
                         return status;
 
                     // The scale and perspective searches multiply this affine attempt
@@ -310,7 +310,7 @@ internal static partial class MicroQRImageDecoder
                         uX, uY, vX, vY, size, modules, destination,
                         out charsWritten, out var scaledInfo,
                         ref best, ref attemptsRemaining, ref failed);
-                    if (IsTerminal(scaledStatus))
+                    if (IsSettled(scaledStatus))
                     {
                         info = scaledInfo;
                         return scaledStatus;
@@ -332,7 +332,7 @@ internal static partial class MicroQRImageDecoder
                         ref best,
                         ref attemptsRemaining,
                         ref failed);
-                    if (IsTerminal(projectiveStatus))
+                    if (IsSettled(projectiveStatus))
                     {
                         info = projectiveInfo;
                         return projectiveStatus;
@@ -482,7 +482,7 @@ internal static partial class MicroQRImageDecoder
                             continue;
                         var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, scaledUX, scaledUY, scaledVX, scaledVY), size);
                         var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out var readByCoverage);
-                        if (IsTerminal(status))
+                        if (IsSettled(status))
                             return status;
                         // A re-read by coverage writes over the modules
                         if (grid.DecidedByModules && !readByCoverage)
@@ -565,7 +565,7 @@ internal static partial class MicroQRImageDecoder
                     continue;
                 var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size);
                 var status = GridRead.Decode<BothWays<ProjectiveGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out var readByCoverage);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
                 if (grid.DecidedByModules && !readByCoverage)
                     failed.Remember();
@@ -618,8 +618,8 @@ internal static partial class MicroQRImageDecoder
     /// The other decoders mirror differently, each for a reason of its own: Standard QR transposes its grid in place, because its matrix level reads the modules two at a time along the placement runs, which a view would not keep contiguous. rMQR samples its grid again with the frame's axes swapped, because a transposed rMQR grid is no rMQR grid.
     /// </remarks>
     /// <returns>
-    /// <see cref="DecodeStatus.Success"/> with the corners of the read that made it, or the grid as sampled's <see cref="DecodeStatus.DestinationTooSmall"/>, which a sized call would have stopped at as a read, and otherwise the transposed grid's status, both failures kept in <paramref name="best"/>.
-    /// <paramref name="straight"/> and <paramref name="mirrored"/> are each grid's own status, the transposed one <see cref="DecodeStatus.NotDetected"/> when the grid as sampled was terminal.
+    /// <see cref="DecodeStatus.Success"/> with the corners of the read that made it, or the grid as sampled's <see cref="DecodeStatus.DestinationTooSmall"/>, which a sized call would have stopped at as a read, or its verdict on the content, and otherwise the transposed grid's status, both failures kept in <paramref name="best"/>.
+    /// <paramref name="straight"/> and <paramref name="mirrored"/> are each grid's own status, the transposed one <see cref="DecodeStatus.NotDetected"/> when the grid as sampled settled.
     /// <paramref name="decidedByModules"/> holds when both failed on the modules alone.
     /// </returns>
     private static DecodeStatus DecodeBothWays<TGrid>(ReadOnlySpan<byte> modules, in TGrid grid, int size, in ImageView image, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best, out DecodeStatus straight, out DecodeStatus mirrored, out bool decidedByModules)
@@ -627,7 +627,7 @@ internal static partial class MicroQRImageDecoder
     {
         // A read that does not fit keeps its corners too, for the scan to skip the candidates inside it. The scan reports it without them.
         straight = grid.Decode(modules, new MatrixModules(size), size, image, destination, out charsWritten, out info, out var straightDecided);
-        if (IsTerminal(straight))
+        if (IsSettled(straight))
         {
             info = info.WithCorners(grid.Corners(size, transposed: false));
             mirrored = DecodeStatus.NotDetected;
@@ -640,7 +640,7 @@ internal static partial class MicroQRImageDecoder
 
         mirrored = grid.Decode(modules, new TransposedModules<MatrixModules>(new MatrixModules(size)), size, image, destination, out charsWritten, out info, out var mirroredDecided);
         decidedByModules = straightDecided && mirroredDecided;
-        if (IsTerminal(mirrored))
+        if (IsSettled(mirrored))
             info = info.WithCorners(grid.Corners(size, transposed: true));
         if (mirrored != DecodeStatus.Success)
             best.Other(mirrored, 0, info);

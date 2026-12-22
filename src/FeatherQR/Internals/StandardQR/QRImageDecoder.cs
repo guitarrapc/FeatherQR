@@ -975,7 +975,7 @@ internal static partial class QRImageDecoder
     /// <param name="topRight">The finder pattern at the top-right corner of the symbol.</param>
     /// <param name="bottomLeft">The finder pattern at the bottom-left corner of the symbol.</param>
     /// <param name="dimension">Nearest valid dimension to the estimate.</param>
-    /// <param name="secondaryDimension">Second-nearest valid dimension when the estimate is also within one version step of it (retry candidate for estimates near a snap boundary), else 0.</param>
+    /// <param name="secondaryDimension">Second-nearest valid dimension when the estimate is near the boundary between the two (<see cref="TrySnapDimension"/>), else 0.</param>
     /// <param name="moduleSizes">Module sizes in pixels, measured along the finder-to-finder lines (<see cref="MeasureModuleSizes"/>).</param>
     /// <param name="frame">The finders' frame built from those sizes: which lines it foreshortens.</param>
     private static bool TryEstimateDimension(in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, in FinderModuleSizes moduleSizes, in FinderFrame frame, out int dimension, out int secondaryDimension)
@@ -986,7 +986,18 @@ internal static partial class QRImageDecoder
         if (moduleSizes.Mean < 1f)
             return false; // below one pixel per module nothing can be sampled reliably
 
-        var estimate = EstimateModules(topLeft, topRight, bottomLeft, moduleSizes, frame);
+        return TrySnapDimension(EstimateModules(topLeft, topRight, bottomLeft, moduleSizes, frame), out dimension, out secondaryDimension);
+    }
+
+    /// <summary>How far an estimate lies from the dimension it snaps to, in modules, for the runner-up to be tried. The boundary between two dimensions is two modules from either.</summary>
+    private const float MinRunnerUpDistance = 1f;
+
+    /// <summary>
+    /// The valid dimension nearest to <paramref name="estimate"/> modules, and the runner-up where the estimate is <see cref="MinRunnerUpDistance"/> or more off it, else 0. False when no version is near.
+    /// </summary>
+    internal static bool TrySnapDimension(float estimate, out int dimension, out int secondaryDimension)
+    {
+        secondaryDimension = 0;
 
         // Snap to the nearest valid dimension, clamped to the version range so an estimate just past version 40 (or below 1) still snaps, but reject wild ones
         var versionExact = (estimate - 17f) / 4f;
@@ -999,13 +1010,12 @@ internal static partial class QRImageDecoder
             return false;
         }
 
-        // Runner-up on the other side of the estimate
-        var secondaryVersion = versionExact > version ? version + 1 : version - 1;
-        if (secondaryVersion >= 1 && secondaryVersion <= 40)
+        // Runner-up on the other side of the estimate. Nearer than a module to the dimension it snapped to, the estimate names that one, and a grid at the runner-up is a decode lost on every symbol that fails
+        if (Math.Abs(estimate - dimension) >= MinRunnerUpDistance)
         {
-            var candidate = 17 + secondaryVersion * 4;
-            if (Math.Abs(estimate - candidate) <= 4f)
-                secondaryDimension = candidate;
+            var secondaryVersion = versionExact > version ? version + 1 : version - 1;
+            if (secondaryVersion >= 1 && secondaryVersion <= 40)
+                secondaryDimension = 17 + secondaryVersion * 4;
         }
 
         return true;

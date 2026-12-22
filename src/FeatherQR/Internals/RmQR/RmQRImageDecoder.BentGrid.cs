@@ -184,7 +184,7 @@ internal static partial class RmQRImageDecoder
         var grid = modules.Slice(0, symbolWidth * symbolHeight);
         SampleBentGrid(image, transform, offsets, symbolWidth, symbolHeight, byCoverage: false, grid);
         var status = RmQRMatrixDecoder.DecodeMatrix(grid, symbolWidth, symbolHeight, destination, out charsWritten, out info);
-        if (!IsTerminal(status) && image.Grey.IsEnabled && IsPastFormat(status) && attemptsRemaining > 0)
+        if (!IsSettled(status) && image.Grey.IsEnabled && IsPastFormat(status) && attemptsRemaining > 0)
         {
             attemptsRemaining--;
             // The grid that already failed decodes the same way again
@@ -200,7 +200,7 @@ internal static partial class RmQRImageDecoder
             }
         }
 
-        if (IsTerminal(status))
+        if (IsSettled(status))
         {
             // A read that does not fit keeps its corners too, for the scan to skip the candidates inside it
             info = info.WithCorners(SymbolGeometry.FromMapped(tlX, tlY, trX, trY, brX, brY, blX, blY, transposed: false));

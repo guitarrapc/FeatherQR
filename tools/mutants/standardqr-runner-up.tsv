@@ -1,0 +1,10 @@
+# Planted faults for the runner-up dimension of a Standard QR image read (standardqr-decoder.md, Runner-up dimension).
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/standardqr-runner-up.tsv <out-dir> --filter "/*/*/FinderFrameTest/*"
+#
+# All five are caught.
+RU-always	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	MinRunnerUpDistance = 1f;	MinRunnerUpDistance = 0f;
+RU-later	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	MinRunnerUpDistance = 1f;	MinRunnerUpDistance = 1.25f;
+RU-past-the-bound	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	Math.Abs(estimate - dimension) >= MinRunnerUpDistance	Math.Abs(estimate - dimension) > MinRunnerUpDistance
+RU-other-side	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	versionExact > version ? version + 1 : version - 1	versionExact > version ? version - 1 : version + 1
+RU-past-version-40	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	secondaryVersion >= 1 && secondaryVersion <= 40)	secondaryVersion >= 1)

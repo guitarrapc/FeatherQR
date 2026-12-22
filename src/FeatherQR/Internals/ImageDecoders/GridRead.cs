@@ -18,8 +18,8 @@ internal interface IGridRead<TInfo>
     void Map(float u, float v, out float x, out float y);
 
     /// <summary>
-    /// The matrix decode of <paramref name="modules"/>, in every orientation the decoder reads a grid in: a terminal result carries
-    /// the corners of the read, and every result but a read is kept in <paramref name="result"/>.
+    /// The matrix decode of <paramref name="modules"/>, in every orientation the decoder reads a grid in: a settled result carries
+    /// the corners of the grid, and every result but a read is kept in <paramref name="result"/>.
     /// </summary>
     DecodeStatus Decode(ReadOnlySpan<byte> modules, in ImageView image, Span<char> destination, out int charsWritten, out TInfo info, ref SearchResult<TInfo> result);
 
@@ -35,9 +35,9 @@ internal interface IGridRead<TInfo>
 /// centre and split halfway between the two levels, decoded only when that changes a module.
 /// </summary>
 /// <remarks>
-/// A grid is read again only when it got past its format information and neither read nor read too long for the destination, and
-/// the decoder's own condition holds. A read, or a read too long, is the symbol's: read again, the same grid reads the same text on
-/// a real image and, on an image crafted to read another, that other, which the call would return though a sized call never does.
+/// A grid is read again only when it got past its format information and neither read, nor read too long for the destination,
+/// nor gave a verdict on its content, and the decoder's own condition holds. Each of those is the symbol's: read again, the same grid gives the same
+/// result on a real image and, on an image crafted to read another text, that other, which a call too short for the first would return though a sized call never does.
 /// The grid's result is returned unless the re-read went further.
 /// Why, and what each decoder adds, is in the architecture record (qrcode-symbologies.md, single-finder candidate scan).
 /// </remarks>
@@ -64,7 +64,7 @@ internal static class GridRead
         var status = grid.Decode(modules, image, destination, out charsWritten, out info, ref result);
         pastFormat = grid.PastFormat;
         readByCoverage = false;
-        if (AttemptStatus.IsTerminal(status) || !image.Grey.IsEnabled || !pastFormat || !grid.MayReadByCoverage(modules))
+        if (AttemptStatus.IsSettled(status) || !image.Grey.IsEnabled || !pastFormat || !grid.MayReadByCoverage(modules))
             return status;
 
         readByCoverage = true;

@@ -31,7 +31,7 @@ namespace FeatherQR.Internals.RmQR;
 ///       the sub-finder-side format copy and the edge timing rows
 ///    f. The unrefined frame when no anchored grid got past its format information, and the scales stop once one did
 /// 3. Each grid: the matrix level, then, on an image with grey levels, a coverage re-read of a grid past its format
-///    information that neither read nor read too long for the destination
+///    information that neither read, nor read too long for the destination, nor gave a verdict on its content
 /// </code>
 /// </remarks>
 internal static partial class RmQRImageDecoder
@@ -177,10 +177,11 @@ internal static partial class RmQRImageDecoder
     /// <summary>
     /// One finder candidate within its budget of decodes: the axis-aligned frames, then those of the finder's outline, then those of each axis pair from the angular sweep.
     /// The square frames, the axis-aligned and the sweep's, are tried only when one of them reads as a finder or is too fine to judge (<see cref="FinderShapeProbe.SquareFramesFollow"/>). The outline's are tried either way, since a finder under strong perspective is no square.
-    /// Ends at a read, or at a read that did not fit, since its symbol was read up to the caller's buffer and no other frame of this finder can change that. A sized call reads it, its content permitting (<see cref="AttemptStatus.Progress"/>).
+    /// Ends at a read, at a verdict on the content, or at a read that did not fit, since its symbol was read up to the caller's buffer and no other frame of this finder can change that. A sized call reads it, its content permitting (<see cref="AttemptStatus.Progress"/>).
     /// </summary>
     /// <remarks>
     /// A read that did not fit went through the format information and every Reed-Solomon block, the evidence a read rests on. The perspective search, this finder's other frames and the inverted pass would only find the same symbol again at hundreds of times the cost.
+    /// A verdict rests on the same evidence, and the other frames would only give it again.
     /// The other candidates of the finder scan that made it are still tried, so a second symbol among them that does fit is found whatever their order. A fitting symbol that only the full sweep or the inverted pass would find is not, the trade-off of neither running after it (<see cref="CandidateScan.Decode"/>).
     /// It also ranks above every other failure (<see cref="AttemptStatus.Progress"/>), a verdict on the content included, so it reaches the caller even when an earlier attempt failed at Reed-Solomon or another symbol's content gave a verdict.
     /// </remarks>
@@ -213,7 +214,7 @@ internal static partial class RmQRImageDecoder
                     horizontalModuleSize, 0f, 0f, verticalModuleSize,
                     modules, destination, out charsWritten, out info,
                     ref best, ref attemptsRemaining, ref perimeterAttempts);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
             }
         }
@@ -229,7 +230,7 @@ internal static partial class RmQRImageDecoder
             if (outline.TryRefine(image.Luminance, image.Width, image.Height, image.EdgeLevel, out var refined))
                 outline = refined;
             var status = TryOutlineFrames(image, outline, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
         }
 
@@ -244,7 +245,7 @@ internal static partial class RmQRImageDecoder
                 frame.UX, frame.UY, frame.VX, frame.VY,
                 modules, destination, out charsWritten, out info,
                 ref best, ref attemptsRemaining, ref perimeterAttempts);
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
         }
 
@@ -295,7 +296,7 @@ internal static partial class RmQRImageDecoder
                     continue;
 
                 var status = TryTracedFrame(image, outline.CenterX, outline.CenterY, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
             }
         }
@@ -365,7 +366,7 @@ internal static partial class RmQRImageDecoder
             if (traced)
             {
                 status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
                 var canBend = !turnLeft || (perimeterAttempts & PerimeterAttempts.BentGrid) == 0;
                 if (canBend && attemptsRemaining > 0 && TryBendToEdges(image.Luminance, image.Width, image.Height, image.EdgeLevel, transform, edges, version, centerX, centerY, uX, uY, vX, vY))
@@ -373,7 +374,7 @@ internal static partial class RmQRImageDecoder
                     if (turnLeft)
                         perimeterAttempts |= PerimeterAttempts.BentGrid;
                     var bent = TryBentGrid(image, transform, edges, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                    if (IsTerminal(bent))
+                    if (IsSettled(bent))
                         return bent;
                 }
             }
@@ -386,7 +387,7 @@ internal static partial class RmQRImageDecoder
                 if (localTraced)
                 {
                     var local = Attempt(image, localTransform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                    if (IsTerminal(local))
+                    if (IsSettled(local))
                         return local;
                 }
             }
@@ -433,7 +434,7 @@ internal static partial class RmQRImageDecoder
                     colX, colY, rowX, rowY,
                     modules, destination, out charsWritten, out info,
                     ref best, ref attemptsRemaining, ref perimeterAttempts);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
             }
         }
@@ -482,7 +483,7 @@ internal static partial class RmQRImageDecoder
         if (moduleLength < ModuleBoundaryReader.MaxModuleSize)
         {
             var boundaryStatus = TryBoundaryFrame(image, candidate, uX, uY, vX, vY, moduleLength, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-            if (IsTerminal(boundaryStatus))
+            if (IsSettled(boundaryStatus))
                 return boundaryStatus;
             formatRead |= boundaryStatus != DecodeStatus.NotDetected;
         }
@@ -511,7 +512,7 @@ internal static partial class RmQRImageDecoder
 
             // A copy can read exactly at a scale a few percent off, and a frame built on it fails where the next scale reads, so the search goes on while frames fail.
             // Once frames anchored on the sub-finder read format information, a failure is the data's: on a damaged symbol every later scale would only repeat them.
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
             if (IsPastFormat(anchoredStatus))
                 break;
@@ -555,7 +556,7 @@ internal static partial class RmQRImageDecoder
         var grid = modules.Slice(0, symbolWidth * symbolHeight);
         ModuleBoundaryReader.Sample(image.Luminance, image.Width, image.Height, image.Threshold, frame, columns, symbolWidth, rows, symbolHeight, grid);
         var status = RmQRMatrixDecoder.DecodeMatrix(grid, symbolWidth, symbolHeight, destination, out charsWritten, out info);
-        if (IsTerminal(status))
+        if (IsSettled(status))
         {
             // A read that does not fit keeps its corners too, for the scan to skip the candidates inside it, but the scan reports it without them
             frame.ToImage(columns[0], rows[0], out var x0, out var y0);
@@ -674,7 +675,7 @@ internal static partial class RmQRImageDecoder
                 Rotate(vX, vY, cos, sin, out var rvX, out var rvY);
                 var isotropic = PerspectiveTransform.FromLocalFrame(FinderCenter, FinderCenter, candidate.X, candidate.Y, scale * ruX, scale * ruY, scale * rvX, scale * rvY, 0f, 0f);
                 var status = Attempt(image, isotropic, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                if (IsTerminal(status))
+                if (IsSettled(status))
                     return status;
                 frameStatus = Deeper(frameStatus, status);
 
@@ -689,7 +690,7 @@ internal static partial class RmQRImageDecoder
                     {
                         var anisotropic = PerspectiveTransform.FromLocalFrame(FinderCenter, FinderCenter, candidate.X, candidate.Y, a * uX, a * uY, b * vX, b * vY, 0f, 0f);
                         status = Attempt(image, anisotropic, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                        if (IsTerminal(status))
+                        if (IsSettled(status))
                             return status;
                         frameStatus = Deeper(frameStatus, status);
                     }
@@ -704,7 +705,7 @@ internal static partial class RmQRImageDecoder
         if (exactCopy)
         {
             var status = TryTracedFrame(image, candidate.X, candidate.Y, uX, uY, vX, vY, version, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref perimeterAttempts);
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
         }
 
@@ -717,7 +718,7 @@ internal static partial class RmQRImageDecoder
                 observedX, observedY, dX, dY,
                 modules, destination, out charsWritten, out info,
                 ref best, ref attemptsRemaining);
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
         }
 
@@ -728,7 +729,7 @@ internal static partial class RmQRImageDecoder
         if (!IsPastFormat(frameStatus))
         {
             var status = Attempt(image, affine, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-            if (IsTerminal(status))
+            if (IsSettled(status))
                 return status;
         }
 
@@ -844,7 +845,7 @@ internal static partial class RmQRImageDecoder
                         continue;
 
                     var status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                    if (IsTerminal(status))
+                    if (IsSettled(status))
                         return status;
                 }
             }
@@ -856,7 +857,7 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>
-    /// Samples the full grid through the transform and decodes it (<see cref="GridRead"/>), unless the budget is spent or the grid does not fit the image. On an image with grey levels, a grid past its format information that neither read nor read too long for the destination is read again by coverage while the budget lasts.
+    /// Samples the full grid through the transform and decodes it (<see cref="GridRead"/>), unless the budget is spent or the grid does not fit the image. On an image with grey levels, a grid past its format information that neither read, nor read too long for the destination, nor gave a verdict on its content is read again by coverage while the budget lasts.
     /// Each decode spends one of the budget, the re-read whether or not it changes a module.
     /// </summary>
     internal static DecodeStatus Attempt(
@@ -907,7 +908,7 @@ internal static partial class RmQRImageDecoder
         public DecodeStatus Decode(ReadOnlySpan<byte> modules, in ImageView image, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, ref SearchResult<RmQRCodeDecodeInfo> result)
         {
             _status = RmQRMatrixDecoder.DecodeMatrix(modules, width, height, destination, out charsWritten, out info);
-            if (IsTerminal(_status))
+            if (IsSettled(_status))
             {
                 // A read that does not fit keeps its corners too, for the scan to skip the candidates inside it
                 info = info.WithCorners(SymbolGeometry.FromTransform(_transform, width, height, transposed: false));
