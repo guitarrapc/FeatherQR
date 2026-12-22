@@ -24,7 +24,7 @@ In the same players, FeatherQR reads a QR Code from a camera frame in less than 
 On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetFramework="net10.0"` to FeatherQR's line in `Assets/packages.config`:
 
 ```xml
-<package id="FeatherQR" version="2.0.0-rc.2" manuallyInstalled="true" targetFramework="net10.0" />
+<package id="FeatherQR" version="2.0.0-rc.3" manuallyInstalled="true" targetFramework="net10.0" />
 ```
 
 ### Build and check
@@ -405,26 +405,26 @@ On every backend, the call you pick sets how long a camera frame takes:
 
 ## Compared with ZXing.Net
 
-FeatherQR 2.0.0-rc.2 and ZXing.Net 0.16.11 read and generated the same QR Codes in the same Unity players.
+FeatherQR 2.0.0-rc.3 and ZXing.Net 0.16.11 read and generated the same QR Codes in the same Unity players.
 
 - With a QR Code in view, FeatherQR reads a camera frame in less than half of ZXing.Net's time, and about a tenth of it on Unity 7 CoreCLR.
 - A FeatherQR read allocates only its result. ZXing.Net allocates about 1.1 MB a frame, so a game that reads every frame runs the GC on two of every three frames on Mono and IL2CPP.
 - FeatherQR reads 125 of the 137 QR Code photographs in the [test fixtures](../../tests/FeatherQR.Tests/Fixtures/RealImages/zxing-cpp-samples). ZXing.Net reads 81, with or without `TryHarder`.
-- FeatherQR reads all 16 Micro QR and 3 rMQR photographs there, and generates both symbologies. ZXing.Net supports neither.
+- FeatherQR reads 14 of the 16 Micro QR photographs and all 3 rMQR ones there, and generates both symbologies. ZXing.Net supports neither.
 - Generating a QR Code into 296x296 RGBA pixels takes FeatherQR 0.02–0.05 ms. ZXing.Net takes 1.1–2.8 ms.
 
-A frame with no symbol is where FeatherQR is not ahead. Before it gives up, it also tries the inverted image, a local threshold for uneven light, and smaller scales. That takes 2.4 times as long as ZXing.Net on Mono, a little longer on Unity 6.7 IL2CPP, as long on Unity 7 IL2CPP, and less than half as long on CoreCLR. `ReadQRCodeAsync` reads on a worker thread, so this time does not hold up the game's frames.
+A frame with no symbol is where FeatherQR is not always ahead. Before it gives up, it also tries the inverted image, a local threshold for uneven light, and smaller scales. At `Standard` that takes 2.4 times as long as ZXing.Net on Mono, a little longer on Unity 6.7 IL2CPP, as long on Unity 7 IL2CPP, and about a third as long on CoreCLR. At `Fast`, which `ReadQRCodeAsync` uses, it takes 1.7 times as long on Mono, less time than ZXing.Net on IL2CPP, and a fifth as long on CoreCLR. `ReadQRCodeAsync` reads on a worker thread, so this time does not hold up the game's frames.
 
 ### Reading a camera frame
 
-Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, as `ReadQRCodeAsync` does on its worker thread. Version rc.2 had no decode effort and scanned the rows its strided finder search skipped, which `ReadQRCodeAsync` leaves out at `Fast`. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
+Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 pixels a module, or with no symbol. FeatherQR converts it to luminance and reads it with `QRCodeDecoder`, as `ReadQRCodeAsync` does on its worker thread. A frame with a QR Code takes the same time at `Standard` and `Fast`. ZXing.Net takes the RGBA bytes as they are. Measured on Windows players on an AMD Ryzen 9 7950X3D.
 
-| Unity | Backend | QR Code, FeatherQR | QR Code, ZXing.Net | No symbol, FeatherQR | No symbol, ZXing.Net |
-| --- | --- | --- | --- | --- | --- |
-| 6.7 | Mono | 4.2ms | 9.4ms | 22.4ms | 9.4ms |
-| 6.7 | IL2CPP | 2.6ms | 5.5ms | 6.4ms | 5.5ms |
-| 7 | CoreCLR | 0.47ms | 4.3ms | 1.6ms | 4.2ms |
-| 7 | IL2CPP | 2.0ms | 5.5ms | 5.4ms | 5.5ms |
+| Unity | Backend | QR Code, FeatherQR | QR Code, ZXing.Net | No symbol, FeatherQR Standard | No symbol, FeatherQR Fast | No symbol, ZXing.Net |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6.7 | Mono | 3.8ms | 9.3ms | 20.8ms | 15.3ms | 8.8ms |
+| 6.7 | IL2CPP | 2.4ms | 5.5ms | 6.0ms | 4.5ms | 5.1ms |
+| 7 | CoreCLR | 0.41ms | 4.3ms | 1.4ms | 0.86ms | 4.0ms |
+| 7 | IL2CPP | 1.8ms | 5.5ms | 5.0ms | 3.7ms | 5.1ms |
 
 ### Garbage and GCs
 
