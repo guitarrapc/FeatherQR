@@ -400,7 +400,7 @@ public class ContentVerdictImageDecodeTest
     /// </summary>
     /// <remarks>
     /// Each render reads through another path of its decoder: Micro QR's per-size grid and its scale search, rMQR's upright frame, the outline of a bent and tilted finder, and the perspective search.
-    /// A path that goes on past the verdict tries the candidate's other grids and searches, at six times the read or more on these renders. The paths not here cost under three times when they go on, which no bound could hold.
+    /// A path that goes on past the verdict tries the candidate's other grids and searches. These renders are the ones where that shows above the bound. A path whose going on stayed under it on the renders tried is not held here.
     /// </remarks>
     [Test]
     [NotInParallel]

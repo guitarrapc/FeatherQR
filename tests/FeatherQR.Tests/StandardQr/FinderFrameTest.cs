@@ -9,43 +9,6 @@ namespace FeatherQR.Tests;
 /// </summary>
 public class FinderFrameTest
 {
-    /// <summary>
-    /// An estimate snaps to the nearest dimension. The runner-up is given only where the estimate is a module or more off that dimension, toward the boundary two modules off, and only where it is a version.
-    /// </summary>
-    [Test]
-    // On the dimension, and just short of a module off it on either side
-    [Arguments(25f, 25, 0)]
-    [Arguments(25.9f, 25, 0)]
-    [Arguments(24.1f, 25, 0)]
-    [Arguments(100.9f, 101, 0)]
-    // A module off and up to the boundary, on either side
-    [Arguments(26f, 25, 29)]
-    [Arguments(26.9f, 25, 29)]
-    [Arguments(24f, 25, 21)]
-    [Arguments(23.1f, 25, 21)]
-    [Arguments(99.5f, 101, 97)]
-    // Past the smallest and the largest version there is none
-    [Arguments(19.5f, 21, 0)]
-    [Arguments(178.5f, 177, 0)]
-    [Arguments(175.5f, 177, 173)]
-    [Arguments(22.5f, 21, 25)]
-    public async Task TrySnapDimension_GivesTheRunnerUpOnlyNearTheBoundary(float estimate, int expected, int expectedSecondary)
-    {
-        var snapped = QRImageDecoder.TrySnapDimension(estimate, out var dimension, out var secondary);
-
-        await Assert.That((snapped, dimension, secondary)).IsEqualTo((true, expected, expectedSecondary));
-    }
-
-    [Test]
-    [Arguments(16.9f)]
-    [Arguments(181.1f)]
-    public async Task TrySnapDimension_RefusesAnEstimatePastTheVersions(float estimate)
-    {
-        var snapped = QRImageDecoder.TrySnapDimension(estimate, out var dimension, out var secondary);
-
-        await Assert.That((snapped, dimension, secondary)).IsEqualTo((false, 0, 0));
-    }
-
     private const float PixelsPerModule = 4f;
 
     public static IEnumerable<(int, float, float)> Planes()

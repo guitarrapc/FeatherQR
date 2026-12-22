@@ -11,8 +11,8 @@ namespace FeatherQR.Internals.MicroQR;
 /// </summary>
 /// <remarks>
 /// Pipeline, run in each pass until one reads the symbol: the global threshold, the inverted image, the regional binarization, then, for a polarity whose global pass found no finder, a sweep at the midpoint of its grey levels. A verdict on the content ends the sequence as a read does, except that the inverted pass still runs after one from the global threshold.
-/// The global and regional passes scan with a row stride, then sweep every row unless that read a symbol or read one too long for the destination. The midpoint pass sweeps only. A scan decodes its first eight candidates, most confirmed first, less any inside a symbol that read but did not fit the destination (a finder-like pattern in that symbol's own data). A successful decode ends the scan and a read that did not fit ends the candidate, whose attempts see only its own results. Otherwise each finder scan reports the result that went furthest (<see cref="CandidateScan"/>).
-/// Each grid is decoded through the matrix level as soon as it is sampled, keeping only the corrections its structure earns (<see cref="MicroQRGridEvidence"/>), then transposed unless it read, a read that did not fit included.
+/// The global and regional passes scan with a row stride, then sweep every row unless that read a symbol or read one too long for the destination. The midpoint pass sweeps only. A scan decodes its first eight candidates, most confirmed first, less any inside a symbol that read but did not fit the destination (a finder-like pattern in that symbol's own data). A successful decode ends the scan and a read that did not fit or a verdict ends the candidate, whose attempts see only its own results. Otherwise each finder scan reports the result that went furthest (<see cref="CandidateScan"/>).
+/// Each grid is decoded through the matrix level as soon as it is sampled, keeping only the corrections its structure earns (<see cref="MicroQRGridEvidence"/>), then transposed unless it read, a read that did not fit included, or gave a verdict on its content.
 /// The list gives the stages in order with their main conditions. Each method states its own in full.
 /// <code>
 /// 1. Module sizes and centre of the candidate (dropped under one pixel per module)
@@ -146,7 +146,7 @@ internal static partial class MicroQRImageDecoder
     /// One finder candidate: the frames along the image axes at each right angle, then the arbitrary-orientation path.
     /// A settled result ends the candidate, a read that does not fit the destination as well as one that does: its grids are
     /// tried in the same order whatever the destination, so the read that does not fit is the one a sized call returns, its content permitting (<see cref="AttemptStatus.Progress"/>), and a
-    /// later grid could only read something else. So does a verdict on the content, which the other grids of the same symbol would only give again, at up to hundreds of times the cost.
+    /// later grid could only read something else. So does a verdict on the content, which the other grids of the same symbol would only give again.
     /// In an image without grey levels, a candidate none of whose square frames reads as a finder (<see cref="FinderShapeProbe.SquareFramesFollow"/>) is not decoded.
     /// </summary>
     /// <remarks>

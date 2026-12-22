@@ -180,10 +180,10 @@ internal static partial class RmQRImageDecoder
     /// Ends at a read, at a verdict on the content, or at a read that did not fit, since its symbol was read up to the caller's buffer and no other frame of this finder can change that. A sized call reads it, its content permitting (<see cref="AttemptStatus.Progress"/>).
     /// </summary>
     /// <remarks>
-    /// A read that did not fit went through the format information and every Reed-Solomon block, the evidence a read rests on. The perspective search, this finder's other frames and the inverted pass would only find the same symbol again at hundreds of times the cost.
-    /// A verdict rests on the same evidence, and the other frames would only give it again.
+    /// A read that did not fit went through the format information and every Reed-Solomon block, the evidence a read rests on. The perspective search, this finder's other frames and the inverted pass would only find the same symbol again.
     /// The other candidates of the finder scan that made it are still tried, so a second symbol among them that does fit is found whatever their order. A fitting symbol that only the full sweep or the inverted pass would find is not, the trade-off of neither running after it (<see cref="CandidateScan.Decode"/>).
-    /// It also ranks above every other failure (<see cref="AttemptStatus.Progress"/>), a verdict on the content included, so it reaches the caller even when an earlier attempt failed at Reed-Solomon or another symbol's content gave a verdict.
+    /// A read that did not fit also ranks above every other failure (<see cref="AttemptStatus.Progress"/>), a verdict on the content included, so it reaches the caller even when an earlier attempt failed at Reed-Solomon or another symbol's content gave a verdict.
+    /// A verdict rests on the same evidence as a read, so this finder's other frames would only give it again. Unlike a read that did not fit it does not keep the full sweep from running, and it ranks below one.
     /// </remarks>
     private static DecodeStatus DecodeCandidate(
         in ImageView image,
