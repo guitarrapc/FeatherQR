@@ -212,7 +212,7 @@ internal static partial class QRImageDecoder
 
         var origin = hypothesis.InferredFinder;
         var module = origin.ModuleSize;
-        var bestWrong = TimingWrongShare(image, hypothesis, sizes);
+        var bestWrong = TimingWrongShare(image, hypothesis, sizes, float.PositiveInfinity, tieLoses: false);
         var bestDistance = 0f;
         SearchPosition(image, ref hypothesis, sizes, origin, module, (int)InferredSearchModules, ref bestWrong, ref bestDistance);
         SearchPosition(image, ref hypothesis, sizes, origin, InferredFineStep * module, (int)(InferredFineSearchModules / InferredFineStep), ref bestWrong, ref bestDistance);
@@ -234,8 +234,8 @@ internal static partial class QRImageDecoder
                 moved.X = centre.X + dx * step;
                 moved.Y = centre.Y + dy * step;
                 hypothesis.SetInferred(moved);
-                var wrong = TimingWrongShare(image, hypothesis, sizes);
                 var distance = (moved.X - origin.X) * (moved.X - origin.X) + (moved.Y - origin.Y) * (moved.Y - origin.Y);
+                var wrong = TimingWrongShare(image, hypothesis, sizes, bestWrong, tieLoses: distance >= bestDistance);
                 if (wrong < bestWrong || (wrong == bestWrong && distance < bestDistance))
                 {
                     bestWrong = wrong;
@@ -247,12 +247,21 @@ internal static partial class QRImageDecoder
         hypothesis.SetInferred(best);
     }
 
-    /// <summary>The share of both timing patterns' modules read wrong through the frame of the hypothesis, at the dimension the frame's sizes estimate.</summary>
-    private static float TimingWrongShare(in ImageView image, in Hypothesis hypothesis, in FinderModuleSizes sizes)
+    /// <summary>The share of both timing patterns' modules read wrong through the frame of the hypothesis, at the dimension the frame's sizes estimate, given up as <see cref="TimingWrongShare(in ImageView, in PerspectiveTransform, int, float, bool)"/> says.</summary>
+    private static float TimingWrongShare(in ImageView image, in Hypothesis hypothesis, in FinderModuleSizes sizes, float best, bool tieLoses)
     {
         var frame = FinderFrame.Create(hypothesis.TopLeft, hypothesis.TopRight, hypothesis.BottomLeft, sizes);
         var dimension = NearestDimension(EstimateModules(hypothesis.TopLeft, hypothesis.TopRight, hypothesis.BottomLeft, sizes, frame));
-        var transform = frame.Transform(dimension);
+        return TimingWrongShare(image, frame.Transform(dimension), dimension, best, tieLoses);
+    }
+
+    /// <summary>
+    /// The share of both timing patterns' modules read wrong through <paramref name="transform"/>, or once the share so far is past <paramref name="best"/>, or equal to it when a tie loses too, that share.
+    /// Wrong modules only accumulate, so a share returned early compares with <paramref name="best"/> as the full one would.
+    /// </summary>
+    internal static float TimingWrongShare(in ImageView image, in PerspectiveTransform transform, int dimension, float best, bool tieLoses)
+    {
+        var samples = 2f * (dimension - 16);
         var wrong = 0;
         for (var i = 8; i < dimension - 8; i++)
         {
@@ -261,8 +270,11 @@ internal static partial class QRImageDecoder
                 wrong++;
             if (IsDarkAt(image.Luminance, image.Width, image.Height, image.Threshold, image.Grey, transform, 6.5f, i + 0.5f) != dark)
                 wrong++;
+            var share = wrong / samples;
+            if (share > best || (tieLoses && share == best))
+                return share;
         }
-        return wrong / (2f * (dimension - 16));
+        return wrong / samples;
     }
 
     /// <summary>The valid dimension nearest a module count, within versions 1 to 40.</summary>

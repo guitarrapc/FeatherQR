@@ -1,9 +1,10 @@
+using System.Numerics;
 using FeatherQR.Internals.ImageDecoders;
 
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The strided and full-sweep candidate lists of one pass over the rows (<see cref="FinderPatternFinder.FindCandidatesStridedAndFullSweep"/>), and of a strided scan that keeps its rows' hits and a sweep that merges them in those rows' places (<see cref="FinderPatternFinder.FindCandidatesKeepingRowHits"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepReplaying"/>), and of a strided scan that marks the rows with a hit and a sweep that leaves the others out (<see cref="FinderPatternFinder.FindCandidatesMarkingRows"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepSkipping"/>), against the two scans run apart.
+/// The strided and full-sweep candidate lists of one pass over the rows (<see cref="FinderPatternFinder.FindCandidatesStridedAndFullSweep"/>), and of a strided scan that keeps its rows' hits and a sweep that merges them in those rows' places (<see cref="FinderPatternFinder.FindCandidatesKeepingRowHits"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepReplaying"/>), and of a strided scan that marks the rows with a hit and keeps their hits and a sweep that scans none of the strided rows again (<see cref="FinderPatternFinder.FindCandidatesMarkingRows"/>, <see cref="FinderPatternFinder.FindCandidatesFullSweepSkipping"/>), against the two scans run apart.
 /// </summary>
 /// <remarks>
 /// A candidate is a running average over its hits, so each list has to get the same hits in the same order: every centre, module size and count bit for bit.
@@ -80,16 +81,19 @@ public class FinderCandidatesOneRowPassParityTest
     }
 
     /// <summary>
-    /// A strided scan that marks the rows with a hit, and the sweep that scans no other strided row again: both lists are the two scans', a row is marked when and only when it gives a hit, and a row past the room for marks is scanned again.
+    /// A strided scan that marks the rows with a hit and keeps their hits, and the sweep that merges them: both lists are the two scans', a row is marked when and only when it gives a hit, and a row past the room for marks, for hits or for their counts is scanned again.
     /// </summary>
     [Test]
-    [Arguments(false, 32)]
-    [Arguments(true, 32)]
-    [Arguments(false, 1)]
-    [Arguments(false, 0)]
-    public async Task MarkedRows_BothListsAreTheTwoScans(bool negative, int words)
+    [Arguments(false, 32, KeptRoom, KeptRoom)]
+    [Arguments(true, 32, KeptRoom, KeptRoom)]
+    [Arguments(false, 1, KeptRoom, KeptRoom)]
+    [Arguments(false, 0, KeptRoom, KeptRoom)]
+    [Arguments(false, 32, 0, 0)]
+    [Arguments(false, 32, FinderPatternFinder.RowHitCapacity + 2, KeptRoom)]
+    [Arguments(false, 32, KeptRoom, 2)]
+    public async Task MarkedRows_BothListsAreTheTwoScans(bool negative, int words, int keptRoom, int countRoom)
     {
-        int marked = 0, unmarked = 0, hitPastTheMarks = 0;
+        int marked = 0, unmarked = 0, hitPastTheMarks = 0, rowsKept = 0, rowsScannedAgain = 0;
         foreach (var (name, luminance, width, height) in Scenes())
         {
             var image = luminance;
@@ -100,8 +104,10 @@ public class FinderCandidatesOneRowPassParityTest
             }
             var threshold = Binarizer.ComputeOtsuThreshold(image, out var grey);
             var hitRows = new ulong[words];
-            var mismatch = CompareMarked(image, width, height, threshold, grey, hitRows);
-            await Assert.That(mismatch).IsNull().Because($"{name}, negative {negative}, {words} words");
+            var mismatch = CompareMarked(image, width, height, threshold, grey, hitRows, keptRoom, countRoom, out var kept, out var scannedAgain);
+            rowsKept += kept;
+            rowsScannedAgain += scannedAgain;
+            await Assert.That(mismatch).IsNull().Because($"{name}, negative {negative}, {words} words, room {keptRoom} and {countRoom}");
 
             // The scalar walk's marks are what the other row kernels' are compared with (FinderRowKernelParityTest)
             var scalarHitRows = new ulong[words];
@@ -131,6 +137,39 @@ public class FinderCandidatesOneRowPassParityTest
         }
         if (words < 32)
             await Assert.That(hitPastTheMarks).IsGreaterThan(words == 0 ? 40 : 5);
+        if (words == 32 && keptRoom > 0)
+            await Assert.That(rowsKept).IsGreaterThan(10);
+        // Too little room has to run out, or the rows past it were not tried
+        if (words == 32 && (keptRoom < KeptRoom || countRoom < KeptRoom))
+            await Assert.That(rowsScannedAgain).IsGreaterThan(10);
+    }
+
+    /// <summary>
+    /// The sweep takes a marked row's hits from the strided scan and does not read the row again: over a blank image, the marks and hits of another give the strided list.
+    /// </summary>
+    [Test]
+    public async Task MarkedRows_SweepMergesTheKeptHitsWithoutTheImage()
+    {
+        const int Module = 4;
+        const int Side = 40 * Module;
+        var luminance = new byte[Side * Side];
+        Array.Fill(luminance, (byte)220);
+        DrawFinder(luminance, Side, 3 * Module, 3 * Module, Module);
+        DrawFinder(luminance, Side, 25 * Module, 20 * Module, Module);
+        var blank = new byte[luminance.Length];
+        Array.Fill(blank, (byte)220);
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var hitRows = new ulong[1];
+        var kept = new FinderPattern[KeptRoom];
+        var keptPerRow = new byte[KeptRoom];
+        var strided = new FinderPattern[32];
+        var swept = new FinderPattern[32];
+
+        var stridedCount = FinderPatternFinder.FindCandidatesMarkingRows(luminance, Side, Side, threshold, strided, grey, hitRows, kept, keptPerRow, out var keptRows);
+        var sweptCount = FinderPatternFinder.FindCandidatesFullSweepSkipping(blank, Side, Side, threshold, swept, grey, hitRows, kept, keptPerRow.AsSpan(0, keptRows));
+
+        await Assert.That(stridedCount).IsEqualTo(2);
+        await Assert.That(Mismatch("kept hits alone", swept, sweptCount, strided, stridedCount)).IsNull();
     }
 
     /// <summary>
@@ -253,7 +292,7 @@ public class FinderCandidatesOneRowPassParityTest
             ?? Mismatch("kept hits, full sweep", swept, sweptCount, sweptAlone, sweptAloneCount);
     }
 
-    private static string? CompareMarked(byte[] luminance, int width, int height, byte threshold, in GreyLevels grey, ulong[] hitRows)
+    private static string? CompareMarked(byte[] luminance, int width, int height, byte threshold, in GreyLevels grey, ulong[] hitRows, int keptRoom, int countRoom, out int rowsKept, out int rowsScannedAgain)
     {
         var stridedAlone = new FinderPattern[4096];
         var sweptAlone = new FinderPattern[4096];
@@ -261,8 +300,12 @@ public class FinderCandidatesOneRowPassParityTest
         var sweptAloneCount = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, sweptAlone, grey);
         var strided = new FinderPattern[4096];
         var swept = new FinderPattern[4096];
-        var stridedCount = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, strided, grey, hitRows);
-        var sweptCount = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, swept, grey, hitRows);
+        var kept = new FinderPattern[keptRoom];
+        var keptPerRow = new byte[countRoom];
+        var stridedCount = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, strided, grey, hitRows, kept, keptPerRow, out var keptRows);
+        rowsKept = keptPerRow.AsSpan(0, keptRows).ToArray().Count(hits => hits != 0);
+        rowsScannedAgain = hitRows.Sum(BitOperations.PopCount) - rowsKept;
+        var sweptCount = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, swept, grey, hitRows, kept, keptPerRow.AsSpan(0, keptRows));
         return Mismatch("marked rows, strided", strided, stridedCount, stridedAlone, stridedAloneCount)
             ?? Mismatch("marked rows, full sweep", swept, sweptCount, sweptAlone, sweptAloneCount);
     }

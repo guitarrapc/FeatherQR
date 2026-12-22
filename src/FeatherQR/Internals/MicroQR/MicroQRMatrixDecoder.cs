@@ -86,7 +86,7 @@ internal static class MicroQRMatrixDecoder
         {
             // A decodable format word naming a different version than the physical
             // matrix size is corruption, not a smaller symbol.
-            info = new MicroQRCodeDecodeInfo(DecodeStatus.FormatInformationInvalid, version, default, -1, 0);
+            info = FormatFailure(size);
             return DecodeStatus.FormatInformationInvalid;
         }
 
@@ -102,8 +102,7 @@ internal static class MicroQRMatrixDecoder
 
         // The correction is capped at the ISO Table 9 capacity and, on a sampled grid, at what its structure earns.
         // The structure is counted only for a read, which texture rarely reaches, the quiet zone last.
-        if (!EccBinaryDecoder.TryCorrect(block, eccCodewords, out var errorsCorrected)
-            || errorsCorrected > MicroQRConstants.GetErrorCorrectionCapacity(version, eccLevel))
+        if (!EccBinaryDecoder.TryCorrect(block, eccCodewords, MicroQRConstants.GetErrorCorrectionCapacity(version, eccLevel), out var errorsCorrected))
         {
             info = new MicroQRCodeDecodeInfo(DecodeStatus.DataUncorrectable, version, eccLevel, maskPattern, errorsCorrected);
             return DecodeStatus.DataUncorrectable;
@@ -162,6 +161,15 @@ internal static class MicroQRMatrixDecoder
         }
         return mismatches;
     }
+
+    /// <summary>The diagnostics of a grid of <paramref name="size"/> whose format word names no version or another size's.</summary>
+    public static MicroQRCodeDecodeInfo FormatFailure(int size)
+        => new(DecodeStatus.FormatInformationInvalid, MicroQRConstants.VersionFromSize(size), default, -1, 0);
+
+    /// <summary>The size of the version the grid's format word names, or 0 when it names none. The word is read beside the finder, whatever the grid's own size.</summary>
+    public static int ReadNamedSize<TModules>(ReadOnlySpan<byte> pixels, in TModules modules)
+        where TModules : struct, IMicroQRModules
+        => MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, modules), out var version, out _, out _) ? MicroQRConstants.SizeFromVersion(version) : 0;
 
     /// <summary>Whether the grid's format word is one of the 32 exactly and names the version its size is.</summary>
     public static bool HasExactFormat<TModules>(ReadOnlySpan<byte> pixels, in TModules modules, int size)

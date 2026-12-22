@@ -50,6 +50,11 @@ internal static partial class CandidateScan
     /// </summary>
     internal const int HitRowWords = 32;
 
+    /// <summary>
+    /// The hits of its strided rows the one-symbol scan keeps for the sweep, 4 KB of stack: four rows of texture that fill a row's list, or some two hundred rows of one finder. A row whose hits do not fit is scanned twice.
+    /// </summary>
+    internal const int KeptRowHits = 4 * FinderPatternFinder.RowHitCapacity;
+
     /// <summary>The largest module buffer taken from the stack. A larger one is rented, since the scan sits under the public image entry point.</summary>
     private const int MaxStackModuleBuffer = 512;
 
@@ -61,7 +66,7 @@ internal static partial class CandidateScan
     /// The widening trigger has to be a question about the symbol, and "did anything decode" is the only one available.
     /// The scan itself cannot ask it: every signal inside a flat candidate list is a statement about the image, so a second symbol or a noise artefact would answer it in the real symbol's place and suppress the sweep the symbol needed.
     /// Paid only on images the strided scan does not read, and on an image of one symbol it makes the detection envelope a superset of a full sweep's: the symbol is read if either scan reads it.
-    /// The sweep scans the rows the strided scan skipped, and again only those where it had a hit.
+    /// The sweep scans the rows the strided scan skipped, and merges the hits the strided scan kept of its own.
     /// After a read too long for the destination no sweep runs, so a second symbol that fits and that only the sweep finds is not read (a residual: qrcode-symbologies.md, single-finder candidate scan).
     /// </remarks>
     public static DecodeStatus Decode<TDecoder, TInfo>(ref TDecoder decoder, ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
@@ -72,7 +77,9 @@ internal static partial class CandidateScan
         var image = new ImageView(luminance, width, height, threshold, grey);
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         Span<ulong> hitRows = stackalloc ulong[HitRowWords];
-        var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);
+        Span<FinderPattern> kept = stackalloc FinderPattern[KeptRowHits];
+        Span<byte> keptPerRow = stackalloc byte[KeptRowHits];
+        var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows, kept, keptPerRow, out var keptRows);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));
         Span<FinderPattern> tried = stackalloc FinderPattern[MaxCandidatesToTry];
         var status = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, stridedFound), destination, out charsWritten, out info, skip: default, tried, out var triedCount, strided: true);
@@ -87,7 +94,7 @@ internal static partial class CandidateScan
         // A candidate equal to one the strided scan tried (same position and module size, to the bit) decodes the same way in the
         // sweep, so it is not tried again, unless that scan settled, when every candidate stays
         var skip = AttemptStatus.IsSettled(status) ? default : tried.Slice(0, triedCount);
-        var sweptFound = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, candidates, grey, hitRows);
+        var sweptFound = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, candidates, grey, hitRows, kept, keptPerRow.Slice(0, keptRows));
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
         var sweptStatus = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, sweptFound), destination, out var sweptChars, out var sweptInfo, skip, tried: default, out _);
         noFinder = stridedFound == 0 && sweptFound == 0;
