@@ -94,8 +94,8 @@ internal static class MicroQRMatrixDecoder
         var dataCodewords = MicroQRConstants.GetDataCodewordCount(version, eccLevel);
         var eccCodewords = MicroQRConstants.GetEccCodewordCount(version, eccLevel);
 
-        // Single block [data | ecc]. The M1/M3 half codeword occupies a full byte
-        // with a zero low nibble (the same byte value Reed-Solomon was computed over).
+        // Single block [data | ecc]. The symbol carries only the high nibble of the last
+        // data codeword in M1 and M3, so the low nibble starts at zero.
         Span<byte> block = stackalloc byte[MaxTotalCodewords].Slice(0, dataCodewords + eccCodewords);
 
         ExtractCodewords(pixels, modules, size, maskPattern, dataBitCount, dataCodewords, block);
@@ -103,9 +103,7 @@ internal static class MicroQRMatrixDecoder
         // The correction is capped at the ISO Table 9 capacity and, on a sampled grid, at what its structure earns.
         // The structure is counted only for a read, which texture rarely reaches, the quiet zone last.
         if (!EccBinaryDecoder.TryCorrect(block, eccCodewords, out var errorsCorrected)
-            || errorsCorrected > MicroQRConstants.GetErrorCorrectionCapacity(version, eccLevel)
-            // No symbol carries the low nibble of a half codeword, so a correction that sets a bit there reached a codeword no symbol holds
-            || ((dataBitCount & 7) != 0 && (block[dataCodewords - 1] & 0x0F) != 0))
+            || errorsCorrected > MicroQRConstants.GetErrorCorrectionCapacity(version, eccLevel))
         {
             info = new MicroQRCodeDecodeInfo(DecodeStatus.DataUncorrectable, version, eccLevel, maskPattern, errorsCorrected);
             return DecodeStatus.DataUncorrectable;
