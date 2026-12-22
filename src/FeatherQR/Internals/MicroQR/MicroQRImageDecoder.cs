@@ -184,14 +184,12 @@ internal static partial class MicroQRImageDecoder
 
             // Larger sizes first: a real M4 sampled as M2 reads a garbled
             // sub-grid, while trying real sizes first exits at the first success.
-            var named = default(NamedSizes);
             for (var size = 17; size >= 11; size -= 2)
             {
                 if (!SymbolFitsImage(originX, originY, uX, uY, vX, vY, size, image.Width, image.Height, samplingSlack))
                     continue;
 
-                if (!TrySampleNamedSize(image, originX, originY, uX, uY, vX, vY, size, modules, ref named, ref best))
-                    continue;
+                SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
                 var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
                 var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out _);
                 if (IsTerminal(status))
@@ -280,7 +278,6 @@ internal static partial class MicroQRImageDecoder
                 var originY = candidate.Y - 3.5f * (uY + vY);
                 var samplingSlack = Math.Max(frame.USize, frame.VSize);
 
-                var named = default(NamedSizes);
                 for (var size = 17; size >= 11; size -= 2)
                 {
                     if (attemptsRemaining < 2)
@@ -289,11 +286,9 @@ internal static partial class MicroQRImageDecoder
                     if (!SymbolFitsImage(originX, originY, uX, uY, vX, vY, size, image.Width, image.Height, samplingSlack))
                         continue;
 
-                    // A size its format word rules out is charged as one decoded, so the budget ends the search at the same grid
-                    attemptsRemaining -= 2;
-                    if (!TrySampleNamedSize(image, originX, originY, uX, uY, vX, vY, size, modules, ref named, ref best))
-                        continue;
+                    SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
                     var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
+                    attemptsRemaining -= 2;
                     var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out var pastFormat, out var readByCoverage);
                     if (IsTerminal(status))
                         return status;
@@ -347,52 +342,6 @@ internal static partial class MicroQRImageDecoder
         }
 
         return best.Report(out charsWritten, out info);
-    }
-
-    /// <summary>The sizes one frame's format word names, read as sampled and transposed, once a grid of the frame is sampled.</summary>
-    internal struct NamedSizes
-    {
-        private bool _read;
-        private int _straight;
-        private int _mirrored;
-
-        /// <summary>Whether a grid of the frame has been read.</summary>
-        public readonly bool IsRead => _read;
-
-        /// <summary>Whether a grid of <paramref name="size"/> gets past its format information either way round.</summary>
-        public readonly bool Contains(int size) => size == _straight || size == _mirrored;
-
-        /// <summary>Reads the format word of a grid of the frame, of any size.</summary>
-        public void Read(ReadOnlySpan<byte> modules, int size)
-        {
-            _straight = MicroQRMatrixDecoder.ReadNamedSize(modules, new MatrixModules(size));
-            _mirrored = MicroQRMatrixDecoder.ReadNamedSize(modules, new TransposedModules<MatrixModules>(new MatrixModules(size)));
-            _read = true;
-        }
-    }
-
-    /// <summary>
-    /// Samples the frame's grid of <paramref name="size"/> when its format word names that size, as sampled or transposed. Otherwise the format failure its decode would end in goes to <paramref name="best"/> and there is nothing to decode.
-    /// </summary>
-    /// <remarks>
-    /// The frame puts a module at the same point whatever the grid's size, so the format word beside the finder is the same word in all four sizes, and the first grid sampled reads it for the rest.
-    /// </remarks>
-    private static bool TrySampleNamedSize(in ImageView image, float originX, float originY, float uX, float uY, float vX, float vY, int size, Span<byte> modules, ref NamedSizes named, ref SearchResult<MicroQRCodeDecodeInfo> best)
-    {
-        var sampled = !named.IsRead;
-        if (sampled)
-        {
-            SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
-            named.Read(modules, size);
-        }
-        if (!named.Contains(size))
-        {
-            best.Other(DecodeStatus.FormatInformationInvalid, 0, MicroQRMatrixDecoder.FormatFailure(size));
-            return false;
-        }
-        if (!sampled)
-            SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
-        return true;
     }
 
     /// <summary>

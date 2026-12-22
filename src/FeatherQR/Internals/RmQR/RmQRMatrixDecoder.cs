@@ -9,7 +9,7 @@ namespace FeatherQR.Internals.RmQR;
 /// Allocation-free: fixed stack budgets sized by the largest version.
 /// </summary>
 /// <remarks>
-/// The capacity cap is the rule of <see cref="MicroQR.MicroQRMatrixDecoder"/>, checked after the correction, but on rMQR it can never fire: every <see cref="RmQRConstants.GetErrorCorrectionCapacity"/> entry equals the full Reed-Solomon strength ⌊ecc/2⌋, and <see cref="EccBinaryDecoder.TryCorrect(Span{byte}, int, out int)"/> only reports a success at or below that.
+/// The capacity cap is the same post-correction shape as <see cref="MicroQR.MicroQRMatrixDecoder"/>, but on rMQR it can never fire: every <see cref="RmQRConstants.GetErrorCorrectionCapacity"/> entry equals the full Reed-Solomon strength ⌊ecc/2⌋, and <see cref="EccBinaryDecoder.TryCorrect"/> only reports a success at or below that.
 /// It is applied anyway so both symbologies read the rule from their constants table at the same point in the pipeline, and so a future ISO/IEC 23941 Table 8 that reserves misdecode-protection codewords p on some row (as ISO/IEC 18004 Table 9 does for Micro QR) is a table edit alone.
 /// Micro QR has a false-positive damage class for its cap, but rMQR's is empty by construction, which is why no test exercises this branch.
 /// </remarks>

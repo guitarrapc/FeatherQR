@@ -44,17 +44,6 @@ internal static partial class EccBinaryDecoder
     /// <exception cref="ArgumentOutOfRangeException"></exception>
     /// <exception cref="ArgumentException"></exception>
     public static bool TryCorrect(Span<byte> codeword, int eccCount, out int errorsCorrected)
-        => TryCorrect(codeword, eccCount, MaxErrors, out errorsCorrected);
-
-    /// <summary>
-    /// <see cref="TryCorrect(Span{byte}, int, out int)"/>, refusing a block with more than <paramref name="capacity"/> errors, which is how a symbology reserves misdecode protection codewords.
-    /// </summary>
-    /// <remarks>
-    /// A block refused for its capacity is left as it was, with the errors the code would have corrected in <paramref name="errorsCorrected"/>: the error positions give the count, so the magnitudes and the second syndrome pass are not worked out.
-    /// The count is the one a correction would report. An error locator of degree L with L roots inside the codeword always corrects.
-    /// </remarks>
-    /// <returns>True when the block is clean or was fully corrected within the capacity.</returns>
-    public static bool TryCorrect(Span<byte> codeword, int eccCount, int capacity, out int errorsCorrected)
     {
         if (eccCount < 1 || eccCount > MaxEccPerBlock)
             throw new ArgumentOutOfRangeException(nameof(eccCount), $"ECC count must be 1-{MaxEccPerBlock}, got {eccCount}");
@@ -162,12 +151,6 @@ internal static partial class EccBinaryDecoder
         // at positions that do not exist (degree mismatch), uncorrectable.
         if (errorCount != errorCountEstimate)
             return false;
-
-        if (errorCount > capacity)
-        {
-            errorsCorrected = errorCount;
-            return false;
-        }
 
         // 4. Forney: Ω(x) = S(x)·Λ(x) mod x^eccCount has degree < L when the error
         // count is within capacity, so only the first L coefficients are needed.

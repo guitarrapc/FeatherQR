@@ -340,90 +340,31 @@ internal static partial class FinderPatternFinder
     }
 
     /// <summary>
-    /// <see cref="FindCandidates"/>, setting in <paramref name="hitRows"/> the bit of each strided row that gave a hit and keeping those hits in <paramref name="kept"/>, for <see cref="FindCandidatesFullSweepSkipping"/> to scan none of those rows again.
+    /// <see cref="FindCandidates"/>, setting in <paramref name="hitRows"/> the bit of each strided row that gave a hit, for <see cref="FindCandidatesFullSweepSkipping"/> to leave the others out.
     /// </summary>
     /// <remarks>
     /// Strided row i is bit i % 64 of word i / 64, and the caller clears them. A row past the words is not marked, and the sweep scans it again.
-    /// Each marked row takes the next entry of <paramref name="keptPerRow"/>, the number of its hits kept, 0 when they are not: they merged or filled their gathering slice, or fewer than <see cref="RowHitCapacity"/> entries of <paramref name="kept"/> were left (<see cref="FindCandidatesKeepingRowHits(ReadOnlySpan{byte}, int, int, byte, in GreyLevels, Span{FinderPattern}, out int, Span{FinderPattern}, Span{int})"/>).
-    /// <paramref name="keptRows"/> is the number of entries written. The sweep scans a marked row again when its entry is 0 or past them.
-    /// Only the rows with hits take room here, so the room needed follows the finders in the image and not its height.
     /// </remarks>
-    internal static int FindCandidatesMarkingRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, Span<ulong> hitRows, Span<FinderPattern> kept, Span<byte> keptPerRow, out int keptRows)
-    {
-        keptRows = 0;
-        var keptCount = 0;
-        var candidateCount = 0;
-        var rentedEdges = RentEdgeBuffer(FinderRowKernel.Auto, width);
-        try
-        {
-            for (int y = 0, row = 0; y < height; y += CandidateRowStride, row++)
-            {
-                var marked = row >> 6 < hitRows.Length;
-                var hits = 0;
-                if (marked && keptRows < keptPerRow.Length && kept.Length - keptCount >= RowHitCapacity)
-                {
-                    var rowHits = kept.Slice(keptCount, RowHitCapacity);
-                    if (!ScanRow(luminance, width, height, threshold, grey, y, FinderRowKernel.Auto, rentedEdges, rowHits, ref hits))
-                        continue;
-                    var oneHitEach = hits < rowHits.Length;
-                    for (var i = 0; i < hits && oneHitEach; i++)
-                        oneHitEach = rowHits[i].Count == 1;
-                    if (oneHitEach)
-                    {
-                        foreach (var hit in rowHits.Slice(0, hits))
-                            MergeHit(candidates, ref candidateCount, hit.X, hit.Y, hit.ModuleSize);
-                        hitRows[row >> 6] |= 1ul << (row & 63);
-                        keptPerRow[keptRows++] = (byte)hits;
-                        keptCount += hits;
-                        continue;
-                    }
-                }
-
-                if (ScanRow(luminance, width, height, threshold, grey, y, FinderRowKernel.Auto, rentedEdges, candidates, ref candidateCount) && marked)
-                {
-                    hitRows[row >> 6] |= 1ul << (row & 63);
-                    if (keptRows < keptPerRow.Length)
-                        keptPerRow[keptRows++] = 0;
-                }
-            }
-            return candidateCount;
-        }
-        finally
-        {
-            ReturnEdgeBuffer(rentedEdges);
-        }
-    }
+    internal static int FindCandidatesMarkingRows(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, Span<ulong> hitRows)
+        => FindCandidatesCore(luminance, width, height, threshold, grey, candidates, CandidateRowStride, FinderRowKernel.Auto, hitRows);
 
     /// <summary>
-    /// <see cref="FindCandidatesFullSweep"/> without the strided rows <see cref="FindCandidatesMarkingRows"/> has already scanned: a row's hits do not depend on the list they go to, so a row that gave none gives the sweep none either, and the hits kept of another are merged where its scan would merge them.
+    /// <see cref="FindCandidatesFullSweep"/> without the strided rows that gave <see cref="FindCandidatesMarkingRows"/> no hit: a row's hits do not depend on the list they go to, so they give the sweep none either.
     /// </summary>
     /// <returns>The number of candidates written, bit for bit those of <see cref="FindCandidatesFullSweep"/>.</returns>
-    internal static int FindCandidatesFullSweepSkipping(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, ReadOnlySpan<ulong> hitRows, ReadOnlySpan<FinderPattern> kept, ReadOnlySpan<byte> keptPerRow)
+    internal static int FindCandidatesFullSweepSkipping(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, Span<FinderPattern> candidates, in GreyLevels grey, ReadOnlySpan<ulong> hitRows)
     {
         var rentedEdges = RentEdgeBuffer(FinderRowKernel.Auto, width);
         try
         {
             var candidateCount = 0;
-            var keptRow = 0;
-            var keptStart = 0;
             for (var y = 0; y < height; y++)
             {
                 if (y % CandidateRowStride == 0)
                 {
                     var row = y / CandidateRowStride;
-                    if (row >> 6 < hitRows.Length)
-                    {
-                        if ((hitRows[row >> 6] >> (row & 63) & 1) == 0)
-                            continue;
-                        var hits = keptRow < keptPerRow.Length ? keptPerRow[keptRow++] : 0;
-                        if (hits != 0)
-                        {
-                            foreach (var hit in kept.Slice(keptStart, hits))
-                                MergeHit(candidates, ref candidateCount, hit.X, hit.Y, hit.ModuleSize);
-                            keptStart += hits;
-                            continue;
-                        }
-                    }
+                    if (row >> 6 < hitRows.Length && (hitRows[row >> 6] >> (row & 63) & 1) == 0)
+                        continue;
                 }
                 ScanRow(luminance, width, height, threshold, grey, y, FinderRowKernel.Auto, rentedEdges, candidates, ref candidateCount);
             }

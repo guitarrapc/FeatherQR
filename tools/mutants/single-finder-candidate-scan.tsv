@@ -67,14 +67,11 @@ MQ-condition-straight-off	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs
 SC-sweep-unranked	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));␤	
 SC-strided-unranked	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));␤	
 SC-strided-confirmed-as-swept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	tried, out var triedCount, strided: true);	tried, out var triedCount, strided: false);
-SC-sweep-without-the-marks	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	candidates, grey, hitRows, kept, keptPerRow.Slice(0, keptRows));	candidates, grey, default, default, default);
+SC-sweep-without-the-marks	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	candidates, grey, hitRows);␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));	candidates, grey, default);␤        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
 RM-hit-rows-left-out	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	(hitRows[row >> 6] >> (row & 63) & 1) == 0)	(hitRows[row >> 6] >> (row & 63) & 1) != 0)
-RM-rows-past-the-marks-left-out	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	                    if (row >> 6 < hitRows.Length)␤	                    if (row >> 6 >= hitRows.Length)␤                        continue;␤                    else␤
+RM-rows-past-the-marks-left-out	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	if (row >> 6 < hitRows.Length && (hitRows	if (row >> 6 >= hitRows.Length || (hitRows
 RM-next-rows-mark	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	(hitRows[row >> 6] >> (row & 63) & 1) == 0)	(hitRows[row >> 6] >> (row + 1 & 63) & 1) == 0)
-RM-last-word-unmarked	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	var marked = row >> 6 < hitRows.Length;	var marked = row >> 6 < hitRows.Length - 1;
-RM-merged-hits-kept	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	                    if (oneHitEach)␤                    {␤                        foreach (var hit in rowHits.Slice(0, hits))␤                            MergeHit(candidates	                    if (true)␤                    {␤                        foreach (var hit in rowHits.Slice(0, hits))␤                            MergeHit(candidates
-RM-kept-hits-not-passed	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	                            keptStart += hits;	                            keptStart += 0;
-RM-row-not-kept-uncounted	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	                    if (keptRows < keptPerRow.Length)␤                        keptPerRow[keptRows++] = 0;␤	
+RM-last-word-unmarked	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	ref candidateCount) && row >> 6 < hitRows.Length)	ref candidateCount) && row >> 6 < hitRows.Length - 1)
 RM-refused-hit-marked	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.cs	out refinedTotal))␤        {␤            return false;␤        }␤␤        MergeHit(	out refinedTotal))␤        {␤            return true;␤        }␤␤        MergeHit(
 RM-edge-list-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Simd.cs	hit |= TryAddCandidate(	hit = TryAddCandidate(
 RM-scalar-edge-list-last-window	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RowEdges.Scalar.cs	hit |= TryAddCandidate(	hit = TryAddCandidate(
