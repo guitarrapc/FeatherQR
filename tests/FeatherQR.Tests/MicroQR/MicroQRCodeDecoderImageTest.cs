@@ -525,6 +525,30 @@ public class MicroQRCodeDecoderImageTest
         await Assert.That(info.Status).IsEqualTo(DecodeStatus.NotDetected);
     }
 
+    /// <summary>A finder alone on white paper is a candidate whose format word names no size that fits the image. Its failure is still reported, not the status of an image without a candidate.</summary>
+    [Test]
+    public async Task DecodeLuminance_FinderAlone_ReportsTheFormatFailure()
+    {
+        const int Scale = 4;
+        const int Quiet = 8;
+        const int Side = (7 + 2 * Quiet) * Scale;
+        var luminance = new byte[Side * Side];
+        for (var y = 0; y < Side; y++)
+        {
+            for (var x = 0; x < Side; x++)
+            {
+                var ring = Math.Max(Math.Abs(x / Scale - Quiet - 3), Math.Abs(y / Scale - Quiet - 3));
+                luminance[y * Side + x] = ring is 0 or 1 or 3 ? (byte)0 : (byte)255;
+            }
+        }
+
+        var success = MicroQRCodeDecoder.TryDecodeImage(luminance, Side, Side, out _, out var info);
+
+        await Assert.That(success).IsFalse();
+        await Assert.That(info.Status).IsEqualTo(DecodeStatus.FormatInformationInvalid);
+        await Assert.That(info.Version).IsEqualTo(MicroQRVersion.M3).Because("no larger grid fits the image");
+    }
+
     [Test]
     public async Task Decode_NullBitmap_ThrowsArgumentNullException()
     {

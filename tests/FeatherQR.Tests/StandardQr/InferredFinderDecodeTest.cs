@@ -41,6 +41,7 @@ public class InferredFinderDecodeTest
     [Arguments(Finder.TopLeft, 15f, 0.18f)]
     [Arguments(Finder.BottomLeft, 200f, 0.18f)]
     [Arguments(Finder.TopRight, 300f, 0.18f)]
+    [Arguments(Finder.TopLeft, 135f, 0.16f)]
     public async Task BlankedFinder_UnderKeystone_ReadsThroughTheSearch(Finder blanked, float degrees, float keystone)
     {
         var (luminance, width, height, truth, size) = Render(blanked, degrees, keystone);
@@ -62,7 +63,7 @@ public class InferredFinderDecodeTest
     [Test]
     [Arguments(Finder.TopRight, 60f, 0.18f)]
     [Arguments(Finder.BottomLeft, 180f, 0.20f)]
-    [Arguments(Finder.TopLeft, 135f, 0.16f)]
+    [Arguments(Finder.TopLeft, 200f, 0.20f)]
     public async Task BlankedFinder_UnderKeystone_ReadsThroughTheFineSearch(Finder blanked, float degrees, float keystone)
     {
         var (luminance, width, height, truth, size) = Render(blanked, degrees, keystone);
