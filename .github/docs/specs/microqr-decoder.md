@@ -142,11 +142,11 @@ The measured image envelope (Tier 1 to 2) holds these inputs. It is kept conserv
 
 The [image decode sweep](qrcode-test-fixtures.md#image-decode-sweep) measures this envelope on three encoders' symbols. Every drawn kind reads nearly every render, except anti-aliased edges under 1.25 px/module, where fewer than half read.
 
-Photographs have no envelope. On the sweep's renders through a pinhole camera, blur, noise, a bow, barrel distortion and a small symbol in a scene read nearly every render. Tilt past the keystone envelope does not, with about two thirds read at 15 to 35° and almost none past 35°. Micro QR does not run Standard QR's search at reduced scale or the stages built on photographs after it, a measured choice ([standardqr-decoder.md](standardqr-decoder.md#decisions), Reduced-scale search).
+Photographs have no envelope. On the sweep's renders through a pinhole camera, blur, noise, a bow, barrel distortion and a small symbol in a scene read nearly every render. Tilt of 15 to 55° past the keystone envelope reads through the computed grid ([Why](#why)). Micro QR does not run Standard QR's search at reduced scale or the stages built on photographs after it, a measured choice ([standardqr-decoder.md](standardqr-decoder.md#decisions), Reduced-scale search).
 
 ### Not supported
 
-- Strong perspective, because one finder cannot give the independent correspondences of Standard QR's three finders and alignment patterns.
+- Perspective in which the finder's four outer sides or either timing pattern cannot be followed, because one finder gives no other correspondence: Standard QR has three finders and its alignment patterns. The sweep's camera renders stop at 55°.
 - A turned symbol with a dense pattern inside its two-module quiet zone, when both extent probes follow the pattern ([Decisions](#decisions), Orientation search at a longer symbol's finder).
 
 ## Why
@@ -177,6 +177,8 @@ Photographs have no envelope. On the sweep's renders through a pinhole camera, b
 
 ## Lessons learned
 
+- A set of damaged symbols has to include damage near the correction capacity, sorted by whether the drawn matrix corrects. Undamaged symbols and symbols far past capacity agreed on rules that end the grid search early, and symbols near capacity lost reads to each of them: the search reads some of those through a grid a fraction of a module off the computed one.
+- A guard on the computed grid stays only where a measuring set or a test tells it from its absence. Of those first written, the outlier drop in a side's fit, the least count of rays on a side's line, the walks that follow the timing modules, and the refits changed a read, and the rest were deleted.
 - A terminator truncated at capacity still reads, because the terminator is decoded as a zero-count Numeric segment, whose mode bits (v−1) and count bits (v+2) make the terminator's 2v+1 bits.
 - libzint, through the ZXingCpp wrapper, rejects UTF-8 Micro QR payloads and transliterates Latin-1 diacritics, so UTF-8 fixtures come only from qrtool, and the sanity gate's payload comparison catches such drift.
 - Clean-only benchmarks cannot rank the correction path, because a clean symbol exits after its syndromes. The corrected-decode benchmarks keep a draw only when the decoder reports exactly the flipped errors, because a flip on a function pattern carries no codeword.

@@ -240,7 +240,7 @@ A kind's read rate differs between encoders by a few percent at most, from mask 
 The sweep tool gives the current numbers (`sweep all`, `corpus`, `photos` and `boofcv`). The input classes still open against other readers are these:
 
 - Standard QR renders: anti-aliased edges at about 1 px/module, below the decoder's envelope, and a few renders through a strong barrel lens.
-- Micro QR renders: camera tilt past the keystone envelope.
+- Micro QR renders: a few renders.
 - rMQR renders: a few renders.
 - Real images: Model 1 symbols and finder rings drawn as dots are out of scope, and symbols on curled or curved paper fail in the grid.
 - Photographs: each gap photograph probed has a cause of its own, and none is a class.

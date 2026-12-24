@@ -55,6 +55,12 @@ public class MicroQRComputedGridTest
     [Arguments("HELLO WORLD", MicroQREccLevel.M, 6f, 50f, 135f, 310f)]
     [Arguments("MICRO QR M4 TEST", MicroQREccLevel.L, 6f, 50f, 0f, 75f)]
     [Arguments("MICRO QR M4", MicroQREccLevel.Q, 7f, 55f, 60f, 250f)]
+    // Read only with a side's outliers dropped and its line through four rays or more
+    [Arguments("HELLO", MicroQREccLevel.L, 5f, 55f, 90f, 0f)]
+    // Read only with a ray a third of a module off its side's line kept
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 7f, 55f, 0f, 75f)]
+    // Read only with the timing patterns walked again on the fitted plane
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 4f, 50f, 45f, 200f)]
     public async Task TiltedSymbol_IsRead(string text, MicroQREccLevel level, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
     {
         var (photograph, _) = Photograph(text, level, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees);
