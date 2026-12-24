@@ -1,4 +1,5 @@
 using FeatherQR.Internals.BinaryEncoders;
+using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.MicroQR;
 using FeatherQR.Internals.RmQR;
 
@@ -391,6 +392,102 @@ public class ContentVerdictImageDecodeTest
 
         await Assert.That(status).IsEqualTo(DecodeStatus.Success);
         await Assert.That(text).IsEqualTo("亜");
+    }
+
+    /// <summary>
+    /// A verdict ends its candidate, as a read does: the grids left for the same finder could only read something else.
+    /// The candidate's decode is timed, not the call, because the scan's other candidates and the other passes still run after a verdict.
+    /// </summary>
+    /// <remarks>
+    /// Each render reads through another path of its decoder: Micro QR's per-size grid and its scale search, rMQR's upright frame, the outline of a bent and tilted finder, and the perspective search.
+    /// A path that goes on past the verdict tries the candidate's other grids and searches. These renders are the ones where that shows above the bound. A path whose going on stayed under it on the renders tried is not held here.
+    /// </remarks>
+    [Test]
+    [NotInParallel]
+    [Arguments(Symbology.MicroQR, 6f, 0f, 0f, 0f, 0f)]
+    [Arguments(Symbology.MicroQR, 2.3f, 45f, 0f, 0f, 0f)]
+    [Arguments(Symbology.RmQR, 3f, 0f, 0f, 0f, 0f)]
+    [Arguments(Symbology.RmQR, 6f, 15f, 25f, 45f, 2f)]
+    [Arguments(Symbology.RmQR, 6f, 0f, 50f, 0f, 0f)]
+    public async Task Verdict_CostsItsCandidateAboutARead(Symbology symbology, float pixelsPerModule, float turn, float tilt, float tiltAxis, float bow)
+    {
+        var mapped = Render(Mapped);
+        var unmapped = Render(Unmapped);
+        await Assert.That(DecodeFirstCandidate(symbology, mapped)).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(DecodeFirstCandidate(symbology, unmapped)).IsEqualTo(DecodeStatus.UnmappedCharacter);
+
+        const int calls = 200;
+        var readTicks = new long[calls];
+        var verdictTicks = new long[calls];
+        for (var i = 0; i < calls; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeFirstCandidate(symbology, mapped);
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeFirstCandidate(symbology, unmapped);
+            verdictTicks[i] = System.Diagnostics.Stopwatch.GetTimestamp() - between;
+            readTicks[i] = between - start;
+        }
+        // The medians: a stall of the machine lands in one call and moves neither
+        Array.Sort(readTicks);
+        Array.Sort(verdictTicks);
+
+        await Assert.That(verdictTicks[calls / 2]).IsLessThanOrEqualTo(3 * readTicks[calls / 2]);
+
+        (byte[] Luminance, int Width, int Height) Render(int sjis)
+        {
+            var (modules, columns, rows) = Build(symbology, sjis);
+            if (tilt == 0f)
+                return UnevenLightingRenderer.Render((row, column) => IsDark(modules, columns, rows, row, column, 2), columns + 4, rows + 4, pixelsPerModule, turn, 0f, 0f, true, UnevenLight.Shadow, 0f, 0f);
+
+            var photograph = CameraRenderer.Render((row, column) => IsDark(modules, columns, rows, row, column, 0), columns, rows, 2, new CameraRenderer.Shot(pixelsPerModule, tilt, tiltAxis, turn, bow));
+            return (photograph.Luminance, photograph.Width, photograph.Height);
+        }
+    }
+
+    /// <summary>The most confirmed finder candidate of an image, decoded alone.</summary>
+    private static DecodeStatus DecodeFirstCandidate(Symbology symbology, (byte[] Luminance, int Width, int Height) render)
+    {
+        var (luminance, width, height) = render;
+        Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, histogram);
+        var threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out var grey);
+        Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
+        var found = FinderPatternFinder.FindCandidates(luminance, width, height, threshold, candidates, grey);
+        FinderPatternFinder.RankByConfirmation(candidates.Slice(0, found));
+        var image = new ImageView(luminance, width, height, threshold, grey);
+        return symbology == Symbology.MicroQR
+            ? Decode<MicroQRImageDecoder.CandidateDecoder, MicroQRCodeDecodeInfo>(default, image, candidates[0])
+            : Decode<RmQRImageDecoder.CandidateDecoder, RmQRCodeDecodeInfo>(default, image, candidates[0]);
+
+        static DecodeStatus Decode<TDecoder, TInfo>(TDecoder decoder, in ImageView image, FinderPattern candidate)
+            where TDecoder : struct, ICandidateDecoder<TInfo>
+        {
+            var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
+            return decoder.DecodeCandidate(image, candidate, new byte[decoder.ModuleBufferLength], new char[1024], out _, out _, ref result);
+        }
+    }
+
+    /// <summary>
+    /// A grid whose content gives a verdict is not read again by coverage. On a real image the re-read gives the same verdict. On this crafted one it reads another symbol's text.
+    /// </summary>
+    [Test]
+    [Arguments(Symbology.MicroQR)]
+    [Arguments(Symbology.RmQR)]
+    public async Task Verdict_IsNotReadAgainByCoverage(Symbology symbology)
+    {
+        const int quietZone = 2;
+        var (first, columns, rows) = Build(symbology, Unmapped);
+        var (second, _, _) = Build(symbology, Mapped);
+        var renderer = new TwoTextRenderer(columns + 2 * quietZone, rows + 2 * quietZone, pixelsPerModule: 6, offset: 0.25f, degrees: 0);
+        var luminance = renderer.Render((row, column) => IsDark(first, columns, rows, row, column, quietZone), (row, column) => IsDark(second, columns, rows, row, column, quietZone));
+        var (thresholded, readByCoverage) = renderer.SampleGrids(luminance, quietZone);
+        await Assert.That(thresholded.AsSpan().SequenceEqual(first) && readByCoverage.AsSpan().SequenceEqual(second)).IsTrue()
+            .Because("premise: the thresholded grid is the unmapped symbol and the coverage grid the readable one");
+
+        var (status, text) = DecodeImage(symbology, luminance, renderer.Width, renderer.Height);
+
+        await Assert.That((status, text)).IsEqualTo((DecodeStatus.UnmappedCharacter, ""));
     }
 
     private static (byte[] Modules, int Columns, int Rows) Build(Symbology symbology, int sjis) => symbology switch

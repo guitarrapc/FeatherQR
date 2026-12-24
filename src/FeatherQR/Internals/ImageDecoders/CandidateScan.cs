@@ -23,7 +23,7 @@ internal interface ICandidateDecoder<TInfo>
 
     /// <summary>
     /// One finder candidate's grids and searches, each failure kept in <paramref name="result"/>, which is this candidate's own.
-    /// Ends at a terminal result. A read that does not fit the destination carries its corners, for the scan to skip the
+    /// Ends at a settled result. A read that does not fit the destination carries its corners, for the scan to skip the
     /// candidates inside it.
     /// </summary>
     DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out TInfo info, ref SearchResult<TInfo> result);

@@ -20,7 +20,7 @@ The input is an `SKBitmap` or a grayscale luminance span with its width and heig
 
 Each [shared image decode pass](qrcode-symbologies.md#image-decode-passes) tries the finder candidates that the [shared candidate scan](qrcode-symbologies.md#single-finder-candidate-scan) ranks, one at a time. Around each finder, grids of each size from M4 down to M1 are sampled along the image axes and then along the finder's own axes. The [spec-to-code map](microqr-spec-map.md#image-detection-and-sampling) draws the stages and their order.
 
-The matrix decode keeps a grid's read only when the grid's structure justifies its corrections ([Decisions](#decisions), Grid evidence). A grid that does not read is read again transposed. On an image with grey levels, a per-size or search grid whose format word reads exactly can also be read again by coverage. A read too long for the destination ends its candidate ([single-finder candidate scan](qrcode-symbologies.md#single-finder-candidate-scan)).
+The matrix decode keeps a grid's read only when the grid's structure justifies its corrections ([Decisions](#decisions), Grid evidence). A grid that neither reads nor gives a verdict on the content is read again transposed. On an image with grey levels, a per-size or search grid whose format word reads exactly can also be read again by coverage. A read too long for the destination or a verdict on the content ends its candidate ([single-finder candidate scan](qrcode-symbologies.md#single-finder-candidate-scan)).
 
 `DecodeImageSymbols` on luminance and `DecodeSymbols` on a bitmap or a stream, with an async form, return every Micro QR symbol that decodes, each once, in the order found, with its corners. The array forms scan the whole image, and a span the caller lends stops the scan once it is full ([every symbol of an image](qrcode-symbologies.md#every-symbol-of-an-image)). The read of every symbology tries each candidate as Micro QR first ([every symbol of any symbology](qrcode-symbologies.md#every-symbol-of-any-symbology)).
 
@@ -69,7 +69,7 @@ The symbol is at any angle, either way round.
 ![Rotated and mirrored M4 and its path through the pipeline](../images/microqr/decode-input-rotated.svg)
 
 1. Arbitrary orientation: the axis-aligned grids follow the image's rows and columns, so they fail on a turned symbol. Through a square finder's centre the dark-light-dark span is shortest along the finder's own axes, so an angular sweep finds them, and a grid is sampled along each frame it gives. The leading frame must indicate an extent of at least 15 modules past the separator, and another frame must confirm it before the decoder skips the search.
-2. Matrix decode: a mirrored capture has the same finder and a transposed grid, so a grid that does not read is read again transposed.
+2. Matrix decode: a mirrored capture has the same finder and a transposed grid, so a grid that neither reads nor gives a verdict on the content is read again transposed.
 
 Here the sweep's first frame lies along the symbol's axes, and its first grid reads transposed.
 
