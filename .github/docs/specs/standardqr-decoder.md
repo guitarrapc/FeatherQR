@@ -286,7 +286,7 @@ No read on either set has returned a text other than the expected one. The unrea
 - At `Standard` the regional attempts keep the full sweep of finder rows, because a strided scan misses a finder whose band falls between its rows. No measured set has shown that loss, since the turned and offset sets are evenly lit and the unevenly lit one is axis-aligned.
 - Without an alignment anchor, the parallelogram grid comes before the grid of the finders' frame, because at low density the frame can read finder-size noise as perspective.
 - A binarized image's whole-pixel runs feed the finders' frame only when the change between a line's two ends exceeds their resolution, since otherwise flat renders read as keystoned. Both ends of a line are measured at one resolution.
-- A size ratio for the lines through the inferred finder is not used, because it moved neither the envelope nor the corner. No test pins the inferred stage's centre search.
+- A size ratio for the lines through the inferred finder is not used, because it moved neither the envelope nor the corner.
 - Compactness is never a tie rule in the selection, only the order of the triples the timing patterns gate, where a wrong guess costs a gate and not a read.
 - A curved photograph is reproduced by a cylinder seen at a tilt, not by the bowed renderer's sine.
 - At `Standard` the read of every symbol scans the rows between strided rows after a read as before it, because those rows find hard symbols beside a read one, such as a symbol glare keeps out of the strided rows. Every rule that scanned fewer lost codes or kept them on one set alone.

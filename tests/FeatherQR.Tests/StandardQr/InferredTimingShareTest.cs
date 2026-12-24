@@ -4,7 +4,8 @@ using FeatherQR.Internals.StandardQR;
 namespace FeatherQR.Tests;
 
 /// <summary>
-/// The share of timing modules wrong that the inferred finder's search compares its positions by, given up early, against a count of every module: the position the comparison takes is the same.
+/// The share of timing modules wrong that the inferred finder's search compares its positions by, given up early, against a count of every module: a share at or below the best is the full count's, and one given up is above the best, so the search takes the same position on either count.
+/// At 57 and 177 modules a side, some shares times the module count round to just under the count of a tie, which none does at 21.
 /// </summary>
 public class InferredTimingShareTest
 {
@@ -42,22 +43,22 @@ public class InferredTimingShareTest
             }
             var transform = PerspectiveTransform.QuadrilateralToQuadrilateral(0f, 0f, dimension, 0f, dimension, dimension, 0f, dimension, 0f, 0f, side, 0f, side, side, 0f, side);
 
-            var full = Reference(luminance, side, dimension);
-            await Assert.That(Share(luminance, side, grey, transform, dimension, float.PositiveInfinity, tieLoses: false)).IsEqualTo(full);
+            var samples = 2 * (dimension - 16);
+            var wrong = Reference(luminance, side, dimension);
+            var full = wrong / (float)samples;
+            await Assert.That(Share(luminance, side, grey, transform, dimension, float.PositiveInfinity)).IsEqualTo(full);
 
-            // The best so far: the share itself, one module either side of it, and any other
-            var module = 1f / (2f * (dimension - 16));
-            foreach (var best in new[] { full, full + module, full - module, random.NextSingle() / 2 })
+            // The best so far, a share as the search holds one: this count, one module either side of it, and any other
+            foreach (var bestWrong in new[] { wrong, wrong + 1, Math.Max(0, wrong - 1), random.Next(samples / 2) })
             {
-                foreach (var tieLoses in new[] { false, true })
-                {
-                    var share = Share(luminance, side, grey, transform, dimension, best, tieLoses);
-                    await Assert.That(share < best || (share == best && !tieLoses)).IsEqualTo(full < best || (full == best && !tieLoses)).Because($"{full} against {best}");
-                    if (full < best || (full == best && !tieLoses))
-                        await Assert.That(share).IsEqualTo(full);
-                    if (share < full)
-                        early++;
-                }
+                var best = bestWrong / (float)samples;
+                var share = Share(luminance, side, grey, transform, dimension, best);
+                if (full <= best)
+                    await Assert.That(share).IsEqualTo(full).Because($"{wrong} wrong against a best of {bestWrong}");
+                else
+                    await Assert.That(share).IsGreaterThan(best).Because($"{wrong} wrong against a best of {bestWrong}");
+                if (share < full)
+                    early++;
                 better += full < best ? 1 : 0;
                 tied += full == best ? 1 : 0;
                 worse += full > best ? 1 : 0;
@@ -70,8 +71,8 @@ public class InferredTimingShareTest
         await Assert.That(early).IsGreaterThan(50).Because("a position is given up before its last module");
     }
 
-    private static float Share(byte[] luminance, int side, in GreyLevels grey, in PerspectiveTransform transform, int dimension, float best, bool tieLoses)
-        => QRImageDecoder.TimingWrongShare(new ImageView(luminance, side, side, 128, grey), transform, dimension, best, tieLoses);
+    private static float Share(byte[] luminance, int side, in GreyLevels grey, in PerspectiveTransform transform, int dimension, float best)
+        => QRImageDecoder.TimingWrongShare(new ImageView(luminance, side, side, 128, grey), transform, dimension, best);
 
     private static void Paint(byte[] luminance, int side, int row, int column, bool dark)
     {
@@ -79,7 +80,7 @@ public class InferredTimingShareTest
             luminance.AsSpan((row * 2 + y) * side + column * 2, 2).Fill(dark ? (byte)30 : (byte)220);
     }
 
-    private static float Reference(byte[] luminance, int side, int dimension)
+    private static int Reference(byte[] luminance, int side, int dimension)
     {
         var wrong = 0;
         for (var i = 8; i < dimension - 8; i++)
@@ -87,6 +88,6 @@ public class InferredTimingShareTest
             wrong += luminance[(6 * 2 + 1) * side + i * 2 + 1] < 128 == ((i & 1) == 0) ? 0 : 1;
             wrong += luminance[(i * 2 + 1) * side + 6 * 2 + 1] < 128 == ((i & 1) == 0) ? 0 : 1;
         }
-        return wrong / (2f * (dimension - 16));
+        return wrong;
     }
 }
