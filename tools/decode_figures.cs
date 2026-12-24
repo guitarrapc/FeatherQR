@@ -991,6 +991,7 @@ string[] microBoxes =
     "Timing frame",
     "Low density",
     "Arbitrary orientation",
+    "Computed grid",
     "Scale search",
     "Perspective search",
 ];
@@ -1046,9 +1047,9 @@ InputFigure(Path.Combine(microDir, "decode-input-clean.svg"), microBoxes,
         return ["det|found centre", "estl|M4 grid", "detl|M3 grid"];
     },
     [],
-    "UUUUSCSCCCU", MicroDashedFrom);
+    "UUUUSCSCCCCU", MicroDashedFrom);
 
-// Rotated or mirrored: the finder's axes from the angular sweep
+// Rotated or mirrored: the finder's axes from the angular sweep, and the grid computed from the frame they give
 InputFigure(Path.Combine(microDir, "decode-input-rotated.svg"), microBoxes,
     (sb, x, y, s) =>
     {
@@ -1068,10 +1069,10 @@ InputFigure(Path.Combine(microDir, "decode-input-rotated.svg"), microBoxes,
         sb.Append(Dot(c, 5));
         return ["det|found centre", "row|sweep direction", "detl|finder axes"];
     },
-    [7, Bar],
-    "UUUUCCSKCCK", MicroDashedFrom);
+    [7, 8, Bar],
+    "UUUUCCSKUCCK", MicroDashedFrom);
 
-// Keystone: the grid a finder's axes and sizes give, against the symbol's edge
+// Keystone: the grid a finder's axes and sizes give, against the symbol's edge, which the computed grid follows
 InputFigure(Path.Combine(microDir, "decode-input-keystone.svg"), microBoxes,
     (sb, x, y, s) =>
     {
@@ -1086,8 +1087,8 @@ InputFigure(Path.Combine(microDir, "decode-input-keystone.svg"), microBoxes,
         sb.Append(Dot(o, 5));
         return ["det|found centre", "estl|grid from the finder's axes", "detl|symbol edge"];
     },
-    [4, 7, 8, 9, Bar],
-    "UUUUKCSKKCK", MicroDashedFrom);
+    [7, 8, 9, 10],
+    "UUUUCCSKKCCU", MicroDashedFrom);
 
 // Grey edges: each pixel at its own grey
 InputFigure(Path.Combine(microDir, "decode-input-grey-edges.svg"), microBoxes,
@@ -1097,7 +1098,7 @@ InputFigure(Path.Combine(microDir, "decode-input-grey-edges.svg"), microBoxes,
         return ["px|pixel, at its grey"];
     },
     [4, Bar],
-    "UUUUKCSCCCK", MicroDashedFrom);
+    "UUUUKCSCCCCK", MicroDashedFrom);
 
 // Snapped scale: whole pixels a module at the finder, the symbol's own pitch along the timing patterns
 InputFigure(Path.Combine(microDir, "decode-input-snapped.svg"), microBoxes,
@@ -1123,7 +1124,7 @@ InputFigure(Path.Combine(microDir, "decode-input-snapped.svg"), microBoxes,
         return ["tick|timing boundary", "estl|grid from the finder's size", "detl|symbol edge"];
     },
     [5],
-    "UUUUSKSCCCU", MicroDashedFrom);
+    "UUUUSKSCCCCU", MicroDashedFrom);
 
 // Low density: module boundaries read off the timing patterns, at whole pixels
 InputFigure(Path.Combine(microDir, "decode-input-low-density.svg"), microBoxes,
@@ -1148,7 +1149,7 @@ InputFigure(Path.Combine(microDir, "decode-input-low-density.svg"), microBoxes,
         return ["tick|module boundary", "twopx|two-pixel module", "px|pixel"];
     },
     [6],
-    "UUUUSCKCCCU", MicroDashedFrom);
+    "UUUUSCKCCCCU", MicroDashedFrom);
 
 // ---------- The rMQR input figures ----------
 

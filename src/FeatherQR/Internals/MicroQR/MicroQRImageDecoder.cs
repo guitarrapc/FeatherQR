@@ -281,6 +281,21 @@ internal static partial class MicroQRImageDecoder
             orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
         if (CanSkipOrientationSearch(image, finder, orientations.Slice(0, orientationCount)))
             return best.Report(out charsWritten, out info);
+
+        // The grid the symbol's own patterns give, before any is searched for: from the first frame the finder's four sides are found in.
+        // It spends none of the search's attempts, so the search after it tries what it tried without it.
+        for (var frameIndex = 0; frameIndex < orientationCount; frameIndex++)
+        {
+            ref readonly var frame = ref orientations[frameIndex];
+            var candidate = finder;
+            ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, frame.UX, frame.UY, frame.VX, frame.VY, 2f, 9f, 0.75f, ref candidate.X, ref candidate.Y, out _);
+            var computed = TryComputedGrid(image, candidate, frame.UX, frame.UY, frame.VX, frame.VY, modules, destination, out charsWritten, out info, ref best, out var outlineFound);
+            if (IsSettled(computed))
+                return computed;
+            if (outlineFound)
+                break;
+        }
+
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;
         Span<ulong> failedKeys = stackalloc ulong[(MicroQRFailedGrids.Capacity + 1) * MicroQRFailedGrids.Words];
         Span<ulong> failedPrints = stackalloc ulong[MicroQRFailedGrids.Capacity];
