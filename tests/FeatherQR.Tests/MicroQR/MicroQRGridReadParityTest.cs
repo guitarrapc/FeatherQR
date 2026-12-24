@@ -1,4 +1,5 @@
 using FeatherQR.Internals.BinaryDecoders;
+using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.MicroQR;
 
 namespace FeatherQR.Tests;
@@ -89,7 +90,8 @@ public class MicroQRGridReadParityTest
             var scene = Scene.Build(random, i % 4);
             var originX = scene.CenterX - 3.5f * (scene.UX + scene.VX);
             var originY = scene.CenterY - 3.5f * (scene.UY + scene.VY);
-            foreach (var size in Sizes)
+            // 9 is the grid the image search samples to read the format word alone
+            foreach (var size in (int[])[9, .. Sizes])
             {
                 var scalar = new byte[size * size];
                 var vector = new byte[size * size];
@@ -104,6 +106,62 @@ public class MicroQRGridReadParityTest
 #else
         await Task.CompletedTask;
 #endif
+    }
+
+    /// <summary>
+    /// The sizes a 9 × 9 sample's format word names against decoding each size's own sample, as sampled and transposed: a size is named exactly when one of the two gets past the format information.
+    /// The image search leaves out a size not named once its candidate has a result.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Seeds))]
+    public async Task FormatNamedSizes_AreTheSizesPastTheFormatEitherWay(int seed)
+    {
+        var random = new Random(200 + seed);
+        var first = "";
+        var mismatches = 0;
+        var named = 0;
+        var notNamed = 0;
+        var formatGrid = new byte[9 * 9];
+        var destination = new char[64];
+        for (var i = 0; i < 200; i++)
+        {
+            var scene = Scene.Build(random, i % 4);
+            var originX = scene.CenterX - 3.5f * (scene.UX + scene.VX);
+            var originY = scene.CenterY - 3.5f * (scene.UY + scene.VY);
+            MicroQRImageDecoder.SampleGrid(scene.Luminance, scene.Width, scene.Height, scene.Threshold, originX, originY, scene.UX, scene.UY, scene.VX, scene.VY, 9, formatGrid);
+            var namedSizes = MicroQRMatrixDecoder.FormatNamedSizes(formatGrid, 9);
+            foreach (var size in Sizes)
+            {
+                var grid = new byte[size * size];
+                MicroQRImageDecoder.SampleGrid(scene.Luminance, scene.Width, scene.Height, scene.Threshold, originX, originY, scene.UX, scene.UY, scene.VX, scene.VY, size, grid);
+                var straight = MicroQRMatrixDecoder.DecodeMatrix(grid, new MatrixModules(size), size, destination, out _, out _);
+                var mirrored = MicroQRMatrixDecoder.DecodeMatrix(grid, new TransposedModules<MatrixModules>(new MatrixModules(size)), size, destination, out _, out _);
+                var pastFormat = straight != DecodeStatus.FormatInformationInvalid || mirrored != DecodeStatus.FormatInformationInvalid;
+                var isNamed = (namedSizes >> size & 1) != 0;
+                if (isNamed != pastFormat && mismatches++ == 0)
+                    first = $"case {i} ({scene.Kind}) size {size}: named {isNamed}, decoded {straight} and {mirrored}";
+                // Until the candidate has a result every size is worth decoding, since a format failure is a result too
+                if ((!Worth(scene, originX, originY, size, DecodeStatus.NotDetected) || Worth(scene, originX, originY, size, DecodeStatus.FormatInformationInvalid) != isNamed) && mismatches++ == 0)
+                    first = $"case {i} ({scene.Kind}) size {size}: named {isNamed}, and the search does not follow";
+                if (isNamed)
+                    named++;
+                else
+                    notNamed++;
+            }
+        }
+
+        await Assert.That(mismatches).IsEqualTo(0).Because(first);
+        await Assert.That(named).IsGreaterThanOrEqualTo(100).Because("the sizes named have to be compared too");
+        await Assert.That(notNamed).IsGreaterThanOrEqualTo(100);
+
+        static bool Worth(Scene scene, float originX, float originY, int size, DecodeStatus resultSoFar)
+        {
+            var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
+            best.Other(resultSoFar, 0, default);
+            var namedSizes = MicroQRImageDecoder.NamedSizesUnread;
+            var image = new ImageView(scene.Luminance, scene.Width, scene.Height, scene.Threshold, default);
+            return MicroQRImageDecoder.FormatMayName(image, best, originX, originY, scene.UX, scene.UY, scene.VX, scene.VY, size, new byte[17 * 17], ref namedSizes);
+        }
     }
 
     /// <summary>The format table against the nearest-candidate search it replaced, for every 16-bit word, the distance included. A word past 15 bits is refused.</summary>

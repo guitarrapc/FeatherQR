@@ -172,7 +172,7 @@ Photographs have no envelope, and no set holds rMQR photographs in number. On th
 - The decoder is explicitly typed, as for Micro QR, so Standard QR scanning keeps its performance and behavior. A caller with an rMQR matrix knows it.
 - The version comes from the dimensions. A matrix whose format copies name another version is corrupt or wrongly cropped, not a smaller symbol, so the contradiction is rejected (`FormatInformationInvalid`).
 - The quiet zone is stripped to the dark modules' bounding box, which is exactly the core, because rMQR has dark modules at all four core corners and timing patterns on every edge.
-- Format is read before geometry, so every full grid is sampled with the dimensions known. Trying all 32 sizes in each frame would cost 8 times Micro QR's sampling, and the finder-side copy sits within 12 modules of the finder, where a coarse local frame reads it.
+- Format is read before geometry, so every full grid is sampled with the dimensions known. Trying all 32 sizes would sample each frame 32 times, and the finder-side copy sits within 12 modules of the finder, where a coarse local frame reads it.
 - The sub-finder is the far anchor, because the finder's scale, good to about a pixel over 12 modules, is 2 to 3 modules off at the far end of a 139-module symbol. The sub-finder gives the scale and rotation exactly, in closed form.
 - Row-axis shear is searched with the two projective coefficients, because the line to the sub-finder runs almost along a row and so fixes rotation and row scale but not the columns' lean.
 - The perimeter measures strong perspective, because every edge of an rMQR symbol is a timing pattern. One homography fitted to a few hundred edges averages out each edge's pixel error and needs no sub-finder.

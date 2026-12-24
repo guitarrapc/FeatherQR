@@ -17,12 +17,12 @@ namespace FeatherQR.Internals.MicroQR;
 /// <code>
 /// 1. Module sizes and centre of the candidate (dropped under one pixel per module)
 /// 2. Axis-aligned path, per right-angle orientation:
-///    a. Each size, M4 down to M1: affine grid, then coverage re-read (grey levels, exact format word)
+///    a. Each size the format word names, M4 down to M1: affine grid, then coverage re-read (grey levels, exact format word)
 ///    b. Timing frame: the grid fitted to the timing patterns
 ///    c. Low density (larger module size under 1.75 px): module boundaries read off the timing patterns
 /// 3. Arbitrary orientation, unless a second frame confirms the leading frame's 15-module extent probe,
 ///    per axis frame from an angular sweep and per right-angle orientation, within an attempt budget:
-///    each size, M4 down to M1: affine grid, then coverage re-read, and once a grid gets past its format information,
+///    each size the format word names, M4 down to M1: affine grid, then coverage re-read, and once a grid gets past its format information,
 ///    the scale search, then the perspective search, each of their grids with its coverage re-read
 /// </code>
 /// A Micro QR symbol has a single finder pattern, so orientation cannot be derived from finder geometry the way three finders allow for Standard QR.
@@ -184,9 +184,11 @@ internal static partial class MicroQRImageDecoder
 
             // Larger sizes first: a real M4 sampled as M2 reads a garbled
             // sub-grid, while trying real sizes first exits at the first success.
+            var namedSizes = NamedSizesUnread;
             for (var size = 17; size >= 11; size -= 2)
             {
-                if (!SymbolFitsImage(originX, originY, uX, uY, vX, vY, size, image.Width, image.Height, samplingSlack))
+                if (!SymbolFitsImage(originX, originY, uX, uY, vX, vY, size, image.Width, image.Height, samplingSlack)
+                    || !FormatMayName(image, best, originX, originY, uX, uY, vX, vY, size, modules, ref namedSizes))
                     continue;
 
                 SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
@@ -233,6 +235,31 @@ internal static partial class MicroQRImageDecoder
         return TryDecodeArbitraryOrientation(image, candidate, orientations, orientationCount, modules, destination, out charsWritten, out info, ref best);
     }
 
+    /// <summary>The sizes the format word at a grid origin names, before the word is read (<see cref="FormatMayName"/>).</summary>
+    internal const int NamedSizesUnread = -1;
+
+    /// <summary>
+    /// Whether a grid of <paramref name="size"/> from this origin is worth decoding: the format word names its size as sampled or transposed (<see cref="MicroQRMatrixDecoder.FormatNamedSizes"/>), or the candidate has no result yet.
+    /// A grid of a size not named fails its format information both ways, and that failure changes the result only of a candidate that has none.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="namedSizes"/> holds the sizes named at this origin, read here the first time they are needed, from a 9 × 9 sample.
+    /// </remarks>
+    internal static bool FormatMayName(in ImageView image, in SearchResult<MicroQRCodeDecodeInfo> best, float originX, float originY, float uX, float uY, float vX, float vY, int size, Span<byte> modules, ref int namedSizes)
+    {
+        if (best.Status == DecodeStatus.NotDetected)
+            return true;
+        if (namedSizes == NamedSizesUnread)
+        {
+            SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, FormatGridSize, modules);
+            namedSizes = MicroQRMatrixDecoder.FormatNamedSizes(modules, FormatGridSize);
+        }
+        return (namedSizes >> size & 1) != 0;
+    }
+
+    /// <summary>The grid side that holds the format word: rows and columns 1 to 8.</summary>
+    private const int FormatGridSize = 9;
+
     /// <summary>
     /// Recovers arbitrary image rotation from the single finder pattern.
     /// For a concentric square finder, a center ray crosses the shortest dark-light-dark span when it follows one of the square's local axes.
@@ -278,6 +305,7 @@ internal static partial class MicroQRImageDecoder
                 var originY = candidate.Y - 3.5f * (uY + vY);
                 var samplingSlack = Math.Max(frame.USize, frame.VSize);
 
+                var namedSizes = NamedSizesUnread;
                 for (var size = 17; size >= 11; size -= 2)
                 {
                     if (attemptsRemaining < 2)
@@ -285,6 +313,13 @@ internal static partial class MicroQRImageDecoder
 
                     if (!SymbolFitsImage(originX, originY, uX, uY, vX, vY, size, image.Width, image.Height, samplingSlack))
                         continue;
+
+                    // Charged as the decode it stands for, so the attempts after it stay the same
+                    if (!FormatMayName(image, best, originX, originY, uX, uY, vX, vY, size, modules, ref namedSizes))
+                    {
+                        attemptsRemaining -= 2;
+                        continue;
+                    }
 
                     SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
                     var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
@@ -295,8 +330,10 @@ internal static partial class MicroQRImageDecoder
 
                     // The scale and perspective searches multiply this affine attempt
                     // by hundreds, so they run only for a grid that got past its format
-                    // information either way round. A random grid often does too: the
-                    // gate thins the grids searched rather than ruling texture out.
+                    // information either way round. A random grid often does too, so this
+                    // thins the grids searched rather than ruling texture out. Once the
+                    // candidate has a result, the sizes that would fail here are already
+                    // left out above.
                     if (!pastFormat)
                         continue;
 

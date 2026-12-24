@@ -171,6 +171,23 @@ internal static class MicroQRMatrixDecoder
             && formatVersion == MicroQRConstants.VersionFromSize(size);
 
     /// <summary>
+    /// The sizes the grid's format word names, read as sampled and transposed, each as bit <c>1 &lt;&lt; size</c>.
+    /// A grid of any other size fails its format information both ways.
+    /// </summary>
+    /// <remarks>
+    /// The word lies in rows and columns 1 to 8, so a grid sampled 9 modules a side reads it as every larger grid from the same origin does.
+    /// </remarks>
+    internal static int FormatNamedSizes(ReadOnlySpan<byte> pixels, int size)
+    {
+        var named = 0;
+        if (MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, new MatrixModules(size)), out var version, out _, out _))
+            named |= 1 << MicroQRConstants.SizeFromVersion(version);
+        if (MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, new TransposedModules<MatrixModules>(new MatrixModules(size))), out version, out _, out _))
+            named |= 1 << MicroQRConstants.SizeFromVersion(version);
+        return named;
+    }
+
+    /// <summary>
     /// Reads the 15 format information bits.
     /// Positions mirror <see cref="MicroQRModulePlacer.PlaceFormat"/> exactly: bits 14…7 along row 8 columns 1-8, bits 6…0 down column 8 rows 7-1.
     /// </summary>

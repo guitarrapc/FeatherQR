@@ -140,13 +140,12 @@ public class MicroQROrientationSearchRuleTest
     [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 22.5f, 1, 2, 0, 5)]
     [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 45f, 1, 2, 0, 5)]
     [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Top, 2, 2f, 45f, 1, 2, -1, -1)]
+    // Read only near the end of the attempt budget: neither reads when a size left out costs four attempts
+    [Arguments("12345", MicroQREccLevel.ErrorDetectionOnly, FieldSide.Right, 2, 2.5f, 60f, 4, 6, -1, -1)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 75f, 4, 1, 6, 5)]
     public async Task TurnedSymbol_WithADamagedFinderAndAFieldPastItsQuietZone_IsRead(string text, MicroQREccLevel level, FieldSide side, int gap, float pixelsPerModule, float degrees, int row1, int column1, int row2, int column2)
     {
-        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
-        bool Damaged(int row, int col) => data[row, col] != ((row == row1 && col == column1) || (row == row2 && col == column2));
-        var (isDark, columns, rows, _, _) = FieldBesideSymbol.Compose(Damaged, data.Size, side, gap);
-        // Half-module cells leave the renderer's four cells of margin two modules wide
-        var (luminance, width, height) = SupersampledRenderer.Render((row, col) => isDark(row / 2, col / 2), 2 * columns, 2 * rows, pixelsPerModule / 2f, degrees, 0f);
+        var (luminance, width, height) = DamagedBesideAField(text, level, side, gap, pixelsPerModule, degrees, row1, column1, row2, column2);
 
         var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out var decoded, out var info);
 
@@ -155,6 +154,19 @@ public class MicroQROrientationSearchRuleTest
         var mixed = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
         await Assert.That(mixed.Length).IsEqualTo(1);
         await Assert.That(mixed[0].Text).IsEqualTo(text);
+    }
+
+    /// <summary>
+    /// The search spends its attempts before it reaches a grid that reads. A size left out has to cost what its decode would, or the attempts it saves reach that grid and the symbol is read.
+    /// </summary>
+    [Test]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 10f, 5, 4, -1, -1)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Right, 2, 2.5f, 350f, 6, 4, -1, -1)]
+    public async Task TurnedSymbol_ReadOnlyPastTheAttemptBudget_IsNotRead(string text, MicroQREccLevel level, FieldSide side, int gap, float pixelsPerModule, float degrees, int row1, int column1, int row2, int column2)
+    {
+        var (luminance, width, height) = DamagedBesideAField(text, level, side, gap, pixelsPerModule, degrees, row1, column1, row2, column2);
+
+        await Assert.That(MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, out _, out _)).IsFalse();
     }
 
     /// <summary>At a right angle the frames along the image axes read the symbol before the rule is asked, with the field inside its quiet zone.</summary>
@@ -204,6 +216,16 @@ public class MicroQROrientationSearchRuleTest
 
         await Assert.That(read).IsTrue().Because($"{info.Status}");
         await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>The symbol with one or two finder modules read the wrong way and a field on one <paramref name="side"/>, <paramref name="gap"/> light modules from its edge. A row of -1 damages nothing.</summary>
+    private static (byte[] Luminance, int Width, int Height) DamagedBesideAField(string text, MicroQREccLevel level, FieldSide side, int gap, float pixelsPerModule, float degrees, int row1, int column1, int row2, int column2)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        bool Damaged(int row, int col) => data[row, col] != ((row == row1 && col == column1) || (row == row2 && col == column2));
+        var (isDark, columns, rows, _, _) = FieldBesideSymbol.Compose(Damaged, data.Size, side, gap);
+        // Half-module cells leave the renderer's four cells of margin two modules wide
+        return SupersampledRenderer.Render((row, col) => isDark(row / 2, col / 2), 2 * columns, 2 * rows, pixelsPerModule / 2f, degrees, 0f);
     }
 
     /// <summary>The symbol with a field of alternating modules on one <paramref name="side"/>, <paramref name="gap"/> light modules from its edge, turned by <paramref name="degrees"/> (<see cref="FieldBesideSymbol"/>).</summary>
