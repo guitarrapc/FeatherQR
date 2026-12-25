@@ -38,6 +38,22 @@ public class RmQRLongAxisBendDecodeTest
     }
 
     /// <summary>
+    /// The cards read at <see cref="ImageDecodeEffort.Fast"/> too: the grid that fails at their data is the symbol's flat one, and the decode the fast effort leaves its candidate
+    /// (<see cref="FeatherQR.Internals.RmQR.RmQRImageDecoder.DecodesLeftAfterConfirmedGrid"/>) is the bent grid's.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(BentCards))]
+    public async Task SymbolBentAboutItsLongAxis_ReadsAtTheFastEffort(RmQRVersion version, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees, float bowModules)
+    {
+        var (photograph, _, text) = Render(version, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, bowModules, destroyData: false);
+
+        var success = RmQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(success).IsTrue().Because(info.Status.ToString());
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>
     /// A card whose bottom row the trace from the decoder's first frame follows to neither corner: a column moves the grid only between two corners the rows met, so that frame's columns move nothing, and the shot reads.
     /// </summary>
     [Test]

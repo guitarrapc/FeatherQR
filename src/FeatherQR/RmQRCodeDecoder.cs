@@ -143,7 +143,7 @@ public static class RmQRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
     /// <param name="info">What the attempt found: status, version, level and corrections, and on success where the symbol sits in the image (Corners) and the FNC1 mode when the symbol carries one (<see cref="RmQRCodeDecodeInfo.Fnc1"/>).</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -176,7 +176,7 @@ public static class RmQRCodeDecoder
     /// <param name="destination">Destination buffer for decoded characters. Use <see cref="GetMaxDecodedLength"/> (with <see cref="RmQRVersion.R17x139"/> when the version is unknown) to size it.</param>
     /// <param name="charsWritten">How many characters were written, or 0 when the image does not decode, though <paramref name="destination"/> may still hold text from an attempt that was not kept.</param>
     /// <param name="info">What the attempt found: status, version, level and corrections, and on success where the symbol sits in the image (Corners) and the FNC1 mode when the symbol carries one (<see cref="RmQRCodeDecodeInfo.Fnc1"/>).</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -184,7 +184,7 @@ public static class RmQRCodeDecoder
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
-        return RmQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info) == DecodeStatus.Success;
+        return RmQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options) == DecodeStatus.Success;
     }
 
     /// <summary>
@@ -202,7 +202,7 @@ public static class RmQRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion: the quiet zone is white by definition, and an rMQR code composited against black is not detected.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -211,7 +211,7 @@ public static class RmQRCodeDecoder
     public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
     }
 
     /// <summary>
@@ -230,7 +230,7 @@ public static class RmQRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -240,7 +240,7 @@ public static class RmQRCodeDecoder
     public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options);
     }
 
     /// <summary>
@@ -253,7 +253,7 @@ public static class RmQRCodeDecoder
     /// <param name="luminance">Grayscale pixels (0 = black, 255 = white), flat row-major order, width × height bytes. Transparent source pixels must be composited against white before conversion.</param>
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>The symbols read, an empty array when there is none.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -265,7 +265,7 @@ public static class RmQRCodeDecoder
 
         RmQRCodeDecodeResult[] read;
         using (PayloadOutput.Bytes())
-            read = RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken);
+            read = RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
         if (read.Length == 0)
             return [];
         var symbols = new RmQRCodeDecodeBytesResult[read.Length];
@@ -284,7 +284,7 @@ public static class RmQRCodeDecoder
     /// <param name="width">Image width in pixels.</param>
     /// <param name="height">Image height in pixels.</param>
     /// <param name="destination">Where to write the symbols read, from the start.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <param name="cancellationToken">Stops the search between the symbols it tries. A try under way runs to its end.</param>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
@@ -305,7 +305,7 @@ public static class RmQRCodeDecoder
         try
         {
             using (PayloadOutput.Bytes())
-                RmQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken);
+                RmQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options);
         }
         finally
         {
@@ -455,7 +455,7 @@ public static class RmQRCodeDecoder
     /// <param name="height">Image height in pixels.</param>
     /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
     /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, out string, out RmQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
@@ -488,7 +488,7 @@ public static class RmQRCodeDecoder
     /// <param name="destination">Destination buffer for the decoded bytes. <see cref="GetMaxDecodedLength"/> sizes it for bytes too.</param>
     /// <param name="bytesWritten">How many bytes were written. 0 when the image does not decode, and <paramref name="destination"/> is then left as it was.</param>
     /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecodeImage(ReadOnlySpan{byte}, int, int, Span{char}, out int, out RmQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-    /// <param name="options">Optional settings for the decode. rMQR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+    /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends at a grid that lies on the symbol and whose data does not correct.</param>
     /// <returns><c>true</c> when an rMQR code was found and decoded.</returns>
     /// <exception cref="ArgumentException">Thrown when the buffer is smaller than the dimensions require.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="width"/> or <paramref name="height"/> is not positive.</exception>

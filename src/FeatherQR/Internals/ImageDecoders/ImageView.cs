@@ -32,14 +32,18 @@ internal readonly ref struct ImageView
     /// <summary>Whether <see cref="Luminance"/> was binarized from the negative of <see cref="GreySource"/>: a dark pixel of this reading is a light one there.</summary>
     public readonly bool GreySourceNegative;
 
-    public ImageView(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, GreyLevels grey)
-        : this(luminance, default, false, width, height, threshold, grey)
+    /// <summary>Whether the read is at <see cref="ImageDecodeEffort.Fast"/>: a stage that gives up reads for time asks it.</summary>
+    public readonly bool Fast;
+
+    public ImageView(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, GreyLevels grey, bool fast = false)
+        : this(luminance, default, false, width, height, threshold, grey, fast)
     {
     }
 
     /// <summary>A reading with the grey image it was binarized from: <paramref name="source"/>, empty when <paramref name="luminance"/> is no binarization, and <paramref name="negative"/> when it was binarized from that image's negative.</summary>
-    public ImageView(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, int width, int height, byte threshold, GreyLevels grey)
+    public ImageView(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, int width, int height, byte threshold, GreyLevels grey, bool fast = false)
     {
+        Fast = fast;
         Luminance = luminance;
         Width = width;
         Height = height;

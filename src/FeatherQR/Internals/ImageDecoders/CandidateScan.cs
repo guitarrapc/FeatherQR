@@ -12,6 +12,9 @@ internal interface ICandidateDecoder<TInfo>
     /// <summary>The diagnostics of an image with nothing decoded.</summary>
     TInfo NotDetected { get; }
 
+    /// <summary>Whether the candidates are decoded at <see cref="ImageDecodeEffort.Fast"/> (<see cref="ImageView.Fast"/>).</summary>
+    bool Fast { get; }
+
     /// <summary>The bytes of module buffer a candidate's decode samples its grids into: the largest symbol's modules.</summary>
     int ModuleBufferLength { get; }
 
@@ -69,7 +72,7 @@ internal static partial class CandidateScan
     {
         // Hoisted: the two scans binarize the same buffer
         threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out grey);
-        var image = new ImageView(luminance, width, height, threshold, grey);
+        var image = new ImageView(luminance, width, height, threshold, grey, decoder.Fast);
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         Span<ulong> hitRows = stackalloc ulong[HitRowWords];
         var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);

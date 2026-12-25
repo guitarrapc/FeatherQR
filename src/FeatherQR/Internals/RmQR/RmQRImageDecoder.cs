@@ -85,9 +85,9 @@ internal static partial class RmQRImageDecoder
     /// Decodes an rMQR Code from grayscale pixels.
     /// Reflectance-reversed symbols (light modules on a dark background) are handled by one inverted retry when the normal attempt fails. A symbol lit unevenly, which no one threshold splits, is retried on a regional binarization of each polarity when both fail.
     /// </summary>
-    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
+    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
     {
-        var pass = new SymbolPass();
+        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast);
         return ImageDecodePasses.Decode<SymbolPass, RmQRCodeDecodeInfo>(ref pass, luminance, width, height, destination, out charsWritten, out info);
     }
 
@@ -96,8 +96,10 @@ internal static partial class RmQRImageDecoder
     /// <summary>
     /// This decoder's pass through the shared image decode passes: the strided scan and the sweep (<see cref="CandidateScan.Decode"/>), and at the midpoint the sweep alone, its edges located at the midpoint too.
     /// </summary>
-    private readonly struct SymbolPass : ISymbolPass<RmQRCodeDecodeInfo>
+    private readonly struct SymbolPass(bool fast) : ISymbolPass<RmQRCodeDecodeInfo>
     {
+        private readonly bool _fast = fast;
+
         public bool HasMidpointPass => true;
 
         public bool HasReducedScaleSearch => false;
@@ -110,17 +112,17 @@ internal static partial class RmQRImageDecoder
 
         public DecodeStatus DecodeGlobal(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
         {
-            var decoder = new CandidateDecoder();
+            var decoder = new CandidateDecoder(_fast);
             return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out noFinder, out threshold, out grey);
         }
 
         public DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
-            => DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info);
+            => DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info, _fast);
 
         public DecodeStatus DecodeAtMidpoint(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
         {
-            var decoder = new CandidateDecoder();
-            return CandidateScan.Scan<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _);
+            var decoder = new CandidateDecoder(_fast);
+            return CandidateScan.Scan<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey, _fast), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _);
         }
     }
 
@@ -129,23 +131,25 @@ internal static partial class RmQRImageDecoder
     /// </summary>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read so far stay in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
-        var decoder = new CandidateDecoder();
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
         return CandidateScan.DecodeSymbols<CandidateDecoder, RmQRCodeDecodeInfo, RmQRCodeDecodeResult>(ref decoder, luminance, width, height, symbols, cancellationToken);
     }
 
     /// <summary>Decodes every rMQR code of a grayscale image, with room for all of them.</summary>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static RmQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    internal static RmQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
     {
-        var decoder = new CandidateDecoder();
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
         return CandidateScan.DecodeSymbols<CandidateDecoder, RmQRCodeDecodeInfo, RmQRCodeDecodeResult>(ref decoder, luminance, width, height, cancellationToken);
     }
 
     /// <summary>This decoder's part of the shared candidate scan: a candidate's decode (<see cref="DecodeCandidate"/>), the corners of its results, and the result each symbol of a several-symbol read is returned as.</summary>
-    internal readonly struct CandidateDecoder : ISymbolsDecoder<RmQRCodeDecodeInfo, RmQRCodeDecodeResult>
+    internal readonly struct CandidateDecoder(bool fast) : ISymbolsDecoder<RmQRCodeDecodeInfo, RmQRCodeDecodeResult>
     {
+        public bool Fast { get; } = fast;
+
         public int MaxChars => RmQRMatrixDecoder.GetMaxCharCount(RmQRVersion.R17x139);
 
         public RmQRCodeDecodeResult Result(string text, in RmQRCodeDecodeInfo info) => new(text, info);
@@ -168,9 +172,9 @@ internal static partial class RmQRImageDecoder
     }
 
     /// <summary>The strided finder scan and, unless it read a symbol or read one too long for the destination, the full sweep, at the global threshold of <paramref name="histogram"/> (<see cref="CandidateScan.Decode"/>).</summary>
-    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
+    internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, bool fast = false)
     {
-        var decoder = new CandidateDecoder();
+        var decoder = new CandidateDecoder(fast);
         return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _);
     }
 
@@ -887,8 +891,149 @@ internal static partial class RmQRImageDecoder
         var status = GridRead.Decode<TransformGrid, RmQRCodeDecodeInfo>(ref grid, image, gridModules, destination, out charsWritten, out info, ref best, out _, out var readByCoverage);
         if (readByCoverage)
             attemptsRemaining--;
+        // At the fast effort a grid that is the symbol's and whose data does not correct ends the search: the frames still to come sample the same
+        // symbol, so the candidate keeps only the decode that reads a symbol this grid cannot, one bent about its long axis.
+        if (image.Fast && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid
+            && IsSymbolsGrid(gridModules, transform, symbolWidth, symbolHeight)
+            && FixedEdgesLieOnGrid(image, transform, symbolWidth, symbolHeight))
+            attemptsRemaining = DecodesLeftAfterConfirmedGrid;
         return status;
     }
+
+    /// <summary>The decodes a candidate keeps at the fast effort after a grid that is the symbol's failed at its data (<see cref="Attempt"/>): the bent grid's one.</summary>
+    internal const int DecodesLeftAfterConfirmedGrid = 1;
+
+    /// <summary>The shortest module, in pixels, of a grid whose failure at its data ends its candidate (<see cref="Attempt"/>).</summary>
+    internal const float MinConfirmedModuleLength = 2f;
+
+    /// <summary>How far, in modules, an edge of a fixed module may lie off a grid that is the symbol's (<see cref="FixedEdgesLieOnGrid"/>).</summary>
+    internal const float MaxFixedEdgeOffset = 0.25f;
+
+    /// <summary>The fewest edges each way that say where a grid lies (<see cref="FixedEdgesLieOnGrid"/>).</summary>
+    private const int MinFixedEdges = 8;
+
+    /// <summary>
+    /// Whether the edges of the two timing rows lie where the grid puts them, nine in ten of them within <see cref="MaxFixedEdgeOffset"/> of a module: the boundaries between their dark and light modules along the rows,
+    /// and across the rows the outer edge of each dark module, which is the symbol's edge.
+    /// </summary>
+    /// <remarks>
+    /// The fixed modules of a grid a third of a module off the symbol still read as the version's, and the search's next grid, nearer the symbol, can read what that one did not. The edges tell the two apart.
+    /// </remarks>
+    private static bool FixedEdgesLieOnGrid(in ImageView image, in PerspectiveTransform transform, int width, int height)
+    {
+        if (!RmQRConstants.TryGetVersion(height, width, out var version))
+            return false;
+        var template = RmQRModulePlacer.GetFunctionTemplate(version);
+        var mask = RmQRModulePlacer.GetFixedModuleMask(version, out _);
+        int alongCount = 0, alongOff = 0, acrossCount = 0, acrossOff = 0;
+        var level = image.EdgeLevel;
+        const float Step = 1f / 8;
+        for (var side = 0; side < 2; side++)
+        {
+            var row = side == 0 ? 0 : height - 1;
+            var middle = row + 0.5f;
+            for (var column = 0; column < width; column++)
+            {
+                var i = row * width + column;
+                if (mask[i] == 0)
+                    continue;
+                // Along the row: the boundary to the next fixed module, where it is of the other colour
+                if (column + 1 < width && mask[i + 1] != 0 && template[i] != template[i + 1])
+                {
+                    var darkFirst = template[i] != 0;
+                    var previous = GridLuminance(image, transform, column + 0.5f, middle);
+                    for (var u = column + 0.5f + Step; u <= column + 1.5f + 1e-3f; u += Step)
+                    {
+                        var value = GridLuminance(image, transform, u, middle);
+                        if ((previous < level) != (value < level))
+                        {
+                            // A crossing the other way is no edge of this pair
+                            if ((previous < level) == darkFirst)
+                            {
+                                alongCount++;
+                                if (Math.Abs(u - Step + Crossing(previous, value, level) * Step - (column + 1)) > MaxFixedEdgeOffset)
+                                    alongOff++;
+                            }
+                            break;
+                        }
+                        previous = value;
+                    }
+                }
+                // Across the row: outward from a dark module to the symbol's edge
+                if (template[i] != 0)
+                {
+                    var outward = side == 0 ? -1f : 1f;
+                    var previous = GridLuminance(image, transform, column + 0.5f, middle);
+                    if (previous >= level)
+                        continue;
+                    for (var t = Step; t <= 1f + 1e-3f; t += Step)
+                    {
+                        var value = GridLuminance(image, transform, column + 0.5f, middle + outward * t);
+                        if (value >= level)
+                        {
+                            acrossCount++;
+                            if (Math.Abs(t - Step + Crossing(previous, value, level) * Step - 0.5f) > MaxFixedEdgeOffset)
+                                acrossOff++;
+                            break;
+                        }
+                        previous = value;
+                    }
+                }
+            }
+        }
+        return alongCount >= MinFixedEdges && acrossCount >= MinFixedEdges && NineInTenOn(alongCount, alongOff) && NineInTenOn(acrossCount, acrossOff);
+
+        static float GridLuminance(in ImageView image, in PerspectiveTransform transform, float gridX, float gridY)
+        {
+            transform.Transform(gridX, gridY, out var x, out var y);
+            return LuminanceSampler.Bilinear(image.Luminance, image.Width, image.Height, x, y);
+        }
+
+        // Where between two samples the luminance passes the level, as a share of the step
+        static float Crossing(float from, float to, float level)
+            => Math.Abs(to - from) > 1e-3f ? (level - from) / (to - from) : 0.5f;
+
+        // The edge nine tenths of the way up the sorted offsets is within the bound
+        static bool NineInTenOn(int count, int off) => off < count - count * 9 / 10;
+    }
+
+    /// <summary>How many of a sampled grid's fixed modules (<see cref="RmQRModulePlacer.GetFixedModuleMask"/>) differ from the version's.</summary>
+    internal static int DifferingFixedModules(ReadOnlySpan<byte> modules, RmQRVersion version)
+    {
+        var template = RmQRModulePlacer.GetFunctionTemplate(version);
+        var mask = RmQRModulePlacer.GetFixedModuleMask(version, out _);
+        var differing = 0;
+        for (var i = 0; i < mask.Length; i++)
+            differing += mask[i] & ((modules[i] != 0 ? 1 : 0) ^ template[i]);
+        return differing;
+    }
+
+    /// <summary>
+    /// Whether a sampled grid is the symbol's own: its modules at least <see cref="MinConfirmedModuleLength"/> pixels long, and at most one in <see cref="FixedModulesPerDiffering"/> of its fixed modules differing from the version's.
+    /// </summary>
+    /// <remarks>
+    /// The fixed modules run the symbol's whole width, along both timing rows and down every alignment column, so a grid that follows them is placed right from end to end.
+    /// A shorter module leaves a sample so little room that the same grid sampled again can read.
+    /// </remarks>
+    private static bool IsSymbolsGrid(ReadOnlySpan<byte> modules, in PerspectiveTransform transform, int symbolWidth, int symbolHeight)
+    {
+        if (!RmQRConstants.TryGetVersion(symbolHeight, symbolWidth, out var version))
+            return false;
+        transform.Transform(0f, 0f, out var originX, out var originY);
+        transform.Transform(symbolWidth, 0f, out var alongX, out var alongY);
+        transform.Transform(0f, symbolHeight, out var acrossX, out var acrossY);
+        var along = (alongX - originX) * (alongX - originX) + (alongY - originY) * (alongY - originY);
+        var across = (acrossX - originX) * (acrossX - originX) + (acrossY - originY) * (acrossY - originY);
+        var least = MinConfirmedModuleLength * MinConfirmedModuleLength;
+        // Negated so a NaN length is no grid
+        if (!(along >= least * symbolWidth * symbolWidth && across >= least * symbolHeight * symbolHeight))
+            return false;
+        RmQRModulePlacer.GetFixedModuleMask(version, out var count);
+        return DifferingFixedModules(modules, version) * FixedModulesPerDiffering <= count;
+    }
+
+    /// <summary>A grid that is the symbol's own differs in at most one of this many fixed modules (<see cref="IsSymbolsGrid"/>).</summary>
+    internal const int FixedModulesPerDiffering = 20;
 
     /// <summary>
     /// A grid sampled through a transform, decoded once: the frames carry a mirrored capture in their axes, so the transform is in
