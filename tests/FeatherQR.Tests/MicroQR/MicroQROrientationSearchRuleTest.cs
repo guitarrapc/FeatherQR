@@ -158,10 +158,11 @@ public class MicroQROrientationSearchRuleTest
 
     /// <summary>
     /// The search spends its attempts before it reaches a grid that reads. A size left out has to cost what its decode would, or the attempts it saves reach that grid and the symbol is read.
+    /// A timing module is inverted too, so the grid computed from the timing patterns (<see cref="MicroQRComputedGridTest"/>) is not there to read the symbol before the search.
     /// </summary>
     [Test]
-    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 10f, 5, 4, -1, -1)]
-    [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Right, 2, 2.5f, 350f, 6, 4, -1, -1)]
+    [Arguments("HELLO", MicroQREccLevel.L, FieldSide.Top, 2, 2.5f, 10f, 5, 4, 0, 10)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, FieldSide.Right, 2, 2.5f, 350f, 6, 4, 0, 9)]
     public async Task TurnedSymbol_ReadOnlyPastTheAttemptBudget_IsNotRead(string text, MicroQREccLevel level, FieldSide side, int gap, float pixelsPerModule, float degrees, int row1, int column1, int row2, int column2)
     {
         var (luminance, width, height) = DamagedBesideAField(text, level, side, gap, pixelsPerModule, degrees, row1, column1, row2, column2);

@@ -1,0 +1,11 @@
+# Planted faults for the grid computed from a Micro QR symbol's finder sides and timing patterns (microqr-decoder.md):
+# the stage not run, a side's outliers kept, a side fitted through too few or only through every ray, the timing patterns walked once, and the quiet zone's run shortened.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/microqr-computed-grid.tsv <out-dir> --filter "/*/*/MicroQRComputedGridTest/*"
+CG-stage-not-run	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (IsSettled(computed))	if (false && IsSettled(computed))
+CG-outliers-kept	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const double MaxSideResidual = 0.34;	private const double MaxSideResidual = 5.0;
+CG-outliers-wide	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const double MaxSideResidual = 0.34;	private const double MaxSideResidual = 0.05;
+CG-side-through-one-ray	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const int MinSideRaysOnLine = 4;	private const int MinSideRaysOnLine = 1;
+CG-side-through-every-ray	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const int MinSideRaysOnLine = 4;	private const int MinSideRaysOnLine = 11;
+CG-walked-once	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const int TimingWalks = 3;	private const int TimingWalks = 1;
+CG-quiet-zone-short	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	private const double QuietZoneRun = 1.9;	private const double QuietZoneRun = 0.9;

@@ -1,0 +1,314 @@
+using FeatherQR.Internals.ImageDecoders;
+using FeatherQR.Internals.MicroQR;
+
+namespace FeatherQR.Tests;
+
+/// <summary>
+/// The grid computed from a Micro QR symbol's fixed patterns (<see cref="MicroQRImageDecoder.TryComputedGrid"/>): the finder's four outer sides give the plane, and the two timing patterns give the size and the far end.
+/// A symbol photographed at a tilt is in perspective, and no frame of the search that follows has that shape.
+/// </summary>
+public class MicroQRComputedGridTest
+{
+    private const int QuietZone = 4;
+
+    /// <summary>A photographed symbol reads through the computed grid alone, from a seed frame that is the finder's as drawn.</summary>
+    [Test]
+    [Arguments("12345", MicroQREccLevel.ErrorDetectionOnly, 6f, 0f, 0f, 0f)]
+    [Arguments("HELLO", MicroQREccLevel.L, 6f, 30f, 0f, 20f)]
+    [Arguments("HELLO", MicroQREccLevel.L, 6f, 45f, 90f, 200f)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, 5f, 45f, 45f, 100f)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 6f, 50f, 135f, 310f)]
+    [Arguments("MICRO QR M4 TEST", MicroQREccLevel.L, 6f, 50f, 0f, 75f)]
+    [Arguments("MICRO QR M4", MicroQREccLevel.Q, 7f, 55f, 60f, 250f)]
+    public async Task PhotographedSymbol_ReadsThroughItsComputedGrid(string text, MicroQREccLevel level, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+    {
+        var (photograph, data) = Photograph(text, level, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees);
+
+        var status = ComputedGrid(photograph, data.Size, turn: 0, out var decoded, out var outlineFound);
+
+        await Assert.That(outlineFound).IsTrue();
+        await Assert.That(status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>The seed frame may be any of the finder's four turns: the timing patterns say which one is the symbol's.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(3)]
+    public async Task SeedFrameAtAnyTurn_ReadsTheSameSymbol(int turn)
+    {
+        var (photograph, data) = Photograph("HELLO WORLD", MicroQREccLevel.L, 6f, 40f, 30f, 15f);
+
+        var status = ComputedGrid(photograph, data.Size, turn, out var decoded, out _);
+
+        await Assert.That(status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(decoded).IsEqualTo("HELLO WORLD");
+    }
+
+    /// <summary>
+    /// The tilted symbols the image decoder reads: each fails with the computed grid's stage planted out, so the read is that stage's.
+    /// </summary>
+    [Test]
+    [Arguments("HELLO", MicroQREccLevel.L, 6f, 45f, 90f, 200f)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.L, 5f, 45f, 45f, 100f)]
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 6f, 50f, 135f, 310f)]
+    [Arguments("MICRO QR M4 TEST", MicroQREccLevel.L, 6f, 50f, 0f, 75f)]
+    [Arguments("MICRO QR M4", MicroQREccLevel.Q, 7f, 55f, 60f, 250f)]
+    // Read only with a side's outliers dropped and its line through four rays or more
+    [Arguments("HELLO", MicroQREccLevel.L, 5f, 55f, 90f, 0f)]
+    // Read only with a ray a third of a module off its side's line kept
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 7f, 55f, 0f, 75f)]
+    // Read only with the timing patterns walked again on the fitted plane
+    [Arguments("HELLO WORLD", MicroQREccLevel.M, 4f, 50f, 45f, 200f)]
+    public async Task TiltedSymbol_IsRead(string text, MicroQREccLevel level, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+    {
+        var (photograph, _) = Photograph(text, level, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees);
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+        // The corners reported are the drawn ones, to half a module
+        ImagePoint[] reported = [info.Corners.TopLeft, info.Corners.TopRight, info.Corners.BottomRight, info.Corners.BottomLeft];
+        for (var corner = 0; corner < 4; corner++)
+        {
+            var (x, y) = photograph.Corners[corner];
+            var off = MathF.Sqrt((reported[corner].X - x) * (reported[corner].X - x) + (reported[corner].Y - y) * (reported[corner].Y - y)) / pixelsPerModule;
+            await Assert.That(off).IsLessThan(0.5f).Because($"corner {corner}");
+        }
+        var symbols = SymbolDecoder.DecodeImageSymbols(photograph.Luminance, photograph.Width, photograph.Height);
+        await Assert.That(symbols.Length).IsEqualTo(1);
+        await Assert.That(symbols[0].Text).IsEqualTo(text);
+    }
+
+    /// <summary>The finder's corners come out where the photograph drew them, to a third of a module.</summary>
+    [Test]
+    [Arguments(6f, 0f, 0f, 0f)]
+    [Arguments(6f, 30f, 0f, 20f)]
+    [Arguments(5f, 45f, 45f, 100f)]
+    [Arguments(6f, 50f, 135f, 310f)]
+    [Arguments(7f, 55f, 60f, 250f)]
+    [Arguments(3f, 20f, 90f, 45f)]
+    public async Task FinderCorners_LieOnTheDrawnFinder(float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+    {
+        var (photograph, _) = Photograph("HELLO WORLD", MicroQREccLevel.L, pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees);
+        var (centreX, centreY, uX, uY, vX, vY) = DrawnFinderFrame(photograph, turn: 0);
+        var cornerX = new double[4];
+        var cornerY = new double[4];
+
+        var found = FinderCorners(photograph, centreX, centreY, uX, uY, vX, vY, cornerX, cornerY);
+
+        await Assert.That(found).IsTrue();
+        var module = Math.Sqrt(uX * uX + uY * uY);
+        var drawn = new[] { (0f, 0f), (7f, 0f), (7f, 7f), (0f, 7f) };
+        for (var corner = 0; corner < 4; corner++)
+        {
+            var (x, y) = photograph.ToPixel(drawn[corner].Item1, drawn[corner].Item2);
+            var off = Math.Sqrt((cornerX[corner] - x) * (cornerX[corner] - x) + (cornerY[corner] - y) * (cornerY[corner] - y)) / module;
+            await Assert.That(off).IsLessThan(0.34).Because($"corner {corner}");
+        }
+    }
+
+    /// <summary>What the finder's sides cannot be measured on gives no corners, so the decoder's search runs as it did.</summary>
+    [Test]
+    [Arguments(FinderFault.RingSideMissing)]
+    [Arguments(FinderFault.DarkAgainstTheRing)]
+    [Arguments(FinderFault.SeedTwiceTheModule)]
+    [Arguments(FinderFault.SeedOffTheFinder)]
+    public async Task FinderCorners_AreNotFound(FinderFault fault)
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        bool IsDark(int row, int column) => fault switch
+        {
+            // The finder's right side, light: no ray across it starts in a ring
+            FinderFault.RingSideMissing when column == 6 && row < 7 => false,
+            _ => data[row, column],
+        };
+        const float pixelsPerModule = 6f;
+        var photograph = CameraRenderer.Render(IsDark, data.Size, data.Size, QuietZone, new CameraRenderer.Shot(pixelsPerModule));
+        if (fault == FinderFault.DarkAgainstTheRing)
+        {
+            // Ink over the quiet zone above the finder: the top side has no edge within reach
+            for (var y = 0; y < photograph.Height; y++)
+            {
+                for (var x = 0; x < photograph.Width; x++)
+                {
+                    if (photograph.ToPixel(0f, 0f).Y > y)
+                        photograph.Luminance[y * photograph.Width + x] = (byte)CameraRenderer.Ink;
+                }
+            }
+        }
+        var (centreX, centreY, uX, uY, vX, vY) = DrawnFinderFrame(photograph, turn: 0);
+        switch (fault)
+        {
+            case FinderFault.SeedTwiceTheModule:
+                (uX, uY, vX, vY) = (uX * 2, uY * 2, vX * 2, vY * 2);
+                break;
+            case FinderFault.SeedOffTheFinder:
+                (centreX, centreY) = (centreX + 9 * uX, centreY + 9 * uY);
+                break;
+        }
+
+        var found = FinderCorners(photograph, centreX, centreY, uX, uY, vX, vY, new double[4], new double[4]);
+
+        await Assert.That(found).IsFalse();
+    }
+
+    public enum FinderFault
+    {
+        RingSideMissing,
+        DarkAgainstTheRing,
+        SeedTwiceTheModule,
+        SeedOffTheFinder,
+    }
+
+    /// <summary>
+    /// A timing pattern the walk cannot follow gives no grid: the stage reads nothing and reports the finder's outline found, and the image decoder still reads what its search reads.
+    /// </summary>
+    [Test]
+    [Arguments(TimingFault.RowModuleInverted, true)]
+    [Arguments(TimingFault.ColumnModuleInverted, true)]
+    [Arguments(TimingFault.RowRunsOnPastTheSymbol, true)]
+    [Arguments(TimingFault.RowAndColumnDisagree, true)]
+    public async Task TimingPatternNotWalked_GivesNoGrid(TimingFault fault, bool readBySearch)
+    {
+        const string Text = "HELLO WORLD";
+        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        bool IsDark(int row, int column)
+        {
+            if (row < 0 || column < 0)
+                return false;
+            if (row >= size || column >= size)
+            {
+                // The timing row carried on two modules past the symbol's edge: the count ends on a size the column does not give
+                return fault == TimingFault.RowRunsOnPastTheSymbol && row == 0 && column == size + 1;
+            }
+            return fault switch
+            {
+                TimingFault.RowModuleInverted when row == 0 && column == 9 => !data[row, column],
+                TimingFault.ColumnModuleInverted when column == 0 && row == 9 => !data[row, column],
+                // The row's last two modules light: the row ends two modules before the column
+                TimingFault.RowAndColumnDisagree when row == 0 && column >= size - 2 => false,
+                _ => data[row, column],
+            };
+        }
+        var photograph = CameraRenderer.Render((row, column) => IsDark(row - 2, column - 2), size + 4, size + 4, QuietZone - 2, new CameraRenderer.Shot(6f, 20f, 30f, 10f));
+
+        var status = ComputedGrid(photograph, size, turn: 0, out _, out var outlineFound, offset: 2);
+
+        await Assert.That(outlineFound).IsTrue();
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out _);
+        await Assert.That(read).IsEqualTo(readBySearch);
+        if (read)
+            await Assert.That(decoded).IsEqualTo(Text);
+    }
+
+    public enum TimingFault
+    {
+        RowModuleInverted,
+        ColumnModuleInverted,
+        RowRunsOnPastTheSymbol,
+        RowAndColumnDisagree,
+    }
+
+    /// <summary>A grid that samples a symbol whose data does not correct reads nothing, and never another text.</summary>
+    [Test]
+    [Arguments(0f, 0f)]
+    [Arguments(45f, 100f)]
+    public async Task DamagedSymbol_IsNotRead(float tiltDegrees, float rollDegrees)
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        // Every data module from the ninth row and column on, inverted: far past what the level corrects
+        bool IsDark(int row, int column) => data[row, column] != (row >= 9 && column >= 9);
+        var photograph = CameraRenderer.Render(IsDark, size, size, QuietZone, new CameraRenderer.Shot(6f, tiltDegrees, 45f, rollDegrees));
+
+        var status = ComputedGrid(photograph, size, turn: 0, out _, out var outlineFound);
+
+        await Assert.That(outlineFound).IsTrue();
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out _, out _)).IsFalse();
+    }
+
+    /// <summary>A plane through four points is exact, and fitted to more it stays within their scatter.</summary>
+    [Test]
+    public async Task FitPlane_ThroughFourPoints_MapsThemExactly()
+    {
+        double[] sourceX = [0, 7, 7, 0];
+        double[] sourceY = [0, 0, 7, 7];
+        double[] targetX = [1000, 1042, 1050, 995];
+        double[] targetY = [2000, 2004, 2040, 2046];
+        var plane = new double[8];
+
+        var fitted = MicroQRImageDecoder.TryFitPlane(sourceX, sourceY, targetX, targetY, 4, 1020, 2020, 6, plane);
+
+        await Assert.That(fitted).IsTrue();
+        for (var i = 0; i < 4; i++)
+        {
+            MicroQRImageDecoder.MapPlane(plane, sourceX[i], sourceY[i], out var x, out var y);
+            await Assert.That(Math.Abs(x - targetX[i])).IsLessThan(1e-6);
+            await Assert.That(Math.Abs(y - targetY[i])).IsLessThan(1e-6);
+        }
+    }
+
+    /// <summary>Points that fix no plane are refused: all on one line, or not a number.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task FitPlane_WithoutAPlane_Fails(bool notANumber)
+    {
+        double[] sourceX = [0, 1, 2, 3];
+        double[] sourceY = notANumber ? [0, 0, 7, 7] : [0, 1, 2, 3];
+        double[] targetX = [10, 20, 30, notANumber ? double.NaN : 40];
+        double[] targetY = [10, 20, 30, 40];
+
+        var fitted = MicroQRImageDecoder.TryFitPlane(sourceX, sourceY, targetX, targetY, 4, 20, 20, 6, new double[8]);
+
+        await Assert.That(fitted).IsFalse();
+    }
+
+    private static (CameraRenderer.Photograph Photograph, MicroQRCodeData Data) Photograph(string text, MicroQREccLevel level, float pixelsPerModule, float tiltDegrees, float tiltAxisDegrees, float rollDegrees)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var photograph = CameraRenderer.Render((row, column) => data[row, column], data.Size, data.Size, QuietZone, new CameraRenderer.Shot(pixelsPerModule, tiltDegrees, tiltAxisDegrees, rollDegrees, BlurSigma: 0.5f));
+        return (photograph, data);
+    }
+
+    /// <summary>
+    /// A seed frame taken from the drawing: the finder's centre and one module along each of its axes there, turned by quarter turns.
+    /// It is the finder's frame at its centre only. The photograph's perspective is left for the finder's sides to measure.
+    /// </summary>
+    private static (double CentreX, double CentreY, double UX, double UY, double VX, double VY) DrawnFinderFrame(CameraRenderer.Photograph photograph, int turn, int offset = 0)
+    {
+        var (cx, cy) = photograph.ToPixel(offset + 3.5f, offset + 3.5f);
+        var (ax, ay) = photograph.ToPixel(offset + 4.5f, offset + 3.5f);
+        var (bx, by) = photograph.ToPixel(offset + 3.5f, offset + 4.5f);
+        double uX = ax - cx, uY = ay - cy, vX = bx - cx, vY = by - cy;
+        for (var i = 0; i < turn; i++)
+            (uX, uY, vX, vY) = (vX, vY, -uX, -uY);
+        return (cx, cy, uX, uY, vX, vY);
+    }
+
+    private static bool FinderCorners(CameraRenderer.Photograph photograph, double centreX, double centreY, double uX, double uY, double vX, double vY, double[] cornerX, double[] cornerY)
+    {
+        var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
+        var image = new ImageView(photograph.Luminance, photograph.Width, photograph.Height, threshold, grey);
+        return MicroQRImageDecoder.TryFinderCorners(image, centreX, centreY, uX, uY, vX, vY, Math.Sqrt(uX * uX + uY * uY), Math.Sqrt(vX * vX + vY * vY), cornerX, cornerY);
+    }
+
+    private static DecodeStatus ComputedGrid(CameraRenderer.Photograph photograph, int size, int turn, out string decoded, out bool outlineFound, int offset = 0)
+    {
+        var (centreX, centreY, uX, uY, vX, vY) = DrawnFinderFrame(photograph, turn, offset);
+        var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
+        var image = new ImageView(photograph.Luminance, photograph.Width, photograph.Height, threshold, grey);
+        var centre = new FinderPattern { X = (float)centreX, Y = (float)centreY, ModuleSize = (float)Math.Sqrt(uX * uX + uY * uY), Count = 1 };
+        var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
+        var destination = new char[64];
+        var status = MicroQRImageDecoder.TryComputedGrid(image, centre, (float)uX, (float)uY, (float)vX, (float)vY, new byte[size * size + 64 * 64], destination, out var written, out _, ref best, out outlineFound);
+        decoded = status == DecodeStatus.Success ? new string(destination, 0, written) : string.Empty;
+        return status;
+    }
+}
