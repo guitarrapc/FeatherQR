@@ -135,4 +135,25 @@ public class MicroQRFormatInformationDecoderUnitTest
         // M2-M/M3-L/M4-L p=2, others p=0).
         await Assert.That(MicroQRConstants.GetErrorCorrectionCapacity(version, ecc)).IsEqualTo(expectedCapacity);
     }
+
+    /// <summary>A copy decodes to a word when it is within three bits of it, and to no other word. No word is 0, which stands for none.</summary>
+    [Test]
+    public async Task DecodesTo_IsTheWordTheCopyDecodesTo()
+    {
+        var wrong = 0;
+        for (var i = 0; i < MicroQRConstants.FormatWordCount; i++)
+        {
+            var word = MicroQRConstants.GetFormatWord(i);
+            if (word == 0)
+                wrong++;
+            for (var raw = 0; raw < 1 << 15; raw++)
+            {
+                if (MicroQRFormatInformationDecoder.DecodesTo((ushort)raw, word) != (System.Numerics.BitOperations.PopCount((uint)(raw ^ word)) <= 3))
+                    wrong++;
+            }
+        }
+
+        await Assert.That(wrong).IsEqualTo(0);
+        await Assert.That(MicroQRFormatInformationDecoder.DecodesTo(ushort.MaxValue, MicroQRConstants.GetFormatWord(0))).IsFalse().Because("a wider word is no copy");
+    }
 }

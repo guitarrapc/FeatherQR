@@ -171,6 +171,27 @@ internal static class MicroQRMatrixDecoder
             && formatVersion == MicroQRConstants.VersionFromSize(size);
 
     /// <summary>
+    /// The format word of a grid that lies on a symbol and the direction it reads in: known when one direction reads one of the 32 words exactly and the word names the grid's size, and the other direction does not.
+    /// </summary>
+    /// <remarks>
+    /// Texture reads an exact word about 1 in 1,000, so the direction that reads one is the symbol's.
+    /// </remarks>
+    internal static MicroQRKnownFormat KnownFormat(ReadOnlySpan<byte> pixels, int size)
+    {
+        var straight = new MatrixModules(size);
+        var transposed = new TransposedModules<MatrixModules>(straight);
+        var exact = HasExactFormat(pixels, straight, size);
+        if (exact == HasExactFormat(pixels, transposed, size))
+            return default;
+        return exact ? new MicroQRKnownFormat(ReadFormatBits(pixels, straight), false) : new MicroQRKnownFormat(ReadFormatBits(pixels, transposed), true);
+    }
+
+    /// <summary>Whether the grid's format information decodes to <paramref name="word"/>, one of the 32.</summary>
+    internal static bool ReadsFormat<TModules>(ReadOnlySpan<byte> pixels, in TModules modules, ushort word)
+        where TModules : struct, IMicroQRModules
+        => MicroQRFormatInformationDecoder.DecodesTo(ReadFormatBits(pixels, modules), word);
+
+    /// <summary>
     /// The sizes the grid's format word names, read as sampled and transposed, each as bit <c>1 &lt;&lt; size</c>.
     /// A grid of any other size fails its format information both ways.
     /// </summary>

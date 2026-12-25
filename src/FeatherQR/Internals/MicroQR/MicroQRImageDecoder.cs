@@ -23,7 +23,9 @@ namespace FeatherQR.Internals.MicroQR;
 /// 3. Arbitrary orientation, unless a second frame confirms the leading frame's 15-module extent probe,
 ///    per axis frame from an angular sweep and per right-angle orientation, within an attempt budget:
 ///    each size the format word names, M4 down to M1: affine grid, then coverage re-read, and once a grid gets past its format information,
-///    the scale search, then the perspective search, each of their grids with its coverage re-read
+///    the scale search, then the perspective search, each of their grids with its coverage re-read.
+///    A computed grid is tried first. One that lies on the symbol and does not read gives the search the symbol's format word and reading direction, which few grids of another turn or size read,
+///    and its own scale and perspective searches come last, or alone at the fast effort
 /// </code>
 /// A Micro QR symbol has a single finder pattern, so orientation cannot be derived from finder geometry the way three finders allow for Standard QR.
 /// The detector therefore recovers the finder's local axes from angular dark-light-dark runs and searches the two projective coefficients that remain unknown.
@@ -40,7 +42,6 @@ internal static partial class MicroQRImageDecoder
 
     /// <summary>
     /// The scale and perspective variants of a grid the symbol's finder and timing patterns confirmed (<see cref="ConfirmedGrid"/>), within a budget of their own, and then the best result so far.
-    /// The frames, turns and sizes the search would go on to are not tried: the symbol is where the confirmed grid lies.
     /// </summary>
     private static DecodeStatus DecodeAroundConfirmedGrid(in ImageView image, in FinderPattern finder, in ConfirmedGrid confirmed, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best)
     {
@@ -51,11 +52,11 @@ internal static partial class MicroQRImageDecoder
         var centre = finder;
         centre.X = confirmed.X;
         centre.Y = confirmed.Y;
-        var status = TryDecodeScaleVariants(image, centre, confirmed.UX, confirmed.UY, confirmed.VX, confirmed.VY, confirmed.Size, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref failedGrids);
+        var status = TryDecodeScaleVariants(image, centre, confirmed.UX, confirmed.UY, confirmed.VX, confirmed.VY, confirmed.Size, confirmed.Format, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref failedGrids);
         if (IsSettled(status))
             return status;
         var slack = Math.Max((float)Math.Sqrt(confirmed.UX * confirmed.UX + confirmed.UY * confirmed.UY), (float)Math.Sqrt(confirmed.VX * confirmed.VX + confirmed.VY * confirmed.VY));
-        status = TryDecodePerspectiveVariants(image, centre, confirmed.UX, confirmed.UY, confirmed.VX, confirmed.VY, confirmed.Size, slack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref failedGrids);
+        status = TryDecodePerspectiveVariants(image, centre, confirmed.UX, confirmed.UY, confirmed.VX, confirmed.VY, confirmed.Size, slack, confirmed.Format, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining, ref failedGrids);
         if (IsSettled(status))
             return status;
         return best.Report(out charsWritten, out info);
@@ -310,27 +311,52 @@ internal static partial class MicroQRImageDecoder
             return best.Report(out charsWritten, out info);
 
         // The grid the symbol's own patterns give, before any is searched for: from the first frame the finder's four sides are found in.
-        // It spends none of the search's attempts, so the search after it tries what it tried without it.
+        // It spends none of the search's attempts.
+        ConfirmedGrid confirmed = default;
         for (var frameIndex = 0; frameIndex < orientationCount; frameIndex++)
         {
             ref readonly var frame = ref orientations[frameIndex];
             var candidate = finder;
             ConcentricCentroid.TryRefine(image.Luminance, image.Width, image.Height, image.Grey, frame.UX, frame.UY, frame.VX, frame.VY, 2f, 9f, 0.75f, ref candidate.X, ref candidate.Y, out _);
-            var computed = TryComputedGrid(image, candidate, frame.UX, frame.UY, frame.VX, frame.VY, modules, destination, out charsWritten, out info, ref best, out var outlineFound, out var confirmed);
+            var computed = TryComputedGrid(image, candidate, frame.UX, frame.UY, frame.VX, frame.VY, modules, destination, out charsWritten, out info, ref best, out var outlineFound, out confirmed);
             if (IsSettled(computed))
                 return computed;
-            // At the fast effort a computed grid that lies on the symbol and does not read ends the search with the grids around it
-            if (confirmed.Size != 0)
-                return DecodeAroundConfirmedGrid(image, finder, confirmed, modules, destination, out charsWritten, out info, ref best);
+            // A confirmed grid has the finder's outline too
             if (outlineFound)
                 break;
         }
 
+        // The grids around a confirmed grid come after the search, so they change none of its reads. At the fast effort they are the search
+        if (!image.Fast || confirmed.Size == 0)
+        {
+            var status = SearchOrientations(image, finder, orientations.Slice(0, orientationCount), confirmed.Format, modules, destination, out charsWritten, out info, ref best);
+            if (IsSettled(status) || confirmed.Size == 0)
+                return status;
+        }
+        return DecodeAroundConfirmedGrid(image, finder, confirmed, modules, destination, out charsWritten, out info, ref best);
+    }
+
+    /// <summary>
+    /// The grids searched for along each of the finder's frames, at each turn and size, within the attempt budget.
+    /// With a known format a grid that reads another format word, or the symbol's in the other direction, fails its format information, because it could only read something else.
+    /// The other turns and sizes nearly all fail there, before their scale and perspective searches, so the attempts go to the symbol's turn and size in more of the frames.
+    /// </summary>
+    private static DecodeStatus SearchOrientations(
+        in ImageView image,
+        in FinderPattern finder,
+        ReadOnlySpan<OrientationCandidate> orientations,
+        MicroQRKnownFormat known,
+        Span<byte> modules,
+        Span<char> destination,
+        out int charsWritten,
+        out MicroQRCodeDecodeInfo info,
+        ref SearchResult<MicroQRCodeDecodeInfo> best)
+    {
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;
         Span<ulong> failedKeys = stackalloc ulong[(MicroQRFailedGrids.Capacity + 1) * MicroQRFailedGrids.Words];
         Span<ulong> failedPrints = stackalloc ulong[MicroQRFailedGrids.Capacity];
 
-        for (var frameIndex = 0; frameIndex < orientationCount; frameIndex++)
+        for (var frameIndex = 0; frameIndex < orientations.Length; frameIndex++)
         {
             ref readonly var frame = ref orientations[frameIndex];
             // The centre square's window has to lie along the symbol's axes, which only this frame knows
@@ -367,7 +393,7 @@ internal static partial class MicroQRImageDecoder
                     }
 
                     SampleGrid(image.Luminance, image.Width, image.Height, image.Threshold, originX, originY, uX, uY, vX, vY, size, modules);
-                    var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size);
+                    var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, uX, uY, vX, vY), size, known);
                     attemptsRemaining -= 2;
                     var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out var pastFormat, out var readByCoverage);
                     if (IsSettled(status))
@@ -389,7 +415,7 @@ internal static partial class MicroQRImageDecoder
 
                     var scaledStatus = TryDecodeScaleVariants(
                         image, candidate,
-                        uX, uY, vX, vY, size, modules, destination,
+                        uX, uY, vX, vY, size, known, modules, destination,
                         out charsWritten, out var scaledInfo,
                         ref best, ref attemptsRemaining, ref failed);
                     if (IsSettled(scaledStatus))
@@ -407,6 +433,7 @@ internal static partial class MicroQRImageDecoder
                         vY,
                         size,
                         samplingSlack,
+                        known,
                         modules,
                         destination,
                         out charsWritten,
@@ -504,6 +531,7 @@ internal static partial class MicroQRImageDecoder
         float vX,
         float vY,
         int size,
+        MicroQRKnownFormat known,
         Span<byte> modules,
         Span<char> destination,
         out int charsWritten,
@@ -562,7 +590,7 @@ internal static partial class MicroQRImageDecoder
                         cornerFirst = false;
                         if (failed.Seen(modules, size))
                             continue;
-                        var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, scaledUX, scaledUY, scaledVX, scaledVY), size);
+                        var grid = new BothWays<AffineGrid>(new AffineGrid(originX, originY, scaledUX, scaledUY, scaledVX, scaledVY), size, known);
                         var status = GridRead.Decode<BothWays<AffineGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out var readByCoverage);
                         if (IsSettled(status))
                             return status;
@@ -591,6 +619,7 @@ internal static partial class MicroQRImageDecoder
         float vY,
         int size,
         float samplingSlack,
+        MicroQRKnownFormat known,
         Span<byte> modules,
         Span<char> destination,
         out int charsWritten,
@@ -645,7 +674,7 @@ internal static partial class MicroQRImageDecoder
                 cornerFirst = false;
                 if (failed.Seen(modules, size))
                     continue;
-                var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size);
+                var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size, known);
                 var status = GridRead.Decode<BothWays<ProjectiveGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out var readByCoverage);
                 if (IsSettled(status))
                     return status;
@@ -665,8 +694,9 @@ internal static partial class MicroQRImageDecoder
     /// It is read again by coverage only when an orientation that got past its format information read that word exactly. A real
     /// symbol's format modules sit next to the finder, where the frame is best, while texture often reads a word within the
     /// correctable distance and seldom an exact one.
+    /// With a known format it is read in that direction alone, and only when its word is the known one (<see cref="DecodeKnownWay"/>).
     /// </remarks>
-    internal struct BothWays<TGrid>(TGrid grid, int size) : IGridRead<MicroQRCodeDecodeInfo>
+    internal struct BothWays<TGrid>(TGrid grid, int size, MicroQRKnownFormat known = default) : IGridRead<MicroQRCodeDecodeInfo>
         where TGrid : struct, ICoverageGrid
     {
         private DecodeStatus _straight;
@@ -680,7 +710,9 @@ internal static partial class MicroQRImageDecoder
         public readonly void Map(float u, float v, out float x, out float y) => grid.Map(u, v, out x, out y);
 
         public DecodeStatus Decode(ReadOnlySpan<byte> modules, in ImageView image, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> result)
-            => DecodeBothWays(modules, grid, size, image, destination, out charsWritten, out info, ref result, out _straight, out _mirrored, out _decidedByModules);
+            => known.IsKnown
+                ? DecodeKnownWay(modules, grid, size, known, image, destination, out charsWritten, out info, ref result, out _straight, out _mirrored, out _decidedByModules)
+                : DecodeBothWays(modules, grid, size, image, destination, out charsWritten, out info, ref result, out _straight, out _mirrored, out _decidedByModules);
 
         public readonly bool PastFormat => IsPastFormat(_straight) || IsPastFormat(_mirrored);
 
@@ -727,6 +759,39 @@ internal static partial class MicroQRImageDecoder
         if (mirrored != DecodeStatus.Success)
             best.Other(mirrored, 0, info);
         return mirrored;
+    }
+
+    /// <summary>
+    /// A sampled grid read in the one direction the symbol reads in, and refused as invalid format information unless its word decodes to the symbol's.
+    /// <paramref name="straight"/> and <paramref name="mirrored"/> are as <see cref="DecodeBothWays"/> gives them, the direction not read <see cref="DecodeStatus.NotDetected"/>.
+    /// </summary>
+    private static DecodeStatus DecodeKnownWay<TGrid>(ReadOnlySpan<byte> modules, in TGrid grid, int size, MicroQRKnownFormat known, in ImageView image, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best, out DecodeStatus straight, out DecodeStatus mirrored, out bool decidedByModules)
+        where TGrid : struct, ISampledGrid
+    {
+        var asSampled = new MatrixModules(size);
+        var transposed = new TransposedModules<MatrixModules>(asSampled);
+        DecodeStatus status;
+        if (!(known.Transposed ? MicroQRMatrixDecoder.ReadsFormat(modules, transposed, known.Word) : MicroQRMatrixDecoder.ReadsFormat(modules, asSampled, known.Word)))
+        {
+            // The result stays as it was: the confirmed grid, which gave the word, got further
+            charsWritten = 0;
+            info = best.Info;
+            decidedByModules = true;
+            status = DecodeStatus.FormatInformationInvalid;
+        }
+        else
+        {
+            status = known.Transposed
+                ? grid.Decode(modules, transposed, size, image, destination, out charsWritten, out info, out decidedByModules)
+                : grid.Decode(modules, asSampled, size, image, destination, out charsWritten, out info, out decidedByModules);
+            if (IsSettled(status))
+                info = info.WithCorners(grid.Corners(size, known.Transposed));
+            if (status != DecodeStatus.Success)
+                best.Other(status, 0, info);
+        }
+        straight = known.Transposed ? DecodeStatus.NotDetected : status;
+        mirrored = known.Transposed ? status : DecodeStatus.NotDetected;
+        return status;
     }
 
     /// <summary>A sampled grid's matrix decode, with the quiet zone and the corners of the mapping it was sampled through.</summary>

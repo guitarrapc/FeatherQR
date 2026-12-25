@@ -1,0 +1,8 @@
+# Planted faults for what a confirmed computed grid says of the Micro QR search's other grids (microqr-decoder.md):
+# the word not asked, asked the wrong way round and asked of the wrong direction, and a word taken from one direction whatever the other reads or the grid's size.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/microqr-known-format.tsv <out-dir> --filter "/*/*/MicroQR*Test/*"
+KF-other-direction	src/FeatherQR/Internals/MicroQR/MicroQRMatrixDecoder.cs	return exact ? new MicroQRKnownFormat(ReadFormatBits(pixels, straight), false)	return exact ? new MicroQRKnownFormat(ReadFormatBits(pixels, straight), true)
+KF-direction-by-the-other-word	src/FeatherQR/Internals/MicroQR/MicroQRMatrixDecoder.cs	if (exact == HasExactFormat(pixels, transposed, size))	if (exact)
+KF-word-not-asked	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!(known.Transposed ? MicroQRMatrixDecoder	if (false && !(known.Transposed ? MicroQRMatrixDecoder
+KF-word-never-the-symbols	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!(known.Transposed ? MicroQRMatrixDecoder	if ((known.Transposed ? MicroQRMatrixDecoder
