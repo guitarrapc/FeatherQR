@@ -80,6 +80,9 @@ public class MicroQRComputedGridTest
         var symbols = SymbolDecoder.DecodeImageSymbols(photograph.Luminance, photograph.Width, photograph.Height);
         await Assert.That(symbols.Length).IsEqualTo(1);
         await Assert.That(symbols[0].Text).IsEqualTo(text);
+        // The fast effort reads it too: a grid that reads is not one the effort ends a search at
+        await Assert.That(MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var fast, out _, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast })).IsTrue();
+        await Assert.That(fast).IsEqualTo(text);
     }
 
     /// <summary>The finder's corners come out where the photograph drew them, to a third of a module.</summary>
@@ -233,6 +236,161 @@ public class MicroQRComputedGridTest
         await Assert.That(MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out _, out _)).IsFalse();
     }
 
+    /// <summary>
+    /// "HELLO WORLD" at level L with every data module from the ninth row and column on inverted, far past what the level corrects, and <paramref name="ringDark"/> modules of the finder's light ring drawn dark.
+    /// </summary>
+    private static CameraRenderer.Photograph Damaged(float pixelsPerModule, float tiltDegrees, float rollDegrees, out int size, int ringDark = 0)
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        size = data.Size;
+        // The light ring's top row, from its left end
+        bool IsDark(int row, int column) => (row == 1 && column >= 1 && column < 1 + ringDark) || data[row, column] != (row >= 9 && column >= 9);
+        return CameraRenderer.Render(IsDark, size, size, QuietZone, new CameraRenderer.Shot(pixelsPerModule, tiltDegrees, 45f, rollDegrees));
+    }
+
+    private static MicroQRImageDecoder.ConfirmedGrid Confirmed(CameraRenderer.Photograph photograph, int size, bool fast, out DecodeStatus status)
+    {
+        var (centreX, centreY, uX, uY, vX, vY) = DrawnFinderFrame(photograph, turn: 0);
+        var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
+        var image = new ImageView(photograph.Luminance, photograph.Width, photograph.Height, threshold, grey, fast);
+        var centre = new FinderPattern { X = (float)centreX, Y = (float)centreY, ModuleSize = (float)Math.Sqrt(uX * uX + uY * uY), Count = 1 };
+        var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
+        status = MicroQRImageDecoder.TryComputedGrid(image, centre, (float)uX, (float)uY, (float)vX, (float)vY, new byte[size * size + 64 * 64], new char[64], out _, out _, ref best, out _, out var confirmed);
+        return confirmed;
+    }
+
+    /// <summary>At the fast effort a computed grid that lies on a symbol whose data does not correct is confirmed, with the symbol's size and its finder's centre. At the standard effort no grid is.</summary>
+    [Test]
+    [Arguments(0f, 0f)]
+    [Arguments(30f, 20f)]
+    [Arguments(45f, 100f)]
+    public async Task DamagedSymbol_AtTheFastEffort_ConfirmsItsGrid(float tiltDegrees, float rollDegrees)
+    {
+        var photograph = Damaged(6f, tiltDegrees, rollDegrees, out var size);
+
+        var fast = Confirmed(photograph, size, fast: true, out var fastStatus);
+        var standard = Confirmed(photograph, size, fast: false, out var standardStatus);
+
+        await Assert.That(fastStatus).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(standardStatus).IsEqualTo(fastStatus);
+        await Assert.That(fast.Size).IsEqualTo(size);
+        await Assert.That(standard.Size).IsEqualTo(0);
+        var (x, y) = photograph.ToPixel(3.5f, 3.5f);
+        await Assert.That(Math.Sqrt((fast.X - x) * (fast.X - x) + (fast.Y - y) * (fast.Y - y)) / 6).IsLessThan(0.25).Because("the confirmed centre is the finder's");
+    }
+
+    /// <summary>A grid that reads is not confirmed: the rule is for a grid that does not read.</summary>
+    [Test]
+    public async Task IntactSymbol_AtTheFastEffort_ConfirmsNoGrid()
+    {
+        var (photograph, data) = Photograph("HELLO WORLD", MicroQREccLevel.L, 6f, 30f, 0f, 20f);
+
+        var confirmed = Confirmed(photograph, data.Size, fast: true, out var status);
+
+        await Assert.That(status).IsEqualTo(DecodeStatus.Success);
+        await Assert.That(confirmed.Size).IsEqualTo(0);
+    }
+
+    /// <summary>Under <see cref="MicroQRImageDecoder.MinConfirmedModuleLength"/> pixels a module no grid is confirmed.</summary>
+    [Test]
+    [Arguments(2.4f, false)]
+    [Arguments(2.6f, true)]
+    [Arguments(4f, true)]
+    public async Task DamagedSymbol_IsConfirmed_OnlyFromTheModuleLengthUp(float pixelsPerModule, bool confirms)
+    {
+        var photograph = Damaged(pixelsPerModule, 0f, 0f, out var size);
+
+        var confirmed = Confirmed(photograph, size, fast: true, out var status);
+
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(confirmed.Size).IsEqualTo(confirms ? size : 0);
+    }
+
+    /// <summary>A grid is confirmed with <see cref="MicroQRImageDecoder.MinConfirmedCornerAgreement"/> of its finder corner's 64 modules reading as a finder's, and not with one fewer.</summary>
+    [Test]
+    [Arguments(4, true)]
+    [Arguments(5, false)]
+    public async Task DamagedSymbol_IsConfirmed_OnlyWithItsFinderCornerRead(int ringDark, bool confirms)
+    {
+        var photograph = Damaged(6f, 0f, 0f, out var size, ringDark);
+
+        var confirmed = Confirmed(photograph, size, fast: true, out var status);
+
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(confirmed.Size).IsEqualTo(confirms ? size : 0);
+    }
+
+    /// <summary>
+    /// A grid is confirmed only with every boundary and edge of its timing patterns within <see cref="MicroQRImageDecoder.MaxConfirmedTimingOffset"/> of a module of it.
+    /// On paper bowed by three modules the computed plane leaves the timing patterns by more, and the search that goes on can read what the plane cannot.
+    /// </summary>
+    [Test]
+    [Arguments(2f, true)]
+    [Arguments(3f, false)]
+    public async Task BowedSymbol_IsConfirmed_OnlyWithItsTimingPatternsOnTheGrid(float bowModules, bool confirms)
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var photograph = CameraRenderer.Render((row, column) => data[row, column], data.Size, data.Size, QuietZone, new CameraRenderer.Shot(4f, 30f, 45f, 0f, BowModules: bowModules, BlurSigma: 0.5f));
+
+        var confirmed = Confirmed(photograph, data.Size, fast: true, out var status);
+
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success).Because("premise: the bowed symbol does not read through a plane");
+        await Assert.That(confirmed.Size).IsEqualTo(confirms ? data.Size : 0);
+    }
+
+    /// <summary>
+    /// The fast effort's search ends with the scale and perspective variants of the confirmed grid, not at the grid: paper bowed by two modules leaves the computed plane a grid that does not read,
+    /// and a variant of it reads.
+    /// </summary>
+    [Test]
+    [Arguments("HELLO WORLD", 5f, 0f)]
+    [Arguments("MICRO QR M4 TEST", 5f, 75f)]
+    public async Task BowedSymbol_AtTheFastEffort_ReadsThroughAGridAroundItsConfirmedGrid(string text, float pixelsPerModule, float rollDegrees)
+    {
+        var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var photograph = CameraRenderer.Render((row, column) => data[row, column], data.Size, data.Size, QuietZone, new CameraRenderer.Shot(pixelsPerModule, 30f, 45f, rollDegrees, BowModules: 2f, BlurSigma: 0.5f));
+        await Assert.That(Confirmed(photograph, data.Size, fast: true, out _).Size).IsEqualTo(data.Size).Because("premise: the computed grid is confirmed and does not read");
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>
+    /// What the fast effort gives up: a symbol with more modules inverted than its level corrects, which the standard effort's search reads through a grid a fraction of a module off the symbol.
+    /// At the fast effort the confirmed grid ends the search, and the symbol is not read.
+    /// </summary>
+    [Test]
+    public async Task SymbolDamagedPastItsLevel_ReadByTheSearch_IsNotReadAtTheFastEffort()
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        var random = new Random(3);
+        var flip = new bool[size * size];
+        for (var n = 0; n < 3;)
+        {
+            int r = random.Next(size), c = random.Next(size);
+            if ((r < 9 && c < 9) || r == 0 || c == 0 || flip[r * size + c])
+                continue;
+            flip[r * size + c] = true;
+            n++;
+        }
+        var drawn = new byte[size * size];
+        for (var i = 0; i < drawn.Length; i++)
+            drawn[i] = (byte)(data[i / size, i % size] != flip[i] ? 1 : 0);
+        await Assert.That(MicroQRCodeDecoder.TryDecode(drawn, size, out _, out _)).IsFalse().Because("premise: the symbol as drawn does not correct");
+        var photograph = CameraRenderer.Render((row, column) => drawn[row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(4f, 0f, 45f, 0f, BlurSigma: 0.5f));
+
+        var standard = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var text, out _);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out _, out var fastInfo, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(standard).IsTrue();
+        await Assert.That(text).IsEqualTo("HELLO WORLD");
+        await Assert.That(fast).IsFalse();
+        await Assert.That(fastInfo.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
+    }
+
     /// <summary>A plane through four points is exact, and fitted to more it stays within their scatter.</summary>
     [Test]
     public async Task FitPlane_ThroughFourPoints_MapsThemExactly()
@@ -307,7 +465,7 @@ public class MicroQRComputedGridTest
         var centre = new FinderPattern { X = (float)centreX, Y = (float)centreY, ModuleSize = (float)Math.Sqrt(uX * uX + uY * uY), Count = 1 };
         var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
         var destination = new char[64];
-        var status = MicroQRImageDecoder.TryComputedGrid(image, centre, (float)uX, (float)uY, (float)vX, (float)vY, new byte[size * size + 64 * 64], destination, out var written, out _, ref best, out outlineFound);
+        var status = MicroQRImageDecoder.TryComputedGrid(image, centre, (float)uX, (float)uY, (float)vX, (float)vY, new byte[size * size + 64 * 64], destination, out var written, out _, ref best, out outlineFound, out _);
         decoded = status == DecodeStatus.Success ? new string(destination, 0, written) : string.Empty;
         return status;
     }

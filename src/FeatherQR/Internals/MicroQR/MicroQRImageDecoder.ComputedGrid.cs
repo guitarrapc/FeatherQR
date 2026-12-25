@@ -39,6 +39,25 @@ internal static partial class MicroQRImageDecoder
     private const int MaxFitPoints = 4 + 2 * MaxTimingBoundaries + 2 * MaxTimingDarkModules;
 
     /// <summary>
+    /// A computed grid that lies on the symbol and did not read: its size in modules, 0 for none, the finder's centre on its plane, and its two module vectors there.
+    /// </summary>
+    /// <remarks>
+    /// It lies on the symbol when at least <see cref="MinConfirmedCornerAgreement"/> of its finder corner's 64 modules read as a finder's, its seed modules are <see cref="MinConfirmedModuleLength"/> pixels or longer,
+    /// and every boundary and edge its last timing walk measured lies within <see cref="MaxConfirmedTimingOffset"/> of a module of the grid.
+    /// Asked only at <see cref="ImageDecodeEffort.Fast"/>.
+    /// </remarks>
+    internal readonly record struct ConfirmedGrid(int Size, float X, float Y, float UX, float UY, float VX, float VY);
+
+    /// <summary>The fewest of the finder corner's 64 modules that read as a finder's in a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
+    internal const int MinConfirmedCornerAgreement = 60;
+
+    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
+    internal const double MinConfirmedModuleLength = 2.5;
+
+    /// <summary>How far, in modules, a timing boundary or edge may lie off a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
+    internal const double MaxConfirmedTimingOffset = 0.25;
+
+    /// <summary>
     /// Reads the symbol through the grid its fixed patterns give, with no search: the finder's four outer sides give the plane the finder lies in, and the two timing patterns walked on that plane give the symbol's size and the points the plane is fitted to again.
     /// Each of the four turns of the finder that has both timing patterns, of one size, is sampled and decoded once.
     /// </summary>
@@ -60,8 +79,10 @@ internal static partial class MicroQRImageDecoder
         out int charsWritten,
         out MicroQRCodeDecodeInfo info,
         ref SearchResult<MicroQRCodeDecodeInfo> best,
-        out bool outlineFound)
+        out bool outlineFound,
+        out ConfirmedGrid confirmed)
     {
+        confirmed = default;
         charsWritten = 0;
         info = best.Info;
         outlineFound = false;
@@ -132,9 +153,22 @@ internal static partial class MicroQRImageDecoder
                 continue;
             PerspectiveGridSampler.Sample(image.Luminance, image.Width, image.Height, image.Threshold, transform, size, modules);
             var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size);
+            var cornerAgreement = CornerAgreement(modules, size);
             status = GridRead.Decode<BothWays<ProjectiveGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out _);
             if (IsSettled(status))
                 return status;
+            // The fast effort's rule: this grid lies on the symbol, so the search ends with the grids around it
+            if (image.Fast && confirmed.Size == 0 && cornerAgreement >= MinConfirmedCornerAgreement
+                && Math.Min(uLength, vLength) >= MinConfirmedModuleLength
+                && Math.Max(rowTiming.WorstOffset(), columnTiming.WorstOffset()) < MaxConfirmedTimingOffset)
+            {
+                MapPlane(plane, 3.5, 3.5, out var middleX, out var middleY);
+                MapPlane(plane, 4.0, 3.5, out var uAheadX, out var uAheadY);
+                MapPlane(plane, 3.0, 3.5, out var uBehindX, out var uBehindY);
+                MapPlane(plane, 3.5, 4.0, out var vAheadX, out var vAheadY);
+                MapPlane(plane, 3.5, 3.0, out var vBehindX, out var vBehindY);
+                confirmed = new ConfirmedGrid(size, (float)middleX, (float)middleY, (float)(uAheadX - uBehindX), (float)(uAheadY - uBehindY), (float)(vAheadX - vBehindX), (float)(vAheadY - vBehindY));
+            }
         }
         return status;
     }
@@ -430,6 +464,17 @@ internal static partial class MicroQRImageDecoder
         }
 
         /// <summary>Adds what the walk measured as points for a fit: each boundary on the middle of its row, and each dark module's outer edge on the symbol's edge.</summary>
+        /// <summary>The farthest, in modules, a boundary or a dark module's outer edge of the last walk lies off the plane it was walked on.</summary>
+        public readonly double WorstOffset()
+        {
+            var worst = 0.0;
+            for (var i = 0; i < _boundaryCount; i++)
+                worst = Math.Max(worst, Math.Abs(_boundaries[i] - (7 + i)));
+            for (var i = 0; i < _darkCount; i++)
+                worst = Math.Max(worst, Math.Abs(_darkEdge[i]));
+            return worst;
+        }
+
         public readonly void AddPoints(ReadOnlySpan<double> plane, bool alongRow, Span<double> sourceX, Span<double> sourceY, Span<double> targetX, Span<double> targetY, ref int count)
         {
             for (var i = 0; i < _boundaryCount; i++)

@@ -1,0 +1,14 @@
+# Planted faults for the fast effort's rule that ends a Micro QR search at a computed grid that lies on the symbol and does not read (microqr-decoder.md):
+# the rule at the standard effort too and never, the search going on after it, the grids around the confirmed one not tried, and each of the module length, the corner agreement and the timing offset moved each way.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/microqr-confirmed-grid.tsv <out-dir> --filter "/*/*/MicroQR*Test/*"
+MF-standard-too	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	if (image.Fast && confirmed.Size == 0 && cornerAgreement	if (confirmed.Size == 0 && cornerAgreement
+MF-never	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	if (image.Fast && confirmed.Size == 0 && cornerAgreement	if (false && confirmed.Size == 0 && cornerAgreement
+MF-search-goes-on	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	            if (confirmed.Size != 0)␤	            if (false && confirmed.Size != 0)␤
+MF-length-below	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.3;
+MF-length-above	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.7;
+MF-corner-59	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const int MinConfirmedCornerAgreement = 60;	internal const int MinConfirmedCornerAgreement = 59;
+MF-corner-61	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const int MinConfirmedCornerAgreement = 60;	internal const int MinConfirmedCornerAgreement = 61;
+MF-timing-not-asked	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MaxConfirmedTimingOffset = 0.25;	internal const double MaxConfirmedTimingOffset = 10;
+MF-timing-narrow	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MaxConfirmedTimingOffset = 0.25;	internal const double MaxConfirmedTimingOffset = 0.15;
+MF-no-grids-around	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	                return DecodeAroundConfirmedGrid(image, finder, confirmed, modules, destination, out charsWritten, out info, ref best);	                return best.Report(out charsWritten, out info);
