@@ -357,6 +357,8 @@ public class FinderConfirmationTest
     /// <summary>Fails every candidate, recording each with what a full sweep of the image it came from says of it, the scans' lists holding <paramref name="capacity"/> candidates.</summary>
     private readonly struct RecordingDecoder(List<Decoded> calls, int capacity) : ISymbolsDecoder<RecordedInfo, RecordedInfo>
     {
+        public bool Fast => false;
+
         public List<Decoded> Calls => calls;
 
         public RecordedInfo NotDetected => new(DecodeStatus.NotDetected);

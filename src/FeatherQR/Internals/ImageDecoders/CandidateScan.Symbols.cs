@@ -249,7 +249,7 @@ internal static partial class CandidateScan
         Span<int> histogram = stackalloc int[Binarizer.HistogramBins];
         decoder.FillHistogram(luminance, histogram);
         var positiveThreshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out var positiveGrey);
-        var noFinder = DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(luminance, width, height, positiveThreshold, positiveGrey), strided, swept, sweepOnly: false, SharedRowHits.Positive);
+        var noFinder = DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(luminance, width, height, positiveThreshold, positiveGrey, decoder.Fast), strided, swept, sweepOnly: false, SharedRowHits.Positive);
         if (search.IsFull)
             return;
 
@@ -257,7 +257,7 @@ internal static partial class CandidateScan
         LuminanceInverter.Invert(luminance, inverted);
         Binarizer.InvertHistogram(histogram);
         var negativeThreshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out var negativeGrey);
-        var invertedNoFinder = DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, negativeThreshold, negativeGrey), strided, swept, sweepOnly: false, SharedRowHits.Negative);
+        var invertedNoFinder = DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, negativeThreshold, negativeGrey, decoder.Fast), strided, swept, sweepOnly: false, SharedRowHits.Negative);
         if (search.IsFull)
             return;
 
@@ -280,7 +280,7 @@ internal static partial class CandidateScan
                     histogram[LocalBinarizer.Dark] = darkCount;
                     histogram[LocalBinarizer.Light] = inverted.Length - darkCount;
                     var threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out var grey);
-                    DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, threshold, grey), strided, swept, sweepOnly: false, SharedRowHits.RegionalPositive + polarity);
+                    DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, threshold, grey, decoder.Fast), strided, swept, sweepOnly: false, SharedRowHits.RegionalPositive + polarity);
                 }
             }
             finally
@@ -290,12 +290,12 @@ internal static partial class CandidateScan
         }
 
         if (noFinder && !search.IsFull && ImageDecodePasses.TryMidpoint(positiveThreshold, positiveGrey, out var positiveMidpoint))
-            DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(luminance, width, height, positiveMidpoint, positiveGrey), strided, swept, sweepOnly: true, reading: -1);
+            DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(luminance, width, height, positiveMidpoint, positiveGrey, decoder.Fast), strided, swept, sweepOnly: true, reading: -1);
         if (invertedNoFinder && !search.IsFull && ImageDecodePasses.TryMidpoint(negativeThreshold, negativeGrey, out var negativeMidpoint))
         {
             // The regional pass wrote its binarization into this buffer
             LuminanceInverter.Invert(luminance, inverted);
-            DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, negativeMidpoint, negativeGrey), strided, swept, sweepOnly: true, reading: -1);
+            DecodeSymbolsOfReading<TDecoder, TInfo, TResult>(ref decoder, ref search, new ImageView(inverted, width, height, negativeMidpoint, negativeGrey, decoder.Fast), strided, swept, sweepOnly: true, reading: -1);
         }
     }
 

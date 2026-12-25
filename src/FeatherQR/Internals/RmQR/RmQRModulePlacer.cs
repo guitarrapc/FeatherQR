@@ -498,6 +498,8 @@ internal static partial class RmQRModulePlacer
         public byte[] FunctionTemplate => _functionTemplate;
         private byte[]? _templateM;
         private byte[]? _templateH;
+        private byte[]? _fixedMask;
+        private int _fixedCount;
 
         public Layout(byte[] functionTemplate, ushort[] index, ushort[] rowCol, byte[] masks, PairSegment[] pairs, BlockSegment[] blocks, RunSegment[] runs, int[] singles, byte[] reverseIndex)
         {
@@ -524,6 +526,40 @@ internal static partial class RmQRModulePlacer
             Volatile.Write(ref slot, t);
             return t;
         }
+
+        /// <summary>1 where a module is fixed by the version: a function module <see cref="PlaceFormat"/> does not write. <paramref name="count"/> is how many.</summary>
+        public byte[] GetFixedMask(RmQRVersion version, out int count)
+        {
+            var mask = Volatile.Read(ref _fixedMask);
+            if (mask is null)
+            {
+                var height = RmQRConstants.GetHeight(version);
+                var width = RmQRConstants.GetWidth(version);
+                // The format modules are the ones the placer writes, over a buffer of a value it never writes
+                const byte Unwritten = 2;
+                var written = new byte[width * height];
+                written.AsSpan().Fill(Unwritten);
+                PlaceFormat(written, version, RmQREccLevel.M, height, width);
+                mask = new byte[width * height];
+                var fixedCount = 0;
+                for (var row = 0; row < height; row++)
+                {
+                    for (var col = 0; col < width; col++)
+                    {
+                        if (written[row * width + col] == Unwritten && IsFunctionModule(version, row, col))
+                        {
+                            mask[row * width + col] = 1;
+                            fixedCount++;
+                        }
+                    }
+                }
+                // The count before the mask: a reader that sees the mask sees its count
+                Volatile.Write(ref _fixedCount, fixedCount);
+                Volatile.Write(ref _fixedMask, mask);
+            }
+            count = Volatile.Read(ref _fixedCount);
+            return mask;
+        }
     }
 
     private static readonly Layout?[] layouts = new Layout?[RmQRConstants.VersionCount + 1];
@@ -532,6 +568,12 @@ internal static partial class RmQRModulePlacer
     /// The version's function modules painted, row-major over its width, format modules 0: what the image decoder expects along the symbol's edges.
     /// </summary>
     internal static ReadOnlySpan<byte> GetFunctionTemplate(RmQRVersion version) => GetLayout(version).FunctionTemplate;
+
+    /// <summary>
+    /// 1 where the version fixes a module, row-major over its width: the function modules but the two format words. <paramref name="count"/> is how many.
+    /// The image decoder compares a sampled grid with <see cref="GetFunctionTemplate"/> on these.
+    /// </summary>
+    internal static ReadOnlySpan<byte> GetFixedModuleMask(RmQRVersion version, out int count) => GetLayout(version).GetFixedMask(version, out count);
 
     private static Layout GetLayout(RmQRVersion version)
     {

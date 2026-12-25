@@ -1,0 +1,17 @@
+# Planted faults for the fast effort's rule that ends an rMQR candidate at a grid that is the symbol's and fails at its data (rmqr-decoder.md):
+# the rule at the standard effort too and never, the decodes it leaves, the module length and the edge offset each way, the edges not asked or asked one way only, and the share of fixed modules each way.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/rmqr-confirmed-grid.tsv <out-dir> --filter "/*/*/RmQR*Test/*"
+RC-standard-too	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (image.Fast && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid	if (status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid
+RC-never	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (image.Fast && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid	if (false && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid
+RC-leaves-none	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const int DecodesLeftAfterConfirmedGrid = 1;	internal const int DecodesLeftAfterConfirmedGrid = 0;
+RC-leaves-two	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const int DecodesLeftAfterConfirmedGrid = 1;	internal const int DecodesLeftAfterConfirmedGrid = 2;
+RC-length-below	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const float MinConfirmedModuleLength = 2f;	internal const float MinConfirmedModuleLength = 1.9f;
+RC-length-above	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const float MinConfirmedModuleLength = 2f;	internal const float MinConfirmedModuleLength = 2.1f;
+RC-edges-not-asked	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	            && FixedEdgesLieOnGrid(image, transform, symbolWidth, symbolHeight))	            && (true || FixedEdgesLieOnGrid(image, transform, symbolWidth, symbolHeight)))
+RC-edge-offset-wide	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const float MaxFixedEdgeOffset = 0.25f;	internal const float MaxFixedEdgeOffset = 0.35f;
+RC-edge-offset-narrow	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const float MaxFixedEdgeOffset = 0.25f;	internal const float MaxFixedEdgeOffset = 0.15f;
+RC-along-not-counted	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	NineInTenOn(alongCount, alongOff) && NineInTenOn(acrossCount, acrossOff)	NineInTenOn(acrossCount, acrossOff)
+RC-across-not-counted	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	NineInTenOn(alongCount, alongOff) && NineInTenOn(acrossCount, acrossOff)	NineInTenOn(alongCount, alongOff)
+RC-share-nineteen	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const int FixedModulesPerDiffering = 20;	internal const int FixedModulesPerDiffering = 19;
+RC-share-twenty-one	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	internal const int FixedModulesPerDiffering = 20;	internal const int FixedModulesPerDiffering = 21;

@@ -114,6 +114,8 @@ internal static partial class MicroQRImageDecoder
     /// <summary>This decoder's part of the shared candidate scan: a candidate's decode (<see cref="DecodeCandidate"/>), the corners of its results, and what a symbol of every symbol's read is returned as.</summary>
     internal readonly struct CandidateDecoder : ISymbolsDecoder<MicroQRCodeDecodeInfo, MicroQRCodeDecodeResult>
     {
+        public bool Fast => false;
+
         public int MaxChars => MicroQRMatrixDecoder.GetMaxCharCount(MicroQRVersion.M4);
 
         public MicroQRCodeDecodeResult Result(string text, in MicroQRCodeDecodeInfo info) => new(text, info);

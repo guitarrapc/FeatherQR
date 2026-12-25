@@ -22,6 +22,8 @@ public class CandidateScanTest
     /// </summary>
     private readonly struct ScriptedDecoder(Dictionary<float, Outcome> outcomes, List<int> calls, List<bool> freshResults, int moduleBufferLength, List<int> moduleLengths, List<int> moduleBufferRequests) : ICandidateDecoder<ScriptedInfo>
     {
+        public bool Fast => false;
+
         public ScriptedInfo NotDetected => new(-1, DecodeStatus.NotDetected, default);
 
         public int ModuleBufferLength
@@ -307,6 +309,8 @@ public class CandidateScanTest
     /// </summary>
     private readonly struct QueuedDecoder(Queue<DecodeStatus> outcomes, List<(float X, float Y)> calls) : ICandidateDecoder<ScriptedInfo>
     {
+        public bool Fast => false;
+
         public ScriptedInfo NotDetected => new(-1, DecodeStatus.NotDetected, default);
 
         public int ModuleBufferLength => 64;

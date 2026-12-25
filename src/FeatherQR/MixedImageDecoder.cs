@@ -207,6 +207,8 @@ internal static class MixedImageDecoder
     /// </summary>
     private readonly struct SingleFinderDecoder(QRCodeDecodeResult[] standard, int standardCount, int[] histogram) : ISymbolsDecoder<SingleFinderInfo, SymbolDecodeResult>
     {
+        public bool Fast => false;
+
         private static MicroQRImageDecoder.CandidateDecoder Micro => default;
 
         private static RmQRImageDecoder.CandidateDecoder Rmqr => default;
