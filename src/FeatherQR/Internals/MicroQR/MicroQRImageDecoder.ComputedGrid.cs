@@ -39,14 +39,14 @@ internal static partial class MicroQRImageDecoder
     private const int MaxFitPoints = 4 + 2 * MaxTimingBoundaries + 2 * MaxTimingDarkModules;
 
     /// <summary>
-    /// A computed grid that lies on the symbol and did not read: its size in modules, 0 for none, the finder's centre on its plane, and its two module vectors there.
+    /// A computed grid that lies on the symbol and did not read: its size in modules, 0 for none, the finder's centre on its plane, its two module vectors there, and its format word where that is known.
     /// </summary>
     /// <remarks>
     /// It lies on the symbol when at least <see cref="MinConfirmedCornerAgreement"/> of its finder corner's 64 modules read as a finder's, its seed modules are <see cref="MinConfirmedModuleLength"/> pixels or longer,
     /// and every boundary and edge its last timing walk measured lies within <see cref="MaxConfirmedTimingOffset"/> of a module of the grid.
-    /// Asked only at <see cref="ImageDecodeEffort.Fast"/>.
+    /// A symbol whose timing patterns end short of its edge can confirm a grid of a smaller size. Its format word names another size then, so its format is not known.
     /// </remarks>
-    internal readonly record struct ConfirmedGrid(int Size, float X, float Y, float UX, float UY, float VX, float VY);
+    internal readonly record struct ConfirmedGrid(int Size, float X, float Y, float UX, float UY, float VX, float VY, MicroQRKnownFormat Format);
 
     /// <summary>The fewest of the finder corner's 64 modules that read as a finder's in a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const int MinConfirmedCornerAgreement = 60;
@@ -154,11 +154,12 @@ internal static partial class MicroQRImageDecoder
             PerspectiveGridSampler.Sample(image.Luminance, image.Width, image.Height, image.Threshold, transform, size, modules);
             var grid = new BothWays<ProjectiveGrid>(new ProjectiveGrid(transform), size);
             var cornerAgreement = CornerAgreement(modules, size);
+            var format = MicroQRMatrixDecoder.KnownFormat(modules, size);
             status = GridRead.Decode<BothWays<ProjectiveGrid>, MicroQRCodeDecodeInfo>(ref grid, image, modules, destination, out charsWritten, out info, ref best, out _, out _);
             if (IsSettled(status))
                 return status;
-            // The fast effort's rule: this grid lies on the symbol, so the search ends with the grids around it
-            if (image.Fast && confirmed.Size == 0 && cornerAgreement >= MinConfirmedCornerAgreement
+            // This grid lies on the symbol, so its format word is the one the search's grids have to read
+            if (confirmed.Size == 0 && cornerAgreement >= MinConfirmedCornerAgreement
                 && Math.Min(uLength, vLength) >= MinConfirmedModuleLength
                 && Math.Max(rowTiming.WorstOffset(), columnTiming.WorstOffset()) < MaxConfirmedTimingOffset)
             {
@@ -167,7 +168,7 @@ internal static partial class MicroQRImageDecoder
                 MapPlane(plane, 3.0, 3.5, out var uBehindX, out var uBehindY);
                 MapPlane(plane, 3.5, 4.0, out var vAheadX, out var vAheadY);
                 MapPlane(plane, 3.5, 3.0, out var vBehindX, out var vBehindY);
-                confirmed = new ConfirmedGrid(size, (float)middleX, (float)middleY, (float)(uAheadX - uBehindX), (float)(uAheadY - uBehindY), (float)(vAheadX - vBehindX), (float)(vAheadY - vBehindY));
+                confirmed = new ConfirmedGrid(size, (float)middleX, (float)middleY, (float)(uAheadX - uBehindX), (float)(uAheadY - uBehindY), (float)(vAheadX - vBehindX), (float)(vAheadY - vBehindY), format);
             }
         }
         return status;
