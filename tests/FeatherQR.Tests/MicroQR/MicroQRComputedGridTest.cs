@@ -302,6 +302,42 @@ public class MicroQRComputedGridTest
     }
 
     /// <summary>
+    /// Some format words read in the other direction are three bits from another word of the same size (M3-L masks 1 and 3, M3-M masks 0 and 2, M4-M mask 2 with M4-Q mask 3).
+    /// With those three modules inverted, which the format information corrects, the symbol reads another word exactly in the direction it does not lie in. The format is not known then, and the bowed symbol is still read at both efforts.
+    /// </summary>
+    [Test]
+    [Arguments("NQWIBXSZPBW", MicroQREccLevel.L, 0b011000100000000, false)]
+    [Arguments("BRQLXXMAO", MicroQREccLevel.M, 0b000000001000110, false)]
+    [Arguments("OWCBFFQPDNSMAD", MicroQREccLevel.M, 0b000000110001000, false)]
+    [Arguments("XXLEFQUZVS", MicroQREccLevel.Q, 0b000100011000000, false)]
+    [Arguments("BRQLXXMAO", MicroQREccLevel.M, 0b000000001000110, true)]
+    [Arguments("XXLEFQUZVS", MicroQREccLevel.Q, 0b000100011000000, true)]
+    public async Task SymbolReadingAnotherWordTheOtherWay_IsRead(string text, MicroQREccLevel level, int invertedWordBits, bool mirrored)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        // Bits 14 to 7 along row 8 from column 1, bits 6 to 0 up column 8 from row 7
+        bool Inverted(int row, int column)
+            => (row == 8 && column is >= 1 and <= 8 && (invertedWordBits >> (15 - column) & 1) != 0)
+                || (column == 8 && row is >= 1 and <= 7 && (invertedWordBits >> (row - 1) & 1) != 0);
+        var modules = new byte[size * size];
+        for (var i = 0; i < modules.Length; i++)
+            modules[i] = (byte)(data[i / size, i % size] != Inverted(i / size, i % size) ? 1 : 0);
+        await Assert.That(MicroQRCodeDecoder.TryDecode(modules, size, out _, out _)).IsTrue().Because("premise: the format information corrects");
+        await Assert.That(MicroQRMatrixDecoder.HasExactFormat(modules, new TransposedModules<MatrixModules>(new MatrixModules(size)), size)).IsTrue().Because("premise: the other direction reads a word exactly");
+        var photograph = CameraRenderer.Render((row, column) => modules[mirrored ? column * size + row : row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(5f, 30f, 45f, 0f, BowModules: 2f, BlurSigma: 0.5f));
+
+        var confirmed = Confirmed(photograph, size, fast: true, out _);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var fastText, out _, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+        var standard = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var standardText, out _);
+
+        await Assert.That(confirmed.Size).IsEqualTo(size).Because("premise: the computed grid is confirmed and does not read");
+        await Assert.That((fast, fastText)).IsEqualTo((true, text));
+        await Assert.That((standard, standardText)).IsEqualTo((true, text));
+        await Assert.That(confirmed.Format.IsKnown).IsFalse();
+    }
+
+    /// <summary>
     /// A symbol whose timing patterns both lost their last dark module confirms a grid two modules short, whose format word names another size. The format is not known then, and the search reads the symbol at its own size.
     /// </summary>
     [Test]
