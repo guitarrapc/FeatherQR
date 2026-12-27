@@ -41,6 +41,13 @@ internal static class MicroQRFormatInformationDecoder
         return true;
     }
 
+    /// <summary>Whether <paramref name="raw"/> decodes to the candidate <paramref name="word"/>, one of the 32.</summary>
+    public static bool DecodesTo(ushort raw, ushort word)
+    {
+        var entry = raw < nearest.Length ? nearest[raw] : NoCandidate;
+        return entry != NoCandidate && (entry & 31) == nearest[word];
+    }
+
     private const byte NoCandidate = 0xFF;
 
     /// <summary>

@@ -259,12 +259,12 @@ public class MicroQRComputedGridTest
         return confirmed;
     }
 
-    /// <summary>At the fast effort a computed grid that lies on a symbol whose data does not correct is confirmed, with the symbol's size and its finder's centre. At the standard effort no grid is.</summary>
+    /// <summary>A computed grid that lies on a symbol whose data does not correct is confirmed at either effort, with the symbol's size, its finder's centre and its format word.</summary>
     [Test]
     [Arguments(0f, 0f)]
     [Arguments(30f, 20f)]
     [Arguments(45f, 100f)]
-    public async Task DamagedSymbol_AtTheFastEffort_ConfirmsItsGrid(float tiltDegrees, float rollDegrees)
+    public async Task DamagedSymbol_ConfirmsItsGrid(float tiltDegrees, float rollDegrees)
     {
         var photograph = Damaged(6f, tiltDegrees, rollDegrees, out var size);
 
@@ -274,9 +274,146 @@ public class MicroQRComputedGridTest
         await Assert.That(fastStatus).IsNotEqualTo(DecodeStatus.Success);
         await Assert.That(standardStatus).IsEqualTo(fastStatus);
         await Assert.That(fast.Size).IsEqualTo(size);
-        await Assert.That(standard.Size).IsEqualTo(0);
+        await Assert.That(standard).IsEqualTo(fast);
+        await Assert.That(fast.Format).IsEqualTo(new MicroQRKnownFormat(FormatWord("HELLO WORLD"), Transposed: false));
         var (x, y) = photograph.ToPixel(3.5f, 3.5f);
         await Assert.That(Math.Sqrt((fast.X - x) * (fast.X - x) + (fast.Y - y) * (fast.Y - y)) / 6).IsLessThan(0.25).Because("the confirmed centre is the finder's");
+    }
+
+    /// <summary>
+    /// A confirmed grid knows the format when one reading direction gives a word exactly: transposed for a mirrored symbol, and neither with a bit of the word inverted.
+    /// </summary>
+    [Test]
+    [Arguments(false, false, true)]
+    [Arguments(true, false, true)]
+    [Arguments(false, true, false)]
+    [Arguments(true, true, false)]
+    public async Task ConfirmedGrid_KnowsTheFormat_OnlyFromAnExactWord(bool mirrored, bool wordDamaged, bool known)
+    {
+        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        bool Drawn(int row, int column) => data[row, column] != ((row >= 9 && column >= 9) || (wordDamaged && row == 8 && column == 3));
+        var photograph = CameraRenderer.Render((row, column) => mirrored ? Drawn(column, row) : Drawn(row, column), size, size, QuietZone, new CameraRenderer.Shot(6f, 30f, 45f, 20f));
+
+        var confirmed = Confirmed(photograph, size, fast: false, out _);
+
+        await Assert.That(confirmed.Size).IsEqualTo(size);
+        await Assert.That(confirmed.Format).IsEqualTo(known ? new MicroQRKnownFormat(FormatWord("HELLO WORLD"), mirrored) : default);
+    }
+
+    /// <summary>
+    /// Some format words read in the other direction are three bits from another word of the same size (M3-L masks 1 and 3, M3-M masks 0 and 2, M4-M mask 2 with M4-Q mask 3).
+    /// With those three modules inverted, which the format information corrects, the symbol reads another word exactly in the direction it does not lie in. The format is not known then, and the bowed symbol is still read at both efforts.
+    /// </summary>
+    [Test]
+    [Arguments("NQWIBXSZPBW", MicroQREccLevel.L, 0b011000100000000, false)]
+    [Arguments("BRQLXXMAO", MicroQREccLevel.M, 0b000000001000110, false)]
+    [Arguments("OWCBFFQPDNSMAD", MicroQREccLevel.M, 0b000000110001000, false)]
+    [Arguments("XXLEFQUZVS", MicroQREccLevel.Q, 0b000100011000000, false)]
+    [Arguments("BRQLXXMAO", MicroQREccLevel.M, 0b000000001000110, true)]
+    [Arguments("XXLEFQUZVS", MicroQREccLevel.Q, 0b000100011000000, true)]
+    public async Task SymbolReadingAnotherWordTheOtherWay_IsRead(string text, MicroQREccLevel level, int invertedWordBits, bool mirrored)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        // Bits 14 to 7 along row 8 from column 1, bits 6 to 0 up column 8 from row 7
+        bool Inverted(int row, int column)
+            => (row == 8 && column is >= 1 and <= 8 && (invertedWordBits >> (15 - column) & 1) != 0)
+                || (column == 8 && row is >= 1 and <= 7 && (invertedWordBits >> (row - 1) & 1) != 0);
+        var modules = new byte[size * size];
+        for (var i = 0; i < modules.Length; i++)
+            modules[i] = (byte)(data[i / size, i % size] != Inverted(i / size, i % size) ? 1 : 0);
+        await Assert.That(MicroQRCodeDecoder.TryDecode(modules, size, out _, out _)).IsTrue().Because("premise: the format information corrects");
+        await Assert.That(MicroQRMatrixDecoder.HasExactFormat(modules, new TransposedModules<MatrixModules>(new MatrixModules(size)), size)).IsTrue().Because("premise: the other direction reads a word exactly");
+        var photograph = CameraRenderer.Render((row, column) => modules[mirrored ? column * size + row : row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(5f, 30f, 45f, 0f, BowModules: 2f, BlurSigma: 0.5f));
+
+        var confirmed = Confirmed(photograph, size, fast: true, out _);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var fastText, out _, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+        var standard = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var standardText, out _);
+
+        await Assert.That(confirmed.Size).IsEqualTo(size).Because("premise: the computed grid is confirmed and does not read");
+        await Assert.That((fast, fastText)).IsEqualTo((true, text));
+        await Assert.That((standard, standardText)).IsEqualTo((true, text));
+        await Assert.That(confirmed.Format.IsKnown).IsFalse();
+    }
+
+    /// <summary>
+    /// A symbol whose timing patterns both lost their last dark module confirms a grid two modules short, whose format word names another size. The format is not known then, and the search reads the symbol at its own size.
+    /// </summary>
+    [Test]
+    [Arguments("MICRO QR M4 TEST")]
+    [Arguments("HELLO WORLD")]
+    public async Task SymbolWithShortTimingPatterns_IsReadBySearch(string text)
+    {
+        var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        var photograph = CameraRenderer.Render((row, column) => data[row, column] && !(row == 0 && column == size - 1) && !(column == 0 && row == size - 1), size, size, QuietZone, new CameraRenderer.Shot(6f, RollDegrees: 20f));
+        var confirmed = Confirmed(photograph, size, fast: false, out _);
+        await Assert.That(confirmed.Size).IsEqualTo(size - 2).Because("premise: the grid confirmed is not the symbol's size");
+        await Assert.That(confirmed.Format.IsKnown).IsFalse();
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>
+    /// With a known format a grid decodes only when it reads that word in that direction, a readable grid included. Any other grid fails its format information and leaves the result as it was.
+    /// </summary>
+    [Test]
+    [Arguments(false, false, true, true)]
+    [Arguments(true, true, true, true)]
+    [Arguments(false, true, true, false)]
+    [Arguments(true, false, true, false)]
+    [Arguments(false, false, false, false)]
+    [Arguments(true, true, false, false)]
+    public async Task GridWithAKnownFormat_ReadsOnlyThatWordInThatDirection(bool mirrored, bool knownTransposed, bool knownWord, bool reads)
+    {
+        const string Text = "HELLO WORLD";
+        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var size = data.Size;
+        var modules = new byte[size * size];
+        for (var i = 0; i < modules.Length; i++)
+            modules[i] = (byte)((mirrored ? data[i % size, i / size] : data[i / size, i % size]) ? 1 : 0);
+        // One pixel a module, the symbol filling the image
+        var luminance = Array.ConvertAll(modules, module => module != 0 ? (byte)0 : (byte)255);
+        // Another mask's word: the lowest bits of a word's index are its mask
+        var word = FormatWord(Text);
+        var index = Enumerable.Range(0, MicroQRConstants.FormatWordCount).Single(i => MicroQRConstants.GetFormatWord(i) == word);
+        var known = new MicroQRKnownFormat(knownWord ? word : MicroQRConstants.GetFormatWord(index ^ 1), knownTransposed);
+
+        var (status, text, corner, kept) = Decode();
+
+        await Assert.That(status).IsEqualTo(reads ? DecodeStatus.Success : DecodeStatus.FormatInformationInvalid);
+        await Assert.That(text).IsEqualTo(reads ? Text : string.Empty);
+        await Assert.That(kept).IsEqualTo(DecodeStatus.DataUncorrectable);
+        // The symbol's top right corner: the grid's bottom left when it reads transposed
+        if (reads)
+            await Assert.That((corner.X, corner.Y)).IsEqualTo(mirrored ? (0f, size) : (size, 0f));
+
+        (DecodeStatus Status, string Text, ImagePoint TopRight, DecodeStatus Kept) Decode()
+        {
+            var image = new ImageView(luminance, size, size, 128, default);
+            var grid = new MicroQRImageDecoder.BothWays<MicroQRImageDecoder.AffineGrid>(new MicroQRImageDecoder.AffineGrid(0f, 0f, 1f, 0f, 0f, 1f), size, known);
+            var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
+            best.Other(DecodeStatus.DataUncorrectable, 0, default);
+            var destination = new char[64];
+            var result = grid.Decode(modules, image, destination, out var written, out var info, ref best);
+            return (result, new string(destination, 0, written), info.Corners.TopRight, best.Status);
+        }
+    }
+
+    /// <summary>The symbol's format word at level L, as the generator placed it: along row 8, then up column 8.</summary>
+    private static ushort FormatWord(string text)
+    {
+        var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var word = 0;
+        for (var column = 1; column <= 8; column++)
+            word = word << 1 | (data[8, column] ? 1 : 0);
+        for (var row = 7; row >= 1; row--)
+            word = word << 1 | (data[row, 8] ? 1 : 0);
+        return (ushort)word;
     }
 
     /// <summary>A grid that reads is not confirmed: the rule is for a grid that does not read.</summary>
@@ -358,17 +495,53 @@ public class MicroQRComputedGridTest
     }
 
     /// <summary>
-    /// What the fast effort gives up: a symbol with more modules inverted than its level corrects, which the standard effort's search reads through a grid a fraction of a module off the symbol.
-    /// At the fast effort the confirmed grid ends the search, and the symbol is not read.
+    /// The standard effort's search ends with the variants of the confirmed grid: a bowed symbol that no grid of the search reads is read through one of them.
     /// </summary>
     [Test]
-    public async Task SymbolDamagedPastItsLevel_ReadByTheSearch_IsNotReadAtTheFastEffort()
+    [Arguments("HELLO", 5f, 20f, 2f)]
+    [Arguments("HELLO WORLD", 5f, 0f, 2f)]
+    [Arguments("HELLO WORLD", 4f, 0f, 1.5f)]
+    public async Task BowedSymbol_AtTheStandardEffort_ReadsThroughAGridAroundItsConfirmedGrid(string text, float pixelsPerModule, float rollDegrees, float bowModules)
     {
-        var data = MicroQRCodeGenerator.Create("HELLO WORLD", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
+        var photograph = CameraRenderer.Render((row, column) => data[row, column], data.Size, data.Size, QuietZone, new CameraRenderer.Shot(pixelsPerModule, 30f, 45f, rollDegrees, BowModules: bowModules, BlurSigma: 0.5f));
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+    }
+
+    /// <summary>
+    /// The standard effort's search takes the symbol's format word and reading direction from a confirmed grid, and spends its attempts on grids that read that word.
+    /// These symbols, damaged past their level, read only through a frame that the search does not reach when it spends attempts on every grid that reads a format word, and the fast effort does not read them.
+    /// </summary>
+    [Test]
+    [Arguments("HELLO", 4f, 0f, 2, 4)]
+    [Arguments("HELLO", 4f, 20f, 2, 3)]
+    [Arguments("HELLO WORLD", 5f, 0f, 3, 4)]
+    [Arguments("HELLO WORLD", 5f, 20f, 3, 5)]
+    public async Task DamagedSymbol_AtTheStandardEffort_IsSearchedOnlyThroughItsFormatWord(string text, float pixelsPerModule, float rollDegrees, int inverted, int seed)
+    {
+        var (drawn, size) = Inverted(text, inverted, seed);
+        var photograph = CameraRenderer.Render((row, column) => drawn[row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(pixelsPerModule, 0f, 45f, rollDegrees, BlurSigma: 0.5f));
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out _, out _, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(read).IsTrue().Because($"{info.Status}");
+        await Assert.That(decoded).IsEqualTo(text);
+        await Assert.That(fast).IsFalse().Because("premise: no grid around the confirmed one reads the symbol");
+    }
+
+    /// <summary>A symbol at level L with <paramref name="count"/> modules inverted, none in the finder's corner or the timing patterns.</summary>
+    private static (byte[] Modules, int Size) Inverted(string text, int count, int seed)
+    {
+        var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
         var size = data.Size;
-        var random = new Random(3);
+        var random = new Random(seed);
         var flip = new bool[size * size];
-        for (var n = 0; n < 3;)
+        for (var n = 0; n < count;)
         {
             int r = random.Next(size), c = random.Next(size);
             if ((r < 9 && c < 9) || r == 0 || c == 0 || flip[r * size + c])
@@ -379,6 +552,17 @@ public class MicroQRComputedGridTest
         var drawn = new byte[size * size];
         for (var i = 0; i < drawn.Length; i++)
             drawn[i] = (byte)(data[i / size, i % size] != flip[i] ? 1 : 0);
+        return (drawn, size);
+    }
+
+    /// <summary>
+    /// What the fast effort gives up: a symbol with more modules inverted than its level corrects, which the standard effort's search reads through a grid a fraction of a module off the symbol.
+    /// At the fast effort the confirmed grid ends the search, and the symbol is not read.
+    /// </summary>
+    [Test]
+    public async Task SymbolDamagedPastItsLevel_ReadByTheSearch_IsNotReadAtTheFastEffort()
+    {
+        var (drawn, size) = Inverted("HELLO WORLD", 3, seed: 3);
         await Assert.That(MicroQRCodeDecoder.TryDecode(drawn, size, out _, out _)).IsFalse().Because("premise: the symbol as drawn does not correct");
         var photograph = CameraRenderer.Render((row, column) => drawn[row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(4f, 0f, 45f, 0f, BlurSigma: 0.5f));
 
