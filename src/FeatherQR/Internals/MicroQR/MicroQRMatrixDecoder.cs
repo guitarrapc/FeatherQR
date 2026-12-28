@@ -194,6 +194,25 @@ internal static class MicroQRMatrixDecoder
         => MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, modules), out var formatVersion, out _, out _)
             && formatVersion == MicroQRConstants.VersionFromSize(size);
 
+    /// <summary>
+    /// Whether the grid's format word names a size other than the grid's. It is read both ways, and the direction with fewer bits to correct says. On a tie either direction can. A word that decodes neither way names none.
+    /// </summary>
+    /// <remarks>
+    /// Any direction naming the grid's size is not enough: the word read the wrong way round often lies within three bits of another.
+    /// </remarks>
+    internal static bool FormatNamesAnotherSize(ReadOnlySpan<byte> pixels, int size)
+    {
+        var straight = new MatrixModules(size);
+        if (!MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, straight), out var straightVersion, out _, out _, out var straightDistance))
+            straightDistance = int.MaxValue;
+        if (!MicroQRFormatInformationDecoder.TryDecode(ReadFormatBits(pixels, new TransposedModules<MatrixModules>(straight)), out var transposedVersion, out _, out _, out var transposedDistance))
+            transposedDistance = int.MaxValue;
+        if (straightDistance == int.MaxValue && transposedDistance == int.MaxValue)
+            return false;
+        var version = MicroQRConstants.VersionFromSize(size);
+        return (straightDistance <= transposedDistance && straightVersion != version) || (transposedDistance <= straightDistance && transposedVersion != version);
+    }
+
     /// <summary>Whether the grid's format information decodes to <paramref name="word"/>, one of the 32.</summary>
     internal static bool ReadsFormat<TModules>(ReadOnlySpan<byte> pixels, in TModules modules, ushort word)
         where TModules : struct, IMicroQRModules

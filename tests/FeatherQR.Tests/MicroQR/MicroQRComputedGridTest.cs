@@ -338,24 +338,79 @@ public class MicroQRComputedGridTest
     }
 
     /// <summary>
-    /// A symbol whose timing patterns both lost their last dark module confirms a grid two modules short, whose format word names another size. The format is not known then, and the search reads the symbol at its own size.
+    /// A symbol whose timing patterns both lost their last dark module gives a grid two modules short, whose format word names the symbol's size and not the grid's. That grid is not confirmed, and the search reads the symbol at its own size at both efforts.
     /// </summary>
+    /// <param name="text">The text, at level L.</param>
+    /// <param name="invertedWordBits">Bits of the format word drawn inverted, within its error correction.</param>
     [Test]
-    [Arguments("MICRO QR M4 TEST")]
-    [Arguments("HELLO WORLD")]
-    public async Task SymbolWithShortTimingPatterns_IsReadBySearch(string text)
+    [Arguments("MICRO QR M4 TEST", 0)]
+    [Arguments("HELLO WORLD", 0)]
+    [Arguments("HELLO", 0)]
+    [Arguments("MICRO QR M4 TEST", 0b000000000100000)]
+    [Arguments("HELLO WORLD", 0b100000000000100)]
+    public async Task SymbolWithShortTimingPatterns_ConfirmsNoGrid_AndIsReadBySearch(string text, int invertedWordBits)
     {
         var data = MicroQRCodeGenerator.Create(text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0 });
         var size = data.Size;
-        var photograph = CameraRenderer.Render((row, column) => data[row, column] && !(row == 0 && column == size - 1) && !(column == 0 && row == size - 1), size, size, QuietZone, new CameraRenderer.Shot(6f, RollDegrees: 20f));
-        var confirmed = Confirmed(photograph, size, fast: false, out _);
-        await Assert.That(confirmed.Size).IsEqualTo(size - 2).Because("premise: the grid confirmed is not the symbol's size");
-        await Assert.That(confirmed.Format.IsKnown).IsFalse();
+        var photograph = CameraRenderer.Render((row, column) => data[row, column] != Inverted(row, column) && !(row == 0 && column == size - 1) && !(column == 0 && row == size - 1), size, size, QuietZone, new CameraRenderer.Shot(6f, RollDegrees: 20f));
 
-        var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info);
+        foreach (var effort in (ImageDecodeEffort[])[ImageDecodeEffort.Standard, ImageDecodeEffort.Fast])
+        {
+            var read = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, out var decoded, out var info, new ImageDecodeOptions { Effort = effort });
 
-        await Assert.That(read).IsTrue().Because($"{info.Status}");
-        await Assert.That(decoded).IsEqualTo(text);
+            await Assert.That(read).IsTrue().Because($"{effort}: {info.Status}");
+            await Assert.That(decoded).IsEqualTo(text);
+            await Assert.That(Confirmed(photograph, size, fast: effort == ImageDecodeEffort.Fast, out _).Size).IsEqualTo(0);
+        }
+
+        // Bits 14 to 7 along row 8 from column 1, bits 6 to 0 up column 8 from row 7
+        bool Inverted(int row, int column)
+            => (row == 8 && column is >= 1 and <= 8 && (invertedWordBits >> (15 - column) & 1) != 0)
+                || (column == 8 && row is >= 1 and <= 7 && (invertedWordBits >> (row - 1) & 1) != 0);
+    }
+
+    /// <summary>
+    /// A grid's format names another size when the direction that lies nearer a format word does, and on a tie when either does. Every 15-bit word at every size, against the distance to each of the 32 words both ways.
+    /// </summary>
+    [Test]
+    public async Task FormatNamesAnotherSize_FollowsTheNearerDirection()
+    {
+        var wrong = new List<string>();
+        foreach (var size in (int[])[11, 13, 15, 17])
+        {
+            var modules = new byte[size * size];
+            for (var word = 0; word < 1 << 15; word++)
+            {
+                var reversed = 0;
+                for (var bit = 0; bit < 15; bit++)
+                {
+                    var dark = word >> bit & 1;
+                    reversed |= dark << (14 - bit);
+                    // Bits 14 to 7 along row 8 from column 1, bits 6 to 0 up column 8 from row 7
+                    modules[bit >= 7 ? 8 * size + 15 - bit : (bit + 1) * size + 8] = (byte)dark;
+                }
+                var (straightDistance, straightSize) = Nearest(word);
+                var (reversedDistance, reversedSize) = Nearest(reversed);
+                var nearest = Math.Min(straightDistance, reversedDistance);
+                var expected = nearest <= 3 && ((straightDistance == nearest && straightSize != size) || (reversedDistance == nearest && reversedSize != size));
+                if (MicroQRMatrixDecoder.FormatNamesAnotherSize(modules, size) != expected)
+                    wrong.Add($"{size}:{word:X4}");
+            }
+        }
+        await Assert.That(wrong.Count).IsEqualTo(0).Because(string.Join(' ', wrong.Take(5)));
+
+        static (int Distance, int Size) Nearest(int word)
+        {
+            var (distance, size) = (16, 0);
+            for (var i = 0; i < MicroQRConstants.FormatWordCount; i++)
+            {
+                var d = System.Numerics.BitOperations.PopCount((uint)(word ^ MicroQRConstants.GetFormatWord(i)));
+                // Symbol numbers 0; 1, 2; 3, 4; 5 to 7 are M1 to M4
+                if (d < distance)
+                    (distance, size) = (d, (i >> 2) switch { 0 => 11, 1 or 2 => 13, 3 or 4 => 15, _ => 17 });
+            }
+            return (distance, size);
+        }
     }
 
     /// <summary>
