@@ -41,14 +41,14 @@ Shared primitives (`Internals`, `Internals.BinaryEncoders`, `Internals.BinaryDec
 
 Per-symbology pipelines (`Internals.StandardQR`, `Internals.MicroQR`, `Internals.RmQR`) hold capacity, ECC and interleaving tables, version selection, indicator widths, format and version information, function pattern layout, data placement, masks, and symbol detection and sampling in images.
 
-The dependency rule is that shared code never references a symbology namespace, and symbology namespaces never reference each other. The read of every symbology composes the three, so it sits outside the internals, beside the public decoders ([every symbol of any symbology](#every-symbol-of-any-symbology)). `SymbologyDependencyTest` enforces the rule on the build of every target framework, with a source check for constants and `nameof`, which compile to no reference. A pinned local, a call through a function pointer and a constant spelled in a way the source check does not know get past it.
+The dependency rule is that shared code never references a symbology namespace, and symbology namespaces never reference each other. The read of every symbology composes the three, so it sits outside the internals, beside the public decoders ([every symbol of any symbology](#every-symbol-of-any-symbology)). `SymbologyDependencyTest` enforces the rule on the build of every target framework, with a source check for constants and `nameof`, which compile to no reference. A pinned local, a call through a function pointer and a constant spelled in a way the source check does not know get past it. The Micro QR and rMQR image decoders tell a Standard QR symbol's finders by a test their callers hand them (`ThreeFinderSymbolTest`, `StandardQRFinders`), for the same reason: the public decoders compose the symbologies, and the internals of one name no other ([single-finder candidate scan](#single-finder-candidate-scan)).
 
 The image decoders share these primitives in `Internals.ImageDecoders`:
 
 - `ImageDecodePasses`, `Binarizer`, `LocalBinarizer` and `RegionalRetry` run the [image decode passes](#image-decode-passes), so the three decoders share the order and the skips. Each decoder supplies its symbol pass as a struct (`ISymbolPass`), so the calls stay direct.
 - `FinderPatternFinder` is the 1:1:3:1:1 run-ratio scan and its cross-checks. Micro QR and rMQR take ranked candidates, most confirmed first, and Standard QR keeps its best-three selection. A cross-check line the ratio refuses is measured again by the distances between its same-polarity edges, which survive a ring printed or read too thick or too thin.
 - `FinderAxisEstimator` measures a lone finder's axes by an angular sweep of dark-light-dark runs and fits their sizes, and Micro QR and rMQR start every turned grid from its frames. The vector form measures the same floats as the scalar walk, because a difference in the last digit moves sampling points. Its walk runs only where no line of the sweep can leave the image. It is 128-bit on every target, because a 256-bit form ran no faster.
-- `CandidateScan`, `GridRead` and `SymbolGeometry` are the [single-finder candidate scan](#single-finder-candidate-scan). `FinderExtentProbe` and `SharedRowHits` serve the [read of every symbology](#every-symbol-of-any-symbology). `PerspectiveGridSampler` samples square grids only, so rMQR keeps its own sampler.
+- `CandidateScan`, `GridRead` and `SymbolGeometry` are the [single-finder candidate scan](#single-finder-candidate-scan). `StandardFinders` and `StandardFinderJudge` keep that scan off the finders of a Standard QR symbol. `FinderExtentProbe` and `SharedRowHits` serve the [read of every symbology](#every-symbol-of-any-symbology). `PerspectiveGridSampler` samples square grids only, so rMQR keeps its own sampler.
 - `AttemptStatus` and `SearchResult` choose which result a search of many attempts reports. A read, or a read too long for the destination, is terminal, and a verdict on the content settles the symbol.
   - Micro QR and rMQR report the failure that went furthest, since none of their many grids of one finder comes first. Their format words encode the symbol or the version, so a grid of the wrong size fails at the format information.
   - Standard QR reports the main path's attempt unless another attempt settles. Its format word does not encode the version, so a grid sampled at a guessed dimension can pass the format information by chance, and the furthest failure would report `DataUncorrectable` at a wrong version instead of `FormatInformationInvalid`.
@@ -112,8 +112,10 @@ Micro QR and rMQR read around a single finder and share how its candidates are s
 ```
 Symbol pass (Micro QR, rMQR)
 ├─ Strided finder scan ──> ranked candidates, most confirmed first ──> the first confirmed ones
-│  └─ Each, unless a read that did not fit lies around it
+│  └─ Each, unless a read that did not fit lies around it or it is a Standard QR symbol's finder met before
 │     └─ A result of its own ──> the decoder's grids, those it reads again by coverage through GridRead
+│        ──> before the search that costs most: a Standard QR symbol's finder, with two of the other candidates?
+│            yes ends the candidate, and the three are decoded in no later scan or pass
 │        ──> ends at a terminal result
 └─ Neither a read nor a read too long: full finder sweep, the same way, less any candidate equal to one
    the strided scan tried, unless that scan settled on a verdict
@@ -137,6 +139,12 @@ The scan has these rules:
 - A read too long or a verdict ends its candidate, because a later grid of that candidate could only read something else, at many times a read's cost.
 - Each candidate keeps its own result, so a read that did not fit on one candidate cannot end a later one early and hide a second symbol that fits.
 - A later candidate inside any symbol that read but did not fit is skipped. Symbols do not overlap, so it is a finder-like pattern in that symbol's data.
+- A Standard QR symbol's finders are not searched. Each is a finder to these decoders too, of a symbol that does not read, so it spends the whole search, several times what the rest of such an image takes to fail. Before the search that costs it most, a candidate's decode asks whether the candidate is a Standard QR symbol's finder with two of the eight candidates ranked first beside it (`StandardFinderJudge`). Micro QR asks when a searched grid first gets past its format information, before that grid's scale and perspective searches. rMQR asks after its axis-aligned frames and the frames of the finder's outline, before the square frames of the angular sweep. A yes ends the candidate with the result it has. The three finders are kept for the rest of the call (`StandardFinders`), and a later candidate within a module and a half of one, in the sweep or in another pass, is not decoded. It still takes its place among the eight, so the other candidates decoded are those decoded without the rule.
+- A symbol that reads before that point is not judged, so what already reads runs nothing new. A symbol that reads only in the search is judged first, which costs it the test of each pair of the other candidates. That is paid on a sheet of turned Micro QR symbols, a few percent over the sheets and up to a third on an image whose symbol reads after hundreds of grids. On sheets of rMQR symbols no candidate is judged.
+- Three finders are a Standard QR symbol's only by what such a symbol draws at each of them (`QRImageDecoder.AreSymbolFinders`), read from one of the three as the corner. Each timing pattern reads on its own, under an eighth of its modules wrong, or the two copies of the version information are each within 3 bits of one version's codeword. And copy 1 of the format information is within a bit of a format word, the eight bits of copy 2 beside one finder and the seven beside the other are each within a bit of that word, and the three parts differ from it by two bits at most in all. The format and version information are read through the frame of the three centres and through each finder's own outline, as the symbol lies and transposed, so a symbol that a lens bends or the image mirrors still states them. Three candidates whose centres and sizes cannot be a corner are not read at all: one leg over twice the other, the legs under 60° or over 120° apart, or one finder over twice another's size.
+- Each finder answers for the bits beside it, because finders of Micro QR and rMQR symbols can stand where a Standard QR symbol's would, and a yes takes them from their decoder. Two finders of a Standard QR symbol and a third beside them share a timing pattern and half of the format information. Standard QR's own decode of a triple is not the test, since its format check passes such triples ([every symbol of any symbology](#every-symbol-of-any-symbology)). Counted from the modules where a Standard QR symbol has its format information, no three Micro QR symbols in any of their turns are within two bits of one word in all, where a bit in each part lets one three in seven thousand through. Three rMQR symbols agree as often as random bits do, so there the timing patterns and the version information carry the rule. The renders that hold it are three symbols with their finders where a Standard QR symbol's are, and a Standard QR symbol with a Micro QR or rMQR symbol where a fourth finder could stand or close by: every read is kept at either effort.
+- Two candidates and a third finder inferred from them are not judged. A strided scan or a binarization can leave one of the three finders out, but a finder judged in one scan is known in the next, and the inference costs more time than the searches it spares.
+- The rule changes what a failure reports. rMQR's decode of a Standard QR symbol's finder ends before the frames that reported `DataUncorrectable`, so an rMQR read of a Standard QR image mostly reports `NotDetected`. Micro QR's report stays, since it asks after a grid got past its format information.
 - The full sweep does not decode a candidate bit-equal to one the strided scan already decoded without settling, because the same inputs give the same outcome. Nothing is skipped when the strided scan settled on a verdict. A candidate that is only near one already decoded is still decoded, because on a tilted, bent or noisy finder a small fraction of a module decides whether its grids read.
 - The full sweep leaves out the strided rows that gave the strided scan no hit, since a row's hits do not depend on the list they go to. The strided scan has marks for the rows of an image 8,192 pixels tall. The sweep scans the rows past them again, which costs time and changes no candidate.
 - Only a read is reported with its corners, so the public `Corners` is empty on a failure.
@@ -153,11 +161,12 @@ Standard QR uses neither shared part and keeps its own grid search, re-reads, mi
 
 A decoder's part is instance members on a struct, because a struct cannot hold a span unless it is a `ref struct`, and netstandard2.0 can neither pass a ref struct as a generic argument nor use static abstract members. The scan reads and strips corners through that struct, not through an interface on the public diagnostic records, which would change public types to serve internals.
 
-The rules are held by tests and by planted faults in [`tools/mutants/single-finder-candidate-scan.tsv`](../../../tools/mutants/single-finder-candidate-scan.tsv), and the confirmation of candidates in both scans by those in [`tools/mutants/finder-candidate-confirmation.tsv`](../../../tools/mutants/finder-candidate-confirmation.tsv). The timing tests alternate calls with a 2-character destination and sized calls, with bounds below the cost of the regression each guards. No result reports which grid site a timed render reads through, so the faults are planted again whenever these renders change.
+The rules are held by tests and by planted faults in [`tools/mutants/single-finder-candidate-scan.tsv`](../../../tools/mutants/single-finder-candidate-scan.tsv), the confirmation of candidates in both scans by those in [`tools/mutants/finder-candidate-confirmation.tsv`](../../../tools/mutants/finder-candidate-confirmation.tsv), and the rule for a Standard QR symbol's finders by `StandardFinderJudgeTest` and those in [`tools/mutants/standard-finder-judge.tsv`](../../../tools/mutants/standard-finder-judge.tsv). The timing tests alternate calls with a 2-character destination and sized calls, with bounds below the cost of the regression each guards. No result reports which grid site a timed render reads through, so the faults are planted again whenever these renders change.
 
 These residuals remain:
 
 - A false finder candidate outside the symbol that read is still searched in full after a read that did not fit.
+- A Standard QR symbol's finder is still searched where its three give no evidence, which is most often an anti-aliased symbol at 1 to 1.25 px/module. A candidate that is no finder, in a photograph's texture, is searched as before.
 - A symbol that fits, beside one too long for the destination that the strided scan reads, is not read when only the full sweep finds it, since the sweep does not run after that read.
 - A symbol of the opposite polarity, beside one too long for the destination, is not read, since the inverted pass does not run after a terminal result.
 - A symbol whose content fails after the segment decoders' buffer check reads as too long for a destination shorter than its text, where a sized call reports the failure. The read too long is terminal, so it also ends the scan and the passes.
@@ -175,6 +184,7 @@ The first two are revisited if a caller probing its buffer size meets one.
 - Once a symbol has read, the rows are not asked. Texture reads nothing, so an image where a symbol read is one of symbols, and a candidate its rows leave unconfirmed there is a finder that noise, blur or a bent lens left fewer rows.
 - Where one pass made both lists, as for the array form, a strided candidate takes the count of the swept candidate its rows went into. Rescanning its rows the width of a large image of many finders costs more.
 - A candidate inside a symbol read so far, in any pass, is skipped, which also returns each symbol once.
+- A Standard QR symbol's finders are judged and kept as in the one-symbol scan, across all the passes of the call.
 - A symbol whose content gives a verdict is left out.
 - The token is checked as each reading starts and before each candidate.
 - The span form allocates only the texts. The array form allocates the array it returns and the texts.
@@ -183,7 +193,7 @@ On one-symbol images the call returns the one-symbol call's read at the same cor
 
 These limits remain:
 
-- An image full of finders that are no symbol of the symbology costs far more, since each is searched in full in every reading.
+- An image full of finders that are no symbol of the symbology costs far more, since each is searched in full in every reading. A Standard QR symbol's finders are the exception (above). The finders of an rMQR symbol read as Micro QR, and of a Micro QR symbol read as rMQR, are not.
 - A symbol whose content gives a verdict reports no corners, so its finder is searched again in every reading. The cost is time only.
 - Each candidate list has room for 4,096 candidates, and a finder past that is dropped with no signal.
 
@@ -194,7 +204,7 @@ The rules are held by tests and by faults planted from [`tools/mutants/single-fi
 `SymbolDecoder.DecodeImageSymbols` on luminance, and `DecodeSymbols` on a bitmap or a stream with its async twin, read the symbols of the three symbologies in one call (`MixedImageDecoder`). The shape and the order are the maintainer's rulings:
 
 - Standard QR's read for every symbol runs first, since a triple that reads is the strongest claim on three finders.
-- Micro QR and rMQR then share one run of the single-finder scan ([every symbol of an image](#every-symbol-of-an-image)), which tries each candidate as a Micro QR symbol and then as an rMQR one. A candidate inside a symbol read so far is decoded by neither.
+- Micro QR and rMQR then share one run of the single-finder scan ([every symbol of an image](#every-symbol-of-an-image)), which tries each candidate as a Micro QR symbol and then as an rMQR one. A candidate inside a symbol read so far is decoded by neither, and a finder of a Standard QR symbol that Standard QR's read left unread is searched by neither.
 - When either reads anything, Standard QR reads again with every symbol read so far taken as read, since Micro QR and rMQR finders can keep the Standard QR stages from reading a QR code.
 - The results come in that order. The histogram is filled once, and the single-finder scan reuses the hits of the strided rows of Standard QR's full-size readings (`SharedRowHits`).
 - The span form allocates only the texts. The array form allocates the array it returns and the texts.
@@ -206,7 +216,7 @@ Every Micro QR read skips its orientation search at a finder whose symbol extend
 These are not used, because each loses reads or changes Standard QR's handling:
 
 - Trying a finder once across the passes, which loses the reads only the regional pass makes.
-- Leaving out candidates at the finders of a triple Standard QR decoded past its format information, since such triples of single-finder symbols' finders pass Standard QR's format check.
+- Leaving out candidates at the finders of a triple Standard QR decoded past its format information, since such triples of single-finder symbols' finders pass Standard QR's format check. The rule the scan has asks more of a triple: each finder's own part of the format information, and the timing patterns or the version information ([single-finder candidate scan](#single-finder-candidate-scan)).
 - rMQR before Micro QR, since each order pays the other's failure at the finders it does not own.
 - Sharing more passes than the rows' hits, which would change Standard QR's candidate handling or put Micro QR and rMQR reads before Standard QR's regional reading.
 
