@@ -29,4 +29,4 @@ SF-public-rmqr-gives-no-test	src/FeatherQR/RmQRCodeDecoder.cs	out charsWritten, 
 SF-public-rmqr-symbols-give-no-test	src/FeatherQR/RmQRCodeDecoder.cs	return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);	return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, null);
 SF-format-three-bits-in-all	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	internal const int MaxSymbolFormatBitErrorsInAll = 2;	internal const int MaxSymbolFormatBitErrorsInAll = 3;
 SF-judge-first-not-nearest	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	if (d >= distance[at - 1])	if (true)
-SF-judge-any-module-size	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	if (!(ratio <= MaxModuleSizeRatio && ratio >= 1 / MaxModuleSizeRatio))	if (false)
+SF-judge-any-module-size	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	private const float MaxModuleSizeRatio = 2f;	private const float MaxModuleSizeRatio = 1000f;
