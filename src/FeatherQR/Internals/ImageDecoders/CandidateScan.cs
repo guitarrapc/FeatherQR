@@ -126,11 +126,12 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/>, those
-    /// inside a symbol that read but did not fit the destination, and the finders of Standard QR symbols in <paramref name="standard"/>, which each candidate's decode adds to (<see cref="StandardFinders"/>). Each one decoded is written to <paramref name="tried"/>.
+    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/> and those
+    /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
-    /// A finder of a Standard QR symbol keeps its place among the eight, so the others decoded are the ones decoded without the rule.
+    /// A finder of a Standard QR symbol in <paramref name="standard"/>, which each candidate's decode adds to (<see cref="StandardFinders"/>), is decoded as any candidate is, up to its search: its judge answers without the test. It is not left out, because a symbol of the decoder's own can stand where three finders pass for a Standard QR symbol's, and such a symbol reads before its search.
+    /// A candidate that got a yes reports no failure to read, and a symbol read after the answer reports as any other.
     /// A candidate's decode depends only on its position and module size, the image and the threshold, so a candidate tried by a
     /// scan that settled on nothing settles on nothing again, and skipping it changes only a failure the caller does not report.
     /// A candidate inside a symbol that read is a finder-like pattern in that symbol's own data: symbols do not overlap.
@@ -190,8 +191,9 @@ internal static partial class CandidateScan
                 if (status == DecodeStatus.Success)
                     return status;
                 judge.KeepIn(ref standard);
-                // A finder of a Standard QR symbol is no symbol of this decoder's that failed: what its decode got to before the answer is not reported
-                if (judge.SaidYes)
+                // A finder of a Standard QR symbol is no symbol of this decoder's that failed: what its decode got to is not reported.
+                // A symbol read after the answer is one, in the grids a decoder tries past its search: too long for the destination, or refused for its content
+                if (judge.SaidYes && !AttemptStatus.IsSettled(status) && !AttemptStatus.IsSettled(result.Status))
                     continue;
                 var corners = decoder.Corners(result.Info);
                 if (result.Status == DecodeStatus.DestinationTooSmall && !corners.IsEmpty)

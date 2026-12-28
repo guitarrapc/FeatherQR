@@ -93,7 +93,7 @@ internal static partial class MicroQRImageDecoder
         private readonly bool _fast = fast;
         private readonly ThreeFinderSymbolTest? _standardFinders = standardFinders;
 
-        /// <summary>The finders of Standard QR symbols the passes have met so far, which no later scan decodes.</summary>
+        /// <summary>The finders of Standard QR symbols the passes have met so far. A later scan decodes each up to its search, and no further.</summary>
         private StandardFinders _standard;
 
         public readonly bool HasMidpointPass => true;

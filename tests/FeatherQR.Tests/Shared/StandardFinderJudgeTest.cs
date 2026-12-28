@@ -160,11 +160,15 @@ public class StandardFinderJudgeTest
         return new Scene(image.Luminance, image.Width, image.Height, threshold, grey, Pinned(candidates.Slice(0, found)));
     }
 
-    /// <summary>The candidates in an array that stays where it is, as a judge reads its scan's candidates when it is asked.</summary>
+    /// <summary>Every array <see cref="Pinned"/> gave out: a judge holds its candidates by address alone, which keeps no array alive.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentBag<FinderPattern[]> pinnedCandidates = [];
+
+    /// <summary>The candidates in an array that stays where it is and lives as long as the tests run, as a judge reads its scan's candidates when it is asked.</summary>
     private static FinderPattern[] Pinned(ReadOnlySpan<FinderPattern> candidates)
     {
         var pinned = GC.AllocateArray<FinderPattern>(candidates.Length, pinned: true);
         candidates.CopyTo(pinned);
+        pinnedCandidates.Add(pinned);
         return pinned;
     }
 
@@ -1102,5 +1106,53 @@ public class StandardFinderJudgeTest
         }
 
         await Assert.That(status).IsEqualTo(DecodeStatus.NotDetected);
+    }
+
+    /// <summary>A decoder with no test that asks at every candidate, and ends a candidate that got a yes with a status of its own.</summary>
+    private readonly struct EndingDecoder(DecodeStatus afterYes) : ICandidateDecoder<int>
+    {
+        public bool Fast => false;
+
+        public ThreeFinderSymbolTest? StandardFinders => null;
+
+        public int NotDetected => 0;
+
+        public int ModuleBufferLength => 1;
+
+        public SymbolCorners Corners(in int info) => default;
+
+        public int WithoutCorners(in int info) => info;
+
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out int info, ref SearchResult<int> result, ref StandardFinderJudge standard)
+        {
+            charsWritten = 0;
+            info = 0;
+            var status = standard.IsStandardFinder(image) ? afterYes : DecodeStatus.NotDetected;
+            result.Other(status, 0, 0);
+            return status;
+        }
+    }
+
+    /// <summary>
+    /// A symbol read after the answer keeps its result. Micro QR decodes round a confirmed grid after its search, so a symbol whose finder got a yes can still read there, and a destination too short for its text is then reported as that: a caller that sees it makes room and reads. So is a verdict on its content.
+    /// What is not reported after a yes is a failure to read.
+    /// </summary>
+    [Test]
+    [Arguments(DecodeStatus.DestinationTooSmall, DecodeStatus.DestinationTooSmall)]
+    [Arguments(DecodeStatus.UnmappedCharacter, DecodeStatus.UnmappedCharacter)]
+    [Arguments(DecodeStatus.UnsupportedContent, DecodeStatus.UnsupportedContent)]
+    [Arguments(DecodeStatus.DataUncorrectable, DecodeStatus.NotDetected)]
+    [Arguments(DecodeStatus.InvalidBitstream, DecodeStatus.NotDetected)]
+    [Arguments(DecodeStatus.FormatInformationInvalid, DecodeStatus.NotDetected)]
+    public async Task DecodeRanked_AfterAYes_ReportsASymbolThatReadAndNoFailureToRead(DecodeStatus afterYes, DecodeStatus expected)
+    {
+        var ranked = Pinned([new FinderPattern { X = 100f, Y = 100f, ModuleSize = 4f, Count = 10 }]);
+        var decoder = new EndingDecoder(afterYes);
+        var standard = new StandardFinders();
+        standard.Keep(ranked[0]);
+
+        var status = CandidateScan.DecodeRanked<EndingDecoder, int>(ref decoder, default, ranked, new char[16], out _, out _, skip: default, tried: default, out _, ref standard);
+
+        await Assert.That(status).IsEqualTo(expected);
     }
 }
