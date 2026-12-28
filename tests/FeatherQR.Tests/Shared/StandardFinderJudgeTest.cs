@@ -300,6 +300,11 @@ public class StandardFinderJudgeTest
     [Arguments(Word ^ 0x0011, Word, false)]
     // Copy 2 a bit off beside each finder, the most each may be
     [Arguments(Word, Word ^ 0x0101, true)]
+    // A bit off in copy 1 and beside one finder: two in all, the most
+    [Arguments(Word ^ 0x0010, Word ^ 0x0001, true)]
+    [Arguments(Word ^ 0x0010, Word ^ 0x0100, true)]
+    // A bit off in each of the three parts: each within its bound, three in all
+    [Arguments(Word ^ 0x0010, Word ^ 0x0101, false)]
     // Two bits off beside one finder, none beside the other: under the three a decode corrects, and still no
     [Arguments(Word, Word ^ 0x0003, false)]
     [Arguments(Word, Word ^ 0x0300, false)]

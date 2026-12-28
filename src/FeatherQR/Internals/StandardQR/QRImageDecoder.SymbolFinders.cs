@@ -7,6 +7,9 @@ internal static partial class QRImageDecoder
     /// <summary>The most bits copy 1 of the format information, and each of the two parts of copy 2, may differ from a format word by for a triple to be a symbol's (<see cref="AreSymbolFinders"/>).</summary>
     internal const int MaxSymbolFormatBitErrors = 1;
 
+    /// <summary>The most bits the two copies may differ from that word by in all.</summary>
+    internal const int MaxSymbolFormatBitErrorsInAll = 2;
+
     /// <summary>The share of an estimated dimension a dimension the version information names may lie from it: a lens puts the estimate versions high.</summary>
     private const float MaxNamedDimensionShare = 0.25f;
 
@@ -18,7 +21,7 @@ internal static partial class QRImageDecoder
     /// A yes takes the three away from them, so every finder has to give evidence of its own, from one of the three as the corner:
     /// <list type="bullet">
     /// <item>each timing pattern from the corner reads through the frame of the three centres, or the two copies of the version information beside the other two finders name one version,</item>
-    /// <item>and copy 1 of the format information round the corner is within a bit of a format word, with the part of copy 2 beside each of the other two finders within a bit of that word.</item>
+    /// <item>and copy 1 of the format information round the corner is within a bit of a format word, with the part of copy 2 beside each of the other two finders within a bit of that word, two bits in all.</item>
     /// </list>
     /// The format information and the version information are read through each finder's own outline, a few modules from its centre, so a symbol a lens bends still states them where its timing patterns leave the frame.
     /// A symbol mirrored in the image states them transposed.
@@ -218,14 +221,16 @@ internal static partial class QRImageDecoder
     /// Whether two copies of the format information are one symbol's: copy 1, round the corner finder, within <see cref="MaxSymbolFormatBitErrors"/> of a format word, and the eight bits of copy 2 beside one of the other finders and its seven beside the other each within as many of that word's.
     /// </summary>
     /// <remarks>
-    /// Each finder answers for the bits beside it. Counted together, the bits beside two finders of a symbol would carry a third finder that is not that symbol's.
+    /// Each finder answers for the bits beside it. Counted together only, the bits beside two finders of a symbol would carry a third finder that is not that symbol's.
+    /// The three parts may differ from the word by <see cref="MaxSymbolFormatBitErrorsInAll"/> bits in all: read from these modules, no three of 400 Micro QR symbols in any of their turns are that near one word, where a bit in each part lets one three in seven thousand through.
     /// </remarks>
     internal static bool IsSymbolFormat(int copy1, int copy2)
     {
         if (!FormatInformationDecoder.TryMatchWithin((ushort)copy1, MaxSymbolFormatBitErrors, out var word))
             return false;
         var differing = (uint)(copy2 ^ word);
-        return PopCount(differing & 0xFF) <= MaxSymbolFormatBitErrors && PopCount(differing >> 8) <= MaxSymbolFormatBitErrors;
+        return PopCount(differing & 0xFF) <= MaxSymbolFormatBitErrors && PopCount(differing >> 8) <= MaxSymbolFormatBitErrors
+            && PopCount((uint)(copy1 ^ word)) + PopCount(differing) <= MaxSymbolFormatBitErrorsInAll;
     }
 
     /// <summary>Whether the pixel <paramref name="u"/> modules along a finder's rows and <paramref name="v"/> along its columns from its centre, through its outline, is dark.</summary>
