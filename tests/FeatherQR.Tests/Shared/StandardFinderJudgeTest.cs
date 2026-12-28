@@ -314,6 +314,81 @@ public class StandardFinderJudgeTest
     public async Task IsSymbolFormat_EachFinderAnswersForTheBitsBesideIt(int copy1, int copy2, bool expected)
         => await Assert.That(QRImageDecoder.IsSymbolFormat(copy1, copy2)).IsEqualTo(expected);
 
+    [Test]
+    // A square corner of equal legs and sizes
+    [Arguments(100f, 0f, 0f, 100f, 4f, 4f, 4f, true)]
+    // One leg twice the other, the most it may be, and past it
+    [Arguments(200f, 0f, 0f, 100f, 4f, 4f, 4f, true)]
+    [Arguments(201f, 0f, 0f, 100f, 4f, 4f, 4f, false)]
+    [Arguments(100f, 0f, 0f, 201f, 4f, 4f, 4f, false)]
+    // The legs 61° and 119° apart, and 59° and 121°
+    [Arguments(100f, 0f, 48.5f, 87.5f, 4f, 4f, 4f, true)]
+    [Arguments(100f, 0f, -48.5f, 87.5f, 4f, 4f, 4f, true)]
+    [Arguments(100f, 0f, 51.5f, 85.7f, 4f, 4f, 4f, false)]
+    [Arguments(100f, 0f, -51.5f, 85.7f, 4f, 4f, 4f, false)]
+    // In a line
+    [Arguments(100f, 0f, 200f, 0f, 4f, 4f, 4f, false)]
+    // One finder twice another's size, the most it may be, and past it, whichever finder it is
+    [Arguments(100f, 0f, 0f, 100f, 4f, 8f, 4f, true)]
+    [Arguments(100f, 0f, 0f, 100f, 4f, 8.1f, 4f, false)]
+    [Arguments(100f, 0f, 0f, 100f, 8.1f, 4f, 4f, false)]
+    [Arguments(100f, 0f, 0f, 100f, 4f, 4f, 8.1f, false)]
+    public async Task IsCornerShape_ByTheCentresAndSizesAlone(float uX, float uY, float vX, float vY, float cornerSize, float besideSize, float belowSize, bool expected)
+    {
+        var corner = new FinderPattern { X = 300f, Y = 300f, ModuleSize = cornerSize, Count = 9 };
+        var beside = new FinderPattern { X = 300f + uX, Y = 300f + uY, ModuleSize = besideSize, Count = 9 };
+        var below = new FinderPattern { X = 300f + vX, Y = 300f + vY, ModuleSize = belowSize, Count = 9 };
+
+        await Assert.That(QRImageDecoder.IsCornerShape(corner, beside, below, MathF.Sqrt(uX * uX + uY * uY), MathF.Sqrt(vX * vX + vY * vY))).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// The public decoders hand the test over: a Standard QR symbol read as another symbology costs under half of what it costs the decoder given no test, which searches each of its finders.
+    /// Version 1, whose finders Micro QR's own rule for a longer symbol does not spare. The fastest of the calls of each, taken in turn, is compared: a stall of the machine lands in some calls and not in the fastest.
+    /// </summary>
+    [Test]
+    [NotInParallel]
+    [Arguments(Symbology.MicroQR, false)]
+    [Arguments(Symbology.MicroQR, true)]
+    [Arguments(Symbology.RmQR, false)]
+    [Arguments(Symbology.RmQR, true)]
+    public async Task PublicDecoders_AtAStandardQRSymbol_CostUnderHalfOfTheSearchOfItsFinders(Symbology symbology, bool everySymbol)
+    {
+        var (luminance, width, height) = Render(StandardQRAlone(1), Draw.Turned);
+        var destination = new char[256];
+
+        bool Told() => (symbology, everySymbol) switch
+        {
+            (Symbology.MicroQR, false) => MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out _, out _),
+            (Symbology.MicroQR, true) => MicroQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length != 0,
+            (_, false) => RmQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out _, out _),
+            _ => RmQRCodeDecoder.DecodeImageSymbols(luminance, width, height).Length != 0,
+        };
+        bool Untold() => (symbology, everySymbol) switch
+        {
+            (Symbology.MicroQR, false) => MicroQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out _, out _) == DecodeStatus.Success,
+            (Symbology.MicroQR, true) => MicroQRImageDecoder.DecodeSymbols(luminance, width, height).Length != 0,
+            (_, false) => RmQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out _, out _) == DecodeStatus.Success,
+            _ => RmQRImageDecoder.DecodeSymbols(luminance, width, height).Length != 0,
+        };
+
+        await Assert.That(Told()).IsFalse();
+        await Assert.That(Untold()).IsFalse();
+        var (told, untold) = (long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 15; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            Told();
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            Untold();
+            untold = Math.Min(untold, System.Diagnostics.Stopwatch.GetTimestamp() - between);
+            told = Math.Min(told, between - start);
+        }
+
+        await Assert.That(told * 2).IsLessThan(untold)
+            .Because($"the fastest call: {told * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms told, {untold * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms untold");
+    }
+
     private static DecodeStatus DecodeCandidate(Symbology symbology, in ImageView image, FinderPattern candidate, ref StandardFinderJudge judge)
     {
         return symbology == Symbology.MicroQR

@@ -81,7 +81,7 @@ internal static partial class QRImageDecoder
     /// Whether the three centres and sizes can be a symbol's corner at all: neither leg over twice the other, the legs no nearer each other than 60° and no further than 120°, and no finder over twice another's size.
     /// </summary>
     /// <remarks>Wide of what a tilt of 45° does to a symbol. A symbol outside it is still decoded as any candidate is.</remarks>
-    private static bool IsCornerShape(in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, float uLength, float vLength)
+    internal static bool IsCornerShape(in FinderPattern topLeft, in FinderPattern topRight, in FinderPattern bottomLeft, float uLength, float vLength)
     {
         if (uLength > 2f * vLength || vLength > 2f * uLength)
             return false;

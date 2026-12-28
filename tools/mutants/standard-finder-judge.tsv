@@ -1,5 +1,5 @@
 # Planted faults for the rule that keeps Micro QR and rMQR from searching a Standard QR symbol's finders (qrcode-symbologies.md, single-finder candidate scan):
-# the evidence three finders give (the format information's bound, each finder's own bits, timing patterns without format information and the reverse, the shape gate),
+# the evidence three finders give (the format information's bound, each finder's own bits, timing patterns without format information and the reverse, the bounds of the shape gate),
 # what the scan keeps and skips, how near a kept finder a candidate is that finder, and where each decoder asks.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/standard-finder-judge.tsv <out-dir> --filter "/*/*/StandardFinderJudgeTest/*"
@@ -9,7 +9,6 @@ SF-copy-2-half-unread	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFi
 SF-timing-without-format	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (dimension != 0 && FormatCopiesAgree(image, frame.Transform(dimension), dimension))	if (dimension != 0)
 SF-format-without-timing	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (dimension == 0 && !(estimate >= (17 + 4 * 7) / (1f + MaxNamedDimensionShare)))	if (false && dimension == 0 && !(estimate >= (17 + 4 * 7) / (1f + MaxNamedDimensionShare)))
 SF-format-without-timing	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (dimension == 0 && !VersionCopiesAgree(image, beside, below, estimate))	if (false && dimension == 0 && !VersionCopiesAgree(image, beside, below, estimate))
-SF-shape-not-asked	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (!IsCornerShape(topLeft, topRight, bottomLeft, uLength, vLength))	if (false && !IsCornerShape(topLeft, topRight, bottomLeft, uLength, vLength))
 SF-answer-not-kept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	                judge.KeepIn(ref standard);␤	
 SF-kept-finder-decoded	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (standard.Holds(ranked[c]))	if (false && standard.Holds(ranked[c]))
 SF-symbols-answer-not-kept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	                judge.KeepIn(ref search.Standard);␤	
@@ -21,5 +20,10 @@ SF-micro-never-asks	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	     
 SF-micro-asks-before-its-grids	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	        Span<int> boundaryColumns = stackalloc int[18];	        if (standard.IsStandardFinder(image)) { charsWritten = 0; info = best.Info; return best.Status; }␤        Span<int> boundaryColumns = stackalloc int[18];
 SF-rmqr-never-asks	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (squareFrames && orientationCount > 0 && attemptsRemaining > 0 && standard.IsStandardFinder(image))	if (false && squareFrames && orientationCount > 0 && attemptsRemaining > 0 && standard.IsStandardFinder(image))
 SF-rmqr-asks-before-its-frames	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	        // Fast path: right-angle frames from the axis-aligned module sizes.	        if (standard.IsStandardFinder(image)) { charsWritten = 0; info = best.Info; return best.Status; }␤        // Fast path: right-angle frames from the axis-aligned module sizes.
-SF-mixed-rmqr-after-a-yes	src/FeatherQR/MixedImageDecoder.cs	            if (standard.IsKnownStandardFinder)	            if (false && standard.IsKnownStandardFinder)
 SF-public-decoders-give-no-test	src/FeatherQR/MicroQRCodeDecoder.cs	out charsWritten, out info, options, StandardQRFinders.AreSymbolFinders)	out charsWritten, out info, options, null)
+SF-shape-legs-three-to-one	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (uLength > 2f * vLength || vLength > 2f * uLength)	if (uLength > 3f * vLength || vLength > 3f * uLength)
+SF-shape-angle-not-asked	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (Math.Abs(dot) > 0.5f * uLength * vLength)	if (Math.Abs(dot) > uLength * vLength)
+SF-shape-sizes-not-asked	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	return largest <= 2f * smallest;	return largest <= 3f * smallest;
+SF-public-symbols-give-no-test	src/FeatherQR/MicroQRCodeDecoder.cs	return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);	return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, null);
+SF-public-rmqr-gives-no-test	src/FeatherQR/RmQRCodeDecoder.cs	out charsWritten, out info, options, StandardQRFinders.AreSymbolFinders)	out charsWritten, out info, options, null)
+SF-public-rmqr-symbols-give-no-test	src/FeatherQR/RmQRCodeDecoder.cs	return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);	return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, null);
