@@ -487,6 +487,50 @@ public class StandardFinderJudgeTest
         }
     }
 
+    /// <summary>What stands in the scan's candidates beside a Standard QR symbol's three finders.</summary>
+    public enum Crowd
+    {
+        /// <summary>Nine candidates ahead of the three in rank, far from them: the three are the nearest.</summary>
+        FarAndAheadInRank,
+        /// <summary>Eight candidates nearer the corner than its symbol's other finders, of a module size no finder of the symbol can have.</summary>
+        NearOfAnotherModuleSize,
+        /// <summary>Six candidates of the symbol's module size nearer the corner than its other finders: with the two, the eight nearest.</summary>
+        SixNearer,
+        /// <summary>Seven such candidates: one of the symbol's finders is the ninth nearest.</summary>
+        SevenNearer,
+    }
+
+    public static IEnumerable<(Crowd Crowd, bool Expected)> Crowds() =>
+    [
+        (Crowd.FarAndAheadInRank, true),
+        (Crowd.NearOfAnotherModuleSize, true),
+        (Crowd.SixNearer, true),
+        (Crowd.SevenNearer, false),
+    ];
+
+    [Test]
+    [MethodDataSource(nameof(Crowds))]
+    public async Task IsStandardFinder_JudgesWithTheEightNearestCandidatesOfItsModuleSize(Crowd crowd, bool expected)
+    {
+        // The symbol's finders are 18 modules of 4 pixels apart, 72 pixels
+        var scene = Find(Render(StandardQRAlone(2), Draw.Crisp));
+        var corner = scene.Near(Margin + 3, Margin + 3);
+        FinderPattern Decoy(float dx, float dy, float moduleSize) => new() { X = corner.X + dx, Y = corner.Y + dy, ModuleSize = moduleSize, Count = 1000 };
+        var decoys = crowd switch
+        {
+            Crowd.FarAndAheadInRank => Enumerable.Range(0, 9).Select(i => Decoy(5000f + 100f * i, 5000f, corner.ModuleSize)),
+            Crowd.NearOfAnotherModuleSize => Enumerable.Range(0, 8).Select(i => Decoy(-10f - i, -10f, i % 2 == 0 ? corner.ModuleSize * 2.1f : corner.ModuleSize / 2.1f)),
+            Crowd.SixNearer => Enumerable.Range(0, 6).Select(i => Decoy(-10f - i, -10f, corner.ModuleSize)),
+            Crowd.SevenNearer => Enumerable.Range(0, 7).Select(i => Decoy(-10f - i, -10f, corner.ModuleSize)),
+            _ => throw new InvalidOperationException(crowd.ToString()),
+        };
+        FinderPattern[] ranked = [.. decoys, .. scene.Ranked];
+
+        var judge = new StandardFinderJudge(ranked, corner, QRImageDecoder.AreSymbolFinders);
+
+        await Assert.That(judge.IsStandardFinder(scene.View)).IsEqualTo(expected);
+    }
+
     [Test]
     public async Task IsStandardFinder_YesKeepsTheThreeFinders_AndNoOther()
     {

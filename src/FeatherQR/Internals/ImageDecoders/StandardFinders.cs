@@ -15,11 +15,12 @@ internal delegate bool ThreeFinderSymbolTest(in ImageView image, ReadOnlySpan<Fi
 /// A Standard QR symbol's finder is a finder to these decoders as well, of a symbol that does not read, and such a candidate costs more than any other: every grid the search has is tried round it.
 /// The three are told from the finders of the decoder's own symbols by what a Standard QR symbol draws at them (<see cref="ThreeFinderSymbolTest"/>).
 /// One scan or pass can find all three and the next two of them, or one, where a row stride or another binarization leaves a finder out. A finder stays where it is from pass to pass, so one judged once (<see cref="StandardFinderJudge"/>) is known in each, and is not decoded at all.
-/// It holds no more than a scan decodes, and what does not fit is judged again.
+/// It holds the finders of sixteen symbols, and what does not fit is judged again.
 /// </remarks>
 internal unsafe struct StandardFinders
 {
-    internal const int Capacity = CandidateScan.MaxCandidatesToTry;
+    /// <summary>More than a scan decodes: a page of Standard QR symbols gives each scan and pass other finders to judge, and each kept one is a search the later ones do not run.</summary>
+    internal const int Capacity = 48;
 
     /// <summary>How far, in modules of the larger of the two, a candidate's centre may lie from a kept finder's and be that finder: under the three and a half modules of a finder's half width, and past what a pass moves a centre.</summary>
     private const float SameFinderModules = 1.5f;
@@ -60,15 +61,20 @@ internal unsafe struct StandardFinders
 /// </summary>
 /// <remarks>
 /// Asked only then, so a symbol that reads before that search pays nothing for the question, on a sheet of symbols too, where every finder has others round it.
-/// The others are the scan's first eight in rank beside the candidate, where a symbol's finders are: its three are confirmed on many rows. The answer is kept, so the decoders of a candidate that two symbologies decode ask once.
+/// The others are the eight candidates of the scan nearest the candidate, of those within twice its module size either way, which no finder of its symbol is outside. Nearest, not first in rank: on a page of Standard QR symbols the first in rank are finders of other symbols, and a symbol's own are among the few round each of them. The answer is kept, so the decoders of a candidate that two symbologies decode ask once.
 /// Two candidates and a third finder inferred from them are not judged: measured on Standard QR renders, the inference cost more than the searches it spared, since a finder judged in one scan is known in the next (<see cref="StandardFinders"/>).
 /// </remarks>
 internal unsafe struct StandardFinderJudge
 {
-    private fixed float _x[StandardFinders.Capacity];
-    private fixed float _y[StandardFinders.Capacity];
-    private fixed float _moduleSize[StandardFinders.Capacity];
-    private fixed int _rows[StandardFinders.Capacity];
+    /// <summary>How far apart the module sizes of two finders of one symbol are measured at most, the bound the test of three holds as well.</summary>
+    private const float MaxModuleSizeRatio = 2f;
+    /// <summary>How many of the other candidates the candidate is judged with.</summary>
+    internal const int Others = CandidateScan.MaxCandidatesToTry;
+
+    private fixed float _x[Others];
+    private fixed float _y[Others];
+    private fixed float _moduleSize[Others];
+    private fixed int _rows[Others];
     private readonly int _count;
     private readonly FinderPattern _candidate;
     private readonly ThreeFinderSymbolTest? _test;
@@ -76,20 +82,48 @@ internal unsafe struct StandardFinderJudge
     private bool _standard;
     private uint _with;
 
-    /// <summary>The judge of <paramref name="candidate"/>, one of the <paramref name="ranked"/> candidates of a scan, as the finder scan left it, by <paramref name="test"/>. With no test the answer is no.</summary>
+    /// <summary>The judge of <paramref name="candidate"/>, one of the <paramref name="ranked"/> candidates of a scan, all of them and not only those the scan decodes, by <paramref name="test"/>. With no test the answer is no.</summary>
     public StandardFinderJudge(ReadOnlySpan<FinderPattern> ranked, in FinderPattern candidate, ThreeFinderSymbolTest? test)
     {
         _test = test;
         _count = 0;
-        for (var i = 0; i < ranked.Length && _count < StandardFinders.Capacity; i++)
+        // The nearest of the candidates a module size lets be the same symbol's, kept nearest first
+        Span<float> distance = stackalloc float[Others];
+        for (var i = 0; i < ranked.Length; i++)
         {
-            if (ranked[i].X == candidate.X && ranked[i].Y == candidate.Y)
+            var dx = ranked[i].X - candidate.X;
+            var dy = ranked[i].Y - candidate.Y;
+            var d = dx * dx + dy * dy;
+            if (d == 0)
                 continue;
-            _x[_count] = ranked[i].X;
-            _y[_count] = ranked[i].Y;
-            _moduleSize[_count] = ranked[i].ModuleSize;
-            _rows[_count] = ranked[i].Count;
-            _count++;
+            var ratio = ranked[i].ModuleSize / candidate.ModuleSize;
+            if (!(ratio <= MaxModuleSizeRatio && ratio >= 1 / MaxModuleSizeRatio))
+                continue;
+            var at = _count;
+            if (at == Others)
+            {
+                if (d >= distance[at - 1])
+                    continue;
+                at--;
+            }
+            else
+            {
+                _count++;
+            }
+            while (at > 0 && distance[at - 1] > d)
+            {
+                distance[at] = distance[at - 1];
+                _x[at] = _x[at - 1];
+                _y[at] = _y[at - 1];
+                _moduleSize[at] = _moduleSize[at - 1];
+                _rows[at] = _rows[at - 1];
+                at--;
+            }
+            distance[at] = d;
+            _x[at] = ranked[i].X;
+            _y[at] = ranked[i].Y;
+            _moduleSize[at] = ranked[i].ModuleSize;
+            _rows[at] = ranked[i].Count;
         }
         _candidate = candidate;
         _asked = false;
