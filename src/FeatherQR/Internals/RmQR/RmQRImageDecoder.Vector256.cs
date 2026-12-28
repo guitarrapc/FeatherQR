@@ -1,5 +1,6 @@
 #if NET8_0_OR_GREATER
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using FeatherQR.Internals.ImageDecoders;
 
@@ -118,6 +119,104 @@ internal static partial class RmQRImageDecoder
     {
         two |= one & mismatch;
         one |= mismatch;
+    }
+
+    /// <summary><see cref="ScreenGridsVector128"/> eight grids at a time.</summary>
+    internal static void ScreenGridsVector256(in ImageView image, in PerspectiveSearch search, float svX, float svY, Span<ulong> passing)
+    {
+        passing.Clear();
+        var symbolWidth = RmQRConstants.GetWidth(search.Version);
+        var symbolHeight = RmQRConstants.GetHeight(search.Version);
+        var wordM = RmQRFormatInformationDecoder.Word(search.Version, RmQREccLevel.M, subFinderSide: true);
+        var wordH = RmQRFormatInformationDecoder.Word(search.Version, RmQREccLevel.H, subFinderSide: true);
+        RmQRConstants.GetFormatBlock(subFinderSide: true, symbolHeight, symbolWidth, out var rowBase, out var colBase);
+        var uDotV = search.UX * svX + search.UY * svY;
+        var qb = 2f * search.DX * search.DY * uDotV;
+        var rowTerm = Vector256.Create(search.DY * search.DY * (svX * svX + svY * svY));
+        var qbSquared = Vector256.Create(qb * qb);
+        var fourQA = Vector256.Create(4f * search.QA);
+        var minusQB = Vector256.Create(-qb);
+        var twoQA = Vector256.Create(2f * search.QA);
+        var downX = Vector256.Create(search.DY * svX);
+        var downY = Vector256.Create(search.DY * svY);
+        var least = Vector256.Create(0.7f);
+        var most = Vector256.Create(1.4f);
+        var one = Vector256.Create(1f);
+        var lastX = Vector256.Create((float)(image.Width - 1));
+        var lastY = Vector256.Create((float)(image.Height - 1));
+        var stride = Vector256.Create(image.Width);
+        var level = (int)image.Threshold;
+        ref var luminance = ref MemoryMarshal.GetReference(image.Luminance);
+        for (var grid = 0; grid < PerspectiveSearch.Grids; grid += 8)
+        {
+            var qc = rowTerm - Vector256.Create(search.RequiredSquared.Slice(grid, 8));
+            var discriminant = qbSquared - fourQA * qc;
+            var a = (minusQB + Vector256.Sqrt(discriminant)) / twoQA;
+            var dropped = Vector256.LessThanOrEqual(discriminant, Vector256<float>.Zero) | Vector256.LessThan(a, least) | Vector256.GreaterThan(a, most);
+            var alive = ~dropped.ExtractMostSignificantBits() & 0xFFu;
+            if (PerspectiveSearch.Grids - grid < 8)
+                alive &= (1u << (PerspectiveSearch.Grids - grid)) - 1;
+            if (alive == 0)
+                continue;
+
+            var along = a * search.DX;
+            var jX = along * search.UX + downX;
+            var jY = along * search.UY + downY;
+            var jLength = Vector256.Sqrt(jX * jX + jY * jY);
+            alive &= ~Vector256.LessThanOrEqual(jLength, Vector256<float>.Zero).ExtractMostSignificantBits();
+            var lengths = jLength * search.ObservedLength;
+            var cos = (jX * search.ObservedX + jY * search.ObservedY) / lengths;
+            var sin = (jX * search.ObservedY - jY * search.ObservedX) / lengths;
+            var uX = a * (cos * search.UX - sin * search.UY);
+            var uY = a * (sin * search.UX + cos * search.UY);
+            var vX = cos * svX - sin * svY;
+            var vY = sin * svX + cos * svY;
+
+            // PerspectiveTransform.FromLocalFrame
+            var a13 = Vector256.Create(search.PerspectiveX.Slice(grid, 8));
+            var a23 = Vector256.Create(search.PerspectiveY.Slice(grid, 8));
+            var d0 = Vector256.Create(search.FinderDenominator.Slice(grid, 8));
+            var a11 = uX * d0 + search.CenterX * a13;
+            var a12 = uY * d0 + search.CenterY * a13;
+            var a21 = vX * d0 + search.CenterX * a23;
+            var a22 = vY * d0 + search.CenterY * a23;
+            var a31 = search.CenterX * d0 - a11 * FinderCenter - a21 * FinderCenter;
+            var a32 = search.CenterY * d0 - a12 * FinderCenter - a22 * FinderCenter;
+
+            // Per lane: a bit off each word, and a second one
+            uint offM = 0, twoOffM = 0, offH = 0, twoOffH = 0;
+            for (var bit = 0; bit < 18 && alive != 0; bit++)
+            {
+                FormatBitModule(bit, subFinderSide: true, symbolWidth, symbolHeight, rowBase, colBase, out var row, out var col);
+                var gridX = col + 0.5f;
+                var gridY = row + 0.5f;
+                var denominator = a13 * gridX + a23 * gridY + one;
+                var x = (a11 * gridX + a21 * gridY + a31) / denominator;
+                var y = (a12 * gridX + a22 * gridY + a32) / denominator;
+                var index = VectorCast.ToPixel(y, lastY) * stride + VectorCast.ToPixel(x, lastX);
+                // Each half is taken once, since reading lane by lane from the whole vector extracts the upper half again for each of its lanes
+                var low = index.GetLower();
+                var high = index.GetUpper();
+                var dark = IsDark(ref luminance, low.GetElement(0), level)
+                    | IsDark(ref luminance, low.GetElement(1), level) << 1
+                    | IsDark(ref luminance, low.GetElement(2), level) << 2
+                    | IsDark(ref luminance, low.GetElement(3), level) << 3
+                    | IsDark(ref luminance, high.GetElement(0), level) << 4
+                    | IsDark(ref luminance, high.GetElement(1), level) << 5
+                    | IsDark(ref luminance, high.GetElement(2), level) << 6
+                    | IsDark(ref luminance, high.GetElement(3), level) << 7;
+                // SampleDark reads a point that is no number as light
+                dark &= (Vector256.Equals(x, x) & Vector256.Equals(y, y)).ExtractMostSignificantBits();
+                var missM = dark ^ (uint)-(wordM >> bit & 1);
+                var missH = dark ^ (uint)-(wordH >> bit & 1);
+                twoOffM |= offM & missM;
+                offM |= missM;
+                twoOffH |= offH & missH;
+                offH |= missH;
+                alive &= ~(twoOffM & twoOffH);
+            }
+            passing[grid >> 6] |= (ulong)alive << (grid & 63);
+        }
     }
 }
 #endif

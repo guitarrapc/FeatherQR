@@ -1,4 +1,5 @@
 #if NET8_0_OR_GREATER
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -255,5 +256,154 @@ internal static partial class RmQRImageDecoder
             }
         }
     }
+
+    /// <summary>
+    /// <see cref="ScreenGridsScalar"/> four grids at a time, a grid a lane, the block given up once every lane is two bits off both words.
+    /// </summary>
+    /// <remarks>
+    /// Exact as the grid sampler is (<see cref="SampleGridSimd128"/>): each lane forms the scalar's expressions in the scalar's order, with no FMA contraction and no reciprocal.
+    /// The comparisons that drop a grid are the scalar's own, so a lane that is no number stays in as it does there, and reads light.
+    /// The clamp keeps every index inside the image, so the reads need no bounds check. It relies on the luminance being width · height long, as every reading's is.
+    /// </remarks>
+    internal static void ScreenGridsVector128(in ImageView image, in PerspectiveSearch search, float svX, float svY, Span<ulong> passing)
+    {
+        passing.Clear();
+        var symbolWidth = RmQRConstants.GetWidth(search.Version);
+        var symbolHeight = RmQRConstants.GetHeight(search.Version);
+        var wordM = RmQRFormatInformationDecoder.Word(search.Version, RmQREccLevel.M, subFinderSide: true);
+        var wordH = RmQRFormatInformationDecoder.Word(search.Version, RmQREccLevel.H, subFinderSide: true);
+        RmQRConstants.GetFormatBlock(subFinderSide: true, symbolHeight, symbolWidth, out var rowBase, out var colBase);
+        var uDotV = search.UX * svX + search.UY * svY;
+        var qb = 2f * search.DX * search.DY * uDotV;
+        var rowTerm = Vector128.Create(search.DY * search.DY * (svX * svX + svY * svY));
+        var qbSquared = Vector128.Create(qb * qb);
+        var fourQA = Vector128.Create(4f * search.QA);
+        var minusQB = Vector128.Create(-qb);
+        var twoQA = Vector128.Create(2f * search.QA);
+        var downX = Vector128.Create(search.DY * svX);
+        var downY = Vector128.Create(search.DY * svY);
+        var least = Vector128.Create(0.7f);
+        var most = Vector128.Create(1.4f);
+        var one = Vector128.Create(1f);
+        var lastX = Vector128.Create((float)(image.Width - 1));
+        var lastY = Vector128.Create((float)(image.Height - 1));
+        var stride = Vector128.Create(image.Width);
+        var level = (int)image.Threshold;
+        ref var luminance = ref MemoryMarshal.GetReference(image.Luminance);
+        for (var grid = 0; grid < PerspectiveSearch.Grids; grid += 4)
+        {
+            var qc = rowTerm - Vector128.Create(search.RequiredSquared.Slice(grid, 4));
+            var discriminant = qbSquared - fourQA * qc;
+            var a = (minusQB + Vector128.Sqrt(discriminant)) / twoQA;
+            var dropped = Vector128.LessThanOrEqual(discriminant, Vector128<float>.Zero) | Vector128.LessThan(a, least) | Vector128.GreaterThan(a, most);
+            var alive = ~dropped.ExtractMostSignificantBits() & 0xFu;
+            if (PerspectiveSearch.Grids - grid < 4)
+                alive &= (1u << (PerspectiveSearch.Grids - grid)) - 1;
+            if (alive == 0)
+                continue;
+
+            var along = a * search.DX;
+            var jX = along * search.UX + downX;
+            var jY = along * search.UY + downY;
+            var jLength = Vector128.Sqrt(jX * jX + jY * jY);
+            alive &= ~Vector128.LessThanOrEqual(jLength, Vector128<float>.Zero).ExtractMostSignificantBits();
+            var lengths = jLength * search.ObservedLength;
+            var cos = (jX * search.ObservedX + jY * search.ObservedY) / lengths;
+            var sin = (jX * search.ObservedY - jY * search.ObservedX) / lengths;
+            var uX = a * (cos * search.UX - sin * search.UY);
+            var uY = a * (sin * search.UX + cos * search.UY);
+            var vX = cos * svX - sin * svY;
+            var vY = sin * svX + cos * svY;
+
+            // PerspectiveTransform.FromLocalFrame
+            var a13 = Vector128.Create(search.PerspectiveX.Slice(grid, 4));
+            var a23 = Vector128.Create(search.PerspectiveY.Slice(grid, 4));
+            var d0 = Vector128.Create(search.FinderDenominator.Slice(grid, 4));
+            var a11 = uX * d0 + search.CenterX * a13;
+            var a12 = uY * d0 + search.CenterY * a13;
+            var a21 = vX * d0 + search.CenterX * a23;
+            var a22 = vY * d0 + search.CenterY * a23;
+            var a31 = search.CenterX * d0 - a11 * FinderCenter - a21 * FinderCenter;
+            var a32 = search.CenterY * d0 - a12 * FinderCenter - a22 * FinderCenter;
+
+            // Per lane: a bit off each word, and a second one
+            uint offM = 0, twoOffM = 0, offH = 0, twoOffH = 0;
+            for (var bit = 0; bit < 18 && alive != 0; bit++)
+            {
+                FormatBitModule(bit, subFinderSide: true, symbolWidth, symbolHeight, rowBase, colBase, out var row, out var col);
+                var gridX = col + 0.5f;
+                var gridY = row + 0.5f;
+                var denominator = a13 * gridX + a23 * gridY + one;
+                var x = (a11 * gridX + a21 * gridY + a31) / denominator;
+                var y = (a12 * gridX + a22 * gridY + a32) / denominator;
+                var index = VectorCast.ToPixel(y, lastY) * stride + VectorCast.ToPixel(x, lastX);
+                var dark = IsDark(ref luminance, index.GetElement(0), level)
+                    | IsDark(ref luminance, index.GetElement(1), level) << 1
+                    | IsDark(ref luminance, index.GetElement(2), level) << 2
+                    | IsDark(ref luminance, index.GetElement(3), level) << 3;
+                // SampleDark reads a point that is no number as light
+                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();
+                var missM = dark ^ (uint)-(wordM >> bit & 1);
+                var missH = dark ^ (uint)-(wordH >> bit & 1);
+                twoOffM |= offM & missM;
+                offM |= missM;
+                twoOffH |= offH & missH;
+                offH |= missH;
+                alive &= ~(twoOffM & twoOffH);
+            }
+            passing[grid >> 6] |= (ulong)alive << (grid & 63);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="TimingRowsAgreeScalar"/> four columns at a time, the bound asked after both rows of each four. Exact as <see cref="ScreenGridsVector128"/> is.
+    /// </summary>
+    internal static bool TimingRowsAgreeVector128(in ImageView image, in EdgeTimingRows rows, in PerspectiveTransform transform)
+    {
+        var a11 = Vector128.Create(transform.a11);
+        var a12 = Vector128.Create(transform.a12);
+        var a13 = Vector128.Create(transform.a13);
+        var a31 = Vector128.Create(transform.a31);
+        var a32 = Vector128.Create(transform.a32);
+        var a33 = Vector128.Create(transform.a33);
+        var lastX = Vector128.Create((float)(image.Width - 1));
+        var lastY = Vector128.Create((float)(image.Height - 1));
+        var stride = Vector128.Create(image.Width);
+        var level = (int)image.Threshold;
+        ref var luminance = ref MemoryMarshal.GetReference(image.Luminance);
+        var mismatches = 0;
+        var i = 0;
+        for (; i + 4 <= rows.Columns.Length; i += 4)
+        {
+            var columns = Vector128.Create(rows.Columns.Slice(i, 4));
+            // Light is expected at odd columns
+            var light = Vector128.ShiftLeft(VectorCast.ToInt32Native(columns), 31).ExtractMostSignificantBits();
+            var alongX = a11 * columns;
+            var alongY = a12 * columns;
+            var alongDenominator = a13 * columns;
+            for (var side = 0; side < 2; side++)
+            {
+                var gridY = side == 0 ? 0.5f : rows.BottomRow;
+                var denominator = alongDenominator + Vector128.Create(transform.a23 * gridY) + a33;
+                var x = (alongX + Vector128.Create(transform.a21 * gridY) + a31) / denominator;
+                var y = (alongY + Vector128.Create(transform.a22 * gridY) + a32) / denominator;
+                var index = VectorCast.ToPixel(y, lastY) * stride + VectorCast.ToPixel(x, lastX);
+                var dark = IsDark(ref luminance, index.GetElement(0), level)
+                    | IsDark(ref luminance, index.GetElement(1), level) << 1
+                    | IsDark(ref luminance, index.GetElement(2), level) << 2
+                    | IsDark(ref luminance, index.GetElement(3), level) << 3;
+                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();
+                // Off the pattern where a sample is as dark as its column is light
+                mismatches += BitOperations.PopCount(~(dark ^ light) & 0xF);
+            }
+            if (mismatches > rows.MaxMismatches)
+                return false;
+        }
+        return TimingRowsAgreeScalar(image, rows, transform, i, mismatches);
+    }
+
+    /// <summary>1 where the pixel is dark, without a branch: next to a wrong grid a sample is a coin toss.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint IsDark(ref byte luminance, int index, int level) => (uint)(Unsafe.Add(ref luminance, index) - level) >> 31;
 }
 #endif

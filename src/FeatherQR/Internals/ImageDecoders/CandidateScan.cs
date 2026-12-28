@@ -75,7 +75,8 @@ internal static partial class CandidateScan
     {
         // Hoisted: the two scans binarize the same buffer
         threshold = Binarizer.ComputeOtsuThresholdFromHistogram(histogram, out grey);
-        var image = new ImageView(luminance, width, height, threshold, grey, decoder.Fast);
+        Span<FailedSearch> failedSearches = stackalloc FailedSearch[FailedSearch.Kept];
+        var image = new ImageView(luminance, width, height, threshold, grey, decoder.Fast).WithFailedSearches(failedSearches);
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         Span<ulong> hitRows = stackalloc ulong[HitRowWords];
         var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);

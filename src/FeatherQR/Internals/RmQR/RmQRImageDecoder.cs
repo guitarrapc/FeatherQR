@@ -734,7 +734,7 @@ internal static partial class RmQRImageDecoder
             var status = TryPerspectiveVariants(
                 image, candidate,
                 uX, uY, vX, vY, version, symbolWidth, symbolHeight, samplingSlack,
-                observedX, observedY, dX, dY,
+                observedX, observedY,
                 modules, destination, out charsWritten, out info,
                 ref best, ref attemptsRemaining);
             if (IsSettled(status))
@@ -774,8 +774,6 @@ internal static partial class RmQRImageDecoder
         float samplingSlack,
         float observedX,
         float observedY,
-        float dX,
-        float dY,
         Span<byte> modules,
         Span<char> destination,
         out int charsWritten,
@@ -783,22 +781,25 @@ internal static partial class RmQRImageDecoder
         ref SearchResult<RmQRCodeDecodeInfo> best,
         ref int attemptsRemaining)
     {
-        // Relative foreshortening at the far edge, per axis. Fine steps along the long axis: a 1% error over 139 modules is already 0.7 module at the far end.
-        ReadOnlySpan<float> xStrengths = stackalloc float[]
+        // The sweep can bring a candidate whose frames are an earlier one's, to the bit. Its search failed at its data at best, as the grid that opened this one did, so the result stands as it is
+        var repeat = new FailedSearch(candidate.X, candidate.Y, uX, uY, vX, vY, observedX, observedY, (int)version, attemptsRemaining);
+        if (repeat.IsIn(image.FailedSearches, out var decodesLeft))
         {
-            0f, -0.01f, 0.01f, -0.02f, 0.02f, -0.03f, 0.03f, -0.04f, 0.04f, -0.05f, 0.05f, -0.06f, 0.06f,
-            -0.07f, 0.07f, -0.08f, 0.08f, -0.09f, 0.09f, -0.10f, 0.10f, -0.11f, 0.11f, -0.12f, 0.12f,
-        };
-        ReadOnlySpan<float> yStrengths = stackalloc float[] { 0f, -0.02f, 0.02f, -0.04f, 0.04f, -0.06f, 0.06f, -0.08f, 0.08f, -0.10f, 0.10f, -0.12f, 0.12f };
+            attemptsRemaining = decodesLeft;
+            charsWritten = 0;
+            info = best.Info;
+            return best.Status;
+        }
 
-        var uLength = (float)Math.Sqrt(uX * uX + uY * uY);
-        var observedLength = (float)Math.Sqrt(observedX * observedX + observedY * observedY);
-        var farX = symbolWidth - 2.5f;
-        var farY = symbolHeight - 2.5f;
+        Span<float> storage = stackalloc float[PerspectiveSearch.StorageLength];
+        var search = new PerspectiveSearch(candidate, uX, uY, version, observedX, observedY, storage);
+        Span<float> columns = stackalloc float[EdgeTimingRows.MaxColumns];
+        var timing = new EdgeTimingRows(version, columns);
+        Span<ulong> passing = stackalloc ulong[PerspectiveSearch.PassingWords];
 
         // Row-axis shear: under a keystone the finder's column axis leans away from the perpendicular by atan(shrink / height), 9° for a 2% tilt on 17 rows.
         // The column direction is pinned by the sub-finder (the finder→sub-finder line is almost a symbol row). The row axis is the free direction.
-        for (var shearStep = 0; shearStep <= 2 * MaxShearDegrees; shearStep++)
+        for (var shearStep = 0; shearStep <= 2 * MaxShearDegrees && attemptsRemaining > 0; shearStep++)
         {
             var shearDegrees = (shearStep + 1) / 2 * ((shearStep & 1) == 0 ? -1 : 1); // 0, +1, -1, +2, -2, …
             var shearRadians = shearDegrees * (Math.PI / 180d);
@@ -807,69 +808,28 @@ internal static partial class RmQRImageDecoder
             // The row spacing is taken perpendicular to the column axis,
             // i.e. it is the leaning axis projected onto that normal: undo the projection.
             Rotate(vX / shearCos, vY / shearCos, shearCos, shearSin, out var svX, out var svY);
-            var uDotV = uX * svX + uY * svY;
 
-            for (var yIndex = 0; yIndex < yStrengths.Length; yIndex++)
+            // Cheap gate: the far-end format copy must name the version within a bit.
+            // It runs before the fit to the image because a copy off both words is given up after a few bits. Its samples clamp to the image, so the order is safe.
+            ScreenGrids(image, search, svX, svY, passing);
+            if (shearStep == 0)
+                passing[0] &= ~1UL; // the affine frame was already tried
+            for (var grid = 0; grid < PerspectiveSearch.Grids && attemptsRemaining > 0; grid++)
             {
-                var perspectiveY = yStrengths[yIndex] / symbolHeight;
-                for (var xIndex = 0; xIndex < xStrengths.Length; xIndex++)
-                {
-                    if (attemptsRemaining <= 0)
-                    {
-                        charsWritten = 0;
-                        info = best.Info;
-                        return best.Status;
-                    }
+                if ((passing[grid >> 6] >> (grid & 63) & 1) == 0 || !search.TryTransform(grid, svX, svY, out var transform))
+                    continue;
+                if (!SymbolFitsImage(transform, symbolWidth, symbolHeight, image.Width, image.Height, samplingSlack))
+                    continue;
+                if (!TimingRowsAgree(image, timing, transform))
+                    continue;
 
-                    var perspectiveX = xStrengths[xIndex] / symbolWidth;
-                    if (perspectiveX == 0f && perspectiveY == 0f && shearDegrees == 0)
-                        continue; // the affine frame was already tried
-
-                    // Q − P = (d0 / D) · J · (dX, dY): solve the Jacobian scale along the column axis (quadratic, the axes need not be perpendicular) and the frame rotation from the observed offset.
-                    var d0 = perspectiveX * FinderCenter + perspectiveY * FinderCenter + 1f;
-                    var d = perspectiveX * farX + perspectiveY * farY + 1f;
-                    if (d <= 0.5f || d0 <= 0.5f)
-                        continue;
-                    // |a·dX·u + dY·sv|² = required²: every term uses the SHEARED row axis sv (its length is |v| / cos φ), the same vector the Jacobian below applies.
-                    var required = observedLength * d / d0;
-                    var qa = dX * dX * uLength * uLength;
-                    var qb = 2f * dX * dY * uDotV;
-                    var qc = dY * dY * (svX * svX + svY * svY) - required * required;
-                    var discriminant = qb * qb - 4f * qa * qc;
-                    if (discriminant <= 0f)
-                        continue;
-                    var a = (-qb + (float)Math.Sqrt(discriminant)) / (2f * qa);
-                    if (a < 0.7f || a > 1.4f)
-                        continue;
-
-                    var jX = a * dX * uX + dY * svX;
-                    var jY = a * dX * uY + dY * svY;
-                    var jLength = (float)Math.Sqrt(jX * jX + jY * jY);
-                    if (jLength <= 0f)
-                        continue;
-                    var cos = (jX * observedX + jY * observedY) / (jLength * observedLength);
-                    var sin = (jX * observedY - jY * observedX) / (jLength * observedLength);
-                    Rotate(uX, uY, cos, sin, out var ruX, out var ruY);
-                    Rotate(svX, svY, cos, sin, out var rvX, out var rvY);
-
-                    var transform = PerspectiveTransform.FromLocalFrame(FinderCenter, FinderCenter, candidate.X, candidate.Y, a * ruX, a * ruY, rvX, rvY, perspectiveX, perspectiveY);
-
-                    // Cheap gate: the far-end format copy must name the version within a bit.
-                    // It runs before the fit to the image because a copy off both words is given up after a few bits. Its samples clamp to the image, so the order is safe.
-                    if (!IsFormatCopyWithinABit(image.Luminance, image.Width, image.Height, image.Threshold, transform, subFinderSide: true, symbolWidth, symbolHeight, version))
-                        continue;
-                    if (!SymbolFitsImage(transform, symbolWidth, symbolHeight, image.Width, image.Height, samplingSlack))
-                        continue;
-                    if (!TimingRowsAgree(image.Luminance, image.Width, image.Height, image.Threshold, transform, version, symbolWidth, symbolHeight))
-                        continue;
-
-                    var status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
-                    if (IsSettled(status))
-                        return status;
-                }
+                var status = Attempt(image, transform, symbolWidth, symbolHeight, samplingSlack, modules, destination, out charsWritten, out info, ref best, ref attemptsRemaining);
+                if (IsSettled(status))
+                    return status;
             }
         }
 
+        repeat.KeepIn(image.FailedSearches, attemptsRemaining);
         charsWritten = 0;
         info = best.Info;
         return best.Status;
@@ -1465,41 +1425,6 @@ internal static partial class RmQRImageDecoder
                 return step - 0.25f;
         }
         return float.NaN;
-    }
-
-    /// <summary>
-    /// Cheap far-from-anchor consistency check: the edge timing patterns (rows 0 and h−1, dark at even columns) sampled between the finder and the sub-finder, skipping the alignment patterns.
-    /// A grid that is right at both anchors but bent in between (wrong projective coefficient or shear) fails here long before a full sample and RS decode would reject it.
-    /// </summary>
-    internal static bool TimingRowsAgree(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, RmQRVersion version, int symbolWidth, int symbolHeight)
-    {
-        var alignment = RmQRConstants.GetAlignmentColumns(version);
-        var samples = 0;
-        var mismatches = 0;
-        for (var col = 8; col <= symbolWidth - 6; col++)
-        {
-            var nearAlignment = false;
-            for (var i = 0; i < alignment.Length; i++)
-            {
-                if (Math.Abs(col - alignment[i]) <= 1)
-                {
-                    nearAlignment = true;
-                    break;
-                }
-            }
-            if (nearAlignment)
-                continue;
-
-            var expectedDark = (col & 1) == 0;
-            samples += 2;
-            if (SampleDark(luminance, width, height, threshold, transform, col + 0.5f, 0.5f) != expectedDark)
-                mismatches++;
-            if (SampleDark(luminance, width, height, threshold, transform, col + 0.5f, symbolHeight - 0.5f) != expectedDark)
-                mismatches++;
-        }
-
-        // A half-module drift flips about half the alternating samples, while noise flips a few.
-        return mismatches * 8 <= samples;
     }
 
     /// <summary>

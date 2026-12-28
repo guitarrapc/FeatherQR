@@ -315,6 +315,8 @@ internal static partial class CandidateScan
     {
         // Every reading checks once at least, so an image where nothing is decoded still sees the token
         search.Token.ThrowIfCancellationRequested();
+        Span<FailedSearch> failedSearches = stackalloc FailedSearch[FailedSearch.Kept];
+        image = image.WithFailedSearches(failedSearches);
         var stridedCount = 0;
         var stridedDecoded = 0;
         var sweptCount = 0;

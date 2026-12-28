@@ -1,0 +1,29 @@
+# Planted faults for the rMQR perspective search (rmqr-decoder.md, Decisions, perspective search cost): the transform a grid's coefficients
+# give, the gate on the sub-finder-side format copy in each tier, the gate on the edge timing patterns, and the exact repeat of a failed
+# search that is not run.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/rmqr-perspective-search.tsv <out-dir> --filter "/*/*/RmQRPerspectiveSearchParityTest/*"
+#
+PS-unsheared-row-axis	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	(svX * svX + svY * svY) - RequiredSquared[grid]	(UX * UX + UY * UY) - RequiredSquared[grid]
+PS-scale-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	if (a < 0.7f || a > 1.4f)	if (a < 0.7f || a > 1.35f)
+PS-required-inverted	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	ObservedLength * d / d0	ObservedLength * d0 / d
+PS-v128-scale-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	var least = Vector128.Create(0.7f);	var least = Vector128.Create(0.75f);
+PS-v128-one-word	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	alive &= ~(twoOffM & twoOffH);	alive &= ~twoOffM;
+PS-v128-exact-only	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	alive &= ~(twoOffM & twoOffH);	alive &= ~(offM & offH);
+PS-v128-lanes-past-the-end	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	if (PerspectiveSearch.Grids - grid < 4)	if (PerspectiveSearch.Grids - grid < 0)
+PS-v256-one-word	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	alive &= ~(twoOffM & twoOffH);	alive &= ~twoOffH;
+PS-v256-bits	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	bit < 18 && alive != 0	bit < 17 && alive != 0
+PS-v256-lane-bit	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	| IsDark(ref luminance, high.GetElement(0), level) << 4	| IsDark(ref luminance, low.GetElement(0), level) << 4
+PS-v256-lanes-past-the-end	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	if (PerspectiveSearch.Grids - grid < 8)	if (PerspectiveSearch.Grids - grid < 0)
+PS-v256-stale-bits	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	passing.Clear();	;
+PS-timing-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	MaxMismatches = 2 * count / 8;	MaxMismatches = 2 * count / 8 + 1;
+PS-timing-near-alignment	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	Math.Abs(column - center) <= 1	column == center
+PS-timing-last-column	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	var last = symbolWidth - 6;	var last = symbolWidth - 7;
+PS-timing-v128-tail	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	TimingRowsAgreeScalar(image, rows, transform, i, mismatches)	TimingRowsAgreeScalar(image, rows, transform, i)
+PS-timing-v128-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	if (mismatches > rows.MaxMismatches)	if (mismatches >= rows.MaxMismatches)
+PS-timing-v128-one-row	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	var gridY = side == 0 ? 0.5f : rows.BottomRow;	var gridY = 0.5f;
+PS-repeat-searched	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	        repeat.KeepIn(image.FailedSearches, attemptsRemaining);␤	
+PS-repeat-any-budget	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	if (kept._attempts == _attempts && kept._version	if (kept._attempts != 0 && kept._version
+PS-repeat-other-end	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	                && kept._toX == _toX && kept._toY == _toY)	)
+PS-repeat-newest-dropped	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	room[0] = new FailedSearch(this, left);	room[room.Length - 1] = new FailedSearch(this, left);
+PS-repeat-spends-nothing	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	left = kept._left;	left = kept._left + 1;

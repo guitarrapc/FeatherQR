@@ -261,6 +261,10 @@ internal static class SimdTiers
         new("RmQRSubFinderLattice", (SimdTier.Avx2, Isa.Vector256 && Isa.Avx2), (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // RmQRImageDecoder.SampleGrid: the perspective sampler. Coordinates are converted as PerspectiveGridSampler's.
         new("RmQRSampleGrid", (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
+        // RmQRImageDecoder.ScreenGrids: the perspective search's gate on the sub-finder-side format copy, eight grids a step on 256-bit vectors and four on 128-bit ones. Coordinates are converted as RmQRSubFinderLattice's.
+        new("RmQRPerspectiveScreen", (SimdTier.Avx2, Isa.Vector256 && Isa.Avx2), (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
+        // RmQRImageDecoder.TimingRowsAgree: the perspective search's gate on the edge timing patterns, four columns a step. Coordinates are converted as PerspectiveGridSampler's.
+        new("RmQREdgeTiming", (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
     ];
 
     /// <summary>
@@ -341,6 +345,8 @@ internal static class SimdTiers
         new("RmQRExtractCodewords",    [Vector128],     [Avx2Pext, Vector128], [AdvSimd],           [PackedSimd]),
         new("RmQRSubFinderLattice",    [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
         new("RmQRSampleGrid",          [Sse2],          [Sse2],               [Vector128],          [PackedSimd]),
+        new("RmQRPerspectiveScreen",   [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
+        new("RmQREdgeTiming",          [Sse2],          [Sse2],               [Vector128],          [PackedSimd]),
     ];
 
     /// <summary>What in this process disagrees with <see cref="Expected"/> for <paramref name="buildClass"/>. Empty when nothing does.</summary>

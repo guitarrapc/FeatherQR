@@ -343,6 +343,10 @@ internal static partial class TierTiming
         new("kernel/RmQRSampleGrid-scalar", () => RmQRSample(scalar: true)),
         new("kernel/RmQRSubFinderLattice", () => RmQRLattice(scalar: false)),
         new("kernel/RmQRSubFinderLattice-scalar", () => RmQRLattice(scalar: true)),
+        new("kernel/RmQRPerspectiveScreen", () => RmQRPerspective(scalar: false)),
+        new("kernel/RmQRPerspectiveScreen-scalar", () => RmQRPerspective(scalar: true)),
+        new("kernel/RmQREdgeTiming", () => RmQRTimingRows(scalar: false)),
+        new("kernel/RmQREdgeTiming-scalar", () => RmQRTimingRows(scalar: true)),
         new("kernel/TextAnalyzer-byte-2900", () => AnalyzeText(DeterministicText(2900), scalar: false)),
         new("kernel/TextAnalyzer-byte-2900-scalar", () => AnalyzeText(DeterministicText(2900), scalar: true)),
         new("kernel/TextAnalyzer-digits-2900", () => AnalyzeText(Repeat("0123456789", 2900), scalar: false)),
@@ -1183,6 +1187,39 @@ internal static partial class TierTiming
             RmQRImageDecoder.ClassifySubFinderLatticeVector128(image.Luminance, image.Width, image.Height, 128, x, y, 8f, 0f, 0f, 8f, 15, 0.1f, 0.1f, dark, light);
             return (int)dark[3];
         };
+    }
+
+    private static Func<int> RmQRPerspective(bool scalar)
+    {
+        var image = RmQRCrisp(RmQRLarge());
+        var storage = new float[RmQRImageDecoder.PerspectiveSearch.StorageLength];
+        var passing = new ulong[RmQRImageDecoder.PerspectiveSearch.PassingWords];
+        var candidate = new FinderPattern { X = 44f, Y = 44f, ModuleSize = 8f };
+        var vectorized = !scalar && Vector128.IsHardwareAccelerated;
+        return () =>
+        {
+            var view = new ImageView(image.Luminance, image.Width, image.Height, 128, default);
+            var search = new RmQRImageDecoder.PerspectiveSearch(candidate, 8f, 0f, RmQRVersion.R17x139, 133f * 8f, 11f * 8f, storage);
+            if (vectorized)
+                RmQRImageDecoder.ScreenGridsVector128(view, search, 0f, 8f, passing);
+            else
+                RmQRImageDecoder.ScreenGridsScalar(view, search, 0f, 8f, passing);
+            return (int)passing[0];
+        };
+    }
+
+    private static Func<int> RmQRTimingRows(bool scalar)
+    {
+        var image = RmQRCrisp(RmQRLarge());
+        var transform = PerspectiveTransform.FromCoefficients(8f, 0f, 16f, 0f, 8f, 16f, 0f, 0f, 1f);
+        var storage = new float[RmQRImageDecoder.EdgeTimingRows.MaxColumns];
+        var vectorized = !scalar && Vector128.IsHardwareAccelerated;
+        return Checked(() =>
+        {
+            var view = new ImageView(image.Luminance, image.Width, image.Height, 128, default);
+            var rows = new RmQRImageDecoder.EdgeTimingRows(RmQRVersion.R17x139, storage);
+            return (vectorized ? RmQRImageDecoder.TimingRowsAgreeVector128(view, rows, transform) : RmQRImageDecoder.TimingRowsAgreeScalar(view, rows, transform)) ? 1 : 0;
+        }, 1);
     }
 
     private static Func<int> Latin1(bool scalar)

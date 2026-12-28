@@ -35,6 +35,9 @@ internal readonly ref struct ImageView
     /// <summary>Whether the read is at <see cref="ImageDecodeEffort.Fast"/>: a stage that gives up reads for time asks it.</summary>
     public readonly bool Fast;
 
+    /// <summary>Room for the searches of this reading that read nothing, so that none is made twice (<see cref="FailedSearch"/>). Empty where nobody gave any.</summary>
+    public readonly Span<FailedSearch> FailedSearches;
+
     public ImageView(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, GreyLevels grey, bool fast = false)
         : this(luminance, default, false, width, height, threshold, grey, fast)
     {
@@ -60,4 +63,13 @@ internal readonly ref struct ImageView
             GreySource = luminance;
         }
     }
+
+    private ImageView(scoped in ImageView image, Span<FailedSearch> failedSearches)
+    {
+        this = image;
+        FailedSearches = failedSearches;
+    }
+
+    /// <summary>This reading with an empty room for its failed searches, which its finder scans share.</summary>
+    public ImageView WithFailedSearches(Span<FailedSearch> room) => new(in this, room);
 }
