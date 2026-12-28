@@ -137,9 +137,10 @@ public class FinderConfirmationTest
         var destination = new char[64];
         var image = new ImageView(scene.Luminance, scene.Width, scene.Height, scene.Threshold, scene.Grey);
         Span<FinderPattern> tried = stackalloc FinderPattern[CandidateScan.MaxCandidatesToTry];
-        CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: false, skip: default, tried, out var triedCount, out _);
+        var standard = new StandardFinders();
+        CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: false, skip: default, tried, out var triedCount, out _, ref standard);
         var stridedCalls = decoder.Calls.Select(static c => c.Candidate).ToArray();
-        CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: true, tried.Slice(0, triedCount), tried: default, out _, out _);
+        CandidateScan.Scan<RecordingDecoder, RecordedInfo>(ref decoder, image, destination, out _, out _, fullSweep: true, tried.Slice(0, triedCount), tried: default, out _, out _, ref standard);
 
         await AssertConfirmed(decoder.Calls);
         await Assert.That(stridedCalls).IsEquivalentTo(StridedDecoded(scene, FinderPatternFinder.MaxFinderCandidates).Take(CandidateScan.MaxCandidatesToTry), CollectionOrdering.Matching);
@@ -359,6 +360,8 @@ public class FinderConfirmationTest
     {
         public bool Fast => false;
 
+        public ThreeFinderSymbolTest? StandardFinders => null;
+
         public List<Decoded> Calls => calls;
 
         public RecordedInfo NotDetected => new(DecodeStatus.NotDetected);
@@ -377,7 +380,7 @@ public class FinderConfirmationTest
 
         public void FillHistogram(ReadOnlySpan<byte> luminance, Span<int> histogram) => Binarizer.FillHistogram(luminance, histogram);
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out RecordedInfo info, ref SearchResult<RecordedInfo> result)
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out RecordedInfo info, ref SearchResult<RecordedInfo> result, ref StandardFinderJudge standard)
         {
             var swept = new FinderPattern[capacity];
             var sweptCount = FinderPatternFinder.FindCandidatesFullSweep(image.Luminance, image.Width, image.Height, image.Threshold, swept, image.Grey);

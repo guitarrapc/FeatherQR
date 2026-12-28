@@ -181,7 +181,7 @@ public static class MicroQRCodeDecoder
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
-        return MicroQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options) == DecodeStatus.Success;
+        return MicroQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options, StandardQRFinders.AreSymbolFinders) == DecodeStatus.Success;
     }
 
     /// <summary>
@@ -208,7 +208,7 @@ public static class MicroQRCodeDecoder
     public static MicroQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
+        return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
     }
 
     /// <summary>
@@ -237,7 +237,7 @@ public static class MicroQRCodeDecoder
     public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options);
+        return MicroQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
     }
 
     /// <summary>
@@ -262,7 +262,7 @@ public static class MicroQRCodeDecoder
 
         MicroQRCodeDecodeResult[] read;
         using (PayloadOutput.Bytes())
-            read = MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
+            read = MicroQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
         if (read.Length == 0)
             return [];
         var symbols = new MicroQRCodeDecodeBytesResult[read.Length];
@@ -302,7 +302,7 @@ public static class MicroQRCodeDecoder
         try
         {
             using (PayloadOutput.Bytes())
-                MicroQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options);
+                MicroQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
         }
         finally
         {

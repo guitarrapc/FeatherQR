@@ -184,7 +184,7 @@ public static class RmQRCodeDecoder
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
 
-        return RmQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options) == DecodeStatus.Success;
+        return RmQRImageDecoder.DecodeLuminance(luminance, width, height, destination, out charsWritten, out info, options, StandardQRFinders.AreSymbolFinders) == DecodeStatus.Success;
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ public static class RmQRCodeDecoder
     public static RmQRCodeDecodeResult[] DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
     }
 
     /// <summary>
@@ -240,7 +240,7 @@ public static class RmQRCodeDecoder
     public static int DecodeImageSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> destination, in ImageDecodeOptions options = default, CancellationToken cancellationToken = default)
     {
         ImageDimensions.ThrowIfLuminanceDoesNotFit(luminance, width, height);
-        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options);
+        return RmQRImageDecoder.DecodeSymbols(luminance, width, height, destination, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
     }
 
     /// <summary>
@@ -265,7 +265,7 @@ public static class RmQRCodeDecoder
 
         RmQRCodeDecodeResult[] read;
         using (PayloadOutput.Bytes())
-            read = RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options);
+            read = RmQRImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
         if (read.Length == 0)
             return [];
         var symbols = new RmQRCodeDecodeBytesResult[read.Length];
@@ -305,7 +305,7 @@ public static class RmQRCodeDecoder
         try
         {
             using (PayloadOutput.Bytes())
-                RmQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options);
+                RmQRImageDecoder.DecodeSymbols(luminance, width, height, room, cancellationToken, options, StandardQRFinders.AreSymbolFinders);
         }
         finally
         {

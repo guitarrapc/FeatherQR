@@ -464,7 +464,8 @@ public class ContentVerdictImageDecodeTest
             where TDecoder : struct, ICandidateDecoder<TInfo>
         {
             var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
-            return decoder.DecodeCandidate(image, candidate, new byte[decoder.ModuleBufferLength], new char[1024], out _, out _, ref result);
+            var standard = new StandardFinderJudge(default, candidate, null);
+            return decoder.DecodeCandidate(image, candidate, new byte[decoder.ModuleBufferLength], new char[1024], out _, out _, ref result, ref standard);
         }
     }
 

@@ -915,14 +915,14 @@ internal static partial class QRImageDecoder
         }
 
         return bestVersion == 0 ? 0 : 17 + 4 * bestVersion;
+    }
 
-        static int PopCount(uint value)
-        {
-            // 32-bit SWAR popcount (netstandard2.0 has no BitOperations.PopCount)
-            value -= (value >> 1) & 0x55555555u;
-            value = (value & 0x33333333u) + ((value >> 2) & 0x33333333u);
-            return (int)((((value + (value >> 4)) & 0x0F0F0F0Fu) * 0x01010101u) >> 24);
-        }
+    private static int PopCount(uint value)
+    {
+        // 32-bit SWAR popcount (netstandard2.0 has no BitOperations.PopCount)
+        value -= (value >> 1) & 0x55555555u;
+        value = (value & 0x33333333u) + ((value >> 2) & 0x33333333u);
+        return (int)((((value + (value >> 4)) & 0x0F0F0F0Fu) * 0x01010101u) >> 24);
     }
 
     /// <summary>

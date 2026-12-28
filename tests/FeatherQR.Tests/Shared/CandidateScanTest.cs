@@ -24,6 +24,8 @@ public class CandidateScanTest
     {
         public bool Fast => false;
 
+        public ThreeFinderSymbolTest? StandardFinders => null;
+
         public ScriptedInfo NotDetected => new(-1, DecodeStatus.NotDetected, default);
 
         public int ModuleBufferLength
@@ -39,7 +41,7 @@ public class CandidateScanTest
 
         public ScriptedInfo WithoutCorners(in ScriptedInfo info) => info with { Corners = default };
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out ScriptedInfo info, ref SearchResult<ScriptedInfo> result)
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out ScriptedInfo info, ref SearchResult<ScriptedInfo> result, ref StandardFinderJudge standard)
         {
             var index = (int)candidate.X;
             calls.Add(index);
@@ -74,7 +76,8 @@ public class CandidateScanTest
             var tried = new FinderPattern[CandidateScan.MaxCandidatesToTry];
             var decoder = new ScriptedDecoder(Outcomes, Calls, FreshResults, ModuleBufferLength, ModuleLengths, ModuleBufferRequests);
             var destination = new char[16];
-            var status = CandidateScan.DecodeRanked<ScriptedDecoder, ScriptedInfo>(ref decoder, default, ranked, destination, out var charsWritten, out var info, skipped, tried, out var triedCount);
+            var standard = new StandardFinders();
+            var status = CandidateScan.DecodeRanked<ScriptedDecoder, ScriptedInfo>(ref decoder, default, ranked, destination, out var charsWritten, out var info, skipped, tried, out var triedCount, ref standard);
             return (status, charsWritten, info, tried.Take(triedCount).Select(static c => (int)c.X).ToArray());
         }
 
@@ -311,6 +314,8 @@ public class CandidateScanTest
     {
         public bool Fast => false;
 
+        public ThreeFinderSymbolTest? StandardFinders => null;
+
         public ScriptedInfo NotDetected => new(-1, DecodeStatus.NotDetected, default);
 
         public int ModuleBufferLength => 64;
@@ -319,7 +324,7 @@ public class CandidateScanTest
 
         public ScriptedInfo WithoutCorners(in ScriptedInfo info) => info with { Corners = default };
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out ScriptedInfo info, ref SearchResult<ScriptedInfo> result)
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out ScriptedInfo info, ref SearchResult<ScriptedInfo> result, ref StandardFinderJudge standard)
         {
             calls.Add((candidate.X, candidate.Y));
             var status = outcomes.Count > 0 ? outcomes.Dequeue() : DecodeStatus.FormatInformationInvalid;
@@ -383,7 +388,8 @@ public class CandidateScanTest
         var decoder = new QueuedDecoder(new Queue<DecodeStatus>(outcomes), calls);
         var histogram = new int[Binarizer.HistogramBins];
         Binarizer.FillHistogram(luminance, histogram);
-        var status = CandidateScan.Decode<QueuedDecoder, ScriptedInfo>(ref decoder, luminance, histogram, width, height, new char[16], out _, out var info, out var noFinder, out _, out _);
+        var standard = new StandardFinders();
+        var status = CandidateScan.Decode<QueuedDecoder, ScriptedInfo>(ref decoder, luminance, histogram, width, height, new char[16], out _, out var info, out var noFinder, out _, out _, ref standard);
         return (status, info, noFinder, calls);
     }
 
@@ -431,10 +437,11 @@ public class CandidateScanTest
             var calls = new List<(float X, float Y)>();
             var decoder = new QueuedDecoder(new Queue<DecodeStatus>(outcomes), calls);
             var tried = new FinderPattern[CandidateScan.MaxCandidatesToTry];
-            var status = CandidateScan.Scan<QueuedDecoder, ScriptedInfo>(ref decoder, view, new char[16], out _, out var info, fullSweep: false, skip: default, tried, out var triedCount, out var strided);
+            var standard = new StandardFinders();
+            var status = CandidateScan.Scan<QueuedDecoder, ScriptedInfo>(ref decoder, view, new char[16], out _, out var info, fullSweep: false, skip: default, tried, out var triedCount, out var strided, ref standard);
             var stridedCalls = calls.Count;
             var skip = status == DecodeStatus.UnmappedCharacter ? default : tried.AsSpan(0, triedCount);
-            var sweptStatus = CandidateScan.Scan<QueuedDecoder, ScriptedInfo>(ref decoder, view, new char[16], out _, out var sweptInfo, fullSweep: true, skip, tried: default, out _, out var swept);
+            var sweptStatus = CandidateScan.Scan<QueuedDecoder, ScriptedInfo>(ref decoder, view, new char[16], out _, out var sweptInfo, fullSweep: true, skip, tried: default, out _, out var swept, ref standard);
             if (sweptStatus == DecodeStatus.UnmappedCharacter)
                 (status, info) = (sweptStatus, sweptInfo);
             return (status, info, strided == 0 && swept == 0, stridedCalls, calls);
