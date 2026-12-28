@@ -1158,7 +1158,7 @@ public class StandardFinderJudgeTest
 
     /// <summary>
     /// A Micro QR symbol beside a Standard QR symbol cut to its left sixteen columns, with the masks that make the cut symbol's finders and the Micro QR symbol's own pass for three of a Standard QR symbol:
-    /// the Micro QR decoder gets its yes in the search and reads the symbol after it, in the grids round its confirmed grid. With the masks the generators choose the yes does not come.
+    /// the Micro QR decoder gets its yes in the search and reads the symbol after it, in the grids round its confirmed grid. With the masks the generators choose the yes does not come, and with a render that greys its edges the symbol reads before the search.
     /// </summary>
     private static (byte[] Luminance, int Width, int Height) ASymbolReadAfterTheYes()
     {
@@ -1166,9 +1166,26 @@ public class StandardFinderJudgeTest
         var micro = MicroQRCodeGenerator.Create("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M3, QuietZoneSize = 0, MaskPattern = 3 });
         const int Kept = 16;
         const int Gap = 2;
-        return SupersampledRenderer.Render(
-            (row, column) => column < Kept ? qr[row, column] : column >= Kept + Gap && row < micro.Size && micro[row, column - Kept - Gap],
-            Kept + Gap + micro.Size, qr.Size, 2.5f, 26f);
+        const int Side = 187;
+        const double PixelsPerModule = 2.5;
+        var (columns, rows) = (Kept + Gap + micro.Size, qr.Size);
+        var (cos, sin) = (Math.Cos(26.0 * Math.PI / 180.0), Math.Sin(26.0 * Math.PI / 180.0));
+
+        // Each pixel takes the module under its centre, with no grey at an edge: the turned symbol's computed grid then does not read, and the grids round it do
+        var luminance = new byte[Side * Side];
+        for (var y = 0; y < Side; y++)
+        {
+            for (var x = 0; x < Side; x++)
+            {
+                var (dx, dy) = (x + 0.5 - Side / 2.0, y + 0.5 - Side / 2.0);
+                var column = (int)Math.Floor((dx * cos + dy * sin) / PixelsPerModule + columns / 2.0);
+                var row = (int)Math.Floor((dy * cos - dx * sin) / PixelsPerModule + rows / 2.0);
+                var dark = row >= 0 && row < rows && column >= 0
+                    && (column < Kept ? qr[row, column] : column >= Kept + Gap && column < columns && row < micro.Size && micro[row, column - Kept - Gap]);
+                luminance[y * Side + x] = dark ? (byte)0 : (byte)255;
+            }
+        }
+        return (luminance, Side, Side);
     }
 
     [Test]
