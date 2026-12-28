@@ -63,7 +63,7 @@ internal static partial class CandidateScan
         /// <summary>The strided rows' hits a read of the same readings kept for this one (<see cref="SharedRowHits"/>). Empty when there are none.</summary>
         public SharedRowHits Shared;
 
-        /// <summary>The finders of Standard QR symbols the candidates decoded so far were found to be, which no later scan or pass decodes (<see cref="StandardFinders"/>).</summary>
+        /// <summary>The finders of Standard QR symbols the candidates decoded so far were found to be, which a later scan or pass decodes up to its search (<see cref="StandardFinders"/>).</summary>
         public StandardFinders Standard;
 
         public readonly bool IsFull => Growing is null && Count == Symbols.Length;

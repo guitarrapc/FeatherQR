@@ -30,7 +30,7 @@ internal interface ICandidateDecoder<TInfo>
     /// <summary>
     /// One finder candidate's grids and searches, each failure kept in <paramref name="result"/>, which is this candidate's own.
     /// Ends at a settled result. A read that does not fit the destination carries its corners, for the scan to skip the
-    /// candidates inside it. Before the search that costs it most it asks <paramref name="standard"/> whether the candidate is a Standard QR symbol's finder, and ends on a yes.
+    /// candidates inside it. Before the search that costs it most it asks <paramref name="standard"/> whether the candidate is a Standard QR symbol's finder. A yes ends that search and nothing else: what the decoder tries past its search it still tries.
     /// </summary>
     DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out TInfo info, ref SearchResult<TInfo> result, ref StandardFinderJudge standard);
 }

@@ -7,7 +7,7 @@ namespace FeatherQR.Tests;
 
 /// <summary>
 /// The rule that keeps the decoders reading round a single finder from searching the finders of a Standard QR symbol (<see cref="StandardFinderJudge"/>, <see cref="StandardFinders"/>, <see cref="QRImageDecoder.AreSymbolFinders"/>):
-/// three finders are a Standard QR symbol's only by what such a symbol draws at each of them, a decoder asks only before its expensive search, and a finder judged once is not decoded again.
+/// three finders are a Standard QR symbol's only by what such a symbol draws at each of them, a decoder asks only before its expensive search, and a finder judged once is not searched again: it is decoded as far as the question, and a decoder reads what it reads past its search.
 /// </summary>
 public class StandardFinderJudgeTest
 {
@@ -594,7 +594,7 @@ public class StandardFinderJudgeTest
     }
 
     [Test]
-    public async Task Keep_PastItsRoom_KeepsTheFirstEight()
+    public async Task Keep_PastItsRoom_KeepsTheFirstItHasRoomFor()
     {
         var kept = new StandardFinders();
         for (var i = 0; i < StandardFinders.Capacity + 2; i++)
@@ -1154,5 +1154,38 @@ public class StandardFinderJudgeTest
         var status = CandidateScan.DecodeRanked<EndingDecoder, int>(ref decoder, default, ranked, new char[16], out _, out _, skip: default, tried: default, out _, ref standard);
 
         await Assert.That(status).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// A Micro QR symbol beside a Standard QR symbol cut to its left sixteen columns, with the masks that make the cut symbol's finders and the Micro QR symbol's own pass for three of a Standard QR symbol:
+    /// the Micro QR decoder gets its yes in the search and reads the symbol after it, in the grids round its confirmed grid. With the masks the generators choose the yes does not come.
+    /// </summary>
+    private static (byte[] Luminance, int Width, int Height) ASymbolReadAfterTheYes()
+    {
+        var qr = QRCodeGenerator.Create("FQR", QREccLevel.M, new QRCodeGeneratorOptions { Version = 2, QuietZoneSize = 0, MaskPattern = 2 });
+        var micro = MicroQRCodeGenerator.Create("123", MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M3, QuietZoneSize = 0, MaskPattern = 3 });
+        const int Kept = 16;
+        const int Gap = 2;
+        return SupersampledRenderer.Render(
+            (row, column) => column < Kept ? qr[row, column] : column >= Kept + Gap && row < micro.Size && micro[row, column - Kept - Gap],
+            Kept + Gap + micro.Size, qr.Size, 2.5f, 26f);
+    }
+
+    [Test]
+    [Arguments(0, DecodeStatus.DestinationTooSmall)]
+    [Arguments(1, DecodeStatus.DestinationTooSmall)]
+    [Arguments(2, DecodeStatus.DestinationTooSmall)]
+    [Arguments(3, DecodeStatus.Success)]
+    [Arguments(4, DecodeStatus.Success)]
+    public async Task ASymbolReadAfterTheYes_ReportsItsRead(int length, DecodeStatus expected)
+    {
+        var image = ASymbolReadAfterTheYes();
+        var destination = new char[length];
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, destination, out var written, out var info);
+
+        await Assert.That(info.Status).IsEqualTo(expected);
+        await Assert.That(read).IsEqualTo(expected == DecodeStatus.Success);
+        await Assert.That(new string(destination, 0, written)).IsEqualTo(expected == DecodeStatus.Success ? "123" : "");
     }
 }
