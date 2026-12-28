@@ -18,6 +18,9 @@ internal interface ICandidateDecoder<TInfo>
     /// <summary>The bytes of module buffer a candidate's decode samples its grids into: the largest symbol's modules.</summary>
     int ModuleBufferLength { get; }
 
+    /// <summary>What tells that three finder candidates are a Standard QR symbol's, as the decoder's caller gave it, or null where none did: no candidate is then taken for one (<see cref="StandardFinderJudge"/>).</summary>
+    ThreeFinderSymbolTest? StandardFinders { get; }
+
     /// <summary>Where the symbol a result read lies in the image. Empty when the result carries no corners.</summary>
     SymbolCorners Corners(in TInfo info);
 
@@ -27,9 +30,9 @@ internal interface ICandidateDecoder<TInfo>
     /// <summary>
     /// One finder candidate's grids and searches, each failure kept in <paramref name="result"/>, which is this candidate's own.
     /// Ends at a settled result. A read that does not fit the destination carries its corners, for the scan to skip the
-    /// candidates inside it.
+    /// candidates inside it. Before the search that costs it most it asks <paramref name="standard"/> whether the candidate is a Standard QR symbol's finder, and ends on a yes.
     /// </summary>
-    DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out TInfo info, ref SearchResult<TInfo> result);
+    DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out TInfo info, ref SearchResult<TInfo> result, ref StandardFinderJudge standard);
 }
 
 /// <summary>
@@ -67,7 +70,7 @@ internal static partial class CandidateScan
     /// The sweep scans the rows the strided scan skipped, and again only those where it had a hit.
     /// After a read too long for the destination no sweep runs, so a second symbol that fits and that only the sweep finds is not read (a residual: qrcode-symbologies.md, single-finder candidate scan).
     /// </remarks>
-    public static DecodeStatus Decode<TDecoder, TInfo>(ref TDecoder decoder, ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
+    public static DecodeStatus Decode<TDecoder, TInfo>(ref TDecoder decoder, ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out TInfo info, out bool noFinder, out byte threshold, out GreyLevels grey, ref StandardFinders standard)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         // Hoisted: the two scans binarize the same buffer
@@ -78,7 +81,7 @@ internal static partial class CandidateScan
         var stridedFound = FinderPatternFinder.FindCandidatesMarkingRows(luminance, width, height, threshold, candidates, grey, hitRows);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, stridedFound));
         Span<FinderPattern> tried = stackalloc FinderPattern[MaxCandidatesToTry];
-        var status = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, stridedFound), destination, out charsWritten, out info, skip: default, tried, out var triedCount, strided: true);
+        var status = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, stridedFound), destination, out charsWritten, out info, skip: default, tried, out var triedCount, ref standard, strided: true);
         noFinder = false;
         // Terminal, not just successful: DestinationTooSmall means the symbol was read, so no sweep runs and a probe for the
         // buffer's size costs what a sized call does. That relies on the segment decoders checking the bitstream before the
@@ -92,7 +95,7 @@ internal static partial class CandidateScan
         var skip = AttemptStatus.IsSettled(status) ? default : tried.Slice(0, triedCount);
         var sweptFound = FinderPatternFinder.FindCandidatesFullSweepSkipping(luminance, width, height, threshold, candidates, grey, hitRows);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, sweptFound));
-        var sweptStatus = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, sweptFound), destination, out var sweptChars, out var sweptInfo, skip, tried: default, out _);
+        var sweptStatus = DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, sweptFound), destination, out var sweptChars, out var sweptInfo, skip, tried: default, out _, ref standard);
         noFinder = stridedFound == 0 && sweptFound == 0;
         // Settled, not just successful: when the sweep is the scan that reads the symbol, its DestinationTooSmall or its verdict
         // on the content is the answer
@@ -111,7 +114,7 @@ internal static partial class CandidateScan
     /// One finder scan, strided or a full sweep, and the candidates it ranks first (<see cref="DecodeRanked"/>).
     /// <paramref name="found"/> is how many candidates it found.
     /// </summary>
-    public static DecodeStatus Scan<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, Span<char> destination, out int charsWritten, out TInfo info, bool fullSweep, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, out int found)
+    public static DecodeStatus Scan<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, Span<char> destination, out int charsWritten, out TInfo info, bool fullSweep, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, out int found, ref StandardFinders standard)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
@@ -119,19 +122,20 @@ internal static partial class CandidateScan
             ? FinderPatternFinder.FindCandidatesFullSweep(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey)
             : FinderPatternFinder.FindCandidates(image.Luminance, image.Width, image.Height, image.Threshold, candidates, image.Grey);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, found));
-        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount, strided: !fullSweep);
+        return DecodeRanked<TDecoder, TInfo>(ref decoder, image, candidates.Slice(0, found), destination, out charsWritten, out info, skip, tried, out triedCount, ref standard, strided: !fullSweep);
     }
 
     /// <summary>
-    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/> and those
-    /// inside a symbol that read but did not fit the destination. Each one decoded is written to <paramref name="tried"/>.
+    /// The first eight of the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, less those equal to one in <paramref name="skip"/>, those
+    /// inside a symbol that read but did not fit the destination, and the finders of Standard QR symbols in <paramref name="standard"/>, which each candidate's decode adds to (<see cref="StandardFinders"/>). Each one decoded is written to <paramref name="tried"/>.
     /// </summary>
     /// <remarks>
+    /// A finder of a Standard QR symbol keeps its place among the eight, so the others decoded are the ones decoded without the rule.
     /// A candidate's decode depends only on its position and module size, the image and the threshold, so a candidate tried by a
     /// scan that settled on nothing settles on nothing again, and skipping it changes only a failure the caller does not report.
     /// A candidate inside a symbol that read is a finder-like pattern in that symbol's own data: symbols do not overlap.
     /// </remarks>
-    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, bool strided = false)
+    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, ref StandardFinders standard, bool strided = false)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         triedCount = 0;
@@ -169,14 +173,19 @@ internal static partial class CandidateScan
                     continue;
                 if (SymbolGeometry.AnyContains(readSymbols.Slice(0, readCount), ranked[c].X, ranked[c].Y))
                     continue;
+                // A Standard QR symbol's finder an earlier candidate, scan or pass met is no finder of this decoder's symbology
+                if (standard.Holds(ranked[c]))
+                    continue;
                 if (!tried.IsEmpty)
                     tried[triedCount++] = ranked[c];
 
                 // The candidate's attempts see only its own results: a read that did not fit on another candidate ends none of them
                 var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
-                var status = decoder.DecodeCandidate(image, ranked[c], modules, destination, out charsWritten, out info, ref result);
+                var judge = new StandardFinderJudge(ranked, ranked[c], decoder.StandardFinders);
+                var status = decoder.DecodeCandidate(image, ranked[c], modules, destination, out charsWritten, out info, ref result, ref judge);
                 if (status == DecodeStatus.Success)
                     return status;
+                judge.KeepIn(ref standard);
                 var corners = decoder.Corners(result.Info);
                 if (result.Status == DecodeStatus.DestinationTooSmall && !corners.IsEmpty)
                     readSymbols[readCount++] = corners;

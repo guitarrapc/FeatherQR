@@ -63,6 +63,9 @@ internal static partial class CandidateScan
         /// <summary>The strided rows' hits a read of the same readings kept for this one (<see cref="SharedRowHits"/>). Empty when there are none.</summary>
         public SharedRowHits Shared;
 
+        /// <summary>The finders of Standard QR symbols the candidates decoded so far were found to be, which no later scan or pass decodes (<see cref="StandardFinders"/>).</summary>
+        public StandardFinders Standard;
+
         public readonly bool IsFull => Growing is null && Count == Symbols.Length;
 
         public void Add(TResult symbol)
@@ -345,7 +348,7 @@ internal static partial class CandidateScan
     }
 
     /// <summary>
-    /// Decodes the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, and every one once a symbol has read, in their order, less those equal to one in <paramref name="skip"/> and those inside a symbol read so far, and adds each symbol read.
+    /// Decodes the <paramref name="ranked"/> candidates that <see cref="IsDecoded"/> lets through, and every one once a symbol has read, in their order, less those equal to one in <paramref name="skip"/>, those inside a symbol read so far and the finders of Standard QR symbols met so far (<see cref="StandardFinders"/>), and adds each symbol read.
     /// Returns how many it decoded, written in order to <paramref name="decoded"/> unless that is empty.
     /// </summary>
     /// <remarks>
@@ -364,15 +367,22 @@ internal static partial class CandidateScan
                 return decodedCount;
             if (FinderPatternFinder.ContainsCandidate(skip, candidate) || IsInsideRead<TDecoder, TInfo, TResult>(ref decoder, search.Symbols.Slice(0, search.Count), candidate) || (search.Count == 0 && !IsDecoded(image, ranked, c, isStrided, swept)))
                 continue;
+            // A Standard QR symbol's finder an earlier candidate, scan or pass met is no finder of this decoder's symbology
+            if (search.Standard.Holds(candidate))
+                continue;
             search.Token.ThrowIfCancellationRequested();
             if (!decoded.IsEmpty)
                 decoded[decodedCount++] = candidate;
 
             // The candidate's attempts see only its own results
             var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
-            var status = decoder.DecodeCandidate(image, candidate, search.Modules, search.Chars, out var charsWritten, out var info, ref result);
+            var judge = new StandardFinderJudge(ranked, candidate, decoder.StandardFinders);
+            var status = decoder.DecodeCandidate(image, candidate, search.Modules, search.Chars, out var charsWritten, out var info, ref result, ref judge);
             if (status != DecodeStatus.Success)
+            {
+                judge.KeepIn(ref search.Standard);
                 continue;
+            }
             search.Add(decoder.Result(search.Chars.Slice(0, charsWritten).ToString(), info));
         }
         return decodedCount;

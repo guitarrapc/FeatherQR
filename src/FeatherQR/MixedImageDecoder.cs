@@ -209,6 +209,8 @@ internal static class MixedImageDecoder
     {
         public bool Fast => false;
 
+        public ThreeFinderSymbolTest? StandardFinders => StandardQRFinders.AreSymbolFinders;
+
         private static MicroQRImageDecoder.CandidateDecoder Micro => default;
 
         private static RmQRImageDecoder.CandidateDecoder Rmqr => default;
@@ -234,23 +236,26 @@ internal static class MixedImageDecoder
 
         public SingleFinderInfo WithoutCorners(in SingleFinderInfo info) => info.WithoutCorners();
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out SingleFinderInfo info, ref SearchResult<SingleFinderInfo> result)
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out SingleFinderInfo info, ref SearchResult<SingleFinderInfo> result, ref StandardFinderJudge standard)
         {
             if (IsInsideStandardQR(candidate))
                 return result.Report(out charsWritten, out info);
 
             // Each decoder sees the buffers its own scan gives it
             var micro = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, Micro.NotDetected);
-            var status = Micro.DecodeCandidate(image, candidate, modules.Slice(0, Micro.ModuleBufferLength), destination.Slice(0, Micro.MaxChars), out charsWritten, out var microInfo, ref micro);
+            var status = Micro.DecodeCandidate(image, candidate, modules.Slice(0, Micro.ModuleBufferLength), destination.Slice(0, Micro.MaxChars), out charsWritten, out var microInfo, ref micro, ref standard);
             if (AttemptStatus.IsTerminal(status))
             {
                 info = new SingleFinderInfo(microInfo);
                 return status;
             }
             result.Other(status, charsWritten, new SingleFinderInfo(microInfo));
+            // A finder of a Standard QR symbol that Standard QR's read left unread is no rMQR symbol's either
+            if (standard.IsKnownStandardFinder)
+                return result.Report(out charsWritten, out info);
 
             var rmqr = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);
-            status = Rmqr.DecodeCandidate(image, candidate, modules.Slice(0, Rmqr.ModuleBufferLength), destination.Slice(0, Rmqr.MaxChars), out charsWritten, out var rmqrInfo, ref rmqr);
+            status = Rmqr.DecodeCandidate(image, candidate, modules.Slice(0, Rmqr.ModuleBufferLength), destination.Slice(0, Rmqr.MaxChars), out charsWritten, out var rmqrInfo, ref rmqr, ref standard);
             if (AttemptStatus.IsTerminal(status))
             {
                 info = new SingleFinderInfo(rmqrInfo);

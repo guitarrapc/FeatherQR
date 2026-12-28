@@ -79,42 +79,49 @@ internal static partial class MicroQRImageDecoder
     /// Decodes a Micro QR code from grayscale pixels.
     /// Reflectance-reversed symbols (light modules on a dark background) are handled by one inverted retry when the normal attempt fails. A symbol lit unevenly, which no one threshold splits, is retried on a regional binarization of each polarity when both fail.
     /// </summary>
-    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
+    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast);
+        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return ImageDecodePasses.Decode<SymbolPass, MicroQRCodeDecodeInfo>(ref pass, luminance, width, height, destination, out charsWritten, out info);
     }
 
     /// <summary>
     /// This decoder's pass through the shared image decode passes: the strided scan and the sweep (<see cref="CandidateScan.Decode"/>), and at the midpoint the sweep alone.
     /// </summary>
-    private readonly struct SymbolPass(bool fast) : ISymbolPass<MicroQRCodeDecodeInfo>
+    private struct SymbolPass(bool fast, ThreeFinderSymbolTest? standardFinders) : ISymbolPass<MicroQRCodeDecodeInfo>
     {
         private readonly bool _fast = fast;
+        private readonly ThreeFinderSymbolTest? _standardFinders = standardFinders;
 
-        public bool HasMidpointPass => true;
+        /// <summary>The finders of Standard QR symbols the passes have met so far, which no later scan decodes.</summary>
+        private StandardFinders _standard;
 
-        public bool HasReducedScaleSearch => false;
+        public readonly bool HasMidpointPass => true;
 
-        public bool WidensDimBlocks => true;
+        public readonly bool HasReducedScaleSearch => false;
 
-        public MicroQRCodeDecodeInfo AtFullScale(in MicroQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
+        public readonly bool WidensDimBlocks => true;
 
-        public MicroQRCodeDecodeInfo NotDetected => new CandidateDecoder(_fast).NotDetected;
+        public readonly MicroQRCodeDecodeInfo AtFullScale(in MicroQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
+
+        public readonly MicroQRCodeDecodeInfo NotDetected => new CandidateDecoder(_fast).NotDetected;
 
         public DecodeStatus DecodeGlobal(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
         {
-            var decoder = new CandidateDecoder(_fast);
-            return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out noFinder, out threshold, out grey);
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out noFinder, out threshold, out grey, ref _standard);
         }
 
         public DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info)
-            => DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info, _fast);
+        {
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _, ref _standard);
+        }
 
         public DecodeStatus DecodeAtMidpoint(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info)
         {
-            var decoder = new CandidateDecoder(_fast);
-            return CandidateScan.Scan<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey, _fast), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _);
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Scan<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey, _fast), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _, ref _standard);
         }
     }
 
@@ -123,24 +130,26 @@ internal static partial class MicroQRImageDecoder
     /// </summary>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check, the symbols read so far left in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<MicroQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return CandidateScan.DecodeSymbols<CandidateDecoder, MicroQRCodeDecodeInfo, MicroQRCodeDecodeResult>(ref decoder, luminance, width, height, symbols, cancellationToken);
     }
 
     /// <summary>Decodes every Micro QR code of a grayscale image, with room for all of them.</summary>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static MicroQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
+    internal static MicroQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return CandidateScan.DecodeSymbols<CandidateDecoder, MicroQRCodeDecodeInfo, MicroQRCodeDecodeResult>(ref decoder, luminance, width, height, cancellationToken);
     }
 
     /// <summary>This decoder's part of the shared candidate scan: a candidate's decode (<see cref="DecodeCandidate"/>), the corners of its results, and what a symbol of every symbol's read is returned as.</summary>
-    internal readonly struct CandidateDecoder(bool fast) : ISymbolsDecoder<MicroQRCodeDecodeInfo, MicroQRCodeDecodeResult>
+    internal readonly struct CandidateDecoder(bool fast, ThreeFinderSymbolTest? standardFinders = null) : ISymbolsDecoder<MicroQRCodeDecodeInfo, MicroQRCodeDecodeResult>
     {
         public bool Fast { get; } = fast;
+
+        public ThreeFinderSymbolTest? StandardFinders { get; } = standardFinders;
 
         public int MaxChars => MicroQRMatrixDecoder.GetMaxCharCount(MicroQRVersion.M4);
 
@@ -159,15 +168,16 @@ internal static partial class MicroQRImageDecoder
 
         public MicroQRCodeDecodeInfo WithoutCorners(in MicroQRCodeDecodeInfo info) => info.WithCorners(default);
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> result)
-            => MicroQRImageDecoder.DecodeCandidate(image, candidate, modules, destination, out charsWritten, out info, ref result);
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> result, ref StandardFinderJudge standard)
+            => MicroQRImageDecoder.DecodeCandidate(image, candidate, modules, destination, out charsWritten, out info, ref result, ref standard);
     }
 
     /// <summary>The strided finder scan and, unless it read a symbol or read one too long for the destination, the full sweep, at the global threshold of <paramref name="histogram"/> (<see cref="CandidateScan.Decode"/>).</summary>
     internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, bool fast = false)
     {
         var decoder = new CandidateDecoder(fast);
-        return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _);
+        var standard = new StandardFinders();
+        return CandidateScan.Decode<CandidateDecoder, MicroQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _, ref standard);
     }
 
     /// <summary>
@@ -180,7 +190,7 @@ internal static partial class MicroQRImageDecoder
     /// <remarks>
     /// With grey levels a tilted symbol's frames can read fewer and still reach its content, so there every candidate is tried.
     /// </remarks>
-    private static DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best)
+    private static DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out MicroQRCodeDecodeInfo info, ref SearchResult<MicroQRCodeDecodeInfo> best, ref StandardFinderJudge standard)
     {
         Span<int> boundaryColumns = stackalloc int[18];
         Span<int> boundaryRows = stackalloc int[18];
@@ -260,7 +270,7 @@ internal static partial class MicroQRImageDecoder
 
         // The frames above cover the axis-aligned case. A symbol they do not read
         // may be turned, so the finder's own axes are searched.
-        return TryDecodeArbitraryOrientation(image, candidate, orientations, orientationCount, modules, destination, out charsWritten, out info, ref best);
+        return TryDecodeArbitraryOrientation(image, candidate, orientations, orientationCount, modules, destination, out charsWritten, out info, ref best, ref standard);
     }
 
     /// <summary>The sizes the format word at a grid origin names, before the word is read (<see cref="FormatMayName"/>).</summary>
@@ -303,7 +313,8 @@ internal static partial class MicroQRImageDecoder
         Span<char> destination,
         out int charsWritten,
         out MicroQRCodeDecodeInfo info,
-        ref SearchResult<MicroQRCodeDecodeInfo> best)
+        ref SearchResult<MicroQRCodeDecodeInfo> best,
+        ref StandardFinderJudge standard)
     {
         if (orientationCount < 0)
             orientationCount = FinderAxisEstimator.FindOrientationCandidates(image.Luminance, image.Width, image.Height, image.Threshold, finder, orientations);
@@ -329,7 +340,7 @@ internal static partial class MicroQRImageDecoder
         // The grids around a confirmed grid come after the search, so they change none of its reads. At the fast effort they are the search
         if (!image.Fast || confirmed.Size == 0)
         {
-            var status = SearchOrientations(image, finder, orientations.Slice(0, orientationCount), confirmed.Format, modules, destination, out charsWritten, out info, ref best);
+            var status = SearchOrientations(image, finder, orientations.Slice(0, orientationCount), confirmed.Format, modules, destination, out charsWritten, out info, ref best, ref standard);
             if (IsSettled(status) || confirmed.Size == 0)
                 return status;
         }
@@ -350,7 +361,8 @@ internal static partial class MicroQRImageDecoder
         Span<char> destination,
         out int charsWritten,
         out MicroQRCodeDecodeInfo info,
-        ref SearchResult<MicroQRCodeDecodeInfo> best)
+        ref SearchResult<MicroQRCodeDecodeInfo> best,
+        ref StandardFinderJudge standard)
     {
         var attemptsRemaining = MaxArbitraryOrientationDecodeAttempts;
         Span<ulong> failedKeys = stackalloc ulong[(MicroQRFailedGrids.Capacity + 1) * MicroQRFailedGrids.Words];
@@ -407,6 +419,10 @@ internal static partial class MicroQRImageDecoder
                     // left out above.
                     if (!pastFormat)
                         continue;
+
+                    // Nearly all of the search is spent from here on, and a finder of a Standard QR symbol spends all of it: its grids get past their format information as texture does, and none reads
+                    if (standard.IsStandardFinder(image))
+                        return best.Report(out charsWritten, out info);
 
                     // Their grids are this one nudged, so the record starts with it
                     var failed = new MicroQRFailedGrids(failedKeys, failedPrints);

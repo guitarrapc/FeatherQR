@@ -76,6 +76,16 @@ internal static class FormatInformationDecoder
         return true;
     }
 
+    /// <summary>
+    /// Whether <paramref name="raw"/> is within <paramref name="maxDistance"/> bits of a format word, and that <paramref name="word"/>. The words are 7 bits apart, so up to 3 bits name one word.
+    /// </summary>
+    public static bool TryMatchWithin(ushort raw, int maxDistance, out ushort word)
+    {
+        System.Diagnostics.Debug.Assert(maxDistance <= MaxCorrectableBits, "past 3 bits the nearest word is not the only one");
+        word = candidates[FindBestCandidate(raw, out var distance)];
+        return distance <= maxDistance;
+    }
+
     private static int FindBestCandidate(ushort raw, out int bestDistance)
     {
         var best = 0;

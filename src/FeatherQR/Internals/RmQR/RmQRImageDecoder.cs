@@ -85,9 +85,9 @@ internal static partial class RmQRImageDecoder
     /// Decodes an rMQR Code from grayscale pixels.
     /// Reflectance-reversed symbols (light modules on a dark background) are handled by one inverted retry when the normal attempt fails. A symbol lit unevenly, which no one threshold splits, is retried on a regional binarization of each polarity when both fail.
     /// </summary>
-    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, in ImageDecodeOptions options = default)
+    public static DecodeStatus DecodeLuminance(ReadOnlySpan<byte> luminance, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast);
+        var pass = new SymbolPass(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return ImageDecodePasses.Decode<SymbolPass, RmQRCodeDecodeInfo>(ref pass, luminance, width, height, destination, out charsWritten, out info);
     }
 
@@ -96,33 +96,40 @@ internal static partial class RmQRImageDecoder
     /// <summary>
     /// This decoder's pass through the shared image decode passes: the strided scan and the sweep (<see cref="CandidateScan.Decode"/>), and at the midpoint the sweep alone, its edges located at the midpoint too.
     /// </summary>
-    private readonly struct SymbolPass(bool fast) : ISymbolPass<RmQRCodeDecodeInfo>
+    private struct SymbolPass(bool fast, ThreeFinderSymbolTest? standardFinders) : ISymbolPass<RmQRCodeDecodeInfo>
     {
         private readonly bool _fast = fast;
+        private readonly ThreeFinderSymbolTest? _standardFinders = standardFinders;
 
-        public bool HasMidpointPass => true;
+        /// <summary>The finders of Standard QR symbols the passes have met so far, which no later scan decodes.</summary>
+        private StandardFinders _standard;
 
-        public bool HasReducedScaleSearch => false;
+        public readonly bool HasMidpointPass => true;
 
-        public bool WidensDimBlocks => true;
+        public readonly bool HasReducedScaleSearch => false;
 
-        public RmQRCodeDecodeInfo AtFullScale(in RmQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
+        public readonly bool WidensDimBlocks => true;
 
-        public RmQRCodeDecodeInfo NotDetected => RmQRImageDecoder.NotDetected();
+        public readonly RmQRCodeDecodeInfo AtFullScale(in RmQRCodeDecodeInfo info, int scale) => info.WithCorners(SymbolGeometry.Scaled(info.Corners, scale));
+
+        public readonly RmQRCodeDecodeInfo NotDetected => RmQRImageDecoder.NotDetected();
 
         public DecodeStatus DecodeGlobal(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, out bool noFinder, out byte threshold, out GreyLevels grey)
         {
-            var decoder = new CandidateDecoder(_fast);
-            return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out noFinder, out threshold, out grey);
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out noFinder, out threshold, out grey, ref _standard);
         }
 
         public DecodeStatus Decode(ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> source, bool negative, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
-            => DecodeLuminanceCore(luminance, histogram, width, height, destination, out charsWritten, out info, _fast);
+        {
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _, ref _standard);
+        }
 
         public DecodeStatus DecodeAtMidpoint(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in GreyLevels grey, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info)
         {
-            var decoder = new CandidateDecoder(_fast);
-            return CandidateScan.Scan<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey, _fast), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _);
+            var decoder = new CandidateDecoder(_fast, _standardFinders);
+            return CandidateScan.Scan<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, new ImageView(luminance, width, height, threshold, grey, _fast), destination, out charsWritten, out info, fullSweep: true, skip: default, tried: default, out _, out _, ref _standard);
         }
     }
 
@@ -131,24 +138,26 @@ internal static partial class RmQRImageDecoder
     /// </summary>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check. The symbols read so far stay in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<RmQRCodeDecodeResult> symbols, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return CandidateScan.DecodeSymbols<CandidateDecoder, RmQRCodeDecodeInfo, RmQRCodeDecodeResult>(ref decoder, luminance, width, height, symbols, cancellationToken);
     }
 
     /// <summary>Decodes every rMQR code of a grayscale image, with room for all of them.</summary>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static RmQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default)
+    internal static RmQRCodeDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default, in ImageDecodeOptions options = default, ThreeFinderSymbolTest? standardFinders = null)
     {
-        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast);
+        var decoder = new CandidateDecoder(options.Effort == ImageDecodeEffort.Fast, standardFinders);
         return CandidateScan.DecodeSymbols<CandidateDecoder, RmQRCodeDecodeInfo, RmQRCodeDecodeResult>(ref decoder, luminance, width, height, cancellationToken);
     }
 
     /// <summary>This decoder's part of the shared candidate scan: a candidate's decode (<see cref="DecodeCandidate"/>), the corners of its results, and the result each symbol of a several-symbol read is returned as.</summary>
-    internal readonly struct CandidateDecoder(bool fast) : ISymbolsDecoder<RmQRCodeDecodeInfo, RmQRCodeDecodeResult>
+    internal readonly struct CandidateDecoder(bool fast, ThreeFinderSymbolTest? standardFinders = null) : ISymbolsDecoder<RmQRCodeDecodeInfo, RmQRCodeDecodeResult>
     {
         public bool Fast { get; } = fast;
+
+        public ThreeFinderSymbolTest? StandardFinders { get; } = standardFinders;
 
         public int MaxChars => RmQRMatrixDecoder.GetMaxCharCount(RmQRVersion.R17x139);
 
@@ -167,15 +176,16 @@ internal static partial class RmQRImageDecoder
 
         public RmQRCodeDecodeInfo WithoutCorners(in RmQRCodeDecodeInfo info) => info.WithCorners(default);
 
-        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, ref SearchResult<RmQRCodeDecodeInfo> result)
-            => RmQRImageDecoder.DecodeCandidate(image, candidate, modules, destination, out charsWritten, out info, ref result);
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, ref SearchResult<RmQRCodeDecodeInfo> result, ref StandardFinderJudge standard)
+            => RmQRImageDecoder.DecodeCandidate(image, candidate, modules, destination, out charsWritten, out info, ref result, ref standard);
     }
 
     /// <summary>The strided finder scan and, unless it read a symbol or read one too long for the destination, the full sweep, at the global threshold of <paramref name="histogram"/> (<see cref="CandidateScan.Decode"/>).</summary>
     internal static DecodeStatus DecodeLuminanceCore(ReadOnlySpan<byte> luminance, ReadOnlySpan<int> histogram, int width, int height, Span<char> destination, out int charsWritten, out RmQRCodeDecodeInfo info, bool fast = false)
     {
         var decoder = new CandidateDecoder(fast);
-        return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _);
+        var standard = new StandardFinders();
+        return CandidateScan.Decode<CandidateDecoder, RmQRCodeDecodeInfo>(ref decoder, luminance, histogram, width, height, destination, out charsWritten, out info, out _, out _, out _, ref standard);
     }
 
     /// <summary>
@@ -196,7 +206,8 @@ internal static partial class RmQRImageDecoder
         Span<char> destination,
         out int charsWritten,
         out RmQRCodeDecodeInfo info,
-        ref SearchResult<RmQRCodeDecodeInfo> best)
+        ref SearchResult<RmQRCodeDecodeInfo> best,
+        ref StandardFinderJudge standard)
     {
         Span<OrientationCandidate> orientations = stackalloc OrientationCandidate[FinderAxisEstimator.MaxOrientationCandidates];
         var attemptsRemaining = MaxDecodeAttemptsPerCandidate;
@@ -237,6 +248,10 @@ internal static partial class RmQRImageDecoder
             if (IsSettled(status))
                 return status;
         }
+
+        // What is left are the square frames of every turn, which a finder of a Standard QR symbol spends in full: it is a finder, and no frame from it reads
+        if (squareFrames && orientationCount > 0 && attemptsRemaining > 0 && standard.IsStandardFinder(image))
+            return best.Report(out charsWritten, out info);
 
         for (var o = 0; squareFrames && o < orientationCount && attemptsRemaining > 0; o++)
         {
