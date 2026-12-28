@@ -135,7 +135,7 @@ internal static partial class CandidateScan
     /// scan that settled on nothing settles on nothing again, and skipping it changes only a failure the caller does not report.
     /// A candidate inside a symbol that read is a finder-like pattern in that symbol's own data: symbols do not overlap.
     /// </remarks>
-    internal static DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, ref StandardFinders standard, bool strided = false)
+    internal static unsafe DecodeStatus DecodeRanked<TDecoder, TInfo>(ref TDecoder decoder, in ImageView image, ReadOnlySpan<FinderPattern> ranked, Span<char> destination, out int charsWritten, out TInfo info, ReadOnlySpan<FinderPattern> skip, Span<FinderPattern> tried, out int triedCount, ref StandardFinders standard, bool strided = false)
         where TDecoder : struct, ICandidateDecoder<TInfo>
     {
         triedCount = 0;
@@ -173,19 +173,26 @@ internal static partial class CandidateScan
                     continue;
                 if (SymbolGeometry.AnyContains(readSymbols.Slice(0, readCount), ranked[c].X, ranked[c].Y))
                     continue;
-                // A Standard QR symbol's finder an earlier candidate, scan or pass met is no finder of this decoder's symbology
-                if (standard.Holds(ranked[c]))
-                    continue;
                 if (!tried.IsEmpty)
                     tried[triedCount++] = ranked[c];
 
                 // The candidate's attempts see only its own results: a read that did not fit on another candidate ends none of them
                 var result = new SearchResult<TInfo>(ReportRule.Furthest, decoder.NotDetected);
-                var judge = new StandardFinderJudge(ranked, ranked[c], decoder.StandardFinders);
-                var status = decoder.DecodeCandidate(image, ranked[c], modules, destination, out charsWritten, out info, ref result, ref judge);
+                StandardFinderJudge judge;
+                DecodeStatus status;
+                // The judge reads the candidates where they are, when it is asked
+                fixed (FinderPattern* pinned = ranked)
+                {
+                    // A Standard QR symbol's finder an earlier candidate, scan or pass met gets its answer without the test
+                    judge = new StandardFinderJudge(ranked, ranked[c], decoder.StandardFinders, standard.Holds(ranked[c]));
+                    status = decoder.DecodeCandidate(image, ranked[c], modules, destination, out charsWritten, out info, ref result, ref judge);
+                }
                 if (status == DecodeStatus.Success)
                     return status;
                 judge.KeepIn(ref standard);
+                // A finder of a Standard QR symbol is no symbol of this decoder's that failed: what its decode got to before the answer is not reported
+                if (judge.SaidYes)
+                    continue;
                 var corners = decoder.Corners(result.Info);
                 if (result.Status == DecodeStatus.DestinationTooSmall && !corners.IsEmpty)
                     readSymbols[readCount++] = corners;

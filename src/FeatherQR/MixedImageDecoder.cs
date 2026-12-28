@@ -250,9 +250,6 @@ internal static class MixedImageDecoder
                 return status;
             }
             result.Other(status, charsWritten, new SingleFinderInfo(microInfo));
-            // A finder of a Standard QR symbol that Standard QR's read left unread is no rMQR symbol's either
-            if (standard.IsKnownStandardFinder)
-                return result.Report(out charsWritten, out info);
 
             var rmqr = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);
             status = Rmqr.DecodeCandidate(image, candidate, modules.Slice(0, Rmqr.ModuleBufferLength), destination.Slice(0, Rmqr.MaxChars), out charsWritten, out var rmqrInfo, ref rmqr, ref standard);

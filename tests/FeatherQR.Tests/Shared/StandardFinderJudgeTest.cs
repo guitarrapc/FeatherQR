@@ -157,7 +157,15 @@ public class StandardFinderJudgeTest
         Span<FinderPattern> candidates = stackalloc FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         var found = FinderPatternFinder.FindCandidates(image.Luminance, image.Width, image.Height, threshold, candidates, grey);
         FinderPatternFinder.RankByConfirmation(candidates.Slice(0, found));
-        return new Scene(image.Luminance, image.Width, image.Height, threshold, grey, candidates.Slice(0, found).ToArray());
+        return new Scene(image.Luminance, image.Width, image.Height, threshold, grey, Pinned(candidates.Slice(0, found)));
+    }
+
+    /// <summary>The candidates in an array that stays where it is, as a judge reads its scan's candidates when it is asked.</summary>
+    private static FinderPattern[] Pinned(ReadOnlySpan<FinderPattern> candidates)
+    {
+        var pinned = GC.AllocateArray<FinderPattern>(candidates.Length, pinned: true);
+        candidates.CopyTo(pinned);
+        return pinned;
     }
 
     private const int Margin = 6;
@@ -431,9 +439,10 @@ public class StandardFinderJudgeTest
             var judge = new StandardFinderJudge(scene.Ranked, scene.Ranked[c], QRImageDecoder.AreSymbolFinders);
             var status = DecodeCandidate(symbology, scene.View, scene.Ranked[c], ref judge);
             await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
-            await Assert.That(judge.IsKnownStandardFinder).IsEqualTo(judge.WasAsked).Because($"asked at {symbology}, version {version}, {draw}, candidate {c}, the answer is yes");
-            if (judge.WasAsked)
-                asked++;
+            if (!judge.WasAsked)
+                continue;
+            asked++;
+            await Assert.That(judge.IsStandardFinder(scene.View)).IsTrue().Because($"asked at {symbology}, version {version}, {draw}, candidate {c}, the answer is yes");
         }
 
         // Micro QR's decode ends before its search at a finder whose symbol is longer than any of its own (FinderExtentProbe), which a version 1 symbol is not
@@ -524,7 +533,7 @@ public class StandardFinderJudgeTest
             Crowd.SevenNearer => Enumerable.Range(0, 7).Select(i => Decoy(-10f - i, -10f, corner.ModuleSize)),
             _ => throw new InvalidOperationException(crowd.ToString()),
         };
-        FinderPattern[] ranked = [.. decoys, .. scene.Ranked];
+        var ranked = Pinned([.. decoys, .. scene.Ranked]);
 
         var judge = new StandardFinderJudge(ranked, corner, QRImageDecoder.AreSymbolFinders);
 
@@ -542,9 +551,9 @@ public class StandardFinderJudgeTest
 
         var kept = new StandardFinders();
         var judge = new StandardFinderJudge(scene.Ranked, corner, QRImageDecoder.AreSymbolFinders);
-        await Assert.That(judge.IsKnownStandardFinder).IsFalse();
+        await Assert.That(judge.WasAsked).IsFalse();
         await Assert.That(judge.IsStandardFinder(scene.View)).IsTrue();
-        await Assert.That(judge.IsKnownStandardFinder).IsTrue();
+        await Assert.That(judge.WasAsked).IsTrue();
         judge.KeepIn(ref kept);
 
         await Assert.That(kept.Holds(corner)).IsTrue();
@@ -592,11 +601,25 @@ public class StandardFinderJudgeTest
     }
 
     /// <summary>A decoder that asks at every candidate and reads nothing, recording each candidate it is given.</summary>
-    private readonly struct AskingDecoder(List<(FinderPattern Candidate, bool Standard)> calls) : ISymbolsDecoder<int, int>
+    private readonly struct AskingDecoder(List<(FinderPattern Candidate, bool Standard)> calls, List<FinderPattern>? tested = null) : ISymbolsDecoder<int, int>
     {
         public bool Fast => false;
 
-        public ThreeFinderSymbolTest? StandardFinders => QRImageDecoder.AreSymbolFinders;
+        /// <summary>The test, recording the first of each three it says yes to: an answer a kept finder gets runs no test.</summary>
+        public ThreeFinderSymbolTest? StandardFinders
+        {
+            get
+            {
+                var yes = tested;
+                return (in ImageView image, ReadOnlySpan<FinderPattern> triple) =>
+                {
+                    if (!QRImageDecoder.AreSymbolFinders(image, triple))
+                        return false;
+                    yes?.Add(triple[0]);
+                    return true;
+                };
+            }
+        }
 
         public int NotDetected => 0;
 
@@ -624,59 +647,87 @@ public class StandardFinderJudgeTest
         }
     }
 
+    /// <summary>
+    /// The test runs for one finder of the symbol. The other two, and all three in the next scan and the next pass, are decoded up to the question and get the answer there with no test.
+    /// </summary>
     [Test]
     [Arguments(Draw.Crisp)]
     [Arguments(Draw.Turned)]
-    public async Task Scan_DecodesOneFinderOfAStandardQRSymbol_AndNoneOfItsFindersAfterTheAnswer(Draw draw)
+    public async Task Scan_TestsOneFinderOfAStandardQRSymbol_AndAnswersItsFindersFromThenOn(Draw draw)
     {
-        // Beside a Micro QR symbol, whose finder is decoded in each scan as before
+        // Beside a Micro QR symbol, whose finder gets a no in each scan
         var canvas = new Canvas(80, 60).Stamp(StandardQR(2), 13, 13).Stamp(MicroQR("12345"), 55, 20);
         var image = Render(canvas, draw);
         var threshold = Binarizer.ComputeOtsuThreshold(image.Luminance, out var grey);
         var view = new ImageView(image.Luminance, image.Width, image.Height, threshold, grey);
         var calls = new List<(FinderPattern Candidate, bool Standard)>();
-        var decoder = new AskingDecoder(calls);
+        var tested = new List<FinderPattern>();
+        var decoder = new AskingDecoder(calls, tested);
         var standard = new StandardFinders();
         Span<FinderPattern> tried = stackalloc FinderPattern[CandidateScan.MaxCandidatesToTry];
 
         CandidateScan.Scan<AskingDecoder, int>(ref decoder, view, new char[16], out _, out _, fullSweep: false, skip: default, tried, out var triedCount, out _, ref standard);
         var strided = calls.Count;
         CandidateScan.Scan<AskingDecoder, int>(ref decoder, view, new char[16], out _, out _, fullSweep: true, tried.Slice(0, triedCount), tried: default, out _, out _, ref standard);
-        // Another pass finds the same finders: nothing of the symbol is decoded in it
+        // Another pass finds the same finders
         var before = calls.Count;
         CandidateScan.Scan<AskingDecoder, int>(ref decoder, view, new char[16], out _, out _, fullSweep: true, skip: default, tried: default, out _, out _, ref standard);
 
-        await Assert.That(calls.Count(static c => c.Standard)).IsEqualTo(1).Because("one finder of the symbol is decoded, and its answer covers the three");
-        await Assert.That(calls.Take(strided).Count(static c => c.Standard)).IsEqualTo(1).Because("the strided scan finds the symbol's finders");
-        await Assert.That(calls.Skip(before).Count()).IsEqualTo(1).Because("the later pass decodes the Micro QR symbol's finder alone");
-        await Assert.That(calls.Skip(before).All(static c => !c.Standard)).IsTrue();
+        await Assert.That(tested.Count).IsEqualTo(1).Because("one finder of the symbol is tested, and its answer covers the three");
+        await Assert.That(calls.Take(strided).Count(static c => c.Standard)).IsEqualTo(3).Because("each finder of the symbol is decoded up to the question");
+        await Assert.That(calls.Skip(before).Count(static c => c.Standard)).IsEqualTo(3).Because("the later pass decodes them up to the question again");
+        await Assert.That(calls.Skip(before).Count(static c => !c.Standard)).IsEqualTo(1).Because("the Micro QR symbol's finder is no Standard QR symbol's");
     }
 
-    /// <summary>The read of every symbol runs every pass, each with both finder scans: the symbol's finders are decoded once in all of them.</summary>
+    /// <summary>The read of every symbol runs every pass, each with both finder scans: the test runs for one finder of the symbol in all of them.</summary>
     [Test]
     [Arguments(Draw.Crisp)]
     [Arguments(Draw.Smooth)]
     [Arguments(Draw.Turned)]
-    public async Task DecodeSymbols_DecodesOneFinderOfAStandardQRSymbol_InAllItsPasses(Draw draw)
+    public async Task DecodeSymbols_TestsOneFinderOfAStandardQRSymbol_InAllItsPasses(Draw draw)
     {
         var canvas = new Canvas(80, 60).Stamp(StandardQR(2), 13, 13).Stamp(MicroQR("12345"), 55, 20);
         var image = Render(canvas, draw);
         var calls = new List<(FinderPattern Candidate, bool Standard)>();
-        var decoder = new AskingDecoder(calls);
+        var tested = new List<FinderPattern>();
+        var decoder = new AskingDecoder(calls, tested);
 
         CandidateScan.DecodeSymbols<AskingDecoder, int, int>(ref decoder, image.Luminance, image.Width, image.Height);
 
-        await Assert.That(calls.Count(static c => c.Standard)).IsEqualTo(1);
-        // The Micro QR symbol's finder is still decoded
+        await Assert.That(tested.Count).IsEqualTo(1);
+        await Assert.That(calls.Count(static c => c.Standard)).IsGreaterThanOrEqualTo(3);
+        // The Micro QR symbol's finder is still decoded, and gets a no
         await Assert.That(calls.Count(static c => !c.Standard)).IsGreaterThanOrEqualTo(1);
     }
 
-    /// <summary>A decoder that reads nothing and asks nothing, recording each candidate it is given.</summary>
-    private readonly struct SilentDecoder(List<float> calls) : ICandidateDecoder<int>
+    /// <summary>
+    /// The strided scan's list of what it decoded is the list of its candidates itself. A judge reads those candidates when it is asked, so none is written over while one is still to be decoded:
+    /// with twelve Standard QR symbols on a page, each finder's own symbol is among its eight nearest, and the test runs once a symbol.
+    /// </summary>
+    [Test]
+    public async Task DecodeSymbols_OnAPageOfStandardQRSymbols_TestsOneFinderOfEach()
+    {
+        var qr = StandardQR(2);
+        var canvas = new Canvas(4 * 37 + 2 * Margin, 3 * 37 + 2 * Margin);
+        for (var i = 0; i < 12; i++)
+            canvas.Stamp(qr, Margin + 3 + 37 * (i % 4), Margin + 3 + 37 * (i / 4));
+        var image = Render(canvas, Draw.Crisp);
+        var calls = new List<(FinderPattern Candidate, bool Standard)>();
+        var tested = new List<FinderPattern>();
+        var decoder = new AskingDecoder(calls, tested);
+
+        CandidateScan.DecodeSymbols<AskingDecoder, int, int>(ref decoder, image.Luminance, image.Width, image.Height);
+
+        await Assert.That(tested.Count).IsEqualTo(12);
+        await Assert.That(calls.All(static c => c.Standard)).IsTrue();
+    }
+
+    /// <summary>A decoder with no test that asks at every candidate and reads nothing, recording each candidate it is given and its answer.</summary>
+    private readonly struct UntestedDecoder(List<(float X, bool Standard)> calls) : ICandidateDecoder<int>
     {
         public bool Fast => false;
 
-        public ThreeFinderSymbolTest? StandardFinders => QRImageDecoder.AreSymbolFinders;
+        public ThreeFinderSymbolTest? StandardFinders => null;
 
         public int NotDetected => 0;
 
@@ -688,7 +739,7 @@ public class StandardFinderJudgeTest
 
         public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out int info, ref SearchResult<int> result, ref StandardFinderJudge standard)
         {
-            calls.Add(candidate.X);
+            calls.Add((candidate.X, standard.IsStandardFinder(image)));
             charsWritten = 0;
             info = 0;
             result.Other(DecodeStatus.FormatInformationInvalid, 0, 0);
@@ -697,22 +748,22 @@ public class StandardFinderJudgeTest
     }
 
     [Test]
-    public async Task DecodeRanked_AKeptFinder_IsNotDecoded_AndKeepsItsPlaceAmongTheEight()
+    public async Task DecodeRanked_AKeptFinder_IsDecoded_AndGetsItsAnswerWithoutATest()
     {
         // Ten candidates in rank order, 100 pixels apart
-        var ranked = Enumerable.Range(0, 10).Select(static i => new FinderPattern { X = 100f * i, Y = 0f, ModuleSize = 4f, Count = 10 }).ToArray();
-        var calls = new List<float>();
-        var decoder = new SilentDecoder(calls);
+        var ranked = Pinned(Enumerable.Range(0, 10).Select(static i => new FinderPattern { X = 100f * i, Y = 0f, ModuleSize = 4f, Count = 10 }).ToArray());
+        var calls = new List<(float X, bool Standard)>();
+        var decoder = new UntestedDecoder(calls);
         var standard = new StandardFinders();
         standard.Keep(ranked[1]);
         standard.Keep(ranked[9]);
         var tried = new FinderPattern[CandidateScan.MaxCandidatesToTry];
 
-        var status = CandidateScan.DecodeRanked<SilentDecoder, int>(ref decoder, default, ranked, new char[16], out _, out _, skip: default, tried, out var triedCount, ref standard);
+        var status = CandidateScan.DecodeRanked<UntestedDecoder, int>(ref decoder, default, ranked, new char[16], out _, out _, skip: default, tried, out var triedCount, ref standard);
 
-        // The ninth in rank does not take the kept one's place
-        await Assert.That(calls).IsEquivalentTo([0f, 200f, 300f, 400f, 500f, 600f, 700f], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(tried.Take(triedCount).Select(static c => c.X)).IsEquivalentTo(calls, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        // The first eight in rank, the kept one among them
+        await Assert.That(calls).IsEquivalentTo([(0f, false), (100f, true), (200f, false), (300f, false), (400f, false), (500f, false), (600f, false), (700f, false)], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(tried.Take(triedCount).Select(static c => c.X)).IsEquivalentTo(calls.Select(static c => c.X), TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(status).IsEqualTo(DecodeStatus.FormatInformationInvalid);
     }
 
@@ -834,5 +885,148 @@ public class StandardFinderJudgeTest
         await Assert.That(alone).IsNotEqualTo(DecodeStatus.Success);
         await Assert.That(alone).IsNotEqualTo(DecodeStatus.NotDetected);
         await Assert.That(beside).IsEqualTo(alone);
+    }
+
+    /// <summary>The symbols set where a cut Standard QR symbol's finder was: Micro QR symbols of three versions and two levels, and rMQR symbols.</summary>
+    private static List<(Symbology Symbology, string Name, string Text, (bool[] Modules, int Columns, int Rows) Symbol)> SymbolsForTheCutFinder()
+    {
+        var symbols = new List<(Symbology, string, string, (bool[], int, int))>();
+        foreach (var text in new[] { "123", "1", "42", "98765", "A1", "FQR", "0000", "31415926" })
+        {
+            foreach (var version in new[] { MicroQRVersion.M2, MicroQRVersion.M3, MicroQRVersion.M4 })
+            {
+                foreach (var eccLevel in new[] { MicroQREccLevel.L, MicroQREccLevel.M })
+                {
+                    try
+                    {
+                        var micro = MicroQRCodeGenerator.Create(text, eccLevel, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0, Version = version });
+                        symbols.Add((Symbology.MicroQR, $"{version}-{eccLevel}", text, Modules(micro.Size, micro.Size, (r, c) => micro[r, c])));
+                    }
+                    catch (ArgumentException)
+                    {
+                        // The text does not fit the version
+                    }
+                }
+            }
+            foreach (var eccLevel in new[] { RmQREccLevel.M, RmQREccLevel.H })
+            {
+                var rmqr = RmQRCodeGenerator.Create(text, eccLevel, new RmQRCodeGeneratorOptions { QuietZoneSize = 0 });
+                symbols.Add((Symbology.RmQR, $"rMQR {eccLevel}", text, Modules(rmqr.Width, rmqr.Height, (r, c) => rmqr[r, c])));
+                var longer = RmQRCodeGenerator.Create(text + " FEATHERQR " + text, eccLevel, new RmQRCodeGeneratorOptions { QuietZoneSize = 0 });
+                symbols.Add((Symbology.RmQR, $"rMQR {eccLevel}", text + " FEATHERQR " + text, Modules(longer.Width, longer.Height, (r, c) => longer[r, c])));
+            }
+        }
+        return symbols;
+    }
+
+    /// <summary>
+    /// A Micro QR or rMQR symbol whose finder stands where the finder of a cut Standard QR symbol was reads through every entry.
+    /// The cut symbol keeps two finders, one timing pattern whole and the other but for a module, copy 1 of its format information and half of copy 2, and the other symbol's own modules pass for the other half about once in thirty: of the symbols here, some do beside each of these four.
+    /// So what three finders state ends a candidate's search and no more: each of them is still decoded as far as a symbol that reads without the search goes.
+    /// </summary>
+    [Test]
+    [Arguments(2, QREccLevel.M, "HELLO")]
+    [Arguments(2, QREccLevel.M, "abc")]
+    [Arguments(3, QREccLevel.L, "HELLO")]
+    [Arguments(3, QREccLevel.L, "abc")]
+    public async Task EveryEntry_ReadsASymbolWhereACutStandardQRSymbolsFinderWas(int version, QREccLevel eccLevel, string qrText)
+    {
+        var qrData = QRCodeGenerator.Create(qrText, eccLevel, new QRCodeGeneratorOptions { QuietZoneSize = 0, Version = version });
+        var qr = Modules(qrData.Size, qrData.Size, (r, c) => qrData[r, c]);
+        // The symbol's columns up to two short of its right finder
+        var kept = qr.Columns - 9;
+        var unread = new List<string>();
+        var passedForTheThird = new Dictionary<Symbology, int> { [Symbology.MicroQR] = 0, [Symbology.RmQR] = 0 };
+        foreach (var (symbology, name, text, symbol) in SymbolsForTheCutFinder())
+        {
+            // The other symbol's finder in the cut finder's place
+            var canvas = new Canvas(qr.Columns + symbol.Columns + 2 * Margin, qr.Rows + 2 * Margin)
+                .Stamp(qr, Margin + 3, Margin + 3)
+                .Clear(Margin + kept, 0, qr.Columns + symbol.Columns + Margin - kept, qr.Rows + 2 * Margin)
+                .Stamp(symbol, Margin + qr.Columns - 4, Margin + 3);
+            var image = Render(canvas, Draw.Crisp);
+            var scene = Find(image);
+            var judge = new StandardFinderJudge(scene.Ranked, scene.Near(Margin + qr.Columns - 4, Margin + 3), QRImageDecoder.AreSymbolFinders);
+            if (judge.IsStandardFinder(scene.View))
+                passedForTheThird[symbology]++;
+
+            bool one;
+            bool every;
+            if (symbology == Symbology.MicroQR)
+            {
+                one = MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out var read, out _) && read == text;
+                every = MicroQRCodeDecoder.DecodeImageSymbols(image.Luminance, image.Width, image.Height).Select(static s => s.Text).SequenceEqual([text]);
+            }
+            else
+            {
+                one = RmQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out var read, out _) && read == text;
+                every = RmQRCodeDecoder.DecodeImageSymbols(image.Luminance, image.Width, image.Height).Select(static s => s.Text).SequenceEqual([text]);
+            }
+            var any = SymbolDecoder.DecodeImageSymbols(image.Luminance, image.Width, image.Height).Select(static s => s.Text).SequenceEqual([text]);
+            if (!one || !every || !any)
+                unread.Add($"{name} \"{text}\": one symbol {one}, every symbol {every}, every symbology {any}");
+        }
+
+        await Assert.That(unread).IsEmpty();
+        // The case is the one meant: beside this symbol some symbol's finder does pass for its third
+        await Assert.That(passedForTheThird[Symbology.MicroQR] + passedForTheThird[Symbology.RmQR]).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    /// The judge reads its scan's candidates when it is asked and not before: a decode that ends unasked has run nothing over them.
+    /// </summary>
+    [Test]
+    public async Task IsStandardFinder_ReadsTheCandidatesWhenItIsAsked()
+    {
+        var scene = Find(Render(StandardQRAlone(2), Draw.Crisp));
+        var corner = scene.Near(Margin + 3, Margin + 3);
+        // The scan's list with the symbol's other finders out of it, until the judge is made
+        var ranked = Pinned(scene.Ranked);
+        var held = ranked.ToArray();
+        for (var i = 0; i < ranked.Length; i++)
+        {
+            if (ranked[i].X != corner.X || ranked[i].Y != corner.Y)
+                ranked[i] = new FinderPattern { X = 5000f + i, Y = 5000f, ModuleSize = corner.ModuleSize, Count = 1 };
+        }
+
+        var judge = new StandardFinderJudge(ranked, corner, QRImageDecoder.AreSymbolFinders);
+        held.CopyTo(ranked, 0);
+
+        await Assert.That(judge.IsStandardFinder(scene.View)).IsTrue();
+    }
+
+    public static IEnumerable<(Symbology Symbology, int Version, Draw Draw)> StandardQRSymbolsReadAsAnother()
+    {
+        foreach (var draw in new[] { Draw.Crisp, Draw.Smooth, Draw.Turned, Draw.Mirrored })
+        {
+            foreach (var version in new[] { 1, 2, 4, 7 })
+                yield return (Symbology.RmQR, version, draw);
+            // Micro QR asks in its search, which a finder with a symbol longer than any Micro QR symbol beside it does not reach (FinderExtentProbe): from version 2 its decode ends unasked, with its own report
+            yield return (Symbology.MicroQR, 1, draw);
+        }
+    }
+
+    /// <summary>
+    /// An image of a Standard QR symbol holds no Micro QR or rMQR symbol, and the read says so: what the decode of each of its finders got to before the answer is not reported as a symbol that failed.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(StandardQRSymbolsReadAsAnother))]
+    public async Task AStandardQRSymbolReadAsAnotherSymbology_ReportsNotDetected(Symbology symbology, int version, Draw draw)
+    {
+        var image = Render(StandardQRAlone(version), draw);
+
+        DecodeStatus status;
+        if (symbology == Symbology.MicroQR)
+        {
+            MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out _, out var micro);
+            status = micro.Status;
+        }
+        else
+        {
+            RmQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out _, out var rmqr);
+            status = rmqr.Status;
+        }
+
+        await Assert.That(status).IsEqualTo(DecodeStatus.NotDetected);
     }
 }

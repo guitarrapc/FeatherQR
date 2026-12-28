@@ -1,6 +1,6 @@
 # Planted faults for the rule that keeps Micro QR and rMQR from searching a Standard QR symbol's finders (qrcode-symbologies.md, single-finder candidate scan):
 # the evidence three finders give (the format information's bound, each finder's own bits, timing patterns without format information and the reverse, the bounds of the shape gate),
-# what the scan keeps and skips, how near a kept finder a candidate is that finder, and where each decoder asks.
+# what the scan keeps, that a kept finder is decoded up to the question and answered without the test, how near a kept finder a candidate is that finder, and where each decoder asks.
 #
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/standard-finder-judge.tsv <out-dir> --filter "/*/*/StandardFinderJudgeTest/*"
 SF-format-two-bits	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	internal const int MaxSymbolFormatBitErrors = 1;	internal const int MaxSymbolFormatBitErrors = 2;
@@ -10,10 +10,14 @@ SF-timing-without-format	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbo
 SF-format-without-timing	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (dimension == 0 && !(estimate >= (17 + 4 * 7) / (1f + MaxNamedDimensionShare)))	if (false && dimension == 0 && !(estimate >= (17 + 4 * 7) / (1f + MaxNamedDimensionShare)))
 SF-format-without-timing	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	if (dimension == 0 && !VersionCopiesAgree(image, beside, below, estimate))	if (false && dimension == 0 && !VersionCopiesAgree(image, beside, below, estimate))
 SF-answer-not-kept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	                judge.KeepIn(ref standard);␤	
-SF-kept-finder-decoded	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (standard.Holds(ranked[c]))	if (false && standard.Holds(ranked[c]))
+SF-kept-finder-tested-again	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	decoder.StandardFinders, standard.Holds(ranked[c]));	decoder.StandardFinders, false);
+SF-kept-finder-not-decoded	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	                StandardFinderJudge judge;␤	                if (standard.Holds(ranked[c])) continue;␤                StandardFinderJudge judge;␤
+SF-yes-reported	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (judge.SaidYes)	if (false && judge.SaidYes)
 SF-symbols-answer-not-kept	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	                judge.KeepIn(ref search.Standard);␤	
-SF-symbols-kept-finder-decoded	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	if (search.Standard.Holds(candidate))	if (false && search.Standard.Holds(candidate))
-SF-partners-not-kept	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	            if ((_with >> i & 1) != 0)␤                kept.Keep(Other(i));	            if (false && (_with >> i & 1) != 0)␤                kept.Keep(Other(i));
+SF-symbols-kept-finder-tested-again	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	decoder.StandardFinders, search.Standard.Holds(candidate));	decoder.StandardFinders, false);
+SF-symbols-kept-finder-not-decoded	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	            StandardFinderJudge judge;␤	            if (search.Standard.Holds(candidate)) continue;␤            StandardFinderJudge judge;␤
+SF-symbols-candidates-written-over	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	marks[c >> 6] |= 1UL << (c & 63);	{ marks[c >> 6] |= 1UL << (c & 63); decoded[0] = candidate; }
+SF-partners-not-kept	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	        kept.Keep(_beside);␤        kept.Keep(_below);␤	
 SF-same-finder-too-far	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	private const float SameFinderModules = 1.5f;	private const float SameFinderModules = 2.5f;
 SF-same-finder-too-near	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	private const float SameFinderModules = 1.5f;	private const float SameFinderModules = 0.5f;
 SF-micro-never-asks	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	                    if (standard.IsStandardFinder(image))	                    if (false && standard.IsStandardFinder(image))
@@ -30,3 +34,4 @@ SF-public-rmqr-symbols-give-no-test	src/FeatherQR/RmQRCodeDecoder.cs	return RmQR
 SF-format-three-bits-in-all	src/FeatherQR/Internals/StandardQR/QRImageDecoder.SymbolFinders.cs	internal const int MaxSymbolFormatBitErrorsInAll = 2;	internal const int MaxSymbolFormatBitErrorsInAll = 3;
 SF-judge-first-not-nearest	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	if (d >= distance[at - 1])	if (true)
 SF-judge-any-module-size	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	private const float MaxModuleSizeRatio = 2f;	private const float MaxModuleSizeRatio = 1000f;
+SF-mixed-yes-ends-rmqr-undecoded	src/FeatherQR/MixedImageDecoder.cs	            var rmqr = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);␤	            if (standard.SaidYes) return result.Report(out charsWritten, out info);␤            var rmqr = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);␤
