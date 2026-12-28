@@ -722,6 +722,63 @@ public class StandardFinderJudgeTest
         await Assert.That(calls.All(static c => c.Standard)).IsTrue();
     }
 
+    /// <summary>A decoder that reads one symbol, at the first candidate it is given inside a rectangle, and asks at every other candidate.</summary>
+    private readonly struct ReadingDecoder(List<(FinderPattern Candidate, bool Standard)> calls, float right, float bottom) : ISymbolsDecoder<int, int>
+    {
+        public bool Fast => false;
+
+        public ThreeFinderSymbolTest? StandardFinders => QRImageDecoder.AreSymbolFinders;
+
+        public int NotDetected => 0;
+
+        public int ModuleBufferLength => 1;
+
+        public int MaxChars => 16;
+
+        public SymbolCorners Corners(in int info) => default;
+
+        public int WithoutCorners(in int info) => info;
+
+        public int Result(string text, in int info) => info;
+
+        public SymbolCorners ResultCorners(in int result) => new(new ImagePoint(0f, 0f), new ImagePoint(right, 0f), new ImagePoint(right, bottom), new ImagePoint(0f, bottom));
+
+        public void FillHistogram(ReadOnlySpan<byte> luminance, Span<int> histogram) => Binarizer.FillHistogram(luminance, histogram);
+
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out int info, ref SearchResult<int> result, ref StandardFinderJudge standard)
+        {
+            charsWritten = 0;
+            info = 1;
+            if (candidate.X < right && candidate.Y < bottom)
+                return DecodeStatus.Success;
+            calls.Add((candidate, standard.IsStandardFinder(image)));
+            result.Other(DecodeStatus.FormatInformationInvalid, 0, 0);
+            return DecodeStatus.FormatInformationInvalid;
+        }
+    }
+
+    /// <summary>
+    /// Candidates inside a symbol that read are not decoded, so the strided scan's list of what it decoded is shorter than its candidates, which it shares its memory with.
+    /// Every finder of the page's other symbols still finds its own symbol's finders among its nearest: none is written over while a candidate is still to be decoded.
+    /// </summary>
+    [Test]
+    public async Task DecodeSymbols_WithCandidatesItDoesNotDecode_JudgesEachOtherWithTheScansCandidates()
+    {
+        var qr = StandardQR(2);
+        var canvas = new Canvas(4 * 37 + 2 * Margin, 3 * 37 + 2 * Margin);
+        for (var i = 0; i < 12; i++)
+            canvas.Stamp(qr, Margin + 3 + 37 * (i % 4), Margin + 3 + 37 * (i / 4));
+        var image = Render(canvas, Draw.Crisp);
+        var calls = new List<(FinderPattern Candidate, bool Standard)>();
+        // The left column of symbols lies in the rectangle that reads
+        var decoder = new ReadingDecoder(calls, right: (Margin + 31) * 4f, bottom: image.Height);
+
+        CandidateScan.DecodeSymbols<ReadingDecoder, int, int>(ref decoder, image.Luminance, image.Width, image.Height);
+
+        await Assert.That(calls.Count).IsGreaterThanOrEqualTo(27);
+        await Assert.That(calls.Count(static c => !c.Standard)).IsEqualTo(0);
+    }
+
     /// <summary>A decoder with no test that asks at every candidate and reads nothing, recording each candidate it is given and its answer.</summary>
     private readonly struct UntestedDecoder(List<(float X, bool Standard)> calls) : ICandidateDecoder<int>
     {
