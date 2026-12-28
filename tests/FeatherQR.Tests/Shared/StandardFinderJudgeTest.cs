@@ -774,4 +774,65 @@ public class StandardFinderJudgeTest
         await Assert.That(own.Length).IsEqualTo(3);
         await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(static s => s.Text)).IsEquivalentTo(own);
     }
+
+    /// <summary>The symbol with the modules of a rectangle inverted.</summary>
+    private static (bool[] Modules, int Columns, int Rows) Inverted((bool[] Modules, int Columns, int Rows) symbol, int left, int top, int width, int height)
+    {
+        var modules = (bool[])symbol.Modules.Clone();
+        for (var y = top; y < top + height; y++)
+        {
+            for (var x = left; x < left + width; x++)
+                modules[y * symbol.Columns + x] = !modules[y * symbol.Columns + x];
+        }
+        return (modules, symbol.Columns, symbol.Rows);
+    }
+
+    public static IEnumerable<(Symbology Symbology, Draw Draw)> DamagedSymbols()
+    {
+        foreach (var symbology in new[] { Symbology.MicroQR, Symbology.RmQR })
+        {
+            foreach (var draw in new[] { Draw.Crisp, Draw.CrispFractional, Draw.Smooth, Draw.Turned, Draw.Keystone, Draw.Mirrored })
+                yield return (symbology, draw);
+        }
+    }
+
+    /// <summary>
+    /// A symbol whose data is past correction reports the same failure with a Standard QR symbol beside it as with a bare page there: the Standard QR symbol's finders end with no report that goes ahead of the symbol's own.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(DamagedSymbols))]
+    public async Task ADamagedSymbolBesideAStandardQRSymbol_ReportsItsOwnFailure(Symbology symbology, Draw draw)
+    {
+        // Data modules inverted clear of the finder and the format information beside it
+        var damaged = symbology == Symbology.MicroQR
+            ? Inverted(MicroQR("FQR MICRO 3"), 9, 9, 6, 6)
+            : Inverted(RmQR("FQR RMQR 22"), 12, 1, 14, 5);
+        var qr = StandardQR(2);
+        var pitch = qr.Columns - 7;
+        Canvas Page(bool withStandardQR)
+        {
+            var canvas = new Canvas(qr.Columns + 70, qr.Rows + 50);
+            if (withStandardQR)
+                canvas.Stamp(qr, Margin + 3, Margin + 3);
+            return canvas.Stamp(damaged, Margin + 3 + pitch + 12, Margin + 3 + (symbology == Symbology.MicroQR ? pitch + 10 : 0));
+        }
+        DecodeStatus Status((byte[] Luminance, int Width, int Height) image)
+        {
+            if (symbology == Symbology.MicroQR)
+            {
+                MicroQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out _, out var micro);
+                return micro.Status;
+            }
+            RmQRCodeDecoder.TryDecodeImage(image.Luminance, image.Width, image.Height, out _, out var rmqr);
+            return rmqr.Status;
+        }
+
+        var alone = Status(Render(Page(withStandardQR: false), draw));
+        var beside = Status(Render(Page(withStandardQR: true), draw));
+
+        // The damage is past correction, and the symbol was found
+        await Assert.That(alone).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(alone).IsNotEqualTo(DecodeStatus.NotDetected);
+        await Assert.That(beside).IsEqualTo(alone);
+    }
 }
