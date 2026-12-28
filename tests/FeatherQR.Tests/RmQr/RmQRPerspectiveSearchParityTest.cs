@@ -42,9 +42,9 @@ public class RmQRPerspectiveSearchParityTest
         var passed = 0;
         var mismatches = 0;
         var first = "";
-        for (var i = 0; i < 192; i++)
+        for (var i = 0; i < Versions.Length * Scene.Kinds; i++)
         {
-            var scene = Scene.Build(random, Versions[i % Versions.Length], (i + i / Versions.Length) % 6);
+            var scene = Scene.Build(random, Versions[i % Versions.Length], i / Versions.Length % Scene.Kinds);
             foreach (var shear in new[] { 0, random.Next(1, 21), -random.Next(1, 21) })
             {
                 var got = Screen(bits, scene, shear);
@@ -75,9 +75,9 @@ public class RmQRPerspectiveSearchParityTest
         var random = new Random(12);
         var compared = 0;
         var first = "";
-        for (var i = 0; i < 96; i++)
+        for (var i = 0; i < Versions.Length * Scene.Kinds; i++)
         {
-            var scene = Scene.Build(random, Versions[i % Versions.Length], (i + i / Versions.Length) % 6);
+            var scene = Scene.Build(random, Versions[i % Versions.Length], i / Versions.Length % Scene.Kinds);
             var shear = random.Next(-20, 21);
             for (var grid = 0; grid < XStrengths.Length * YStrengths.Length; grid++)
             {
@@ -523,7 +523,7 @@ public class RmQRPerspectiveSearchParityTest
     private static bool SameBits(in PerspectiveTransform a, in PerspectiveTransform b)
         => Same(a.a11, b.a11) && Same(a.a12, b.a12) && Same(a.a13, b.a13) && Same(a.a21, b.a21) && Same(a.a22, b.a22) && Same(a.a23, b.a23) && Same(a.a31, b.a31) && Same(a.a32, b.a32) && Same(a.a33, b.a33);
 
-    private static bool Same(float a, float b) => a.Equals(b);
+    private static bool Same(float a, float b) => BitConverter.ToInt32(BitConverter.GetBytes(a), 0) == BitConverter.ToInt32(BitConverter.GetBytes(b), 0);
 
     private static void Rotate(float x, float y, float cos, float sin, out float rx, out float ry)
     {
@@ -534,6 +534,9 @@ public class RmQRPerspectiveSearchParityTest
     /// <summary>An image, a version and the frame a search starts from: the finder centre, its axes, and the offset to the sub-finder.</summary>
     private sealed record Scene(string Kind, byte[] Luminance, int Width, int Height, RmQRVersion Version, float X, float Y, float UX, float UY, float VX, float VY, float ObservedX, float ObservedY)
     {
+        /// <summary>The kinds <see cref="Build"/> has.</summary>
+        public const int Kinds = 6;
+
         public Scene With(int field, float value) => field switch
         {
             0 => this with { X = value },

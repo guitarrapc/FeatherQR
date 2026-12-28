@@ -2,7 +2,7 @@
 # give, the gate on the sub-finder-side format copy in each tier, the gate on the edge timing patterns, and the exact repeat of a failed
 # search that is not run.
 #
-#   dotnet run tools/mutation_check.cs -- run tools/mutants/rmqr-perspective-search.tsv <out-dir> --filter "/*/*/RmQRPerspectiveSearchParityTest/*"
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/rmqr-perspective-search.tsv <out-dir> --filter "/*/*/(RmQRPerspectiveSearchParityTest|CandidateScanTest)/*"
 #
 PS-unsheared-row-axis	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	(svX * svX + svY * svY) - RequiredSquared[grid]	(UX * UX + UY * UY) - RequiredSquared[grid]
 PS-scale-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveSearch.cs	if (a < 0.7f || a > 1.4f)	if (a < 0.7f || a > 1.35f)
@@ -32,3 +32,5 @@ PS-v256-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.c
 PS-timing-v128-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                // Off	                // Off
 PS-v128-half-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	(Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	Vector128.Equals(x, x).ExtractMostSignificantBits();␤                var missM
 PS-searched-with-decodes-spent	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (observed && attemptsRemaining > 0 && IsPastFormat	if (observed && IsPastFormat
+PS-one-symbol-scan-keeps-none	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	, decoder.Fast).WithFailedSearches(failedSearches)	, decoder.Fast)
+PS-every-symbol-scan-keeps-none	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	image = image.WithFailedSearches(failedSearches);	_ = failedSearches;

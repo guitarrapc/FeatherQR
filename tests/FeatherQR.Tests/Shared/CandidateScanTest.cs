@@ -535,4 +535,102 @@ public class CandidateScanTest
 
         await Assert.That((status, info.Candidate, noFinder, calls.Count)).IsEqualTo((DecodeStatus.NotDetected, -1, true, 0));
     }
+
+    /// <summary>What a candidate's decode found in the room for failed searches: the reading it was of, the room's length, the searches kept, and whether the newest is the candidate's before it.</summary>
+    private readonly record struct RoomSeen(int Reading, int Length, int Kept, bool HoldsTheLast);
+
+    /// <summary>Reads nothing, and keeps one failed search a candidate, its number the count of the candidates so far.</summary>
+    private readonly struct SearchKeepingDecoder(List<RoomSeen> seen) : ISymbolsDecoder<ScriptedInfo, int>
+    {
+        public bool Fast => false;
+
+        public ThreeFinderSymbolTest? StandardFinders => null;
+
+        public ScriptedInfo NotDetected => new(-1, DecodeStatus.NotDetected, default);
+
+        public int ModuleBufferLength => 64;
+
+        public int MaxChars => 16;
+
+        public SymbolCorners Corners(in ScriptedInfo info) => info.Corners;
+
+        public ScriptedInfo WithoutCorners(in ScriptedInfo info) => info with { Corners = default };
+
+        public int Result(string text, in ScriptedInfo info) => info.Candidate;
+
+        public SymbolCorners ResultCorners(in int result) => default;
+
+        public void FillHistogram(ReadOnlySpan<byte> luminance, Span<int> histogram) => Binarizer.FillHistogram(luminance, histogram);
+
+        public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out ScriptedInfo info, ref SearchResult<ScriptedInfo> result, ref StandardFinderJudge standard)
+        {
+            static FailedSearch Search(int number) => new(number, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 5, 200);
+
+            // The readings of one image differ in their pixels
+            var reading = 17;
+            foreach (var pixel in image.Luminance)
+                reading = unchecked(reading * 31 + pixel);
+            var kept = 0;
+            foreach (var search in image.FailedSearches)
+                kept += search.IsKept ? 1 : 0;
+            seen.Add(new RoomSeen(reading, image.FailedSearches.Length, kept, Search(seen.Count).IsIn(image.FailedSearches, out _)));
+            Search(seen.Count).KeepIn(image.FailedSearches, 0);
+            info = new ScriptedInfo(seen.Count, DecodeStatus.DataUncorrectable, default);
+            charsWritten = 0;
+            result.Other(DecodeStatus.DataUncorrectable, 0, info);
+            return DecodeStatus.DataUncorrectable;
+        }
+    }
+
+    // An rMQR symbol turned so that the strided scan and the sweep place its finder apart, and each decodes a candidate of its own
+    private static async Task<(byte[] Luminance, int Width, int Height)> FinderPlacedApart()
+    {
+        var symbol = RmQRCodeGenerator.Create("12345", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43, QuietZoneSize = 0 });
+        var image = SupersampledRenderer.Render((row, column) => symbol[row, column], symbol.Width, symbol.Height, 5.2f, 20f);
+        await AssertCandidates(image, strided: 1, swept: 1);
+        return image;
+    }
+
+    /// <summary>The searches the strided scan's candidates failed are there for the sweep's, and the next reading starts with none.</summary>
+    [Test]
+    public async Task Decode_FailedSearches_AreKeptFromTheStridedScanToTheSweep_AndNoFurther()
+    {
+        var (luminance, width, height) = await FinderPlacedApart();
+        var histogram = new int[Binarizer.HistogramBins];
+        Binarizer.FillHistogram(luminance, histogram);
+        var seen = new List<RoomSeen>();
+        var decoder = new SearchKeepingDecoder(seen);
+        for (var reading = 0; reading < 2; reading++)
+        {
+            var standard = new StandardFinders();
+            CandidateScan.Decode<SearchKeepingDecoder, ScriptedInfo>(ref decoder, luminance, histogram, width, height, new char[16], out _, out _, out _, out _, out _, ref standard);
+        }
+
+        await Assert.That(seen.Select(static room => (room.Length, room.Kept, room.HoldsTheLast))).IsEquivalentTo(
+            [(FailedSearch.Kept, 0, false), (FailedSearch.Kept, 1, true), (FailedSearch.Kept, 0, false), (FailedSearch.Kept, 1, true)], CollectionOrdering.Matching);
+    }
+
+    /// <summary>The same where every symbol is read, whose readings follow one another in one call.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task DecodeSymbols_FailedSearches_AreKeptFromTheStridedScanToTheSweep_AndNoFurther(bool growing)
+    {
+        var (luminance, width, height) = await FinderPlacedApart();
+        var seen = new List<RoomSeen>();
+        var decoder = new SearchKeepingDecoder(seen);
+        if (growing)
+            CandidateScan.DecodeSymbols<SearchKeepingDecoder, ScriptedInfo, int>(ref decoder, luminance, width, height);
+        else
+            CandidateScan.DecodeSymbols<SearchKeepingDecoder, ScriptedInfo, int>(ref decoder, luminance, width, height, new int[4]);
+
+        var readings = seen.GroupBy(static room => room.Reading).ToArray();
+        await Assert.That(readings.Length).IsGreaterThan(1).Because("the premise: a later reading decodes a candidate too");
+        await Assert.That(readings[0].Count()).IsEqualTo(2).Because("the premise: one candidate of each scan");
+        foreach (var reading in readings)
+        {
+            await Assert.That(reading.Select(static room => (room.Length, room.Kept, room.HoldsTheLast))).IsEquivalentTo(
+                reading.Select(static (_, before) => (FailedSearch.Kept, before, before > 0)), CollectionOrdering.Matching);
+        }
+    }
 }

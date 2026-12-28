@@ -297,6 +297,7 @@ internal static class SimdParity
                 var search = new RmQRImageDecoder.PerspectiveSearch(candidate, uX, uY, version, observedX, observedY, storage);
                 var svX = (float)(random.NextDouble() - 0.5) * 0.1f * module;
                 RmQRImageDecoder.ScreenGridsScalar(image, search, svX, svY, scalar);
+                Spoil(scalar, vector);
                 RmQRImageDecoder.ScreenGridsVector128(image, search, svX, svY, vector);
                 foreach (var word in scalar)
                     passed += BitOperations.PopCount(word);
@@ -304,6 +305,7 @@ internal static class SimdParity
                     mismatches.Add($"Vector128, {version}, trial {trial}");
                 if (Vector256.IsHardwareAccelerated)
                 {
+                    Spoil(scalar, vector);
                     RmQRImageDecoder.ScreenGridsVector256(image, search, svX, svY, vector);
                     if (!scalar.AsSpan().SequenceEqual(vector))
                         mismatches.Add($"Vector256, {version}, trial {trial}");
@@ -313,6 +315,13 @@ internal static class SimdParity
         if (passed < 1000)
             mismatches.Add($"only {passed} grids passed, so the check compares little");
         return mismatches;
+
+        // Every bit wrong before a tier runs, so that one it does not write shows, where the tier before it left the right ones
+        static void Spoil(ReadOnlySpan<ulong> expected, Span<ulong> actual)
+        {
+            for (var i = 0; i < actual.Length; i++)
+                actual[i] = ~expected[i];
+        }
     }
 
     private static List<string> EdgeTimingMismatches()
