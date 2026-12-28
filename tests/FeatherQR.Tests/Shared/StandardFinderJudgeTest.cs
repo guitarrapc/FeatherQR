@@ -722,12 +722,23 @@ public class StandardFinderJudgeTest
         await Assert.That(calls.All(static c => c.Standard)).IsTrue();
     }
 
-    /// <summary>A decoder that reads one symbol, at the first candidate it is given inside a rectangle, and asks at every other candidate.</summary>
-    private readonly struct ReadingDecoder(List<(FinderPattern Candidate, bool Standard)> calls, float right, float bottom) : ISymbolsDecoder<int, int>
+    /// <summary>A decoder that reads one symbol, at the first candidate it is given inside a rectangle, and asks at every other candidate, with a test that says no and records the threes it is given.</summary>
+    private readonly struct ReadingDecoder(List<(FinderPattern Candidate, FinderPattern Beside, FinderPattern Below)> offered, float right, float bottom) : ISymbolsDecoder<int, int>
     {
         public bool Fast => false;
 
-        public ThreeFinderSymbolTest? StandardFinders => QRImageDecoder.AreSymbolFinders;
+        public ThreeFinderSymbolTest? StandardFinders
+        {
+            get
+            {
+                var threes = offered;
+                return (in ImageView image, ReadOnlySpan<FinderPattern> triple) =>
+                {
+                    threes.Add((triple[0], triple[1], triple[2]));
+                    return false;
+                };
+            }
+        }
 
         public int NotDetected => 0;
 
@@ -751,7 +762,7 @@ public class StandardFinderJudgeTest
             info = 1;
             if (candidate.X < right && candidate.Y < bottom)
                 return DecodeStatus.Success;
-            calls.Add((candidate, standard.IsStandardFinder(image)));
+            standard.IsStandardFinder(image);
             result.Other(DecodeStatus.FormatInformationInvalid, 0, 0);
             return DecodeStatus.FormatInformationInvalid;
         }
@@ -759,7 +770,7 @@ public class StandardFinderJudgeTest
 
     /// <summary>
     /// Candidates inside a symbol that read are not decoded, so the strided scan's list of what it decoded is shorter than its candidates, which it shares its memory with.
-    /// Every finder of the page's other symbols still finds its own symbol's finders among its nearest: none is written over while a candidate is still to be decoded.
+    /// A judge still reads the scan's candidates as the finder scan left them: each candidate is judged with eight others, none of them twice, which a list written over while candidates are still to be decoded does not give.
     /// </summary>
     [Test]
     public async Task DecodeSymbols_WithCandidatesItDoesNotDecode_JudgesEachOtherWithTheScansCandidates()
@@ -769,14 +780,20 @@ public class StandardFinderJudgeTest
         for (var i = 0; i < 12; i++)
             canvas.Stamp(qr, Margin + 3 + 37 * (i % 4), Margin + 3 + 37 * (i / 4));
         var image = Render(canvas, Draw.Crisp);
-        var calls = new List<(FinderPattern Candidate, bool Standard)>();
+        var offered = new List<(FinderPattern Candidate, FinderPattern Beside, FinderPattern Below)>();
         // The left column of symbols lies in the rectangle that reads
-        var decoder = new ReadingDecoder(calls, right: (Margin + 31) * 4f, bottom: image.Height);
+        var decoder = new ReadingDecoder(offered, right: (Margin + 31) * 4f, bottom: image.Height);
 
         CandidateScan.DecodeSymbols<ReadingDecoder, int, int>(ref decoder, image.Luminance, image.Width, image.Height);
 
-        await Assert.That(calls.Count).IsGreaterThanOrEqualTo(27);
-        await Assert.That(calls.Count(static c => !c.Standard)).IsEqualTo(0);
+        var others = offered.GroupBy(static o => (o.Candidate.X, o.Candidate.Y, o.Candidate.ModuleSize, o.Candidate.Count), static o => new[] { (o.Beside.X, o.Beside.Y), (o.Below.X, o.Below.Y) }).ToArray();
+        await Assert.That(others.Length).IsGreaterThanOrEqualTo(27);
+        foreach (var asked in others)
+        {
+            // Every pair of eight others, and each of the eight a candidate of its own
+            await Assert.That(asked.Count() % 28).IsEqualTo(0);
+            await Assert.That(asked.SelectMany(static pair => pair).Distinct().Count()).IsEqualTo(8);
+        }
     }
 
     /// <summary>A decoder with no test that asks at every candidate and reads nothing, recording each candidate it is given and its answer.</summary>
