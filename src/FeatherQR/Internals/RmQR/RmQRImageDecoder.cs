@@ -729,7 +729,8 @@ internal static partial class RmQRImageDecoder
         }
 
         // Perspective: only after an attempt got past format decoding (the grid is roughly right, RS still fails) and with the sub-finder observed. Search the two projective coefficients. For each, the sub-finder fixes the Jacobian column scale and the frame rotation exactly, and the sub-finder-side format copy must read back consistently before the full grid is sampled.
-        if (observed && IsPastFormat(frameStatus))
+        // Not with the decodes spent, as they are here at the fast effort once the symbol's own grid has failed: it could decode nothing.
+        if (observed && attemptsRemaining > 0 && IsPastFormat(frameStatus))
         {
             var status = TryPerspectiveVariants(
                 image, candidate,

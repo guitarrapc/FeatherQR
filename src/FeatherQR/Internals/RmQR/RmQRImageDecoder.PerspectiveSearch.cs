@@ -151,7 +151,7 @@ internal static partial class RmQRImageDecoder
     /// Nearly every grid of a search fails here, some 13,000 a search, and they were most of the time an rMQR image that does not read took. They are screened together, since each asks the same bits at its own points.
     /// The tiers pass the same grids: a grid passed or dropped by one alone would change what a damaged symbol reads as.
     /// </remarks>
-    private static void ScreenGrids(in ImageView image, in PerspectiveSearch search, float svX, float svY, Span<ulong> passing)
+    internal static void ScreenGrids(in ImageView image, in PerspectiveSearch search, float svX, float svY, Span<ulong> passing)
     {
 #if NET8_0_OR_GREATER
         if (Vector256.IsHardwareAccelerated && IsExactSize(image))
@@ -239,7 +239,7 @@ internal static partial class RmQRImageDecoder
     /// Cheap far-from-anchor consistency check: whether at most an eighth of the samples of the edge timing patterns are off them, given up once more are.
     /// A grid that is right at both anchors but bent in between (wrong projective coefficient or shear) fails here long before a full sample and RS decode would reject it.
     /// </summary>
-    private static bool TimingRowsAgree(in ImageView image, in EdgeTimingRows rows, in PerspectiveTransform transform)
+    internal static bool TimingRowsAgree(in ImageView image, in EdgeTimingRows rows, in PerspectiveTransform transform)
     {
 #if NET8_0_OR_GREATER
         if (Vector128.IsHardwareAccelerated && IsExactSize(image))

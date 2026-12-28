@@ -35,7 +35,7 @@ internal readonly ref struct ImageView
     /// <summary>Whether the read is at <see cref="ImageDecodeEffort.Fast"/>: a stage that gives up reads for time asks it.</summary>
     public readonly bool Fast;
 
-    /// <summary>Room for the searches of this reading that read nothing, so that none is made twice (<see cref="FailedSearch"/>). Empty where nobody gave any.</summary>
+    /// <summary>Room for the last searches of this reading that read nothing, so that none of those is made again (<see cref="FailedSearch"/>). Empty where nobody gave any.</summary>
     public readonly Span<FailedSearch> FailedSearches;
 
     public ImageView(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, GreyLevels grey, bool fast = false)

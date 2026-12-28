@@ -27,3 +27,8 @@ PS-repeat-any-budget	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	if (k
 PS-repeat-other-end	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	                && kept._toX == _toX && kept._toY == _toY)	)
 PS-repeat-newest-dropped	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	room[0] = new FailedSearch(this, left);	room[room.Length - 1] = new FailedSearch(this, left);
 PS-repeat-spends-nothing	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	left = kept._left;	left = kept._left + 1;
+PS-v128-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	                var missM
+PS-v256-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	                dark &= (Vector256.Equals(x, x) & Vector256.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	                var missM
+PS-timing-v128-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                // Off	                // Off
+PS-v128-half-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	(Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	Vector128.Equals(x, x).ExtractMostSignificantBits();␤                var missM
+PS-searched-with-decodes-spent	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	if (observed && attemptsRemaining > 0 && IsPastFormat	if (observed && IsPastFormat

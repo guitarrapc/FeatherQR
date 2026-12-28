@@ -1,5 +1,6 @@
 using FeatherQR.Internals.ImageDecoders;
 using FeatherQR.Internals.RmQR;
+using TUnit.Assertions.Enums;
 
 namespace FeatherQR.Tests;
 
@@ -56,7 +57,7 @@ public class RmQRPerspectiveSearchParityTest
                     if (kept != want && mismatches++ == 0)
                         first = $"case {i} ({scene.Kind}, {scene.Version}), shear {shear}, grid {grid}: passed {kept}, by the loop {want}";
                 }
-                // The bits past the last grid would be decoded as grids
+                // The bits past the last grid stand for none, and the kernels leave them clear
                 if (got[got.Length - 1] >> (XStrengths.Length * YStrengths.Length & 63) != 0 && mismatches++ == 0)
                     first = $"case {i}, shear {shear}: a bit past the last grid";
             }
@@ -189,22 +190,117 @@ public class RmQRPerspectiveSearchParityTest
     }
 
     /// <summary>
+    /// A point with one coordinate that is no number reads light, whatever the pixel the clamp takes it to.
+    /// The image is stripes that give every point of the grid its bit by the other coordinate alone, so reading that pixel instead passes the grid.
+    /// </summary>
+    [Test]
+    [Arguments(0, true)]
+    [Arguments(0, false)]
+    [Arguments(128, true)]
+    [Arguments(128, false)]
+    [Arguments(256, true)]
+    [Arguments(256, false)]
+    public async Task Screen_OfPointsHalfNoNumber_ReadsThemLight(int bits, bool upright)
+    {
+        if (!IsAccelerated(bits))
+        {
+            Skip.Test($"Vector{bits} not accelerated on this machine");
+            return;
+        }
+
+        const int Side = 800;
+        const float Module = 10f;
+        const RmQRVersion Version = RmQRVersion.R11x59;
+        // Turned so that no two of the copy's modules share a stripe
+        var angle = (upright ? 20f : 110f) * MathF.PI / 180f;
+        float uX = Module * MathF.Cos(angle), uY = Module * MathF.Sin(angle);
+        float dX = RmQRConstants.GetWidth(Version) - 2.5f - FinderCenter, dY = RmQRConstants.GetHeight(Version) - 2.5f - FinderCenter;
+        var scene = new Scene("stripes", new byte[Side * Side], Side, Side, Version, upright ? 150f : 500f, 60f, uX, uY, -uY, uX, dX * uX - dY * uY, dX * uY + dY * uX);
+        await Assert.That(TryReference(scene, 0, 0, out var transform)).IsTrue();
+
+        void Paint(int stripe, byte value)
+        {
+            for (var i = 0; i < Side; i++)
+                scene.Luminance[upright ? i * Side + stripe : stripe * Side + i] = value;
+        }
+
+        Array.Fill(scene.Luminance, (byte)255);
+        var word = RmQRConstants.GetFormatBits(Version, RmQREccLevel.M, subFinderSide: true);
+        for (var stripe = 0; stripe < Side; stripe++)
+        {
+            Paint(stripe, 0);
+            var read = RmQRImageDecoder.ReadFormatCopy(scene.Luminance, Side, Side, 128, transform, subFinderSide: true, RmQRConstants.GetWidth(Version), RmQRConstants.GetHeight(Version));
+            if ((read & ~word) != 0)
+                Paint(stripe, 255);
+        }
+        await Assert.That((Screen(bits, scene, 0)[0] & 1) != 0).IsTrue().Because("the premise: the stripes read as the version's word");
+
+        var broken = upright ? scene with { Y = float.NaN } : scene with { X = float.NaN };
+        await Assert.That(Screen(bits, broken, 0).All(static passing => passing == 0)).IsTrue();
+    }
+
+    /// <summary>The same of the edge timing rows: stripes that alternate as the pattern does, along the coordinate that is a number.</summary>
+    [Test]
+    [Arguments(0, true)]
+    [Arguments(0, false)]
+    [Arguments(128, true)]
+    [Arguments(128, false)]
+    public async Task TimingRows_OfPointsHalfNoNumber_ReadThemLight(int bits, bool upright)
+    {
+        if (!IsAccelerated(bits))
+        {
+            Skip.Test($"Vector{bits} not accelerated on this machine");
+            return;
+        }
+
+        const int Module = 4;
+        const RmQRVersion Version = RmQRVersion.R11x59;
+        var side = RmQRConstants.GetWidth(Version) * Module;
+        var luminance = new byte[side * side];
+        for (var i = 0; i < luminance.Length; i++)
+            luminance[i] = ((upright ? i % side : i / side) / Module & 1) == 0 ? (byte)0 : (byte)255;
+
+        PerspectiveTransform Along(float across) => upright
+            ? PerspectiveTransform.FromCoefficients(Module, 0f, 0f, 0f, Module, across, 0f, 0f, 1f)
+            : PerspectiveTransform.FromCoefficients(0f, Module, across, Module, 0f, 0f, 0f, 0f, 1f);
+
+        await Assert.That(TimingAgrees(bits, luminance, side, side, 128, Along(0f), Version)).IsTrue().Because("the premise: the stripes read as the pattern");
+        await Assert.That(TimingAgrees(bits, luminance, side, side, 128, Along(float.NaN), Version)).IsFalse();
+    }
+
+    /// <summary>
     /// A finder the sweep places where the strided scan did, with another module size, is a candidate of its own whose frames come out the same. The search it opens is a repeat, and the room for failed searches shows no second one.
     /// </summary>
     [Test]
     public async Task Candidate_RepeatingAFailedSearch_DoesNotSearchAgain()
     {
         var (luminance, width, height, finder) = DamagedSymbol();
-        var (searches, status) = SearchesOf(luminance, width, height, finder);
-        await Assert.That(status).IsEqualTo(DecodeStatus.DataUncorrectable);
-        await Assert.That(searches).IsGreaterThan(0).Because("the premise: the candidate opens the perspective search");
+        var first = SearchesOf(luminance, width, height, false, default, finder);
+        await Assert.That(first.Result.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
+        await Assert.That(first.Kept.Length).IsGreaterThan(0).Because("the premise: the candidate opens the perspective search");
 
         var again = finder;
         again.ModuleSize += 0.01f;
         again.Count++;
-        var (both, second) = SearchesOf(luminance, width, height, finder, again);
-        await Assert.That(both).IsEqualTo(searches);
-        await Assert.That(second).IsEqualTo(status).Because("a candidate that skips a search reports what it would have");
+        var alone = SearchesOf(luminance, width, height, false, default, again);
+        await Assert.That(alone.Kept).IsEquivalentTo(first.Kept, CollectionOrdering.Matching).Because("the premise: the second candidate opens the same searches by itself");
+
+        var both = SearchesOf(luminance, width, height, false, default, finder, again);
+        await Assert.That(both.Kept).IsEquivalentTo(first.Kept, CollectionOrdering.Matching).Because("a search run again is kept again");
+        await Assert.That(both.Result).IsEqualTo(alone.Result).Because("a candidate that skips a search reports what it would have");
+    }
+
+    /// <summary>
+    /// At the fast effort the symbol's own grid leaves its candidate one decode, and the next grid of the frame takes it. No search opens then: it could decode nothing, and it would drop a search the room holds.
+    /// </summary>
+    [Test]
+    public async Task Candidate_WithItsDecodesSpent_OpensNoSearch()
+    {
+        var (luminance, width, height, finder) = DamagedSymbol();
+        var other = new FailedSearch(1f, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 5, 200);
+        var (kept, result) = SearchesOf(luminance, width, height, true, other, finder);
+        await Assert.That(result.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
+        await Assert.That(kept).IsEquivalentTo(Enumerable.Repeat(other, FailedSearch.Kept).ToArray(), CollectionOrdering.Matching);
     }
 
     /// <summary>Another place, frame, version or number of decodes left is another search.</summary>
@@ -261,21 +357,22 @@ public class RmQRPerspectiveSearchParityTest
         return (luminance, width, height, candidates[0]);
     }
 
-    private static (int Searches, DecodeStatus Status) SearchesOf(byte[] luminance, int width, int height, params FinderPattern[] finders)
+    // The searches a reading holds after the finders are decoded in turn, its room full of one to begin with, and what the last reports
+    private static (FailedSearch[] Kept, RmQRCodeDecodeInfo Result) SearchesOf(byte[] luminance, int width, int height, bool fast, FailedSearch before, params FinderPattern[] finders)
     {
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
-        var room = new FailedSearch[FailedSearch.Kept];
-        var image = new ImageView(luminance, width, height, threshold, grey).WithFailedSearches(room);
-        var decoder = new RmQRImageDecoder.CandidateDecoder(fast: false);
-        var status = DecodeStatus.NotDetected;
+        var room = Enumerable.Repeat(before, FailedSearch.Kept).ToArray();
+        var image = new ImageView(luminance, width, height, threshold, grey, fast).WithFailedSearches(room);
+        var decoder = new RmQRImageDecoder.CandidateDecoder(fast);
+        RmQRCodeDecodeInfo last = default;
         foreach (var finder in finders)
         {
             var result = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, decoder.NotDetected);
             var judge = new StandardFinderJudge(finders, finder, null, false);
             decoder.DecodeCandidate(image, finder, new byte[RmQRImageDecoder.MaxModules], new char[600], out _, out _, ref result, ref judge);
-            status = result.Status;
+            last = result.Info;
         }
-        return (room.Count(search => search.IsKept), status);
+        return (room.Where(search => search.IsKept).ToArray(), last);
     }
 
     private static bool IsAccelerated(int bits)

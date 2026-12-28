@@ -35,7 +35,7 @@ internal static class SimdParity
         failures += Report("MicroQRImageDecoder.SampleGridVector128", MicroSamplerMismatches);
         failures += Report("RmQRImageDecoder.SampleGridSimd128", RmQRSamplerMismatches);
         failures += Report("RmQRImageDecoder.ClassifySubFinderLatticeVector128", LatticeMismatches);
-        failures += Report("RmQRImageDecoder.ScreenGridsVector128", PerspectiveScreenMismatches);
+        failures += Report("RmQRImageDecoder.ScreenGrids", PerspectiveScreenMismatches);
         failures += Report("RmQRImageDecoder.TimingRowsAgreeVector128", EdgeTimingMismatches);
         failures += Report("FinderPatternFinder edge-list kernel", FinderEdgeListMismatches);
         failures += Report("FinderAxisEstimator angular sweep", FinderAxisSweepMismatches);
@@ -269,6 +269,7 @@ internal static class SimdParity
         return mismatches;
     }
 
+    /// <summary>The perspective search's gate on the format copy, in each vector tier this build has, against the scalar form.</summary>
     private static List<string> PerspectiveScreenMismatches()
     {
         var mismatches = new List<string>();
@@ -300,7 +301,13 @@ internal static class SimdParity
                 foreach (var word in scalar)
                     passed += BitOperations.PopCount(word);
                 if (!scalar.AsSpan().SequenceEqual(vector))
-                    mismatches.Add($"{version}, trial {trial}");
+                    mismatches.Add($"Vector128, {version}, trial {trial}");
+                if (Vector256.IsHardwareAccelerated)
+                {
+                    RmQRImageDecoder.ScreenGridsVector256(image, search, svX, svY, vector);
+                    if (!scalar.AsSpan().SequenceEqual(vector))
+                        mismatches.Add($"Vector256, {version}, trial {trial}");
+                }
             }
         }
         if (passed < 1000)
