@@ -872,7 +872,10 @@ internal static partial class RmQRImageDecoder
         if (image.Fast && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid
             && IsSymbolsGrid(gridModules, transform, symbolWidth, symbolHeight)
             && FixedEdgesLieOnGrid(image, transform, symbolWidth, symbolHeight))
+        {
             attemptsRemaining = DecodesLeftAfterConfirmedGrid;
+            best.GridIsTheSymbols();
+        }
         return status;
     }
 

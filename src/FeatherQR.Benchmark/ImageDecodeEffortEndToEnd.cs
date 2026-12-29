@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 /// Fast pays off on a frame that does not read. On the dim label it reads nothing and runs every stage it keeps, so it takes longer than Standard, which reads.
-/// The read of every symbology reads the same at either effort, so it has no rows here.
+/// The read of every symbology reads Standard QR the same at either effort, and these frames hold no other symbology, so it has no rows here.
 /// </remarks>
 public class ImageDecodeEffortEndToEnd
 {

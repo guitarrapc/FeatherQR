@@ -32,7 +32,7 @@ public class MixedSymbolsDecodeTest
     }
 
     private static Read[] DecodeGrowing(byte[] luminance, int width, int height, CancellationToken cancellationToken = default)
-        => [.. MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken).Select(ToRead)];
+        => [.. MixedImageDecoder.DecodeSymbols(luminance, width, height, cancellationToken: cancellationToken).Select(ToRead)];
 
     private static Read ToRead(SymbolDecodeResult symbol) => new(symbol.Symbology, symbol.Text, symbol.Corners);
 

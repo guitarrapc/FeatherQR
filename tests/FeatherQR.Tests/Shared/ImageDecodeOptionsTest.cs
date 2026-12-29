@@ -348,6 +348,25 @@ public class ImageDecodeOptionsTest
     }
 
     /// <summary>
+    /// Symbols that read at once read the same at either effort in the read of every symbology: the fast effort leaves out only what comes after a grid that does not read.
+    /// </summary>
+    [Test]
+    [Arguments(MixedSymbolsDecodeTest.Mix.AllThree, 3, 2, 0f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.MicroAndRmQR, 2, 2, 0f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.AllThree, 3, 1, 20f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.StandardAndRmQR, 2, 1, 0f)]
+    public async Task Symbols_ASheetOfSymbologies_ReadsTheSameAtFast(MixedSymbolsDecodeTest.Mix mix, int across, int down, float degrees)
+    {
+        var (luminance, width, height) = MixedSymbolsDecodeTest.RenderGrid(mix, across, down, degrees);
+
+        var standard = SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+        var fast = SymbolDecoder.DecodeImageSymbols(luminance, width, height, Fast).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+
+        await Assert.That(standard.Length).IsEqualTo(across * down);
+        await Assert.That(fast).IsEquivalentTo(standard, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>
     /// A read of every symbology hands the Standard QR readings' row hits to the Micro QR and rMQR scans of the same readings, the regional ones with the dim-region rule.
     /// Each of these labels reads with the same corners at either effort.
     /// </summary>

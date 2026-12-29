@@ -1423,4 +1423,55 @@ public class StandardFinderJudgeTest
         await Assert.That(settled * 10).IsLessThan(searched)
             .Because($"the fastest call: {settled * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms settled, {searched * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms searched");
     }
+
+    /// <summary>An rMQR symbol with every second module of its data inverted, turned: no grid reads it, and at the fast effort rMQR's decode ends its search at the grid that is the symbol's.</summary>
+    private static (byte[] Luminance, int Width, int Height) RmQRDamagedPastReading()
+    {
+        var rmqr = RmQR("FQR");
+        var n = 0;
+        var damaged = Modules(rmqr.Columns, rmqr.Rows, (r, c) => rmqr.Modules[r * rmqr.Columns + c] ^ (r >= 2 && r < rmqr.Rows - 2 && c >= 12 && c < rmqr.Columns - 8 && n++ % 2 == 0));
+        return Render(Alone(damaged), Draw.Turned);
+    }
+
+    /// <summary>
+    /// The read of every symbology gives the fast effort to Micro QR's and rMQR's decodes, and a candidate rMQR's decode ends at its own symbol's grid ends for Micro QR too.
+    /// Micro QR's search of that finder is most of the time of the image, so without either the fast read costs nearly what the standard one does.
+    /// </summary>
+    [Test]
+    [NotInParallel]
+    public async Task MixedRead_OfAnRmQRSymbolDamagedPastReading_AtTheFastEffort_CostsUnderAQuarterOfTheStandardEffort()
+    {
+        var (luminance, width, height) = RmQRDamagedPastReading();
+        var symbols = new SymbolDecodeResult[2];
+        await Assert.That(MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols)).IsEqualTo(0);
+        await Assert.That(MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols, fast: true)).IsEqualTo(0);
+
+        var (fast, standard) = (long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 7; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols, fast: true);
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols);
+            standard = Math.Min(standard, System.Diagnostics.Stopwatch.GetTimestamp() - between);
+            fast = Math.Min(fast, between - start);
+        }
+
+        await Assert.That(fast * 4).IsLessThan(standard)
+            .Because($"the fastest call: {fast * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms fast, {standard * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms standard");
+    }
+
+    /// <summary>At the standard effort the same symbol's finder is searched by both decoders: rMQR's decode says nothing of whose grid it was, and its turn does not settle.</summary>
+    [Test]
+    public async Task MixedRead_OfAnRmQRSymbolDamagedPastReading_AtTheStandardEffort_ReportsWhatMicroQRsSearchAdds()
+    {
+        var (luminance, width, height) = RmQRDamagedPastReading();
+        var scene = Find((luminance, width, height));
+        await Assert.That(scene.Ranked.Length).IsGreaterThanOrEqualTo(1);
+
+        var (_, taken, asked) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: false);
+
+        await Assert.That(asked).IsTrue().Because("premise: Micro QR's decode of the finder reaches its search");
+        await Assert.That(taken).IsEqualTo(1);
+    }
 }

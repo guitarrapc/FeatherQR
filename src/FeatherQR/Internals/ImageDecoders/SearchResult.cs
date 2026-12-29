@@ -82,12 +82,23 @@ internal struct SearchResult<TInfo>
     /// <summary>The diagnostics reported so far.</summary>
     public TInfo Info { readonly get; private set; }
 
+    /// <summary>
+    /// Whether a grid of the search was the symbol's own and did not read (<see cref="GridIsTheSymbols"/>): the candidate is this decoder's symbol, damaged past reading.
+    /// </summary>
+    public bool SymbolsGridFailed { readonly get; private set; }
+
+    /// <summary>
+    /// Records that a grid was the symbol's own and did not read. A decoder says so only where it ends its own search on it, at the fast effort, and a caller that tries the candidate as another symbology too ends there with it.
+    /// </summary>
+    public void GridIsTheSymbols() => SymbolsGridFailed = true;
+
     /// <param name="rule">Which result is reported.</param>
     /// <param name="notDetected">The decoder's diagnostics of an image not decoded at all, reported until an attempt is taken.</param>
     public SearchResult(ReportRule rule, in TInfo notDetected)
     {
         _rule = rule;
         _hasResult = false;
+        SymbolsGridFailed = false;
         Status = DecodeStatus.NotDetected;
         CharsWritten = 0;
         Info = notDetected;
