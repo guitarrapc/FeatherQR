@@ -279,6 +279,41 @@ public class CoverageSamplerParityTest
     }
 
     /// <summary>
+    /// Sides about 2^24, past which a float no longer holds every column and the dispatch leaves the vector tiers: their clamp to the last pixel would take another, or one past the image.
+    /// The pixels alternate between dark and light along the side, so a tier that takes the neighbour of the loop's pixel shows.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Sample_SidesPastExactFloats_MatchesTheLoop(bool tall)
+    {
+        const int Columns = 11, Rows = 11;
+        var mismatches = new List<string>();
+        // Two pixels wide where it is tall, as an image one pixel wide is off the vector tiers for its width
+        var across = tall ? 2 : 1;
+        // The array goes on past the image, so that a read past it stays inside the array
+        var pixels = new byte[across * ((1 << 24) + 64)];
+        for (var i = 0; i < pixels.Length; i++)
+            pixels[i] = (i / across & 1) == 0 ? (byte)40 : (byte)200;
+        var pastTheSide = new Frame(PerspectiveTransform.FromCoefficients(0f, 0f, 1 << 25, 0f, 0f, 1 << 25, 0f, 0f, 1f));
+        for (var side = 1 << 24; side <= (1 << 24) + 4; side++)
+        {
+            var (width, height) = tall ? (across, side) : (side, across);
+            var luminance = pixels.AsSpan(0, width * height);
+            var want = Reference(luminance, width, height, pastTheSide, Columns, Rows).Select(level => level < 127.5f ? (byte)1 : (byte)0).ToArray();
+            for (var kind = 0; kind < GridKinds; kind++)
+            {
+                var modules = new byte[want.Length];
+                Sample(Dispatch, kind, pastTheSide, luminance, width, height, 127.5f, Columns, Rows, modules);
+                if (!modules.AsSpan().SequenceEqual(want))
+                    mismatches.Add($"{width}x{height} by grid {kind}");
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+    }
+
+    /// <summary>
     /// The image and the grid each end where writable memory does, and the points run from just inside the last pixel's centre to past the image's far corner: a read of a pixel's right neighbour past the last column, or a step past the last module, takes the process down.
     /// </summary>
     [Test]
@@ -363,8 +398,8 @@ public class CoverageSamplerParityTest
                     levels[row * columns + column] = float.NaN;
                     continue;
                 }
-                var x0 = (int)Math.Floor(x);
-                var y0 = (int)Math.Floor(y);
+                var x0 = Math.Min((int)Math.Floor(x), width - 1);
+                var y0 = Math.Min((int)Math.Floor(y), height - 1);
                 var fx = x - x0;
                 var fy = y - y0;
                 var x1 = Math.Min(x0 + 1, width - 1);

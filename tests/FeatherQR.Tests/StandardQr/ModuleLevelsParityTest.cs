@@ -56,7 +56,7 @@ public class ModuleLevelsParityTest
         await Assert.That(mismatches).IsEqualTo(0).Because(first);
         await Assert.That(pastEdge).IsGreaterThan(50_000).Because("the edge pixels stand for the points past them, and those have to be met");
         await Assert.That(noNumber).IsGreaterThan(2_000).Because("a sum that is no number is 0, and has to be met");
-        await Assert.That(noNumberNearest).IsGreaterThan(2_000).Because("a point that is no number takes the first pixel, and has to be met");
+        await Assert.That(noNumberNearest).IsGreaterThan(2_000).Because("a coordinate that is no number is clamped to 0 without the other one, and has to be met");
     }
 
     /// <summary>One pixel wide, where a pixel has no right neighbour, and grids under eight and four modules a side, which the dispatch gives a lower tier.</summary>
@@ -87,7 +87,8 @@ public class ModuleLevelsParityTest
         await Assert.That(mismatches).IsEmpty();
     }
 
-    /// <summary>The image and the sums each end where writable memory does, under samples from just inside the last pixel's centre to past the image's far corner: a read or a write past either takes the process down.</summary>
+    /// <summary>The image ends where readable memory does, under samples from just inside the last pixel's centre to past the image's far corner: a read past it takes the process down.</summary>
+    /// <remarks>The sums are managed memory, since every tier writes them through bounds-checked spans.</remarks>
     [Test]
     [Arguments(Dispatch)]
     [Arguments(128)]
@@ -119,6 +120,42 @@ public class ModuleLevelsParityTest
                     if (!levels.AsSpan().SequenceEqual(want))
                         mismatches.Add($"{dimension} modules on {width}x{height}, nearest {nearest}");
                 }
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+    }
+
+    /// <summary>
+    /// Sides about 2^24, past which a float no longer holds every column and the dispatch leaves the vector tiers: their clamp to the last pixel would take another, or one past the image.
+    /// The pixels alternate along the side, so a tier that takes the neighbour of the loop's pixel shows.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ModuleLevels_SidesPastExactFloats_MatchesTheLoop(bool tall)
+    {
+        const int Dimension = 21;
+        var mismatches = new List<string>();
+        var ignored = 0;
+        // Two pixels wide where it is tall, as an image one pixel wide is off the vector tiers for its width
+        var across = tall ? 2 : 1;
+        // The array goes on past the image, so that a read past it stays inside the array
+        var pixels = new byte[across * ((1 << 24) + 64)];
+        for (var i = 0; i < pixels.Length; i++)
+            pixels[i] = (i / across & 1) == 0 ? (byte)40 : (byte)200;
+        var pastTheSide = PerspectiveTransform.FromCoefficients(0f, 0f, 1 << 25, 0f, 0f, 1 << 25, 0f, 0f, 1f);
+        for (var side = 1 << 24; side <= (1 << 24) + 4; side++)
+        {
+            var (width, height) = tall ? (across, side) : (side, across);
+            foreach (var nearest in new[] { false, true })
+            {
+                var luminance = pixels.AsSpan(0, width * height);
+                var want = Reference(luminance, width, height, pastTheSide, Dimension, nearest, negative: false, ref ignored, ref ignored);
+                var levels = new int[want.Length];
+                ModuleLevels(Dispatch, luminance, width, height, pastTheSide, Dimension, nearest, negative: false, levels);
+                if (!levels.AsSpan().SequenceEqual(want))
+                    mismatches.Add($"{width}x{height}, nearest {nearest}: {levels[0]}, by the loop {want[0]}");
             }
         }
 
@@ -290,8 +327,8 @@ public class ModuleLevelsParityTest
         y = Math.Max(Math.Min(y - 0.5f, height - 1f), 0f);
         if (float.IsNaN(x) || float.IsNaN(y))
             return float.NaN;
-        var x0 = (int)Math.Floor(x);
-        var y0 = (int)Math.Floor(y);
+        var x0 = Math.Min((int)Math.Floor(x), width - 1);
+        var y0 = Math.Min((int)Math.Floor(y), height - 1);
         var x1 = Math.Min(x0 + 1, width - 1);
         var y1 = Math.Min(y0 + 1, height - 1);
         int topLeft = luminance[y0 * width + x0], topRight = luminance[y0 * width + x1];

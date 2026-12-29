@@ -36,6 +36,8 @@ CS-v256-narrow-tail-for-five	src/FeatherQR/Internals/ImageDecoders/CoverageSampl
 CS-v256-tail-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	else if (columns > column)␤                changed |= 	else if (columns > column)␤                _ = 
 CS-v256-wide-tail-dropped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	if (columns - column > 4)	if (columns - column > 5 && columns > 15)
 CS-dispatch-one-pixel-wide	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	width >= 2 && 	width >= 1 && 
+CS-dispatch-width-past-floats	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	width <= VectorCast.MaxExactFloatSide	width <= VectorCast.MaxExactFloatSide + 1
+CS-dispatch-height-past-floats	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	height <= VectorCast.MaxExactFloatSide	height <= VectorCast.MaxExactFloatSide + 1
 CS-dispatch-narrow-256	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	columns >= 8	columns >= 7
 CS-dispatch-narrow-128	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	columns >= 4	columns >= 3
 CS-scalar-tie-is-dark	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	x, y) < midpoint	x, y) <= midpoint

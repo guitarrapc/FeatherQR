@@ -36,6 +36,8 @@ ML-v256-lanes-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSp
 ML-v128-lanes-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	(int)Unsafe.Add(ref pixels, at.GetElement(3))	(int)Unsafe.Add(ref pixels, at.GetElement(2))
 ML-scalar-nan	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	float.IsNaN(level) ? 0 : (int)(level + 0.5f)	float.IsNaN(level) ? 1 : (int)(level + 0.5f)
 ML-dispatch-one-pixel-wide	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	width >= 2 && width	width >= 1 && width
+ML-dispatch-width-past-floats	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	width <= VectorCast.MaxExactFloatSide	width <= VectorCast.MaxExactFloatSide + 1
+ML-dispatch-height-past-floats	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	height <= VectorCast.MaxExactFloatSide	height <= VectorCast.MaxExactFloatSide + 1
 ML-dispatch-small-256	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	dimension >= 8	dimension >= 7
 ML-dispatch-small-128	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	dimension >= 4	dimension >= 3
 ML-dispatch-polarity-256	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, negative, levels)	ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, false, levels)
