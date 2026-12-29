@@ -34,7 +34,9 @@ using System.Xml.Linq;
 // runs on files with changes of their own, which a killed run leaves faulted, so copy them aside first. Each run
 // leaves <id>.result.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>,
 // where TUnit writes a JSON report of its own. `report`, `evaluate` and `compare` read the .result.json files
-// alone, and stop on one they cannot read.
+// alone, and stop on one they cannot read. They also stop on an <id>.json without an <id>.result.json beside it, a
+// result of the tool from when it used that name: rename it, or run its fault again. tools/mutation_check_test.cs
+// checks what the three read and refuse.
 //
 // A fault can take the test host down instead of failing a test: a read past a protected page is an
 // access violation, which no test can catch. The run then ends with the system's code for the crash
@@ -539,25 +541,59 @@ static List<Mutant> LoadMutants(string path)
     return edits.GroupBy(e => e.Id).Select(g => new Mutant(g.Key, g.Select(e => e.Edit).ToList())).ToList();
 }
 
-// The test framework writes JSON of its own into the directory, so a result is told by its suffix. One that does not read stops the
-// tool: left out, its fault would be missing from the answer without a word.
+// The test framework writes JSON of its own into the directory, so a result is told by its suffix. One that does not read, or that has
+// the name results had before the suffix, stops the tool: left out, its fault would be missing from the answer without a word.
 static List<Result> LoadResults(string dir)
 {
-    var files = Directory.Exists(dir) ? Directory.GetFiles(dir, "*" + ResultSuffix) : [];
+    if (!Directory.Exists(dir))
+        throw new ToolException($"no directory {dir}");
+    var old = Directory.GetFiles(dir, "*.json").Where(IsOldResult).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+    if (old.Count > 0)
+        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or run its fault again");
+    var files = Directory.GetFiles(dir, "*" + ResultSuffix);
     if (files.Length == 0)
         throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
     return files.Select(LoadResult).OrderBy(r => r.Index).ToList();
+}
+
+// An <id>.json that no <id>.result.json replaces, told from other JSON by the build log `run` leaves for each fault, which a result
+// cut short has too, or by what it holds, which a result copied without its logs still has.
+static bool IsOldResult(string path)
+{
+    if (path.EndsWith(ResultSuffix, StringComparison.Ordinal))
+        return false;
+    var stem = path[..^".json".Length];
+    if (File.Exists(stem + ResultSuffix))
+        return false;
+    if (File.Exists(stem + ".build.log"))
+        return true;
+    try
+    {
+        return LoadResult(path).Id == Path.GetFileName(stem);
+    }
+    catch (ToolException)
+    {
+        return false;
+    }
 }
 
 static Result LoadResult(string path)
 {
     try
     {
-        return JsonSerializer.Deserialize(File.ReadAllText(path), ResultJson.Default.Result) ?? throw new ToolException($"{path} holds no result");
+        var result = JsonSerializer.Deserialize(File.ReadAllText(path), ResultJson.Default.Result);
+        // the serializer's null checks do not reach a list's elements
+        if (result is null || result.Catches.Any(c => c is null))
+            throw new ToolException($"{path} is not a result of `run`: it holds a null");
+        return result;
     }
     catch (JsonException e)
     {
         throw new ToolException($"{path} is not a result of `run`: {e.Message}");
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        throw new ToolException($"cannot read {path}: {e.Message}");
     }
 }
 
