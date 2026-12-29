@@ -22,8 +22,10 @@ using System.Xml.Linq;
 // find and the text to put in its place, both literal. The text must occur exactly once in the file.
 // A '␤' in either stands for a line break, written as the file writes its own, so a line repeated
 // elsewhere in the file is found with the line beside it that is not.
-// Lines sharing an id are one fault, applied together. '#' starts a comment. A fault is small and of
-// the kind the test exists to catch: a bound one step too tight, `<` for `<=`, a constant off by one.
+// Lines sharing an id are one fault, applied together. '#' starts a comment. An id names the files of its
+// run, so it is letters, digits, '-' and '_', with a '.' only before a digit (so that none ends like .result),
+// and no two ids of a file, BASE included, differ only in case, which Windows and macOS take for one name.
+// A fault is small and of the kind the test exists to catch: a bound one step too tight, `<` for `<=`, a constant off by one.
 //
 //   A5	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RunWalk.cs	Math.Min(3 * totalLow / 14 + 1,	Math.Min((3 * totalLow + 1) / 14 + 1,
 //
@@ -200,8 +202,9 @@ static int Run(string mutantsPath, string outDir, string[] options)
     if (Validate(mutantsPath) != 0)
         throw new ToolException("fix the mutants file first");
 
-    foreach (var id in mutants.Select(m => m.Id).Prepend(Baseline))
-        RefuseOtherResult(outDir, id);
+    var sequence = only is null ? mutants.Prepend(new Mutant(Baseline, [])).ToList() : mutants;
+    foreach (var mutant in sequence)
+        RefuseOtherResult(outDir, mutant.Id);
 
     var targets = mutants.SelectMany(m => m.Edits).Select(e => e.Path).Distinct().ToArray();
     var dirty = Git(["status", "--porcelain", "--", .. targets]);
@@ -215,7 +218,6 @@ static int Run(string mutantsPath, string outDir, string[] options)
 
     Console.CancelKeyPress += (_, _) => Pending.Restore();
     var index = 0;
-    var sequence = only is null ? mutants.Prepend(new Mutant(Baseline, [])).ToList() : mutants;
     int? baseTotal = null;
     foreach (var mutant in sequence)
     {
@@ -539,8 +541,13 @@ static List<Mutant> LoadMutants(string path)
         var parts = line.Split('\t');
         if (parts.Length != 4 || parts[0].Length == 0 || parts[2].Length == 0)
             throw new ToolException($"{path}:{lineNumber}: expected id, path, find and replace, separated by tabs");
-        if (parts[0] == Baseline)
+        var id = parts[0];
+        if (!Regex.IsMatch(id, @"^[A-Za-z0-9_-]+(\.[0-9][A-Za-z0-9_-]*)*\z"))
+            throw new ToolException($"{path}:{lineNumber}: the id {id} names files, so it takes letters, digits, '-' and '_', and a '.' only before a digit");
+        if (id.Equals(Baseline, StringComparison.OrdinalIgnoreCase))
             throw new ToolException($"{path}:{lineNumber}: {Baseline} is the unchanged run's id");
+        if (edits.Find(e => e.Id != id && e.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).Id is { } other)
+            throw new ToolException($"{path}:{lineNumber}: the ids {other} and {id} differ only in case, and would name the same files on Windows and macOS");
         edits.Add((parts[0], new Edit(parts[1].Replace('\\', '/'), parts[2], parts[3], lineNumber)));
     }
     return edits.GroupBy(e => e.Id).Select(g => new Mutant(g.Key, g.Select(e => e.Edit).ToList())).ToList();
@@ -552,30 +559,30 @@ static List<Result> LoadResults(string dir)
 {
     if (!Directory.Exists(dir))
         throw new ToolException($"no directory {dir}");
-    var old = Directory.GetFiles(dir, "*.json").Where(IsOldResult).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+    var results = Directory.GetFiles(dir, "*" + ResultSuffix).Select(LoadResult).OrderBy(r => r.Index).ToList();
+    var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+    var old = Directory.GetFiles(dir, "*.json").Where(f => !f.EndsWith(ResultSuffix, StringComparison.Ordinal) && !ids.Contains(Path.GetFileNameWithoutExtension(f)) && IsOldResult(f))
+        .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
     if (old.Count > 0)
         throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or run its fault again");
-    var files = Directory.GetFiles(dir, "*" + ResultSuffix);
-    if (files.Length == 0)
+    if (results.Count == 0)
         throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
-    return files.Select(LoadResult).OrderBy(r => r.Index).ToList();
+    return results;
 }
 
-// An <id>.json that no <id>.result.json replaces, told from other JSON by the build log `run` leaves for each fault, which a result
-// cut short has too, or by what it holds, which a result copied without its logs still has. One that cannot be opened may be a
-// result, so it stops the tool. TUnit's report, which every run leaves, is told by its name.
+// An <id>.json is told from other JSON by the build log `run` leaves for each fault, which a result cut short has too, or by what it
+// holds, which a result copied without its logs still has. One that cannot be opened may be a result, so it stops the tool. Without a
+// build log, the name of TUnit's report, which every run leaves, is taken to be TUnit's.
 static bool IsOldResult(string path)
 {
-    if (path.EndsWith(ResultSuffix, StringComparison.Ordinal) || path.EndsWith(TUnitReportSuffix, StringComparison.Ordinal))
-        return false;
-    var stem = path[..^".json".Length];
-    if (File.Exists(stem + ResultSuffix)) // LoadResult holds that file to this id
-        return false;
-    if (File.Exists(stem + ".build.log"))
+    var id = Path.GetFileNameWithoutExtension(path);
+    if (File.Exists(Path.Combine(Path.GetDirectoryName(path)!, id + ".build.log")))
         return true;
+    if (path.EndsWith(TUnitReportSuffix, StringComparison.Ordinal))
+        return false;
     try
     {
-        return ReadResult(path).Id == Path.GetFileName(stem);
+        return ReadResult(path).Id == id;
     }
     catch (JsonException)
     {

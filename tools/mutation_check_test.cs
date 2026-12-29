@@ -63,7 +63,19 @@ try
     // The old name of an id that ends in .result is the new name of another id
     Each("old results of A and A.result", 1, "A.result.json", ("A.json", Result("A", Caught)), ("A.result.json", Result("A.result", "[]")));
     Each("an old and a new result of A.result", 1, "A.result.json", ("A.result.json", Result("A.result", Caught)), ("A.result.result.json", Result("A.result", Caught)));
-    Each("new results of A and A.result", 0, "", ("A.result.json", Result("A", Caught)), ("A.result.result.json", Result("A.result", "[]")));
+    Commands("new results of A and A.result", 0, "", Write(("A.result.json", Result("A", Caught)), ("A.result.result.json", Result("A.result", Caught))), caught: 2);
+
+    // An old result is told from TUnit's report by its build log, whatever its id, and replaced only by a result of the very same id
+    Each("an old result named like TUnit's report", 1, "B.tunit-report.json", ("A.result.json", Result("A", Caught)), ("B.tunit-report.json", Result("B.tunit-report", Caught)), ("B.tunit-report.build.log", ""));
+    Each("an old result beside a new one in another case", 1, "A.json", ("A.json", Result("A", Caught)), ("a.result.json", Result("a", Caught)));
+
+    // An id has to name its result file on every file system
+    foreach (var (name, ids) in new[] { ("a path", new[] { "./A" }), ("a dot", ["A.result"]), ("two ids that differ in case", ["A", "a"]), ("BASE in another case", ["base"]) })
+    {
+        var table = Path.Combine(Write(("source.txt", "x")), "mutants.tsv");
+        File.WriteAllLines(table, ids.Select(id => $"{id}\t{Path.Combine(Path.GetDirectoryName(table)!, "source.txt")}\tx\ty"));
+        Check($"validate: {name}", 1, $"mutants.tsv:{ids.Length}: ", "validate", table);
+    }
 
     // `run` refuses to write over the result of another id, before it plants anything. The project given it does not build, so a run
     // that is not refused ends there.
@@ -74,6 +86,9 @@ try
     Expect("run: the result of another id is kept", File.ReadAllText(Path.Combine(occupied, "A.result.json")) == Result("A.result", Caught));
     File.WriteAllText(Path.Combine(occupied, "A.result.json"), "{");
     Check("run: over a broken result", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+    File.WriteAllText(Path.Combine(occupied, "BASE.result.json"), Result("BASE", "[]"));
+    using (new FileStream(Path.Combine(occupied, "BASE.result.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        Check("run: --only, which writes no BASE, while another process holds it", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
 
     // The comparison itself: a fault only the first directory catches is lost
     var before = Write(("A.result.json", Result("A", "[]")), ("B.result.json", Result("B", Caught)));
@@ -101,12 +116,13 @@ string Write(params (string Name, string Text)[] files)
 
 void Each(string name, int exitCode, string says, params (string Name, string Text)[] files) => Commands(name, exitCode, says, Write(files));
 
-// The three commands load their results the same way, and each has to. A case that succeeds has one fault caught, by T.M.
-void Commands(string name, int exitCode, string says, string dir)
+// The three commands load their results the same way, and each has to. Every fault of a case that succeeds is caught by T.M,
+// so that one left out changes the counts.
+void Commands(string name, int exitCode, string says, string dir, int caught = 1)
 {
-    Check($"report: {name}", exitCode, exitCode == 0 ? "T.M: 1, alone 1" : says, "report", dir);
-    Check($"evaluate: {name}", exitCode, exitCode == 0 ? "suite: 1 -> 1" : says, "evaluate", dir, "--keep", "T.M=.*");
-    Check($"compare: {name}", exitCode, exitCode == 0 ? "Suite: 1 -> 1" : says, "compare", dir, dir);
+    Check($"report: {name}", exitCode, exitCode == 0 ? $"T.M: {caught}, alone {caught}" : says, "report", dir);
+    Check($"evaluate: {name}", exitCode, exitCode == 0 ? $"suite: {caught} -> {caught}" : says, "evaluate", dir, "--keep", "T.M=.*");
+    Check($"compare: {name}", exitCode, exitCode == 0 ? $"Suite: {caught} -> {caught}" : says, "compare", dir, dir);
 }
 
 // An unhandled exception fails a case whatever its exit code, as the tool reports what it refuses in a line of its own
