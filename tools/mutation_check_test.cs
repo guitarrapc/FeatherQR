@@ -70,7 +70,7 @@ try
     Each("an old result beside a new one in another case", 1, "A.json", ("A.json", Result("A", Caught)), ("a.result.json", Result("a", Caught)));
 
     // An id has to name its result file on every file system
-    foreach (var (name, ids) in new[] { ("a path", new[] { "./A" }), ("a dot", ["A.result"]), ("two ids that differ in case", ["A", "a"]), ("BASE in another case", ["base"]) })
+    foreach (var (name, ids) in new[] { ("a path", new[] { "./A" }), ("a dot", ["A.result"]), ("two ids that differ in case", ["A", "a"]), ("a file name past 255 characters", [new string('A', 244)]), ("BASE in another case", ["base"]) })
     {
         var table = Path.Combine(Write(("source.txt", "x")), "mutants.tsv");
         File.WriteAllLines(table, ids.Select(id => $"{id}\t{Path.Combine(Path.GetDirectoryName(table)!, "source.txt")}\tx\ty"));
@@ -86,6 +86,11 @@ try
     Expect("run: the result of another id is kept", File.ReadAllText(Path.Combine(occupied, "A.result.json")) == Result("A.result", Caught));
     File.WriteAllText(Path.Combine(occupied, "A.result.json"), "{");
     Check("run: over a broken result", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+    // Where file names ignore case, a file written over keeps the case it had, and the result would not be under its id's name
+    File.AppendAllText(mutants, $"b\t{Path.Combine(occupied, "source.txt")}\tx\ty\n");
+    File.WriteAllText(Path.Combine(occupied, "B.result.json"), "{");
+    Check("run: over a broken result in another case", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "b", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+    Expect("run: the result has the case of its id", Directory.GetFiles(occupied).Any(f => Path.GetFileName(f) == "b.result.json"));
     File.WriteAllText(Path.Combine(occupied, "BASE.result.json"), Result("BASE", "[]"));
     using (new FileStream(Path.Combine(occupied, "BASE.result.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         Check("run: --only, which writes no BASE, while another process holds it", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));

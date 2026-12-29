@@ -227,7 +227,9 @@ static int Run(string mutantsPath, string outDir, string[] options)
         // a test whose result went missing without a crash (the framework caught what the fault broke) counts against BASE's total
         else if (baseTotal is { } expected && result.Built && !result.TimedOut && result.Total < expected && !result.Catches.Any(c => c.Source == Crash))
             result = result with { Catches = [.. result.Catches, new Catch("?", "?", $"{expected - result.Total} of BASE's {expected} tests reported no result", Missing)] };
-        File.WriteAllText(Path.Combine(outDir, mutant.Id + ResultSuffix), JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        var resultPath = Path.Combine(outDir, mutant.Id + ResultSuffix);
+        File.Delete(resultPath); // where file names ignore case, a file written over would keep the case of the name it had
+        File.WriteAllText(resultPath, JsonSerializer.Serialize(result, ResultJson.Default.Result));
         var methods = result.Catches.Select(c => $"{c.Class}.{c.Method}").Distinct().Count();
         var status = !result.Built ? "BUILD FAILED" : result.TimedOut ? "TIMED OUT" : result.Catches.Count == 0 ? "not caught" : $"caught by {methods} method{(methods == 1 ? "" : "s")}";
         var crashed = result.Catches.Count(c => c.Source == Crash);
@@ -544,6 +546,8 @@ static List<Mutant> LoadMutants(string path)
         var id = parts[0];
         if (!Regex.IsMatch(id, @"^[A-Za-z0-9_-]+(\.[0-9][A-Za-z0-9_-]*)*\z"))
             throw new ToolException($"{path}:{lineNumber}: the id {id} names files, so it takes letters, digits, '-' and '_', and a '.' only before a digit");
+        if (id.Length + ResultSuffix.Length > 255)
+            throw new ToolException($"{path}:{lineNumber}: the id is {id.Length} characters long, and with {ResultSuffix} would pass the 255 a file name may have");
         if (id.Equals(Baseline, StringComparison.OrdinalIgnoreCase))
             throw new ToolException($"{path}:{lineNumber}: {Baseline} is the unchanged run's id");
         if (edits.Find(e => e.Id != id && e.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).Id is { } other)
@@ -564,7 +568,7 @@ static List<Result> LoadResults(string dir)
     var old = Directory.GetFiles(dir, "*.json").Where(f => !f.EndsWith(ResultSuffix, StringComparison.Ordinal) && !ids.Contains(Path.GetFileNameWithoutExtension(f)) && IsOldResult(f))
         .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
     if (old.Count > 0)
-        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or run its fault again");
+        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, whatever its id, or run its fault again, under an id the mutants file takes");
     if (results.Count == 0)
         throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
     return results;
