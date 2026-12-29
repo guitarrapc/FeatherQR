@@ -32,7 +32,9 @@ using System.Xml.Linq;
 // fault written into src, built, run, and the file put back from memory. The files a fault touches must
 // be clean in git, so that `git checkout -- <file>` is a way back should the run be killed. `--allow-dirty`
 // runs on files with changes of their own, which a killed run leaves faulted, so copy them aside first. Each run
-// leaves <id>.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>.
+// leaves <id>.result.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>,
+// where TUnit writes a JSON report of its own. `report`, `evaluate` and `compare` read the .result.json files
+// alone, and stop on one they cannot read.
 //
 // A fault can take the test host down instead of failing a test: a read past a protected page is an
 // access violation, which no test can catch. The run then ends with the system's code for the crash
@@ -92,6 +94,7 @@ const string LogVariable = "MUTATION_LOG";
 const string Baseline = "BASE";
 const string Crash = "crash";
 const string Missing = "missing";
+const string ResultSuffix = ".result.json";
 
 if (args.Length == 0)
     return Usage();
@@ -215,7 +218,7 @@ static int Run(string mutantsPath, string outDir, string[] options)
         // a test whose result went missing without a crash (the framework caught what the fault broke) counts against BASE's total
         else if (baseTotal is { } expected && result.Built && !result.TimedOut && result.Total < expected && !result.Catches.Any(c => c.Source == Crash))
             result = result with { Catches = [.. result.Catches, new Catch("?", "?", $"{expected - result.Total} of BASE's {expected} tests reported no result", Missing)] };
-        File.WriteAllText(Path.Combine(outDir, mutant.Id + ".json"), JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        File.WriteAllText(Path.Combine(outDir, mutant.Id + ResultSuffix), JsonSerializer.Serialize(result, ResultJson.Default.Result));
         var methods = result.Catches.Select(c => $"{c.Class}.{c.Method}").Distinct().Count();
         var status = !result.Built ? "BUILD FAILED" : result.TimedOut ? "TIMED OUT" : result.Catches.Count == 0 ? "not caught" : $"caught by {methods} method{(methods == 1 ? "" : "s")}";
         var crashed = result.Catches.Count(c => c.Source == Crash);
@@ -536,8 +539,27 @@ static List<Mutant> LoadMutants(string path)
     return edits.GroupBy(e => e.Id).Select(g => new Mutant(g.Key, g.Select(e => e.Edit).ToList())).ToList();
 }
 
+// The test framework writes JSON of its own into the directory, so a result is told by its suffix. One that does not read stops the
+// tool: left out, its fault would be missing from the answer without a word.
 static List<Result> LoadResults(string dir)
-    => Directory.GetFiles(dir, "*.json").Select(f => JsonSerializer.Deserialize(File.ReadAllText(f), ResultJson.Default.Result)!).OrderBy(r => r.Index).ToList();
+{
+    var files = Directory.Exists(dir) ? Directory.GetFiles(dir, "*" + ResultSuffix) : [];
+    if (files.Length == 0)
+        throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
+    return files.Select(LoadResult).OrderBy(r => r.Index).ToList();
+}
+
+static Result LoadResult(string path)
+{
+    try
+    {
+        return JsonSerializer.Deserialize(File.ReadAllText(path), ResultJson.Default.Result) ?? throw new ToolException($"{path} holds no result");
+    }
+    catch (JsonException e)
+    {
+        throw new ToolException($"{path} is not a result of `run`: {e.Message}");
+    }
+}
 
 static string MethodOf(Catch c) => $"{c.Class}.{c.Method}";
 
@@ -603,7 +625,7 @@ sealed record Result(string Id, int Index, bool Built, bool TimedOut, int Total,
 
 sealed class ToolException(string message) : Exception(message);
 
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(Result))]
 partial class ResultJson : JsonSerializerContext;
 
