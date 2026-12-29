@@ -14,7 +14,7 @@ namespace FeatherQR;
 /// <remarks>
 /// <para>
 /// Standard QR comes first, since a triple that reads is the strongest claim on three finders, and its passes are its own: its candidate list and the rows it scans between differ from those of the single-finder scan.
-/// Micro QR and rMQR scan the same passes, so they share one scan of each (<see cref="CandidateScan"/>), and each candidate is decoded as a Micro QR symbol, then as an rMQR one if that does not read.
+/// Micro QR and rMQR scan the same passes, so they share one scan of each (<see cref="CandidateScan"/>), and each candidate is decoded as a Micro QR symbol up to its search, then as an rMQR one, and then through Micro QR's search if neither read (<see cref="SingleFinderDecoder"/>).
 /// A candidate inside a symbol read so far, by either scan, is decoded by neither: it is that symbol's finder or a finder-like pattern in its data.
 /// </para>
 /// <para>
@@ -201,11 +201,22 @@ internal static class MixedImageDecoder
     }
 
     /// <summary>
-    /// Micro QR's decode of a finder candidate, then rMQR's when that does not end the candidate, for the scan that returns every symbol: one scan of the passes serves both.
+    /// A finder candidate decoded as a Micro QR symbol and as an rMQR one, for the scan that returns every symbol: one scan of the passes serves both.
+    /// Micro QR's decode comes first, up to its search. rMQR's whole decode comes there, and Micro QR's search after it, unless rMQR read the candidate.
     /// A candidate inside a Standard QR symbol read before the scan, one of the first <paramref name="standardCount"/> of <paramref name="standard"/>, is decoded by neither.
     /// The scan's histogram is <paramref name="histogram"/>, the image's, which the Standard QR read was given.
     /// </summary>
-    private readonly struct SingleFinderDecoder(QRCodeDecodeResult[] standard, int standardCount, int[] histogram) : ISymbolsDecoder<SingleFinderInfo, SymbolDecodeResult>
+    /// <remarks>
+    /// <para>
+    /// Micro QR's search is the most a candidate costs, and an rMQR symbol's finder spends it in full before rMQR reads the symbol at once. A Micro QR symbol reads before its search nearly always, so it does not wait for rMQR's decode.
+    /// Every stage of both decoders still runs at a candidate neither reads, each once, so no read is given up: rMQR's decode is moved ahead of Micro QR's search (<see cref="StandardFinderJudge.GiveTurn"/>), not put in its place.
+    /// A candidate that reads as an rMQR symbol and, through Micro QR's search, as a Micro QR one is returned as the rMQR symbol. One of the two is a misread, and Micro QR's search is where its misreads come from.
+    /// </para>
+    /// <para>
+    /// Where Micro QR's decode ends before its search, at a read or with no grid to search from, rMQR's decode follows it.
+    /// </para>
+    /// </remarks>
+    private readonly unsafe struct SingleFinderDecoder(QRCodeDecodeResult[] standard, int standardCount, int[] histogram) : ISymbolsDecoder<SingleFinderInfo, SymbolDecodeResult>
     {
         public bool Fast => false;
 
@@ -215,10 +226,14 @@ internal static class MixedImageDecoder
 
         private static RmQRImageDecoder.CandidateDecoder Rmqr => default;
 
+        /// <summary>rMQR's decode as the turn Micro QR's decode gives it before its search. Static, so giving the turn allocates nothing.</summary>
+        private static readonly CandidateTurn rmqrTurn = TakeRmqrTurn;
+
         private readonly QRCodeDecodeResult[] _standard = standard;
         private readonly int _standardCount = standardCount;
         private readonly int[] _histogram = histogram;
 
+        /// <summary>One buffer serves both: a decoder's text matters only when it reads, and the candidate ends there.</summary>
         public int MaxChars => Math.Max(Micro.MaxChars, Rmqr.MaxChars);
 
         public SymbolDecodeResult Result(string text, in SingleFinderInfo info)
@@ -230,11 +245,25 @@ internal static class MixedImageDecoder
 
         public SingleFinderInfo NotDetected => new(Micro.NotDetected);
 
-        public int ModuleBufferLength => Math.Max(Micro.ModuleBufferLength, Rmqr.ModuleBufferLength);
+        /// <summary>Each decoder's own, one after the other: rMQR's decode runs while Micro QR's holds the grid its search starts from.</summary>
+        public int ModuleBufferLength => Micro.ModuleBufferLength + Rmqr.ModuleBufferLength;
 
         public SymbolCorners Corners(in SingleFinderInfo info) => info.Corners;
 
         public SingleFinderInfo WithoutCorners(in SingleFinderInfo info) => info.WithoutCorners();
+
+        /// <summary>What rMQR's decode of a candidate is given and what it leaves, on the stack of <see cref="DecodeCandidate"/>.</summary>
+        private struct RmqrDecode
+        {
+            public FinderPattern Candidate;
+            public byte* Modules;
+            public char* Chars;
+            public int CharsLength;
+            public bool Decoded;
+            public DecodeStatus Status;
+            public int CharsWritten;
+            public RmQRCodeDecodeInfo Info;
+        }
 
         public DecodeStatus DecodeCandidate(in ImageView image, FinderPattern candidate, Span<byte> modules, Span<char> destination, out int charsWritten, out SingleFinderInfo info, ref SearchResult<SingleFinderInfo> result, ref StandardFinderJudge standard)
         {
@@ -243,23 +272,48 @@ internal static class MixedImageDecoder
 
             // Each decoder sees the buffers its own scan gives it
             var micro = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, Micro.NotDetected);
-            var status = Micro.DecodeCandidate(image, candidate, modules.Slice(0, Micro.ModuleBufferLength), destination.Slice(0, Micro.MaxChars), out charsWritten, out var microInfo, ref micro, ref standard);
+            var rmqr = new RmqrDecode { Candidate = candidate, CharsLength = Rmqr.MaxChars };
+            DecodeStatus status;
+            MicroQRCodeDecodeInfo microInfo;
+            fixed (byte* rmqrModules = modules.Slice(Micro.ModuleBufferLength, Rmqr.ModuleBufferLength))
+            fixed (char* chars = destination)
+            {
+                rmqr.Modules = rmqrModules;
+                rmqr.Chars = chars;
+                standard.GiveTurn(rmqrTurn, (nint)(&rmqr));
+                status = Micro.DecodeCandidate(image, candidate, modules.Slice(0, Micro.ModuleBufferLength), destination.Slice(0, Micro.MaxChars), out charsWritten, out microInfo, ref micro, ref standard);
+                standard.TakeTurnBack();
+
+                // Micro QR's decode ended before its search, so rMQR's has not run
+                if (!rmqr.Decoded && !AttemptStatus.IsTerminal(status))
+                    TakeRmqrTurn(image, (nint)(&rmqr), ref standard);
+            }
+
+            // rMQR's read first: Micro QR's decode ended at it, and wrote nothing after it
+            if (rmqr.Decoded && AttemptStatus.IsTerminal(rmqr.Status))
+            {
+                charsWritten = rmqr.CharsWritten;
+                info = new SingleFinderInfo(rmqr.Info);
+                return rmqr.Status;
+            }
             if (AttemptStatus.IsTerminal(status))
             {
                 info = new SingleFinderInfo(microInfo);
                 return status;
             }
             result.Other(status, charsWritten, new SingleFinderInfo(microInfo));
-
-            var rmqr = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);
-            status = Rmqr.DecodeCandidate(image, candidate, modules.Slice(0, Rmqr.ModuleBufferLength), destination.Slice(0, Rmqr.MaxChars), out charsWritten, out var rmqrInfo, ref rmqr, ref standard);
-            if (AttemptStatus.IsTerminal(status))
-            {
-                info = new SingleFinderInfo(rmqrInfo);
-                return status;
-            }
-            result.Other(status, charsWritten, new SingleFinderInfo(rmqrInfo));
+            result.Other(rmqr.Status, rmqr.CharsWritten, new SingleFinderInfo(rmqr.Info));
             return result.Report(out charsWritten, out info);
+        }
+
+        /// <summary>rMQR's decode of the candidate of <paramref name="state"/>, an <see cref="RmqrDecode"/>. True when it read a symbol.</summary>
+        private static bool TakeRmqrTurn(in ImageView image, nint state, ref StandardFinderJudge standard)
+        {
+            ref var rmqr = ref *(RmqrDecode*)state;
+            var result = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);
+            rmqr.Status = Rmqr.DecodeCandidate(image, rmqr.Candidate, new Span<byte>(rmqr.Modules, Rmqr.ModuleBufferLength), new Span<char>(rmqr.Chars, rmqr.CharsLength), out rmqr.CharsWritten, out rmqr.Info, ref result, ref standard);
+            rmqr.Decoded = true;
+            return AttemptStatus.IsTerminal(rmqr.Status);
         }
 
         private bool IsInsideStandardQR(in FinderPattern candidate)

@@ -206,7 +206,9 @@ The rules are held by tests and by faults planted from [`tools/mutants/single-fi
 `SymbolDecoder.DecodeImageSymbols` on luminance, and `DecodeSymbols` on a bitmap or a stream with its async twin, read the symbols of the three symbologies in one call (`MixedImageDecoder`). The shape and the order are the maintainer's rulings:
 
 - Standard QR's read for every symbol runs first, since a triple that reads is the strongest claim on three finders.
-- Micro QR and rMQR then share one run of the single-finder scan ([every symbol of an image](#every-symbol-of-an-image)), which tries each candidate as a Micro QR symbol and then as an rMQR one. A candidate inside a symbol read so far is decoded by neither, and a finder of a Standard QR symbol that Standard QR's read left unread is searched by neither.
+- Micro QR and rMQR then share one run of the single-finder scan ([every symbol of an image](#every-symbol-of-an-image)). A candidate inside a symbol read so far is decoded by neither, and a finder of a Standard QR symbol that Standard QR's read left unread is searched by neither.
+- Each candidate is tried as a Micro QR symbol up to Micro QR's search of sizes and orientations, then as an rMQR symbol, and then through that search when rMQR did not read it. Micro QR asks before its search, where it asks whether the finder is a Standard QR symbol's, and rMQR's whole decode is the answer (`StandardFinderJudge.IsSettledByAnother`). The search is the most a candidate costs, and an rMQR symbol's finder would spend all of it before rMQR read the symbol. A Micro QR symbol reads before its search nearly always, so it does not wait for rMQR's decode. Where Micro QR's decode ends before its search, rMQR's decode follows it.
+- Every stage of both decoders runs once at a candidate neither reads, so the order gives up no read. A candidate that reads as an rMQR symbol and, through Micro QR's search, as a Micro QR one is returned as the rMQR symbol: one of the two is a misread, and Micro QR's search is where its misreads come from.
 - When either reads anything, Standard QR reads again with every symbol read so far taken as read, since Micro QR and rMQR finders can keep the Standard QR stages from reading a QR code.
 - The results come in that order. The histogram is filled once, and the single-finder scan reuses the hits of the strided rows of Standard QR's full-size readings (`SharedRowHits`).
 - The span form allocates only the texts. The array form allocates the array it returns and the texts.
@@ -219,7 +221,8 @@ These are not used, because each loses reads or changes Standard QR's handling:
 
 - Trying a finder once across the passes, which loses the reads only the regional pass makes.
 - Leaving out candidates at the finders of a triple Standard QR decoded past its format information, since such triples of single-finder symbols' finders pass Standard QR's format check. The rule the scan has asks more of a triple: each finder's own part of the format information, and the timing patterns or the version information ([single-finder candidate scan](#single-finder-candidate-scan)).
-- rMQR before Micro QR, since each order pays the other's failure at the finders it does not own.
+- rMQR's whole decode before Micro QR's, since a Micro QR symbol's finder would then pay rMQR's failure before the read Micro QR makes without its search.
+- Micro QR's whole decode before rMQR's, since an rMQR symbol's finder then pays Micro QR's search before rMQR reads it.
 - Sharing more passes than the rows' hits, which would change Standard QR's candidate handling or put Micro QR and rMQR reads before Standard QR's regional reading.
 
 The rules are held by tests and by faults planted from [`tools/mutants/mixed-symbology-read.tsv`](../../../tools/mutants/mixed-symbology-read.tsv).

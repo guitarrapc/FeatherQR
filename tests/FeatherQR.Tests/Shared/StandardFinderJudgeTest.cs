@@ -8,6 +8,7 @@ namespace FeatherQR.Tests;
 /// <summary>
 /// The rule that keeps the decoders reading round a single finder from searching the finders of a Standard QR symbol (<see cref="StandardFinderJudge"/>, <see cref="StandardFinders"/>, <see cref="QRImageDecoder.AreSymbolFinders"/>):
 /// three finders are a Standard QR symbol's only by what such a symbol draws at each of them, a decoder asks only before its expensive search, and a finder judged once is not searched again: it is decoded as far as the question, and a decoder reads what it reads past its search.
+/// The judge also carries the turn a caller gives another decoder before that search (<see cref="StandardFinderJudge.IsSettledByAnother"/>): taken once, only where the search would start, and ending the candidate when it read a symbol.
 /// </summary>
 public class StandardFinderJudgeTest
 {
@@ -1204,5 +1205,222 @@ public class StandardFinderJudgeTest
         await Assert.That(info.Status).IsEqualTo(expected);
         await Assert.That(read).IsEqualTo(expected == DecodeStatus.Success);
         await Assert.That(new string(destination, 0, written)).IsEqualTo(expected == DecodeStatus.Success ? "123" : "");
+    }
+
+    /// <summary>A symbol alone on a canvas, its finder's centre at module (<see cref="Margin"/> + 3, <see cref="Margin"/> + 3).</summary>
+    private static Canvas Alone((bool[] Modules, int Columns, int Rows) symbol)
+        => new Canvas(symbol.Columns + 2 * Margin, symbol.Rows + 2 * Margin).Stamp(symbol, Margin + 3, Margin + 3);
+
+    /// <summary>An rMQR symbol drawn so that Micro QR's decode of its finder reaches its search: the modules are two or three pixels wide, and no grid computed from the finder fits them.</summary>
+    private static Scene RmQRWhoseFinderMicroQRSearches(string text = "FQR RMQR SYMBOL 42") => Find(Render(Alone(RmQR(text)), Draw.CrispFractional));
+
+    [Test]
+    public async Task IsSettledByAnother_WithNoTurnGiven_No()
+    {
+        var scene = RmQRWhoseFinderMicroQRSearches();
+        var judge = new StandardFinderJudge(scene.Ranked, scene.Ranked[0], QRImageDecoder.AreSymbolFinders);
+
+        await Assert.That(judge.IsSettledByAnother(scene.View)).IsFalse();
+        await Assert.That(judge.SettledByAnother).IsFalse();
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task IsSettledByAnother_TakesTheTurnOnce_AndKeepsItsAnswer(bool settles)
+    {
+        var scene = RmQRWhoseFinderMicroQRSearches();
+        var judge = new StandardFinderJudge(scene.Ranked, scene.Ranked[0], QRImageDecoder.AreSymbolFinders);
+        var taken = 0;
+        nint given = 0;
+        judge.GiveTurn((in ImageView _, nint state, ref StandardFinderJudge _) => { taken++; given = state; return settles; }, 42);
+
+        await Assert.That(judge.SettledByAnother).IsFalse().Because("a turn given is not a turn taken");
+        await Assert.That(judge.IsSettledByAnother(scene.View)).IsEqualTo(settles);
+        await Assert.That(judge.IsSettledByAnother(scene.View)).IsEqualTo(settles);
+        await Assert.That(judge.SettledByAnother).IsEqualTo(settles);
+        await Assert.That(taken).IsEqualTo(1);
+        await Assert.That(given).IsEqualTo((nint)42);
+    }
+
+    [Test]
+    public async Task IsSettledByAnother_AfterTheTurnIsTakenBack_No()
+    {
+        var scene = RmQRWhoseFinderMicroQRSearches();
+        var judge = new StandardFinderJudge(scene.Ranked, scene.Ranked[0], QRImageDecoder.AreSymbolFinders);
+        var taken = 0;
+        judge.GiveTurn((in ImageView _, nint _, ref StandardFinderJudge _) => { taken++; return true; }, 0);
+        judge.TakeTurnBack();
+
+        await Assert.That(judge.IsSettledByAnother(scene.View)).IsFalse();
+        await Assert.That(taken).IsEqualTo(0);
+    }
+
+    /// <summary>Micro QR's decode of a candidate with another decoder's turn given to its judge: the status, and the turns taken.</summary>
+    private static (DecodeStatus Status, int Taken, bool Asked) DecodeMicroQRGivingATurn(Scene scene, FinderPattern candidate, bool settles)
+    {
+        var judge = new StandardFinderJudge(scene.Ranked, candidate, QRImageDecoder.AreSymbolFinders);
+        var taken = 0;
+        judge.GiveTurn((in ImageView _, nint _, ref StandardFinderJudge _) => { taken++; return settles; }, 0);
+        var status = DecodeCandidate(Symbology.MicroQR, scene.View, candidate, ref judge);
+        return (status, taken, judge.WasAsked);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Draws))]
+    public async Task MicroQRDecodeCandidate_AtASymbolThatReadsBeforeItsSearch_TakesNoTurn(Draw draw)
+    {
+        var scene = Find(Render(Alone(MicroQR("FQR MICRO 3")), draw));
+        await Assert.That(scene.Ranked.Length).IsGreaterThanOrEqualTo(1);
+
+        var (status, taken, _) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: true);
+
+        await Assert.That(status).IsEqualTo(DecodeStatus.Success).Because($"{draw}");
+        await Assert.That(taken).IsEqualTo(0).Because($"{draw}: a Micro QR symbol does not wait for another decoder's decode");
+    }
+
+    public static IEnumerable<Draw> Draws() => Enum.GetValues<Draw>();
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task MicroQRDecodeCandidate_AtAFinderItSearches_TakesTheTurnOnce(bool settles)
+    {
+        var scene = RmQRWhoseFinderMicroQRSearches();
+
+        var (status, taken, asked) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles);
+
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(asked).IsTrue().Because("the turn comes after the question");
+        await Assert.That(taken).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task MicroQRDecodeCandidate_AtAStandardQRSymbolsFinder_TakesNoTurn()
+    {
+        var scene = Find(Render(StandardQRAlone(1), Draw.Crisp));
+        for (var c = 0; c < 3; c++)
+        {
+            var (status, taken, asked) = DecodeMicroQRGivingATurn(scene, scene.Ranked[c], settles: true);
+
+            await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+            await Assert.That(asked).IsTrue().Because($"candidate {c}");
+            await Assert.That(taken).IsEqualTo(0).Because($"candidate {c}: the answer yes ends the candidate for every decoder");
+        }
+    }
+
+    public static IEnumerable<(bool RmQR, string Text, Draw Draw)> SymbolsMicroQRDecodes()
+    {
+        foreach (var rmqr in new[] { false, true })
+        {
+            foreach (var text in new[] { "12345", "FQR 1", "FQR MICRO 3" })
+            {
+                foreach (var draw in Enum.GetValues<Draw>())
+                    yield return (rmqr, text, draw);
+            }
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(SymbolsMicroQRDecodes))]
+    public async Task MicroQRDecodeCandidate_ATurnThatDoesNotSettle_LeavesTheResultAsItWas(bool rmqr, string text, Draw draw)
+    {
+        var scene = Find(Render(Alone(rmqr ? RmQR(text) : MicroQR(text)), draw));
+        for (var c = 0; c < scene.Ranked.Length; c++)
+        {
+            var judge = new StandardFinderJudge(scene.Ranked, scene.Ranked[c], QRImageDecoder.AreSymbolFinders);
+            var alone = DecodeCandidate(Symbology.MicroQR, scene.View, scene.Ranked[c], ref judge);
+
+            var (status, _, _) = DecodeMicroQRGivingATurn(scene, scene.Ranked[c], settles: false);
+
+            await Assert.That(status).IsEqualTo(alone).Because($"{text}, {draw}, candidate {c}");
+        }
+    }
+
+    /// <summary>
+    /// A turn that settles the candidate ends Micro QR's decode there: its search, the most a candidate costs, does not run.
+    /// The fastest of several calls each, since the difference is the search.
+    /// </summary>
+    [Test]
+    [NotInParallel]
+    public async Task MicroQRDecodeCandidate_ATurnThatSettles_CostsUnderHalfOfTheSearch()
+    {
+        var scene = RmQRWhoseFinderMicroQRSearches();
+        var (settled, searched) = (long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 15; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: true);
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: false);
+            searched = Math.Min(searched, System.Diagnostics.Stopwatch.GetTimestamp() - between);
+            settled = Math.Min(settled, between - start);
+        }
+
+        await Assert.That(settled * 2).IsLessThan(searched)
+            .Because($"the fastest call: {settled * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms settled, {searched * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms searched");
+    }
+
+    /// <summary>
+    /// The read of every symbology gives rMQR's decode its turn before Micro QR's search, so an rMQR symbol whose finder Micro QR would search costs less than that search alone.
+    /// </summary>
+    [Test]
+    [NotInParallel]
+    public async Task MixedRead_OfAnRmQRSymbolWhoseFinderMicroQRSearches_CostsUnderHalfOfThatSearch()
+    {
+        const string Text = "FQR RMQR SYMBOL 42";
+        var (luminance, width, height) = Render(Alone(RmQR(Text)), Draw.CrispFractional);
+        var symbols = new SymbolDecodeResult[2];
+
+        await Assert.That(MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols)).IsEqualTo(1);
+        await Assert.That(symbols[0].Symbology).IsEqualTo(Symbology.RmQR);
+        await Assert.That(symbols[0].Text).IsEqualTo(Text);
+        await Assert.That(MicroQRImageDecoder.DecodeSymbols(luminance, width, height).Length).IsEqualTo(0);
+
+        var (mixed, search) = (long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 15; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols);
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            MicroQRImageDecoder.DecodeSymbols(luminance, width, height);
+            search = Math.Min(search, System.Diagnostics.Stopwatch.GetTimestamp() - between);
+            mixed = Math.Min(mixed, between - start);
+        }
+
+        await Assert.That(mixed * 2).IsLessThan(search)
+            .Because($"the fastest call: {mixed * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms for every symbology, {search * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms for Micro QR alone");
+    }
+
+    /// <summary>
+    /// A Micro QR symbol with every third module past its format information flipped, turned: its computed grid is confirmed by its format information and reads nothing, so the decode goes on to its search, and to the grids round the confirmed one after it.
+    /// A turn that settles the candidate ends both, where the grids round the confirmed one alone cost a quarter of the whole.
+    /// </summary>
+    [Test]
+    [NotInParallel]
+    public async Task MicroQRDecodeCandidate_ATurnThatSettles_AtAConfirmedGrid_CostsUnderATenthOfTheSearches()
+    {
+        var micro = MicroQR("12345");
+        var n = 0;
+        var damaged = Modules(micro.Columns, micro.Rows, (r, c) => micro.Modules[r * micro.Columns + c] ^ (r >= 9 && c >= 1 && n++ % 3 == 0));
+        var scene = Find(Render(Alone(damaged), Draw.Turned));
+        await Assert.That(scene.Ranked.Length).IsEqualTo(1);
+        var (status, taken, _) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: true);
+        await Assert.That(status).IsEqualTo(DecodeStatus.DataUncorrectable);
+        await Assert.That(taken).IsEqualTo(1);
+
+        var (settled, searched) = (long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 9; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: true);
+            var between = System.Diagnostics.Stopwatch.GetTimestamp();
+            DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: false);
+            searched = Math.Min(searched, System.Diagnostics.Stopwatch.GetTimestamp() - between);
+            settled = Math.Min(settled, between - start);
+        }
+
+        await Assert.That(settled * 10).IsLessThan(searched)
+            .Because($"the fastest call: {settled * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms settled, {searched * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms searched");
     }
 }
