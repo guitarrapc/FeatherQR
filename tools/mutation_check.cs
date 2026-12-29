@@ -35,8 +35,9 @@ using System.Xml.Linq;
 // leaves <id>.result.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>,
 // where TUnit writes a JSON report of its own. `report`, `evaluate` and `compare` read the .result.json files
 // alone, and stop on one they cannot read. They also stop on an <id>.json without an <id>.result.json beside it, a
-// result of the tool from when it used that name: rename it, or run its fault again. tools/mutation_check_test.cs
-// checks what the three read and refuse.
+// result of the tool from when it used that name: rename it, or run its fault again. A result whose name is not its
+// id's stops them too, and `run` does not write over one: the old name of an id A.result is the new name of A.
+// tools/mutation_check_test.cs checks what the commands read and refuse.
 //
 // A fault can take the test host down instead of failing a test: a read past a protected page is an
 // access violation, which no test can catch. The run then ends with the system's code for the crash
@@ -97,6 +98,7 @@ const string Baseline = "BASE";
 const string Crash = "crash";
 const string Missing = "missing";
 const string ResultSuffix = ".result.json";
+const string TUnitReportSuffix = ".tunit-report.json";
 
 if (args.Length == 0)
     return Usage();
@@ -197,6 +199,9 @@ static int Run(string mutantsPath, string outDir, string[] options)
         throw new ToolException("no fault to run");
     if (Validate(mutantsPath) != 0)
         throw new ToolException("fix the mutants file first");
+
+    foreach (var id in mutants.Select(m => m.Id).Prepend(Baseline))
+        RefuseOtherResult(outDir, id);
 
     var targets = mutants.SelectMany(m => m.Edits).Select(e => e.Path).Distinct().ToArray();
     var dirty = Git(["status", "--porcelain", "--", .. targets]);
@@ -557,21 +562,22 @@ static List<Result> LoadResults(string dir)
 }
 
 // An <id>.json that no <id>.result.json replaces, told from other JSON by the build log `run` leaves for each fault, which a result
-// cut short has too, or by what it holds, which a result copied without its logs still has.
+// cut short has too, or by what it holds, which a result copied without its logs still has. One that cannot be opened may be a
+// result, so it stops the tool. TUnit's report, which every run leaves, is told by its name.
 static bool IsOldResult(string path)
 {
-    if (path.EndsWith(ResultSuffix, StringComparison.Ordinal))
+    if (path.EndsWith(ResultSuffix, StringComparison.Ordinal) || path.EndsWith(TUnitReportSuffix, StringComparison.Ordinal))
         return false;
     var stem = path[..^".json".Length];
-    if (File.Exists(stem + ResultSuffix))
+    if (File.Exists(stem + ResultSuffix)) // LoadResult holds that file to this id
         return false;
     if (File.Exists(stem + ".build.log"))
         return true;
     try
     {
-        return LoadResult(path).Id == Path.GetFileName(stem);
+        return ReadResult(path).Id == Path.GetFileName(stem);
     }
-    catch (ToolException)
+    catch (JsonException)
     {
         return false;
     }
@@ -579,22 +585,53 @@ static bool IsOldResult(string path)
 
 static Result LoadResult(string path)
 {
+    Result result;
     try
     {
-        var result = JsonSerializer.Deserialize(File.ReadAllText(path), ResultJson.Default.Result);
-        // the serializer's null checks do not reach a list's elements
-        if (result is null || result.Catches.Any(c => c is null))
-            throw new ToolException($"{path} is not a result of `run`: it holds a null");
-        return result;
+        result = ReadResult(path);
     }
     catch (JsonException e)
     {
         throw new ToolException($"{path} is not a result of `run`: {e.Message}");
     }
+    if (result.Id + ResultSuffix != Path.GetFileName(path))
+        throw new ToolException($"{path} holds the result of {result.Id}, which belongs in {result.Id}{ResultSuffix}; rename it, or run its fault again into a fresh directory");
+    return result;
+}
+
+// Stops a run that would write a result over that of another id. One that does not read is what a rerun is for.
+static void RefuseOtherResult(string outDir, string id)
+{
+    var path = Path.Combine(outDir, id + ResultSuffix);
+    if (!File.Exists(path))
+        return;
+    try
+    {
+        if (ReadResult(path).Id is var other && other != id)
+            throw new ToolException($"{path} holds the result of {other}, which the result of {id} would replace; rename it to {other}{ResultSuffix}, or use a fresh <out-dir>");
+    }
+    catch (JsonException)
+    {
+    }
+}
+
+// Throws a JsonException for a file that is no result, and a ToolException for one that cannot be read, which says nothing of what it is.
+static Result ReadResult(string path)
+{
+    string text;
+    try
+    {
+        text = File.ReadAllText(path);
+    }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
     {
         throw new ToolException($"cannot read {path}: {e.Message}");
     }
+    var result = JsonSerializer.Deserialize(text, ResultJson.Default.Result);
+    // the serializer's null checks do not reach a list's elements
+    if (result is null || result.Catches.Any(c => c is null))
+        throw new JsonException("it holds a null");
+    return result;
 }
 
 static string MethodOf(Catch c) => $"{c.Class}.{c.Method}";

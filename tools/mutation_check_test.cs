@@ -4,7 +4,7 @@
 using System.Diagnostics;
 
 // Checks which files `report`, `evaluate` and `compare` of tools/mutation_check.cs take for results, and that they stop, naming the
-// file, on a result they cannot read. Each case writes a results directory by hand and runs the tool on it; no fault is planted.
+// file, on a result they cannot read. Each case writes a results directory by hand and runs the tool on it; no fault is planted in the library.
 //
 //   dotnet run tools/mutation_check_test.cs
 //
@@ -33,8 +33,8 @@ try
     }
 
     // Other JSON in the directory is not a result
-    Each("TUnit's report beside the results", 0, "A", ("A.result.json", Result("A", Caught)), (TUnitName, TUnitReport));
-    Each("broken JSON of another's beside the results", 0, "A", ("A.result.json", Result("A", Caught)), ("other.json", "{"));
+    Each("TUnit's report beside the results", 0, "", ("A.result.json", Result("A", Caught)), (TUnitName, TUnitReport));
+    Each("broken JSON of another's beside the results", 0, "", ("A.result.json", Result("A", Caught)), ("other.json", "{"));
     Each("TUnit's report alone", 1, "no *.result.json", (TUnitName, TUnitReport));
     Each("an empty directory", 1, "no *.result.json");
 
@@ -52,7 +52,28 @@ try
     Each("old results alone", 1, "A.json", ("A.json", Result("A", Caught)));
     Each("an old result beside a new one", 1, "B.json", ("A.json", Result("A", Caught)), ("A.result.json", Result("A", Caught)), ("B.json", Result("B", Caught)));
     Each("an old result cut short", 1, "B.json", ("A.result.json", Result("A", Caught)), ("B.json", "{"), ("B.build.log", ""));
-    Each("an old result a later run replaced", 0, "A", ("A.json", Result("A", Caught)), ("A.result.json", Result("A", Caught)));
+    Each("an old result a later run replaced", 0, "", ("A.json", Result("A", "[]")), ("A.result.json", Result("A", Caught)));
+    var lockedOld = Write(("A.result.json", Result("A", Caught)), ("B.json", Result("B", Caught)));
+    using (new FileStream(Path.Combine(lockedOld, "B.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        Commands("an old result another process holds", 1, "B.json", lockedOld);
+    var lockedReport = Write(("A.result.json", Result("A", Caught)), (TUnitName, TUnitReport));
+    using (new FileStream(Path.Combine(lockedReport, TUnitName), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        Commands("TUnit's report, held by another process", 0, "", lockedReport);
+
+    // The old name of an id that ends in .result is the new name of another id
+    Each("old results of A and A.result", 1, "A.result.json", ("A.json", Result("A", Caught)), ("A.result.json", Result("A.result", "[]")));
+    Each("an old and a new result of A.result", 1, "A.result.json", ("A.result.json", Result("A.result", Caught)), ("A.result.result.json", Result("A.result", Caught)));
+    Each("new results of A and A.result", 0, "", ("A.result.json", Result("A", Caught)), ("A.result.result.json", Result("A.result", "[]")));
+
+    // `run` refuses to write over the result of another id, before it plants anything. The project given it does not build, so a run
+    // that is not refused ends there.
+    var occupied = Write(("A.result.json", Result("A.result", Caught)), ("source.txt", "x"), ("project.csproj", ""));
+    var mutants = Path.Combine(occupied, "mutants.tsv");
+    File.WriteAllText(mutants, $"A\t{Path.Combine(occupied, "source.txt")}\tx\ty\n");
+    Check("run: over the result of another id", 1, "A.result.json", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+    Expect("run: the result of another id is kept", File.ReadAllText(Path.Combine(occupied, "A.result.json")) == Result("A.result", Caught));
+    File.WriteAllText(Path.Combine(occupied, "A.result.json"), "{");
+    Check("run: over a broken result", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
 
     // The comparison itself: a fault only the first directory catches is lost
     var before = Write(("A.result.json", Result("A", "[]")), ("B.result.json", Result("B", Caught)));
@@ -80,10 +101,10 @@ string Write(params (string Name, string Text)[] files)
 
 void Each(string name, int exitCode, string says, params (string Name, string Text)[] files) => Commands(name, exitCode, says, Write(files));
 
-// The three commands load their results the same way, and each has to
+// The three commands load their results the same way, and each has to. A case that succeeds has one fault caught, by T.M.
 void Commands(string name, int exitCode, string says, string dir)
 {
-    Check($"report: {name}", exitCode, says, "report", dir);
+    Check($"report: {name}", exitCode, exitCode == 0 ? "T.M: 1, alone 1" : says, "report", dir);
     Check($"evaluate: {name}", exitCode, exitCode == 0 ? "suite: 1 -> 1" : says, "evaluate", dir, "--keep", "T.M=.*");
     Check($"compare: {name}", exitCode, exitCode == 0 ? "Suite: 1 -> 1" : says, "compare", dir, dir);
 }
@@ -98,6 +119,15 @@ void Check(string name, int exitCode, string says, params string[] arguments)
         return;
     failures++;
     Console.Error.WriteLine($"FAILED {name}: expected exit code {exitCode} and \"{says}\", got {code} and:\n{output}");
+}
+
+void Expect(string name, bool holds)
+{
+    cases++;
+    if (holds)
+        return;
+    failures++;
+    Console.Error.WriteLine($"FAILED {name}");
 }
 
 static (int ExitCode, string Output) RunDotnet(params string[] arguments)
