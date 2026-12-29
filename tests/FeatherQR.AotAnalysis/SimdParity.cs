@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Wasm;
 using FeatherQR;
@@ -34,6 +35,8 @@ internal static class SimdParity
         failures += Report("MicroQRImageDecoder.SampleGridVector128", MicroSamplerMismatches);
         failures += Report("RmQRImageDecoder.SampleGridSimd128", RmQRSamplerMismatches);
         failures += Report("RmQRImageDecoder.ClassifySubFinderLatticeVector128", LatticeMismatches);
+        failures += Report("RmQRImageDecoder.ScreenGrids", PerspectiveScreenMismatches);
+        failures += Report("RmQRImageDecoder.TimingRowsAgreeVector128", EdgeTimingMismatches);
         failures += Report("FinderPatternFinder edge-list kernel", FinderEdgeListMismatches);
         failures += Report("FinderAxisEstimator angular sweep", FinderAxisSweepMismatches);
         failures += Report("RmQRModulePlacer", RmQRPlacerMismatches);
@@ -263,6 +266,96 @@ internal static class SimdParity
             if (!scalarDark.AsSpan().SequenceEqual(vectorDark) || !scalarLight.AsSpan().SequenceEqual(vectorLight))
                 mismatches.Add($"trial {trial}");
         }
+        return mismatches;
+    }
+
+    /// <summary>The perspective search's gate on the format copy, in each vector tier this build has, against the scalar form.</summary>
+    private static List<string> PerspectiveScreenMismatches()
+    {
+        var mismatches = new List<string>();
+        var random = new Random(5);
+        var storage = new float[RmQRImageDecoder.PerspectiveSearch.StorageLength];
+        var scalar = new ulong[RmQRImageDecoder.PerspectiveSearch.PassingWords];
+        var vector = new ulong[RmQRImageDecoder.PerspectiveSearch.PassingWords];
+        var passed = 0;
+        foreach (var version in new[] { RmQRVersion.R7x43, RmQRVersion.R11x27, RmQRVersion.R13x77, RmQRVersion.R17x139 })
+        {
+            for (var trial = 0; trial < 60; trial++)
+            {
+                // The symbol under a small keystone, so that some grids of the search are its own
+                var module = (float)(random.NextDouble() * 4 + 2);
+                var symbol = RmQRCodeGenerator.Create("12345", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, QuietZoneSize = 0 });
+                var (luminance, width, height) = SupersampledRenderer.Render((row, column) => symbol[row, column], symbol.Width, symbol.Height, module, 0f, (float)random.NextDouble() * 0.06f);
+                var angle = (random.NextDouble() - 0.5) * 0.02;
+                var uX = module * (float)Math.Cos(angle);
+                var uY = module * (float)Math.Sin(angle);
+                var svY = trial % 8 == 7 ? Coefficient(random, 10) : module;
+                var candidate = new FinderPattern { X = width / 2f - symbol.Width * module / 2f + 3.5f * module, Y = height / 2f - symbol.Height * module / 2f + 3.5f * module, ModuleSize = module };
+                var observedX = (symbol.Width - 6) * module * (1f + (float)(random.NextDouble() - 0.5) * 0.05f);
+                var observedY = (symbol.Height - 6) * module * (1f + (float)(random.NextDouble() - 0.5) * 0.05f);
+                var image = new ImageView(luminance, width, height, 128, default);
+                var search = new RmQRImageDecoder.PerspectiveSearch(candidate, uX, uY, version, observedX, observedY, storage);
+                var svX = (float)(random.NextDouble() - 0.5) * 0.1f * module;
+                RmQRImageDecoder.ScreenGridsScalar(image, search, svX, svY, scalar);
+                Spoil(scalar, vector);
+                RmQRImageDecoder.ScreenGridsVector128(image, search, svX, svY, vector);
+                foreach (var word in scalar)
+                    passed += BitOperations.PopCount(word);
+                if (!scalar.AsSpan().SequenceEqual(vector))
+                    mismatches.Add($"Vector128, {version}, trial {trial}");
+                if (Vector256.IsHardwareAccelerated)
+                {
+                    Spoil(scalar, vector);
+                    RmQRImageDecoder.ScreenGridsVector256(image, search, svX, svY, vector);
+                    if (!scalar.AsSpan().SequenceEqual(vector))
+                        mismatches.Add($"Vector256, {version}, trial {trial}");
+                }
+            }
+        }
+        if (passed < 1000)
+            mismatches.Add($"only {passed} grids passed, so the check compares little");
+        return mismatches;
+
+        // Every bit wrong before a tier runs, so that one it does not write shows, where the tier before it left the right ones
+        static void Spoil(ReadOnlySpan<ulong> expected, Span<ulong> actual)
+        {
+            for (var i = 0; i < actual.Length; i++)
+                actual[i] = ~expected[i];
+        }
+    }
+
+    private static List<string> EdgeTimingMismatches()
+    {
+        var mismatches = new List<string>();
+        var random = new Random(6);
+        var storage = new float[RmQRImageDecoder.EdgeTimingRows.MaxColumns];
+        var agreed = 0;
+        foreach (var version in Enum.GetValues<RmQRVersion>())
+        {
+            var symbol = RmQRCodeGenerator.Create("12345", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = version, QuietZoneSize = 0 });
+            var rows = new RmQRImageDecoder.EdgeTimingRows(version, storage);
+            for (var trial = 0; trial < 60; trial++)
+            {
+                // About an eighth of the modules flipped, which is the bound
+                var flips = new bool[symbol.Height, symbol.Width];
+                for (var row = 0; row < symbol.Height; row++)
+                {
+                    for (var column = 0; column < symbol.Width; column++)
+                        flips[row, column] = random.Next(8) == 0;
+                }
+                var (luminance, width, height) = SupersampledRenderer.Render((row, column) => symbol[row, column] ^ flips[row, column], symbol.Width, symbol.Height, 4f, 0f, 0f);
+                var transform = trial % 4 == 3
+                    ? Transform(random, degenerate: trial % 8 == 7)
+                    : PerspectiveTransform.FromCoefficients(4f, 0f, width / 2f - symbol.Width * 2f, 0f, 4f, height / 2f - symbol.Height * 2f, 0f, 0f, 1f);
+                var image = new ImageView(luminance, width, height, 128, default);
+                var scalar = RmQRImageDecoder.TimingRowsAgreeScalar(image, rows, transform);
+                agreed += scalar ? 1 : 0;
+                if (scalar != RmQRImageDecoder.TimingRowsAgreeVector128(image, rows, transform))
+                    mismatches.Add($"{version}, trial {trial}");
+            }
+        }
+        if (agreed < 200)
+            mismatches.Add($"only {agreed} grids agreed, so the check compares little");
         return mismatches;
     }
 

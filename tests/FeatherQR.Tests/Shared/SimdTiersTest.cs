@@ -60,6 +60,8 @@ public class SimdTiersTest
         ["RmQRExtractCodewords"] = ["RmQR/RmQRMatrixDecoder.cs", "RmQR/RmQRMatrixDecoder.X86.cs", "RmQR/RmQRMatrixDecoder.Arm64.cs", "RmQR/RmQRMatrixDecoder.Vector128.cs"],
         ["RmQRSubFinderLattice"] = ["RmQR/RmQRImageDecoder.cs", "ImageDecoders/VectorCast.Simd.cs"],
         ["RmQRSampleGrid"] = ["RmQR/RmQRImageDecoder.cs", "RmQR/RmQRImageDecoder.Vector128.cs", "ImageDecoders/VectorCast.Simd.cs"],
+        ["RmQRPerspectiveScreen"] = ["RmQR/RmQRImageDecoder.PerspectiveSearch.cs", "RmQR/RmQRImageDecoder.Vector128.cs", "RmQR/RmQRImageDecoder.Vector256.cs", "ImageDecoders/VectorCast.Simd.cs"],
+        ["RmQREdgeTiming"] = ["RmQR/RmQRImageDecoder.PerspectiveSearch.cs", "RmQR/RmQRImageDecoder.Vector128.cs", "ImageDecoders/VectorCast.Simd.cs"],
     };
 
     /// <summary>
