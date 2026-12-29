@@ -9,6 +9,16 @@ namespace FeatherQR.Internals.ImageDecoders;
 internal delegate bool ThreeFinderSymbolTest(in ImageView image, ReadOnlySpan<FinderPattern> triple);
 
 /// <summary>
+/// Another decoder's decode of a candidate, taken where the decoder that has the candidate is about to start the search that costs it most (<see cref="StandardFinderJudge.IsSettledByAnother(in ImageView)"/>).
+/// True when it settled the candidate: it read a symbol there, so the search has nothing left to find.
+/// </summary>
+/// <remarks>
+/// <paramref name="state"/> is the address of the caller's own, on its stack: the turn is a static method, so giving it allocates nothing.
+/// <paramref name="standard"/> is the candidate's judge, which the other decoder asks as well.
+/// </remarks>
+internal delegate bool CandidateTurn(in ImageView image, nint state, ref StandardFinderJudge standard);
+
+/// <summary>
 /// The finders of Standard QR symbols a decoder that reads round a single finder has met in an image, kept from one finder scan to the next and from one pass to the next, so that none of them is searched as a finder of that decoder's own symbology.
 /// </summary>
 /// <remarks>
@@ -82,6 +92,9 @@ internal unsafe struct StandardFinderJudge
     private bool _judged;
     private FinderPattern _beside;
     private FinderPattern _below;
+    private CandidateTurn? _turn;
+    private nint _turnState;
+    private bool _settledByAnother;
 
     /// <summary>
     /// The judge of <paramref name="candidate"/>, one of the <paramref name="ranked"/> candidates of a scan, all of them and not only those the scan decodes, by <paramref name="test"/>. With no test the answer is no.
@@ -100,6 +113,45 @@ internal unsafe struct StandardFinderJudge
         _judged = false;
         _beside = default;
         _below = default;
+        _turn = null;
+        _turnState = 0;
+        _settledByAnother = false;
+    }
+
+    /// <summary>
+    /// Gives another decoder a turn at the candidate, taken once, when the decoder that has the candidate asks before its search (<see cref="IsSettledByAnother(in ImageView)"/>).
+    /// </summary>
+    /// <remarks>
+    /// A caller that tries a candidate as two symbologies gives the second its turn here. The first one's search is the most either costs, and a symbol of the second reads before it.
+    /// <paramref name="state"/> stays where it is until <see cref="TakeTurnBack"/>.
+    /// </remarks>
+    public void GiveTurn(CandidateTurn turn, nint state)
+    {
+        _turn = turn;
+        _turnState = state;
+    }
+
+    /// <summary>Takes back a turn not taken, with its state: the decode it was given for is over.</summary>
+    public void TakeTurnBack()
+    {
+        _turn = null;
+        _turnState = 0;
+    }
+
+    /// <summary>Whether another decoder's turn settled the candidate (<see cref="IsSettledByAnother(in ImageView)"/>). False before the question is asked.</summary>
+    public readonly bool SettledByAnother => _settledByAnother;
+
+    /// <summary>
+    /// Whether another decoder settles the candidate: asked before the search that costs most, after <see cref="IsStandardFinder"/> said no. The turn given is taken at the first asking, and the answer returned from then on. With no turn given the answer is no.
+    /// </summary>
+    public bool IsSettledByAnother(in ImageView image)
+    {
+        if (_turn is null)
+            return _settledByAnother;
+        var turn = _turn;
+        var state = _turnState;
+        TakeTurnBack();
+        return _settledByAnother = turn(image, state, ref this);
     }
 
     /// <summary>Whether the answer was asked for: a decode that ended before its search did not.</summary>

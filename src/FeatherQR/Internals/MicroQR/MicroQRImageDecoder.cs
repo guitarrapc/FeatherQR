@@ -341,7 +341,8 @@ internal static partial class MicroQRImageDecoder
         if (!image.Fast || confirmed.Size == 0)
         {
             var status = SearchOrientations(image, finder, orientations.Slice(0, orientationCount), confirmed.Format, modules, destination, out charsWritten, out info, ref best, ref standard);
-            if (IsSettled(status) || confirmed.Size == 0)
+            // A candidate another decoder settled before the search is that decoder's symbol, and the grids round a confirmed grid are a search too
+            if (IsSettled(status) || confirmed.Size == 0 || standard.SettledByAnother)
                 return status;
         }
         return DecodeAroundConfirmedGrid(image, finder, confirmed, modules, destination, out charsWritten, out info, ref best);
@@ -422,6 +423,10 @@ internal static partial class MicroQRImageDecoder
 
                     // Nearly all of the search is spent from here on, and a finder of a Standard QR symbol spends all of it: its grids get past their format information as texture does, and none reads
                     if (standard.IsStandardFinder(image))
+                        return best.Report(out charsWritten, out info);
+
+                    // A caller that tries the candidate as another symbology too has that decode run here, before the search. A symbol it reads is no Micro QR symbol, and this search is what its finder would cost
+                    if (standard.IsSettledByAnother(image))
                         return best.Report(out charsWritten, out info);
 
                     // Their grids are this one nudged, so the record starts with it

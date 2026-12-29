@@ -20,8 +20,8 @@ MX-no-skip-inside-standard	src/FeatherQR/MixedImageDecoder.cs	if (IsInsideStanda
 MX-standard-not-passed-span	src/FeatherQR/MixedImageDecoder.cs	new SingleFinderDecoder(rented, count, rentedHistogram)	new SingleFinderDecoder(rented, 0, rentedHistogram)
 MX-standard-not-passed-array	src/FeatherQR/MixedImageDecoder.cs	new SingleFinderDecoder(standard, standardCount, rentedHistogram)	new SingleFinderDecoder(standard, 0, rentedHistogram)
 MX-micro-read-dropped	src/FeatherQR/MixedImageDecoder.cs	                info = new SingleFinderInfo(microInfo);␤                return status;	                info = new SingleFinderInfo(microInfo);␤                return DecodeStatus.NotDetected;
-MX-rmqr-read-dropped	src/FeatherQR/MixedImageDecoder.cs	                info = new SingleFinderInfo(rmqrInfo);␤                return status;	                info = new SingleFinderInfo(rmqrInfo);␤                return DecodeStatus.NotDetected;
-MX-rmqr-not-tried	src/FeatherQR/MixedImageDecoder.cs	            result.Other(status, charsWritten, new SingleFinderInfo(microInfo));	            result.Other(status, charsWritten, new SingleFinderInfo(microInfo));␤            if (status != DecodeStatus.Success)␤                return result.Report(out charsWritten, out info);
+MX-rmqr-read-dropped	src/FeatherQR/MixedImageDecoder.cs	                info = new SingleFinderInfo(rmqr.Info);␤                return rmqr.Status;	                info = new SingleFinderInfo(rmqr.Info);␤                return DecodeStatus.NotDetected;
+MX-rmqr-not-tried	src/FeatherQR/MixedImageDecoder.cs	                if (!rmqr.Decoded && !AttemptStatus.IsTerminal(status))	                if (!rmqr.Decoded && status == DecodeStatus.Success)
 QB-seeds-not-counted	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	MixedDestination = mixedDestination, Count = seeded, Growing	MixedDestination = mixedDestination, Growing
 QB-grown-room-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.Symbols.cs	histogram, room, seeded, ref growing, ref shared, cancellationToken);␤        }␤        finally␤        {␤            room = growing!;	histogram, room, seeded, ref growing, ref shared, cancellationToken);␤        }␤        finally␤        {
 MX-histogram-not-copied	src/FeatherQR/MixedImageDecoder.cs	=> _histogram.AsSpan(0, Binarizer.HistogramBins).CopyTo(histogram);	=> _histogram.AsSpan(0, 0).CopyTo(histogram);
@@ -60,3 +60,17 @@ RH-qr-keeps-at-the-scan-stride	src/FeatherQR/Internals/StandardQR/QRImageDecoder
 RH-qr-keeps-without-room	src/FeatherQR/Internals/ImageDecoders/SharedRowHits.cs	_strides[reading] != 0 || rowCount > RowRoom)	_strides[reading] != 0)
 RH-take-first-readings-hits	src/FeatherQR/Internals/ImageDecoders/SharedRowHits.cs	KeptRows(_hits.Slice(reading * HitRoom, HitRoom),	KeptRows(_hits.Slice(0, HitRoom),
 RH-scan-takes-no-rows	src/FeatherQR/Internals/ImageDecoders/CandidateScan.Symbols.cs	            search.Shared.TryTake(reading, image.Height, out var given);	            var given = default(FinderPatternFinder.KeptRows);
+# rMQR's decode as a turn before Micro QR's search (2026-12-30). Run with the filters at the top and
+#   --filter "/*/*/StandardFinderJudgeTest/*"
+# 8 of the 10 faults are caught (2026-12-30). MX-rmqr-decoded-twice runs rMQR's decode again after a turn that did not settle, which changes the time only.
+# MX-rmqr-in-micros-modules has rMQR's decode write over the grid Micro QR's record of failed grids starts with, which changes what that record holds and no read found.
+MX-turn-not-taken-at-the-search	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	                    if (standard.IsSettledByAnother(image))	                    if (standard.SettledByAnother)
+MX-settled-turn-searches-on	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	                    if (standard.IsSettledByAnother(image))	                    if (standard.IsSettledByAnother(image) && size < 0)
+MX-settled-turn-searches-round-the-grid	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	            if (IsSettled(status) || confirmed.Size == 0 || standard.SettledByAnother)	            if (IsSettled(status) || confirmed.Size == 0)
+MX-turn-taken-again	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	        var state = _turnState;␤        TakeTurnBack();	        var state = _turnState;
+MX-turn-answer-not-kept	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	        return _settledByAnother = turn(image, state, ref this);	        return turn(image, state, ref this);
+MX-turn-kept-after-taken-back	src/FeatherQR/Internals/ImageDecoders/StandardFinders.cs	    public void TakeTurnBack()␤    {␤        _turn = null;	    public void TakeTurnBack()␤    {
+MX-turn-never-settles	src/FeatherQR/MixedImageDecoder.cs	            return AttemptStatus.IsTerminal(rmqr.Status);␤        }	            return rmqr.Status < 0;␤        }
+MX-turn-not-given	src/FeatherQR/MixedImageDecoder.cs	                standard.GiveTurn(rmqrTurn, (nint)(&rmqr));	                standard.GiveTurn(rmqrTurn, (nint)(&rmqr));␤                standard.TakeTurnBack();
+MX-rmqr-in-micros-modules	src/FeatherQR/MixedImageDecoder.cs	modules.Slice(Micro.ModuleBufferLength, Rmqr.ModuleBufferLength)	modules.Slice(0, Rmqr.ModuleBufferLength)
+MX-rmqr-decoded-twice	src/FeatherQR/MixedImageDecoder.cs	                if (!rmqr.Decoded && !AttemptStatus.IsTerminal(status))	                if (!AttemptStatus.IsTerminal(status))
