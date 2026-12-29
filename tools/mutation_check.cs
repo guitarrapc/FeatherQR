@@ -22,8 +22,10 @@ using System.Xml.Linq;
 // find and the text to put in its place, both literal. The text must occur exactly once in the file.
 // A '␤' in either stands for a line break, written as the file writes its own, so a line repeated
 // elsewhere in the file is found with the line beside it that is not.
-// Lines sharing an id are one fault, applied together. '#' starts a comment. A fault is small and of
-// the kind the test exists to catch: a bound one step too tight, `<` for `<=`, a constant off by one.
+// Lines sharing an id are one fault, applied together. '#' starts a comment. An id names the files of its
+// run, so it is letters, digits, '-' and '_', with a '.' only before a digit (so that none ends like .result),
+// and no two ids of a file, BASE included, differ only in case, which Windows and macOS take for one name.
+// A fault is small and of the kind the test exists to catch: a bound one step too tight, `<` for `<=`, a constant off by one.
 //
 //   A5	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.RunWalk.cs	Math.Min(3 * totalLow / 14 + 1,	Math.Min((3 * totalLow + 1) / 14 + 1,
 //
@@ -32,7 +34,12 @@ using System.Xml.Linq;
 // fault written into src, built, run, and the file put back from memory. The files a fault touches must
 // be clean in git, so that `git checkout -- <file>` is a way back should the run be killed. `--allow-dirty`
 // runs on files with changes of their own, which a killed run leaves faulted, so copy them aside first. Each run
-// leaves <id>.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>.
+// leaves <id>.result.json (the failed test cases and the logged sub-cases), the TRX and the logs in <out-dir>,
+// where TUnit writes a JSON report of its own. `report`, `evaluate` and `compare` read the .result.json files
+// alone, and stop on one they cannot read. They also stop on an <id>.json without an <id>.result.json beside it, a
+// result of the tool from when it used that name: rename it, or run its fault again. A result whose name is not its
+// id's stops them too, and `run` does not write over one: the old name of an id A.result is the new name of A.
+// tools/mutation_check_test.cs checks what the commands read and refuse.
 //
 // A fault can take the test host down instead of failing a test: a read past a protected page is an
 // access violation, which no test can catch. The run then ends with the system's code for the crash
@@ -92,6 +99,8 @@ const string LogVariable = "MUTATION_LOG";
 const string Baseline = "BASE";
 const string Crash = "crash";
 const string Missing = "missing";
+const string ResultSuffix = ".result.json";
+const string TUnitReportSuffix = ".tunit-report.json";
 
 if (args.Length == 0)
     return Usage();
@@ -193,6 +202,10 @@ static int Run(string mutantsPath, string outDir, string[] options)
     if (Validate(mutantsPath) != 0)
         throw new ToolException("fix the mutants file first");
 
+    var sequence = only is null ? mutants.Prepend(new Mutant(Baseline, [])).ToList() : mutants;
+    foreach (var mutant in sequence)
+        RefuseOtherResult(outDir, mutant.Id);
+
     var targets = mutants.SelectMany(m => m.Edits).Select(e => e.Path).Distinct().ToArray();
     var dirty = Git(["status", "--porcelain", "--", .. targets]);
     if (dirty.Length > 0 && !allowDirty)
@@ -205,7 +218,6 @@ static int Run(string mutantsPath, string outDir, string[] options)
 
     Console.CancelKeyPress += (_, _) => Pending.Restore();
     var index = 0;
-    var sequence = only is null ? mutants.Prepend(new Mutant(Baseline, [])).ToList() : mutants;
     int? baseTotal = null;
     foreach (var mutant in sequence)
     {
@@ -215,7 +227,7 @@ static int Run(string mutantsPath, string outDir, string[] options)
         // a test whose result went missing without a crash (the framework caught what the fault broke) counts against BASE's total
         else if (baseTotal is { } expected && result.Built && !result.TimedOut && result.Total < expected && !result.Catches.Any(c => c.Source == Crash))
             result = result with { Catches = [.. result.Catches, new Catch("?", "?", $"{expected - result.Total} of BASE's {expected} tests reported no result", Missing)] };
-        File.WriteAllText(Path.Combine(outDir, mutant.Id + ".json"), JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        SaveResult(outDir, result);
         var methods = result.Catches.Select(c => $"{c.Class}.{c.Method}").Distinct().Count();
         var status = !result.Built ? "BUILD FAILED" : result.TimedOut ? "TIMED OUT" : result.Catches.Count == 0 ? "not caught" : $"caught by {methods} method{(methods == 1 ? "" : "s")}";
         var crashed = result.Catches.Count(c => c.Source == Crash);
@@ -225,6 +237,27 @@ static int Run(string mutantsPath, string outDir, string[] options)
             throw new ToolException("the unchanged suite must build and catch nothing; see the logs in " + outDir);
     }
     return 0;
+}
+
+// Moved into place once written, so that a run killed here leaves the result there was, whole. A file written over in place would also
+// keep the case of the name it had where file names ignore case, and the result would not be under its id's.
+static void SaveResult(string outDir, Result result)
+{
+    var path = Path.Combine(outDir, result.Id + ResultSuffix);
+    var temporary = Path.Combine(outDir, Path.GetRandomFileName());
+    try
+    {
+        File.WriteAllText(temporary, JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        File.Move(temporary, path, overwrite: true);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        throw new ToolException($"cannot save {path}: {e.Message}");
+    }
+    finally
+    {
+        File.Delete(temporary);
+    }
 }
 
 static Result RunOne(Mutant mutant, int index, string project, string tfm, string dll, List<string> filters, string outDir, TimeSpan timeout)
@@ -520,6 +553,7 @@ static int Helper(string path)
 static List<Mutant> LoadMutants(string path)
 {
     var edits = new List<(string Id, Edit Edit)>();
+    var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     var lineNumber = 0;
     foreach (var line in File.ReadLines(path))
     {
@@ -529,15 +563,107 @@ static List<Mutant> LoadMutants(string path)
         var parts = line.Split('\t');
         if (parts.Length != 4 || parts[0].Length == 0 || parts[2].Length == 0)
             throw new ToolException($"{path}:{lineNumber}: expected id, path, find and replace, separated by tabs");
-        if (parts[0] == Baseline)
+        var id = parts[0];
+        if (!Regex.IsMatch(id, @"^[A-Za-z0-9_-]+(\.[0-9][A-Za-z0-9_-]*)*\z"))
+            throw new ToolException($"{path}:{lineNumber}: the id {id} names files, so it takes letters, digits, '-' and '_', and a '.' only before a digit");
+        if (id.Length + ResultSuffix.Length > 255)
+            throw new ToolException($"{path}:{lineNumber}: the id is {id.Length} characters long, and with {ResultSuffix} would pass the 255 a file name may have");
+        if (id.Equals(Baseline, StringComparison.OrdinalIgnoreCase))
             throw new ToolException($"{path}:{lineNumber}: {Baseline} is the unchanged run's id");
+        if (!ids.TryAdd(id, id) && ids[id] != id)
+            throw new ToolException($"{path}:{lineNumber}: the ids {ids[id]} and {id} differ only in case, and would name the same files on Windows and macOS");
         edits.Add((parts[0], new Edit(parts[1].Replace('\\', '/'), parts[2], parts[3], lineNumber)));
     }
     return edits.GroupBy(e => e.Id).Select(g => new Mutant(g.Key, g.Select(e => e.Edit).ToList())).ToList();
 }
 
+// The test framework writes JSON of its own into the directory, so a result is told by its suffix. One that does not read, or that has
+// the name results had before the suffix, stops the tool: left out, its fault would be missing from the answer without a word.
 static List<Result> LoadResults(string dir)
-    => Directory.GetFiles(dir, "*.json").Select(f => JsonSerializer.Deserialize(File.ReadAllText(f), ResultJson.Default.Result)!).OrderBy(r => r.Index).ToList();
+{
+    if (!Directory.Exists(dir))
+        throw new ToolException($"no directory {dir}");
+    var results = Directory.GetFiles(dir, "*" + ResultSuffix).Select(LoadResult).OrderBy(r => r.Index).ToList();
+    var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+    var old = Directory.GetFiles(dir, "*.json").Where(f => !f.EndsWith(ResultSuffix, StringComparison.Ordinal) && !ids.Contains(Path.GetFileNameWithoutExtension(f)) && IsOldResult(f))
+        .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+    if (old.Count > 0)
+        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or, where that name is too long, shorten the id and run the fault again into a fresh directory");
+    if (results.Count == 0)
+        throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
+    return results;
+}
+
+// An <id>.json is told from other JSON by the build log `run` leaves for each fault, which a result cut short has too, or by what it
+// holds, which a result copied without its logs still has. One that cannot be opened may be a result, so it stops the tool. Without a
+// build log, the name of TUnit's report, which every run leaves, is taken to be TUnit's.
+static bool IsOldResult(string path)
+{
+    var id = Path.GetFileNameWithoutExtension(path);
+    if (File.Exists(Path.Combine(Path.GetDirectoryName(path)!, id + ".build.log")))
+        return true;
+    if (path.EndsWith(TUnitReportSuffix, StringComparison.Ordinal))
+        return false;
+    try
+    {
+        return ReadResult(path).Id == id;
+    }
+    catch (JsonException)
+    {
+        return false;
+    }
+}
+
+static Result LoadResult(string path)
+{
+    Result result;
+    try
+    {
+        result = ReadResult(path);
+    }
+    catch (JsonException e)
+    {
+        throw new ToolException($"{path} is not a result of `run`: {e.Message}");
+    }
+    if (result.Id + ResultSuffix != Path.GetFileName(path))
+        throw new ToolException($"{path} holds the result of {result.Id}, which belongs in {result.Id}{ResultSuffix}; rename it, or run its fault again into a fresh directory");
+    return result;
+}
+
+// Stops a run that would write a result over that of another id. One that does not read is what a rerun is for.
+static void RefuseOtherResult(string outDir, string id)
+{
+    var path = Path.Combine(outDir, id + ResultSuffix);
+    if (!File.Exists(path))
+        return;
+    try
+    {
+        if (ReadResult(path).Id is var other && other != id)
+            throw new ToolException($"{path} holds the result of {other}, which the result of {id} would replace; rename it to {other}{ResultSuffix}, or use a fresh <out-dir>");
+    }
+    catch (JsonException)
+    {
+    }
+}
+
+// Throws a JsonException for a file that is no result, and a ToolException for one that cannot be read, which says nothing of what it is.
+static Result ReadResult(string path)
+{
+    string text;
+    try
+    {
+        text = File.ReadAllText(path);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        throw new ToolException($"cannot read {path}: {e.Message}");
+    }
+    var result = JsonSerializer.Deserialize(text, ResultJson.Default.Result);
+    // the serializer's null checks do not reach a list's elements
+    if (result is null || result.Catches.Any(c => c is null))
+        throw new JsonException("it holds a null");
+    return result;
+}
 
 static string MethodOf(Catch c) => $"{c.Class}.{c.Method}";
 
@@ -603,7 +729,7 @@ sealed record Result(string Id, int Index, bool Built, bool TimedOut, int Total,
 
 sealed class ToolException(string message) : Exception(message);
 
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(Result))]
 partial class ResultJson : JsonSerializerContext;
 

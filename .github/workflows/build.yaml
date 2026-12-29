@@ -74,6 +74,10 @@ jobs:
       - name: Check package dependencies
         if: ${{ matrix.rid == 'linux-x64' }}
         run: dotnet run tools/check_package_deps.cs -- ./artifacts
+      # Windows too, whose file names ignore case and whose locks hold against every reader.
+      - name: Check which result files the mutation tool reads
+        if: ${{ matrix.rid == 'linux-x64' || matrix.rid == 'win-x64' }}
+        run: dotnet run tools/mutation_check_test.cs
       - name: Test
         # skip output with multiple modules may stuck test
         # The fuzz seed is printed before the run, so a fuzz case that hangs or crashes the run can be seen again.
