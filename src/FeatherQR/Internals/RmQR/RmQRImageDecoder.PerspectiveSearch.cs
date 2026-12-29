@@ -149,7 +149,7 @@ internal static partial class RmQRImageDecoder
     /// </summary>
     /// <remarks>
     /// Nearly every grid of a search fails here, some 13,000 a search, and they were most of the time an rMQR image that does not read took. They are screened together, since each asks the same bits at its own points.
-    /// The tiers pass the same grids: a grid passed or dropped by one alone would change what a damaged symbol reads as.
+    /// The tiers pass the same grids: a grid passed or dropped by one alone could change what a damaged symbol reads as.
     /// </remarks>
     internal static void ScreenGrids(in ImageView image, in PerspectiveSearch search, float svX, float svY, Span<ulong> passing)
     {

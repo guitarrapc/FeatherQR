@@ -75,18 +75,14 @@ public class RmQRPerspectiveSearchParityTest
         var random = new Random(12);
         var compared = 0;
         var first = "";
+        var storage = new float[RmQRImageDecoder.PerspectiveSearch.StorageLength];
         for (var i = 0; i < Versions.Length * Scene.Kinds; i++)
         {
             var scene = Scene.Build(random, Versions[i % Versions.Length], i / Versions.Length % Scene.Kinds);
             var shear = random.Next(-20, 21);
-            for (var grid = 0; grid < XStrengths.Length * YStrengths.Length; grid++)
-            {
-                var got = TryTransform(scene, shear, grid, out var transform);
-                var want = TryReference(scene, shear, grid, out var reference);
-                if (got != want || (got && !SameBits(transform, reference)))
-                    first = first.Length == 0 ? $"case {i} ({scene.Kind}), shear {shear}, grid {grid}" : first;
-                compared += got ? 1 : 0;
-            }
+            var different = FirstDifferentTransform(scene, shear, storage, ref compared);
+            if (different >= 0 && first.Length == 0)
+                first = $"case {i} ({scene.Kind}), shear {shear}, grid {different}";
         }
         await Assert.That(first).IsEqualTo("");
         await Assert.That(compared).IsGreaterThan(10_000);
@@ -133,7 +129,7 @@ public class RmQRPerspectiveSearchParityTest
                 }
             }
             var off = i % 3 == 0 ? (float)(random.NextDouble() - 0.5) * 2f : 0f;
-            var lean = i % 4 == 0 ? (float)(random.NextDouble() - 0.5) * 0.002f : 0f;
+            var lean = i / Versions.Length % 4 == 0 ? (float)(random.NextDouble() - 0.5) * 0.002f : 0f;
             var transform = PerspectiveTransform.FromLocalFrame(0f, 0f, (2f + off) * ppm, 2f * ppm, ppm, 0f, 0f, ppm, lean, 0f);
 
             var mismatching = CountTiming(luminance, stride, luminance.Length / stride, 128, transform, version, out var samples);
@@ -395,7 +391,7 @@ public class RmQRPerspectiveSearchParityTest
         var search = Search(s, storage);
         Shear(s, shearDegrees, out var svX, out var svY);
         var passing = new ulong[RmQRImageDecoder.PerspectiveSearch.PassingWords];
-        Array.Fill(passing, ulong.MaxValue); // what an earlier step left
+        Array.Fill(passing, ulong.MaxValue); // a bit the kernel does not write shows
         var image = new ImageView(s.Luminance, s.Width, s.Height, 128, default);
         switch (bits)
         {
@@ -414,10 +410,20 @@ public class RmQRPerspectiveSearchParityTest
         return passing;
     }
 
-    private static bool TryTransform(Scene s, int shearDegrees, int grid, out PerspectiveTransform transform)
+    /// <summary>The first grid of a shear step whose transform is not the loop's, or -1. <paramref name="compared"/> counts the grids that have one.</summary>
+    private static int FirstDifferentTransform(Scene s, int shearDegrees, float[] storage, ref int compared)
     {
+        var search = Search(s, storage);
         Shear(s, shearDegrees, out var svX, out var svY);
-        return Search(s, new float[RmQRImageDecoder.PerspectiveSearch.StorageLength]).TryTransform(grid, svX, svY, out transform);
+        for (var grid = 0; grid < XStrengths.Length * YStrengths.Length; grid++)
+        {
+            var got = search.TryTransform(grid, svX, svY, out var transform);
+            var want = TryReference(s, shearDegrees, grid, out var reference);
+            if (got != want || (got && !SameBits(transform, reference)))
+                return grid;
+            compared += got ? 1 : 0;
+        }
+        return -1;
     }
 
     private static bool TimingAgrees(int bits, byte[] luminance, int width, int height, byte threshold, in PerspectiveTransform transform, RmQRVersion version)
@@ -523,7 +529,7 @@ public class RmQRPerspectiveSearchParityTest
     private static bool SameBits(in PerspectiveTransform a, in PerspectiveTransform b)
         => Same(a.a11, b.a11) && Same(a.a12, b.a12) && Same(a.a13, b.a13) && Same(a.a21, b.a21) && Same(a.a22, b.a22) && Same(a.a23, b.a23) && Same(a.a31, b.a31) && Same(a.a32, b.a32) && Same(a.a33, b.a33);
 
-    private static bool Same(float a, float b) => BitConverter.ToInt32(BitConverter.GetBytes(a), 0) == BitConverter.ToInt32(BitConverter.GetBytes(b), 0);
+    private static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
 
     private static void Rotate(float x, float y, float cos, float sin, out float rx, out float ry)
     {
