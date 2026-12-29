@@ -405,5 +405,10 @@ internal static partial class RmQRImageDecoder
     /// <summary>1 where the pixel is dark, without a branch: next to a wrong grid a sample is a coin toss.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint IsDark(ref byte luminance, int index, int level) => (uint)(Unsafe.Add(ref luminance, index) - level) >> 31;
+
+    internal partial struct TransformGrid
+    {
+        public readonly void Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y) => _transform.Transform(u, v, out x, out y);
+    }
 }
 #endif

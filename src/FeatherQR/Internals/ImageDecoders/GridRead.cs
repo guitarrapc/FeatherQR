@@ -2,20 +2,17 @@ namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
 /// A sampled grid as a decoder that reads around a single finder reads it: its matrix decode, whether that got past the format
-/// information, the decoder's own condition for reading it again by coverage, and where each module centre lies in the image.
+/// information, the decoder's own condition for reading it again by coverage, and where each module centre lies in the image (<see cref="IGridMap"/>).
 /// A decoder implements this on a struct, so <see cref="GridRead"/> calls it directly.
 /// </summary>
 /// <typeparam name="TInfo">The decoder's diagnostic record.</typeparam>
-internal interface IGridRead<TInfo>
+internal interface IGridRead<TInfo> : IGridMap
 {
     /// <summary>Modules across the grid.</summary>
     int Columns { get; }
 
     /// <summary>Modules down the grid.</summary>
     int Rows { get; }
-
-    /// <summary>The image position of grid point (<paramref name="u"/>, <paramref name="v"/>), in modules from the grid's corner.</summary>
-    void Map(float u, float v, out float x, out float y);
 
     /// <summary>
     /// The matrix decode of <paramref name="modules"/>, in every orientation the decoder reads a grid in: a settled result carries
@@ -32,7 +29,7 @@ internal interface IGridRead<TInfo>
 
 /// <summary>
 /// A sampled grid's decode, and on an image with grey levels its re-read by coverage: each module's luminance interpolated at its
-/// centre and split halfway between the two levels, decoded only when that changes a module.
+/// centre and split halfway between the two levels (<see cref="CoverageSampler"/>), decoded only when that changes a module.
 /// </summary>
 /// <remarks>
 /// A grid is read again only when it got past its format information and neither read, nor read too long for the destination,
@@ -68,22 +65,8 @@ internal static class GridRead
             return status;
 
         readByCoverage = true;
-        var midpoint = image.Grey.Midpoint;
-        var columns = grid.Columns;
-        var changed = false;
-        for (var row = 0; row < grid.Rows; row++)
-        {
-            for (var column = 0; column < columns; column++)
-            {
-                grid.Map(column + 0.5f, row + 0.5f, out var x, out var y);
-                var dark = LuminanceSampler.Bilinear(image.Luminance, image.Width, image.Height, x, y) < midpoint ? (byte)1 : (byte)0;
-                changed |= modules[row * columns + column] != dark;
-                modules[row * columns + column] = dark;
-            }
-        }
-
         // The grid that already failed decodes the same way again
-        if (!changed)
+        if (!CoverageSampler.Sample(grid, image.Luminance, image.Width, image.Height, image.Grey.Midpoint, grid.Columns, grid.Rows, modules))
             return status;
 
         var coverageStatus = grid.Decode(modules, image, destination, out var coverageChars, out var coverageInfo, ref result);

@@ -341,6 +341,12 @@ internal static partial class TierTiming
         new("kernel/MicroQRSampleGrid-scalar", () => MicroSample(scalar: true)),
         new("kernel/RmQRSampleGrid", () => RmQRSample(scalar: false)),
         new("kernel/RmQRSampleGrid-scalar", () => RmQRSample(scalar: true)),
+        new("kernel/CoverageSampler-m4", () => Coverage(17, 17, 0)),
+        new("kernel/CoverageSampler-m4-scalar", () => Coverage(17, 17, 1)),
+        new("kernel/CoverageSampler-m4-v128", () => Coverage(17, 17, 128), Vector128.IsHardwareAccelerated),
+        new("kernel/CoverageSampler-r17x139", () => Coverage(139, 17, 0)),
+        new("kernel/CoverageSampler-r17x139-scalar", () => Coverage(139, 17, 1)),
+        new("kernel/CoverageSampler-r17x139-v128", () => Coverage(139, 17, 128), Vector128.IsHardwareAccelerated),
         new("kernel/RmQRSubFinderLattice", () => RmQRLattice(scalar: false)),
         new("kernel/RmQRSubFinderLattice-scalar", () => RmQRLattice(scalar: true)),
         new("kernel/RmQRPerspectiveScreen", () => RmQRPerspective(RmQRImageDecoder.ScreenGrids)),
@@ -1149,6 +1155,26 @@ internal static partial class TierTiming
         : () =>
         {
             MicroQRImageDecoder.SampleGridVector128(luminance, width, height, 128, 20f, 20f, 8f, 0f, 0f, 8f, 17, modules);
+            return modules[20];
+        };
+    }
+
+    /// <summary>A grid read again by coverage off noise: by the tier the library takes (0), the scalar one (1) or the 128-bit one (128).</summary>
+    private static Func<int> Coverage(int columns, int rows, int tier)
+    {
+        const int Width = 300, Height = 60;
+        var luminance = new byte[Width * Height];
+        new Random(8).NextBytes(luminance);
+        var modules = new byte[columns * rows];
+        var map = new MicroQRImageDecoder.ProjectiveGrid(PerspectiveTransform.FromCoefficients(2f, 0.05f, 8f, -0.05f, 2f, 12f, 0.0001f, 0.0001f, 1f));
+        return () =>
+        {
+            _ = tier switch
+            {
+                0 => CoverageSampler.Sample(map, luminance, Width, Height, 127.5f, columns, rows, modules),
+                1 => CoverageSampler.SampleScalar(map, luminance, Width, Height, 127.5f, columns, rows, modules),
+                _ => CoverageSampler.SampleVector128(map, luminance, Width, Height, 127.5f, columns, rows, modules),
+            };
             return modules[20];
         };
     }

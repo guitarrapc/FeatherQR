@@ -49,6 +49,29 @@ internal static class VectorCast
         return Vector256.ConvertToUInt32(Vector256.Min(coordinate, last)).AsInt32();
     }
 
+    /// <summary>Each lane clamped to [0, 1], a lane that is no number left as it is.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> ToUnit(Vector128<float> value)
+    {
+        // SSE's min and max give their second operand where either is no number, WebAssembly's pseudo-min and pseudo-max their first.
+        // The portable ones keep NaN too, in several instructions on x64
+        if (Sse2.IsSupported)
+            return Sse.Min(Vector128<float>.One, Sse.Max(Vector128<float>.Zero, value));
+        if (PackedSimd.IsSupported)
+            return PackedSimd.PseudoMin(PackedSimd.PseudoMax(value, Vector128<float>.Zero), Vector128<float>.One);
+        return Vector128.Min(Vector128.Max(value, Vector128<float>.Zero), Vector128<float>.One);
+    }
+
+    /// <inheritdoc cref="ToUnit(Vector128{float})"/>
+    /// <remarks>On x64, 256-bit vectors need AVX2, so the AVX2 check is the one a caller on them passes.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector256<float> ToUnit(Vector256<float> value)
+    {
+        if (Avx2.IsSupported)
+            return Avx.Min(Vector256<float>.One, Avx.Max(Vector256<float>.Zero, value));
+        return Vector256.Min(Vector256.Max(value, Vector256<float>.Zero), Vector256<float>.One);
+    }
+
     /// <summary>
     /// Truncated toward zero, exact from -1 (exclusive) up to 2^31. Outside that range or at NaN the lane depends on the platform,
     /// for callers that do not read such lanes.

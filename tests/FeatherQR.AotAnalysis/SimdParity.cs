@@ -34,6 +34,7 @@ internal static class SimdParity
         failures += Report("PerspectiveGridSampler.SampleVector128", QRSamplerMismatches);
         failures += Report("MicroQRImageDecoder.SampleGridVector128", MicroSamplerMismatches);
         failures += Report("RmQRImageDecoder.SampleGridSimd128", RmQRSamplerMismatches);
+        failures += Report("CoverageSampler.Sample", CoverageMismatches);
         failures += Report("RmQRImageDecoder.ClassifySubFinderLatticeVector128", LatticeMismatches);
         failures += Report("RmQRImageDecoder.ScreenGrids", PerspectiveScreenMismatches);
         failures += Report("RmQRImageDecoder.TimingRowsAgreeVector128", EdgeTimingMismatches);
@@ -209,6 +210,54 @@ internal static class SimdParity
             }
         }
         return mismatches;
+    }
+
+    private static List<string> CoverageMismatches()
+    {
+        var mismatches = new List<string>();
+        var random = new Random(6);
+        foreach (var (columns, rows) in new[] { (11, 11), (13, 13), (15, 15), (17, 17), (43, 7), (59, 11), (77, 13), (139, 17) })
+        {
+            for (var trial = 0; trial < 60; trial++)
+            {
+                var (luminance, width, height) = Scene(random, 40 + random.Next(500), 40 + random.Next(200));
+                var midpoint = random.Next(1, 255) + 0.5f;
+                var degenerate = trial % 4 == 3;
+                if ((trial & 1) == 0)
+                    Compare(new MicroQRImageDecoder.ProjectiveGrid(Transform(random, degenerate)), "projective");
+                else if (degenerate)
+                    Compare(new MicroQRImageDecoder.AffineGrid(Coefficient(random, 400), Coefficient(random, 400), Coefficient(random, 20), Coefficient(random, 20), Coefficient(random, 20), Coefficient(random, 20)), "affine");
+                else
+                    Compare(new MicroQRImageDecoder.AffineGrid(random.Next(20), random.Next(20), (float)width / columns, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)height / rows), "affine");
+
+                void Compare<TMap>(in TMap map, string kind)
+                    where TMap : struct, IGridMap
+                {
+                    var scalar = new byte[columns * rows];
+                    CoverageSampler.SampleScalar(map, luminance, width, height, midpoint, columns, rows, scalar);
+                    // Every module wrong before a tier runs, so that one it does not write shows, and a grid that is all changed
+                    var vector = new byte[columns * rows];
+                    Spoil(scalar, vector);
+                    if (!CoverageSampler.SampleVector128(map, luminance, width, height, midpoint, columns, rows, vector) || !scalar.AsSpan().SequenceEqual(vector))
+                        mismatches.Add($"Vector128, {kind}, {columns}x{rows}, trial {trial}");
+                    if (Vector256.IsHardwareAccelerated)
+                    {
+                        Spoil(scalar, vector);
+                        if (!CoverageSampler.SampleVector256(map, luminance, width, height, midpoint, columns, rows, vector) || !scalar.AsSpan().SequenceEqual(vector))
+                            mismatches.Add($"Vector256, {kind}, {columns}x{rows}, trial {trial}");
+                    }
+                    if (CoverageSampler.Sample(map, luminance, width, height, midpoint, columns, rows, vector))
+                        mismatches.Add($"the same grid again changed, {kind}, {columns}x{rows}, trial {trial}");
+                }
+            }
+        }
+        return mismatches;
+
+        static void Spoil(ReadOnlySpan<byte> expected, Span<byte> actual)
+        {
+            for (var i = 0; i < actual.Length; i++)
+                actual[i] = (byte)(1 - expected[i]);
+        }
     }
 
     private static List<string> RmQRSamplerMismatches()

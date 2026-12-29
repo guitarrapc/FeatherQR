@@ -7,7 +7,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// Standard homogeneous 3×3 formulation: a unit-square-to-quadrilateral transform is built directly from the target quad, its inverse comes from the adjugate matrix (a projective transform needs no normalization, so the adjugate substitutes for the true inverse), and quad-to-quad is the composition of the two.
 /// Mild keystone distortion is exactly representable. The affine case falls out naturally when the fourth point matches the parallelogram estimate.
 /// </remarks>
-internal readonly struct PerspectiveTransform
+internal readonly partial struct PerspectiveTransform
 {
     internal readonly float a11, a12, a13, a21, a22, a23, a31, a32, a33;
 

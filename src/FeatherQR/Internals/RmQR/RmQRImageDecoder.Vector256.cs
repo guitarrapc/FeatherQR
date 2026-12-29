@@ -218,5 +218,10 @@ internal static partial class RmQRImageDecoder
             passing[grid >> 6] |= (ulong)alive << (grid & 63);
         }
     }
+
+    internal partial struct TransformGrid
+    {
+        public readonly void Map(Vector256<float> u, Vector256<float> v, out Vector256<float> x, out Vector256<float> y) => _transform.Transform(u, v, out x, out y);
+    }
 }
 #endif

@@ -1,0 +1,51 @@
+# Planted faults for the grid sampled by coverage (qrcode-symbologies.md, single-finder candidate scan, the grid read's rules): the pixels
+# each vector tier reads at the image's edges, the order of its arithmetic, the change it reports, the tails, the dispatch, the vector
+# forms of the decoders' grids, and the call from the grid read.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/coverage-sampler.tsv <out-dir> --filter "/*/*/(CoverageSamplerParityTest|GridReadTest)/*"
+#
+CS-v128-left-reaches-last	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(float)(width - 2)	(float)(width - 1)
+CS-v128-top-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
+CS-v128-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(Vector128.LessThan(top, Vector128.Create(height - 1)) & stride)	(Vector128.LessThan(top, Vector128.Create(height - 2)) & stride)
+CS-v128-share-right-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	VectorCast.ToUnit(x - Vector128.ConvertToSingle(left))	(x - Vector128.ConvertToSingle(left))
+CS-v128-share-below-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	VectorCast.ToUnit(y - Vector128.ConvertToSingle(top))	(y - Vector128.ConvertToSingle(top))
+CS-v128-half-pixel-x	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	x -= Vector128.Create(0.5f);	x -= Vector128.Create(0f);
+CS-v128-half-pixel-y	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	y -= Vector128.Create(0.5f);	y -= Vector128.Create(0f);
+CS-v128-tie-is-dark	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	Vector128.LessThan(upper + (lower - upper) * shareBelow,	Vector128.LessThanOrEqual(upper + (lower - upper) * shareBelow,
+CS-v128-fused	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	upper + (lower - upper) * shareBelow,	Vector128.FusedMultiplyAdd(lower - upper, shareBelow, upper),
+CS-v128-order-of-lerps	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	Vector128.ConvertToSingle(topLeft) + Vector128.ConvertToSingle(topRight - topLeft) * shareRight	Vector128.ConvertToSingle(topLeft) * (Vector128.Create(1f) - shareRight) + Vector128.ConvertToSingle(topRight) * shareRight
+CS-v128-row-centre	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	Vector128.Create(row + 0.5f)	Vector128.Create((float)row)
+CS-v128-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	Unsafe.ReadUnaligned<uint>(ref destination) ^ written	(Unsafe.ReadUnaligned<uint>(ref destination) ^ written) >> 8
+CS-v256-left-reaches-last	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(float)(width - 2)	(float)(width - 1)
+CS-v256-top-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
+CS-v256-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(Vector256.LessThan(top, Vector256.Create(height - 1)) & stride)	(Vector256.LessThan(top, Vector256.Create(height - 2)) & stride)
+CS-v256-share-right-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	VectorCast.ToUnit(x - Vector256.ConvertToSingle(left))	(x - Vector256.ConvertToSingle(left))
+CS-v256-share-below-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	VectorCast.ToUnit(y - Vector256.ConvertToSingle(top))	(y - Vector256.ConvertToSingle(top))
+CS-v256-half-pixel-x	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	x -= Vector256.Create(0.5f);	x -= Vector256.Create(0f);
+CS-v256-half-pixel-y	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	y -= Vector256.Create(0.5f);	y -= Vector256.Create(0f);
+CS-v256-tie-is-dark	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	Vector256.LessThan(upper + (lower - upper) * shareBelow,	Vector256.LessThanOrEqual(upper + (lower - upper) * shareBelow,
+CS-v256-fused	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	upper + (lower - upper) * shareBelow,	Vector256.FusedMultiplyAdd(lower - upper, shareBelow, upper),
+CS-v256-order-of-lerps	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	Vector256.ConvertToSingle(topLeft) + Vector256.ConvertToSingle(topRight - topLeft) * shareRight	Vector256.ConvertToSingle(topLeft) * (Vector256.Create(1f) - shareRight) + Vector256.ConvertToSingle(topRight) * shareRight
+CS-v256-row-centre	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	Vector256.Create(row + 0.5f)	Vector256.Create((float)row)
+CS-v256-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	Unsafe.ReadUnaligned<ulong>(ref destination) ^ written	(Unsafe.ReadUnaligned<ulong>(ref destination) ^ written) >> 8
+CS-v128-tail-dropped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	column < columns; column += 4	column + 4 <= columns; column += 4
+CS-v128-tail-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	changed |= SampleFour(	changed = SampleFour(
+CS-v256-narrow-tail-for-five	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	if (columns - column > 4)	if (columns - column > 5)
+CS-v256-tail-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	else if (columns > column)␤                changed |= 	else if (columns > column)␤                _ = 
+CS-v256-wide-tail-dropped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	if (columns - column > 4)	if (columns - column > 5 && columns > 15)
+CS-dispatch-one-pixel-wide	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	width >= 2 && 	width >= 1 && 
+CS-dispatch-narrow-256	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	columns >= 8	columns >= 7
+CS-dispatch-narrow-128	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	columns >= 4	columns >= 3
+CS-scalar-tie-is-dark	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	x, y) < midpoint	x, y) <= midpoint
+CS-scalar-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.cs	changed |= modules	changed = modules
+CS-unit-128-nan-to-zero	src/FeatherQR/Internals/ImageDecoders/VectorCast.Simd.cs	Sse.Min(Vector128<float>.One, Sse.Max(Vector128<float>.Zero, value))	Sse.Min(Sse.Max(value, Vector128<float>.Zero), Vector128<float>.One)
+CS-unit-256-nan-to-zero	src/FeatherQR/Internals/ImageDecoders/VectorCast.Simd.cs	Avx.Min(Vector256<float>.One, Avx.Max(Vector256<float>.Zero, value))	Avx.Min(Avx.Max(value, Vector256<float>.Zero), Vector256<float>.One)
+CS-affine-128-order	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector128.cs	x = Vector128.Create(originX) + u * uX + v * vX;	x = u * uX + v * vX + Vector128.Create(originX);
+CS-affine-256-order	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector256.cs	x = Vector256.Create(originX) + u * uX + v * vX;	x = u * uX + v * vX + Vector256.Create(originX);
+CS-affine-256-axis	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector256.cs	y = Vector256.Create(originY) + u * uY + v * vY;	y = Vector256.Create(originY) + v * uY + u * vY;
+CS-projective-128-reciprocal	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector128.cs	xOut = (a11 * x + a21 * y + Vector128.Create(a31)) / denominator;	xOut = (a11 * x + a21 * y + Vector128.Create(a31)) * (Vector128<float>.One / denominator);
+CS-projective-256-reciprocal	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector256.cs	xOut = (a11 * x + a21 * y + Vector256.Create(a31)) / denominator;	xOut = (a11 * x + a21 * y + Vector256.Create(a31)) * (Vector256<float>.One / denominator);
+CS-rmqr-swapped	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	_transform.Transform(u, v,	_transform.Transform(v, u,
+CS-wiring-threshold	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	image.Grey.Midpoint, grid.Columns	image.Threshold, grid.Columns
+CS-wiring-always-decoded	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (!CoverageSampler.Sample(	if (false & CoverageSampler.Sample(
+CS-wiring-swapped-sides	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	grid.Columns, grid.Rows, modules	grid.Rows, grid.Columns, modules

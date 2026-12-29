@@ -1,3 +1,6 @@
+#if NET8_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
 using FeatherQR.Internals.ImageDecoders;
 
 namespace FeatherQR.Tests;
@@ -19,20 +22,34 @@ public class GridReadTest
         public List<byte[]> ModulesDecoded { get; } = [];
     }
 
-    /// <summary>A 2 × 2 grid whose module centres map to the image's pixel centres, decoding as its script says.</summary>
-    private struct ScriptedGrid(Script script) : IGridRead<int>
+    /// <summary>A grid of four pixels a module from the image's corner, 2 × 2 unless it is given another size, decoding as its script says.</summary>
+    private struct ScriptedGrid(Script script, int columns = Side, int rows = Side) : IGridRead<int>
     {
         private bool _pastFormat;
 
-        public readonly int Columns => Side;
+        public readonly int Columns => columns;
 
-        public readonly int Rows => Side;
+        public readonly int Rows => rows;
 
         public readonly void Map(float u, float v, out float x, out float y)
         {
             x = u * 4;
             y = v * 4;
         }
+
+#if NET8_0_OR_GREATER
+        public readonly void Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y)
+        {
+            x = u * 4;
+            y = v * 4;
+        }
+
+        public readonly void Map(Vector256<float> u, Vector256<float> v, out Vector256<float> x, out Vector256<float> y)
+        {
+            x = u * 4;
+            y = v * 4;
+        }
+#endif
 
         public DecodeStatus Decode(ReadOnlySpan<byte> modules, in ImageView image, Span<char> destination, out int charsWritten, out int info, ref SearchResult<int> result)
         {
@@ -128,6 +145,36 @@ public class GridReadTest
         await Assert.That((status, charsWritten, info, pastFormat, readByCoverage)).IsEqualTo((DecodeStatus.Success, 6, 1, true, true));
         await Assert.That(script.ModulesDecoded[1]).IsEquivalentTo(Dark, TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(modules).IsEquivalentTo(Dark, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    /// <summary>The re-read takes the whole grid, wider than high, and splits it at the midpoint of the grey levels and not at the threshold, which these pixels lie either side of.</summary>
+    [Test]
+    public async Task Decode_ReadByCoverage_SamplesEveryModuleAtTheMidpoint()
+    {
+        const int Columns = 11, Rows = 3;
+        const byte Threshold = 60;
+        var expected = Enumerable.Range(0, Columns * Rows).Select(k => (byte)(k * 7 % 5 < 2 ? 1 : 0)).ToArray();
+        var pixels = new byte[Columns * 4 * Rows * 4];
+        for (var i = 0; i < pixels.Length; i++)
+            pixels[i] = expected[i / (Columns * 4) / 4 * Columns + i % (Columns * 4) / 4] != 0 ? (byte)100 : (byte)200;
+        var (_, grey) = Image(0, grey: true);
+        var script = new Script();
+        script.Decodes.Add((DecodeStatus.DataUncorrectable, true));
+        script.Decodes.Add((DecodeStatus.Success, true));
+        var modules = new byte[Columns * Rows];
+
+        Decode(script, new ImageView(pixels, Columns * 4, Rows * 4, Threshold, grey), modules);
+
+        await Assert.That(grey.Midpoint).IsBetween(101f, 199f);
+        await Assert.That(modules).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(script.ModulesDecoded[1]).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
+        static void Decode(Script script, in ImageView image, byte[] modules)
+        {
+            var grid = new ScriptedGrid(script, Columns, Rows);
+            var result = new SearchResult<int>(ReportRule.Furthest, -1);
+            GridRead.Decode<ScriptedGrid, int>(ref grid, image, modules, new char[8], out _, out _, ref result, out _, out _);
+        }
     }
 
     /// <summary>The grid that already failed decodes the same way again, so a re-read that changes no module is not decoded. It still spent its sampling.</summary>
