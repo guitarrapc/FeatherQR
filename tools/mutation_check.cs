@@ -243,11 +243,16 @@ static int Run(string mutantsPath, string outDir, string[] options)
 // keep the case of the name it had where file names ignore case, and the result would not be under its id's.
 static void SaveResult(string outDir, Result result)
 {
+    var path = Path.Combine(outDir, result.Id + ResultSuffix);
     var temporary = Path.Combine(outDir, Path.GetRandomFileName());
     try
     {
         File.WriteAllText(temporary, JsonSerializer.Serialize(result, ResultJson.Default.Result));
-        File.Move(temporary, Path.Combine(outDir, result.Id + ResultSuffix), overwrite: true);
+        File.Move(temporary, path, overwrite: true);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        throw new ToolException($"cannot save {path}: {e.Message}");
     }
     finally
     {
@@ -583,7 +588,7 @@ static List<Result> LoadResults(string dir)
     var old = Directory.GetFiles(dir, "*.json").Where(f => !f.EndsWith(ResultSuffix, StringComparison.Ordinal) && !ids.Contains(Path.GetFileNameWithoutExtension(f)) && IsOldResult(f))
         .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
     if (old.Count > 0)
-        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or, where that name is too long, run the faults again into a fresh directory");
+        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or, where that name is too long, shorten the id and run the fault again into a fresh directory");
     if (results.Count == 0)
         throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
     return results;

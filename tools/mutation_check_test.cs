@@ -86,6 +86,12 @@ try
     Expect("run: the result of another id is kept", File.ReadAllText(Path.Combine(occupied, "A.result.json")) == Result("A.result", Caught));
     File.WriteAllText(Path.Combine(occupied, "A.result.json"), "{");
     Check("run: over a broken result", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+    Check("report: reads the result run wrote", 0, "build failed", "report", occupied);
+
+    var blocked = Write();
+    Directory.CreateDirectory(Path.Combine(blocked, "A.result.json"));
+    Check("run: a result that cannot be saved", 1, "A.result.json", "run", mutants, blocked, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
+
     // Where file names ignore case, a file written over keeps the case it had, and the result would not be under its id's name
     File.AppendAllText(mutants, $"b\t{Path.Combine(occupied, "source.txt")}\tx\ty\n");
     File.WriteAllText(Path.Combine(occupied, "B.result.json"), "{");
