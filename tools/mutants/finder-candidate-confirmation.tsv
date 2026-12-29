@@ -7,13 +7,14 @@
 #   dotnet run tools/mutation_check.cs -- run tools/mutants/finder-candidate-confirmation.tsv <out-dir> --filter "/*/*/(FinderConfirmationTest|CandidateScanTest)/*"
 #
 # On 2026-12-11 22 of the 24 are caught. CF-sweep-unread and CF-sweep-not-passed are not: each rescans the rows the sweep's list
-# would have counted, which costs time only.
+# would have counted, which costs time only. CF-needed-rows-short, added on 2026-12-29, is caught.
 CF-min-rows-1	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const int MinConfirmingRows = 2;	internal const int MinConfirmingRows = 1;
 CF-min-rows-3	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const int MinConfirmingRows = 2;	internal const int MinConfirmingRows = 3;
 CF-widening-1.3	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float TurnedRowWidening = 1.41421356f;	internal const float TurnedRowWidening = 1.3f;
 CF-widening-1.5	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float TurnedRowWidening = 1.41421356f;	internal const float TurnedRowWidening = 1.5f;
 CF-reach-2	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	internal const float ConfirmingReach = 2.5f;	internal const float ConfirmingReach = 2f;
-CF-needed-rows-exact	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	return rows > MinConfirmingRows && IsConfirmed(rows - 1, moduleSize) ? rows - 1 : rows;	return rows;
+CF-needed-rows-exact	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	        if (rows > MinConfirmingRows && IsConfirmed(rows - 1, moduleSize))␤            return rows - 1;␤	
+CF-needed-rows-short	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	return IsConfirmed(rows, moduleSize) ? rows : rows + 1;	return rows;
 CF-merge-module-quarter	src/FeatherQR/Internals/ImageDecoders/FinderPatternFinder.Confirmation.cs	&& Math.Abs(existing.ModuleSize - hit.ModuleSize) <= existing.ModuleSize / 2f;	&& Math.Abs(existing.ModuleSize - hit.ModuleSize) <= existing.ModuleSize / 4f;
 CF-only-lone	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	if (i != index && !FinderPatternFinder.IsConfirmed(ranked[i].Count, ranked[i].ModuleSize))	if (i != index)
 CF-only-search-short	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	for (var i = ranked.Length - 1; i >= 0; i--)	for (var i = ranked.Length - 1; i >= 1; i--)
