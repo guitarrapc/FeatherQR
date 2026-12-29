@@ -6,7 +6,8 @@
 #
 CS-v128-left-reaches-last	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(float)(width - 2)	(float)(width - 1)
 CS-v128-top-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
-CS-v128-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(Vector128.LessThan(top, Vector128.Create(height - 1)) & stride)	(Vector128.LessThan(top, Vector128.Create(height - 2)) & stride)
+CS-v128-below-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(Vector128.LessThan(top, Vector128.Create(height - 1)) & stride)	(Vector128.LessThan(top, Vector128.Create(height - 2)) & stride)
+CS-v128-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	(Vector128.LessThan(top, Vector128.Create(height - 1)) & stride)	(Vector128.LessThan(top, Vector128.Create(height)) & stride)
 CS-v128-share-right-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	VectorCast.ToUnit(x - Vector128.ConvertToSingle(left))	(x - Vector128.ConvertToSingle(left))
 CS-v128-share-below-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	VectorCast.ToUnit(y - Vector128.ConvertToSingle(top))	(y - Vector128.ConvertToSingle(top))
 CS-v128-half-pixel-x	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	x -= Vector128.Create(0.5f);	x -= Vector128.Create(0f);
@@ -18,7 +19,8 @@ CS-v128-row-centre	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector1
 CS-v128-change-lost	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector128.cs	Unsafe.ReadUnaligned<uint>(ref destination) ^ written	(Unsafe.ReadUnaligned<uint>(ref destination) ^ written) >> 8
 CS-v256-left-reaches-last	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(float)(width - 2)	(float)(width - 1)
 CS-v256-top-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
-CS-v256-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(Vector256.LessThan(top, Vector256.Create(height - 1)) & stride)	(Vector256.LessThan(top, Vector256.Create(height - 2)) & stride)
+CS-v256-below-stops-short	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(Vector256.LessThan(top, Vector256.Create(height - 1)) & stride)	(Vector256.LessThan(top, Vector256.Create(height - 2)) & stride)
+CS-v256-below-past-last-row	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	(Vector256.LessThan(top, Vector256.Create(height - 1)) & stride)	(Vector256.LessThan(top, Vector256.Create(height)) & stride)
 CS-v256-share-right-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	VectorCast.ToUnit(x - Vector256.ConvertToSingle(left))	(x - Vector256.ConvertToSingle(left))
 CS-v256-share-below-unclamped	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	VectorCast.ToUnit(y - Vector256.ConvertToSingle(top))	(y - Vector256.ConvertToSingle(top))
 CS-v256-half-pixel-x	src/FeatherQR/Internals/ImageDecoders/CoverageSampler.Vector256.cs	x -= Vector256.Create(0.5f);	x -= Vector256.Create(0f);
@@ -44,7 +46,9 @@ CS-affine-128-order	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector12
 CS-affine-256-order	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector256.cs	x = Vector256.Create(originX) + u * uX + v * vX;	x = u * uX + v * vX + Vector256.Create(originX);
 CS-affine-256-axis	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.Vector256.cs	y = Vector256.Create(originY) + u * uY + v * vY;	y = Vector256.Create(originY) + v * uY + u * vY;
 CS-projective-128-reciprocal	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector128.cs	xOut = (a11 * x + a21 * y + Vector128.Create(a31)) / denominator;	xOut = (a11 * x + a21 * y + Vector128.Create(a31)) * (Vector128<float>.One / denominator);
+CS-projective-128-denominator-floored	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector128.cs	yOut = (a12 * x + a22 * y + Vector128.Create(a32)) / denominator;	yOut = (a12 * x + a22 * y + Vector128.Create(a32)) / Vector128.Max(denominator, Vector128.Create(1e-6f));
 CS-projective-256-reciprocal	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector256.cs	xOut = (a11 * x + a21 * y + Vector256.Create(a31)) / denominator;	xOut = (a11 * x + a21 * y + Vector256.Create(a31)) * (Vector256<float>.One / denominator);
+CS-projective-256-denominator-floored	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector256.cs	yOut = (a12 * x + a22 * y + Vector256.Create(a32)) / denominator;	yOut = (a12 * x + a22 * y + Vector256.Create(a32)) / Vector256.Max(denominator, Vector256.Create(1e-6f));
 CS-rmqr-swapped	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	_transform.Transform(u, v,	_transform.Transform(v, u,
 CS-wiring-threshold	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	image.Grey.Midpoint, grid.Columns	image.Threshold, grid.Columns
 CS-wiring-always-decoded	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (!CoverageSampler.Sample(	if (false & CoverageSampler.Sample(

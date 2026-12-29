@@ -51,7 +51,7 @@ public class CoverageSamplerParityTest
             var (luminance, width, height) = Image(random, variant);
             var frame = Frame.Build(random, width, height, columns, rows, degenerate: variant % 5 == 4, projective: kind != 0);
 
-            // Half the cases split at the very level of one of the modules, which is then light
+            // Every other variant splits at the very level of one of the modules, which is then light, unless that module's point is no number
             var levels = Reference(luminance, width, height, frame, columns, rows);
             var tie = levels[random.Next(levels.Length)];
             var midpoint = (variant & 1) == 0 && !float.IsNaN(tie) ? tie : random.Next(1, 255) + 0.5f;
@@ -107,6 +107,70 @@ public class CoverageSamplerParityTest
         await Assert.That(noNumber).IsGreaterThan(5_000).Because("a point that is no number is light, and has to be met");
         await Assert.That(changedGrids).IsGreaterThan(1_000);
         await Assert.That(unchangedGrids).IsGreaterThan(1_000);
+    }
+
+    /// <summary>
+    /// The line a projective grid sends to infinity runs through the centres of a column, so its modules divide by exactly 0: to either infinity, or to no number where the numerator is 0 too. The columns past it have a denominator of the other sign.
+    /// </summary>
+    [Test]
+    [Arguments(Dispatch)]
+    [Arguments(0)]
+    [Arguments(128)]
+    [Arguments(256)]
+    public async Task Sample_ZeroDenominator_MatchesTheLoop(int tier)
+    {
+        if (!IsAccelerated(tier))
+        {
+            Skip.Test($"Vector{tier} not accelerated on this machine");
+            return;
+        }
+
+        var random = new Random(31);
+        var mismatches = new List<string>();
+        int positive = 0, negative = 0, noNumber = 0, belowZero = 0;
+        foreach (var (columns, rows) in Grids)
+        {
+            var (luminance, width, height) = Image(random, variant: 0);
+            for (var column = 0; column < columns; column++)
+            {
+                var pole = column + 0.5f;
+                foreach (var sign in new[] { 1f, -1f })
+                {
+                    // The x numerator, the y numerator, then neither is 0 along the line as well
+                    foreach (var transform in new[]
+                    {
+                        PerspectiveTransform.FromCoefficients(width, 0f, -width * pole, 3f, height, 2f, sign, 0f, -sign * pole),
+                        PerspectiveTransform.FromCoefficients(3f, width, 2f, height, 0f, -height * pole, sign, 0f, -sign * pole),
+                        PerspectiveTransform.FromCoefficients(width, 1f, 5f, -1f, -height, 2f, sign, 0f, -sign * pole),
+                    })
+                    {
+                        var frame = new Frame(transform);
+                        for (var row = 0; row < rows; row++)
+                        {
+                            frame.Map(pole, row + 0.5f, out var x, out var y);
+                            positive += float.IsPositiveInfinity(x) || float.IsPositiveInfinity(y) ? 1 : 0;
+                            negative += float.IsNegativeInfinity(x) || float.IsNegativeInfinity(y) ? 1 : 0;
+                            noNumber += float.IsNaN(x) || float.IsNaN(y) ? 1 : 0;
+                        }
+                        belowZero += sign > 0 ? column : columns - 1 - column;
+
+                        var want = Reference(luminance, width, height, frame, columns, rows).Select(level => level < 127.5f ? (byte)1 : (byte)0).ToArray();
+                        for (var kind = 1; kind < GridKinds; kind++)
+                        {
+                            var modules = want.Select(m => (byte)(1 - m)).ToArray();
+                            if (!Sample(tier, kind, frame, luminance, width, height, 127.5f, columns, rows, modules) || !modules.AsSpan().SequenceEqual(want))
+                                mismatches.Add($"{columns}x{rows} by grid {kind}, zero at column {column}, sign {sign}");
+                        }
+                    }
+                }
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(positive).IsGreaterThan(1_000);
+        await Assert.That(negative).IsGreaterThan(1_000);
+        await Assert.That(noNumber).IsGreaterThan(1_000);
+        await Assert.That(belowZero).IsGreaterThan(1_000);
     }
 
     /// <summary>One module changed, at every place of the grid: a step that drops a lane's change, or the last step's, would leave a grid undecoded.</summary>
@@ -169,7 +233,7 @@ public class CoverageSamplerParityTest
     }
 
     /// <summary>
-    /// The image and the grid each end where writable memory does, and every point lies on or past the image's far corner: a read of a pixel's right neighbour past the last column, or a step past the last module, takes the process down.
+    /// The image and the grid each end where writable memory does, and the points run from just inside the last pixel's centre to past the image's far corner: a read of a pixel's right neighbour past the last column, or a step past the last module, takes the process down.
     /// </summary>
     [Test]
     [Arguments(Dispatch)]
@@ -327,7 +391,7 @@ public class CoverageSamplerParityTest
             return past;
         }
 
-        /// <summary>A grid turned a little and about as large as the image, so that some of it lies past the edges, or, degenerate, one with coefficients that are huge, infinite or no number.</summary>
+        /// <summary>A grid turned a little and about as large as the image, so that some of it lies past the edges, or, degenerate, one with a coefficient that is huge, infinite or no number, the denominator's included where the grid has one.</summary>
         public static Frame Build(Random random, int width, int height, int columns, int rows, bool degenerate, bool projective)
         {
             float Near(float value, float spread) => value + (float)(random.NextDouble() * 2 - 1) * spread;
@@ -342,7 +406,7 @@ public class CoverageSamplerParityTest
             ];
             if (degenerate)
             {
-                c[random.Next(6)] = random.Next(4) switch
+                c[random.Next(projective ? 9 : 6)] = random.Next(4) switch
                 {
                     0 => float.NaN,
                     1 => float.PositiveInfinity,

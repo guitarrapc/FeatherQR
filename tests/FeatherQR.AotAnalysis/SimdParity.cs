@@ -222,13 +222,24 @@ internal static class SimdParity
             {
                 var (luminance, width, height) = Scene(random, 40 + random.Next(500), 40 + random.Next(200));
                 var midpoint = random.Next(1, 255) + 0.5f;
-                var degenerate = trial % 4 == 3;
+                // Apart from the bit that picks the grid, so that each of them is met degenerate
+                var degenerate = (trial & 2) != 0;
                 if ((trial & 1) == 0)
                     Compare(new MicroQRImageDecoder.ProjectiveGrid(Transform(random, degenerate)), "projective");
                 else if (degenerate)
                     Compare(new MicroQRImageDecoder.AffineGrid(Coefficient(random, 400), Coefficient(random, 400), Coefficient(random, 20), Coefficient(random, 20), Coefficient(random, 20), Coefficient(random, 20)), "affine");
                 else
                     Compare(new MicroQRImageDecoder.AffineGrid(random.Next(20), random.Next(20), (float)width / columns, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)height / rows), "affine");
+
+                // The line at infinity through the centres of a column: the division is by exactly 0, and of exactly 0 in one coordinate
+                if (trial < 8)
+                {
+                    var pole = random.Next(columns) + 0.5f;
+                    var sign = (trial & 1) == 0 ? 1f : -1f;
+                    Compare(new MicroQRImageDecoder.ProjectiveGrid((trial & 2) == 0
+                        ? PerspectiveTransform.FromCoefficients(width, 1f, -width * pole, 3f, height, 2f, sign, 0f, -sign * pole)
+                        : PerspectiveTransform.FromCoefficients(3f, width, 2f, height, 0f, -height * pole, sign, 0f, -sign * pole)), "zero denominator");
+                }
 
                 void Compare<TMap>(in TMap map, string kind)
                     where TMap : struct, IGridMap

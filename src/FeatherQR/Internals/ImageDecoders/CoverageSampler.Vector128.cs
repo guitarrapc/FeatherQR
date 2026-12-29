@@ -23,7 +23,7 @@ internal static partial class CoverageSampler
     /// <item>The scalar form clamps the position, this one the share of the next pixel, to 0 and 1. Inside the image neither changes anything, and outside both leave the edge pixel.</item>
     /// <item>A point that is no number has a share that is none, and its module is light.</item>
     /// </list>
-    /// The last step of a row overlaps the one before it. It samples the same points, so it writes the same modules and finds none of them changed.
+    /// Where the columns are no multiple of four, the last step of a row starts early and overlaps the one before it. The modules both take map to the same points, so the second time writes them as they are and finds no change in them. The rest it is the first to sample.
     /// The pixel indices are clamped into the image, so the reads need no bounds check.
     /// </remarks>
     internal static bool SampleVector128<TMap>(in TMap map, ReadOnlySpan<byte> luminance, int width, int height, float midpoint, int columns, int rows, Span<byte> modules)

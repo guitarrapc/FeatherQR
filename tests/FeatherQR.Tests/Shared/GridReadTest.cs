@@ -147,7 +147,7 @@ public class GridReadTest
         await Assert.That(modules).IsEquivalentTo(Dark, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
-    /// <summary>The re-read takes the whole grid, wider than high, and splits it at the midpoint of the grey levels and not at the threshold, which these pixels lie either side of.</summary>
+    /// <summary>The re-read takes the whole grid, wider than high, and splits it at the midpoint of the grey levels, which these pixels lie either side of, and not at the threshold, which is below them all.</summary>
     [Test]
     public async Task Decode_ReadByCoverage_SamplesEveryModuleAtTheMidpoint()
     {

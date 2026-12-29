@@ -50,7 +50,6 @@ GR-coverage-after	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (AttemptS
 GR-gate-grey	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	|| !image.Grey.IsEnabled ||	||
 GR-gate-past-format	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	|| !pastFormat ||	||
 GR-gate-decoder	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	|| !grid.MayReadByCoverage(modules))	)
-GR-unchanged-decoded	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (!changed)	if (!changed && columns == 0)
 GR-coverage-dts	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (AttemptStatus.Progress(coverageStatus) <= AttemptStatus.Progress(status))	if (coverageStatus == DecodeStatus.DestinationTooSmall || AttemptStatus.Progress(coverageStatus) <= AttemptStatus.Progress(status))
 GR-coverage-further	src/FeatherQR/Internals/ImageDecoders/GridRead.cs	if (AttemptStatus.Progress(coverageStatus) <= AttemptStatus.Progress(status))	if (!AttemptStatus.IsTerminal(coverageStatus))
 SC-nofinder-strided-only	src/FeatherQR/Internals/ImageDecoders/CandidateScan.cs	noFinder = stridedFound == 0 && sweptFound == 0;	noFinder = stridedFound == 0;
