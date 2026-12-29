@@ -35,6 +35,7 @@ internal static class SimdParity
         failures += Report("MicroQRImageDecoder.SampleGridVector128", MicroSamplerMismatches);
         failures += Report("RmQRImageDecoder.SampleGridSimd128", RmQRSamplerMismatches);
         failures += Report("CoverageSampler.Sample", CoverageMismatches);
+        failures += Report("QRImageDecoder.ModuleLevels", ModuleLevelMismatches);
         failures += Report("RmQRImageDecoder.ClassifySubFinderLatticeVector128", LatticeMismatches);
         failures += Report("RmQRImageDecoder.ScreenGrids", PerspectiveScreenMismatches);
         failures += Report("RmQRImageDecoder.TimingRowsAgreeVector128", EdgeTimingMismatches);
@@ -269,6 +270,51 @@ internal static class SimdParity
             for (var i = 0; i < actual.Length; i++)
                 actual[i] = (byte)(1 - expected[i]);
         }
+    }
+
+    private static List<string> ModuleLevelMismatches()
+    {
+        var mismatches = new List<string>();
+        var random = new Random(9);
+        var noNumber = 0;
+        foreach (var dimension in new[] { 21, 25, 45, 77 })
+        {
+            for (var trial = 0; trial < 48; trial++)
+            {
+                var (luminance, width, height) = Scene(random, 40 + random.Next(500), 40 + random.Next(200));
+                // Each in a bit of its own, so that every combination of them is met
+                var nearest = (trial & 1) != 0;
+                var negative = (trial & 2) != 0;
+                var pole = random.Next(dimension) + 0.5f;
+                var transform = ((trial >> 2) % 3) switch
+                {
+                    0 => Transform(random, degenerate: false),
+                    1 => Transform(random, degenerate: true),
+                    // The line at infinity through the centres of a column, where the x numerator is 0 too
+                    _ => PerspectiveTransform.FromCoefficients(width, 0f, -width * pole, 3f, height, 2f, 1f, 0f, -pole),
+                };
+                transform.Transform(pole, 0.5f, out var x, out var y);
+                noNumber += float.IsNaN(x) || float.IsNaN(y) ? 1 : 0;
+
+                var scalar = new int[dimension * dimension];
+                QRImageDecoder.ModuleLevelsScalar(luminance, width, height, transform, dimension, nearest, negative, scalar);
+                var vector = new int[scalar.Length];
+                vector.AsSpan().Fill(-1);
+                QRImageDecoder.ModuleLevelsVector128(luminance, width, height, transform, dimension, nearest, negative, vector);
+                if (!scalar.AsSpan().SequenceEqual(vector))
+                    mismatches.Add($"Vector128, {dimension}, trial {trial}");
+                if (Vector256.IsHardwareAccelerated)
+                {
+                    vector.AsSpan().Fill(-1);
+                    QRImageDecoder.ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, negative, vector);
+                    if (!scalar.AsSpan().SequenceEqual(vector))
+                        mismatches.Add($"Vector256, {dimension}, trial {trial}");
+                }
+            }
+        }
+        if (noNumber < 48)
+            mismatches.Add($"only {noNumber} grids met a point that is no number");
+        return mismatches;
     }
 
     private static List<string> RmQRSamplerMismatches()

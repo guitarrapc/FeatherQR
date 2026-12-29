@@ -42,6 +42,19 @@ internal static partial class CoverageSampler
     {
         var u = Vector256.Create(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f) + Vector256.Create((float)column);
         map.Map(u, Vector256.Create(row + 0.5f), out var x, out var y);
+        var dark = Vector256.LessThan(Interpolate(ref pixels, width, height, x, y), Vector256.Create(midpoint)).AsUInt32() & Vector256<uint>.One;
+
+        var words = Vector128.Narrow(dark.GetLower(), dark.GetUpper());
+        var written = Vector128.Narrow(words, words).AsUInt64().ToScalar();
+        var changed = Unsafe.ReadUnaligned<ulong>(ref destination) ^ written;
+        Unsafe.WriteUnaligned(ref destination, written);
+        return changed;
+    }
+
+    /// <summary><see cref="Interpolate(ref byte, int, int, Vector128{float}, Vector128{float})"/> for eight points.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector256<float> Interpolate(ref byte pixels, int width, int height, Vector256<float> x, Vector256<float> y)
+    {
         x -= Vector256.Create(0.5f);
         y -= Vector256.Create(0.5f);
         var left = VectorCast.ToPixel(x, Vector256.Create((float)(width - 2)));
@@ -75,13 +88,7 @@ internal static partial class CoverageSampler
         var bottomRight = Vector256.ShiftRightLogical(four, 24);
         var upper = Vector256.ConvertToSingle(topLeft) + Vector256.ConvertToSingle(topRight - topLeft) * shareRight;
         var lower = Vector256.ConvertToSingle(bottomLeft) + Vector256.ConvertToSingle(bottomRight - bottomLeft) * shareRight;
-        var dark = Vector256.LessThan(upper + (lower - upper) * shareBelow, Vector256.Create(midpoint)).AsUInt32() & Vector256<uint>.One;
-
-        var words = Vector128.Narrow(dark.GetLower(), dark.GetUpper());
-        var written = Vector128.Narrow(words, words).AsUInt64().ToScalar();
-        var changed = Unsafe.ReadUnaligned<ulong>(ref destination) ^ written;
-        Unsafe.WriteUnaligned(ref destination, written);
-        return changed;
+        return upper + (lower - upper) * shareBelow;
     }
 }
 #endif

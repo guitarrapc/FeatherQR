@@ -1,4 +1,7 @@
 using System.Buffers;
+#if NET8_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
 using FeatherQR.Internals.ImageDecoders;
 
 namespace FeatherQR.Internals.StandardQR;
@@ -129,8 +132,50 @@ internal static partial class QRImageDecoder
             }
         }
         // The sum, kept whole: every comparison is of sums, and a mean would only round it. A negative's level is its complement
-        var sum = (int)(level + 0.5f);
+        // A grid point that is no number leaves a sum that is none, which not every runtime's cast takes to 0
+        var sum = float.IsNaN(level) ? 0 : (int)(level + 0.5f);
         return negative ? ModuleSamplesPerSide * ModuleSamplesPerSide * byte.MaxValue - sum : sum;
+    }
+
+    /// <summary>
+    /// Every module's sum of samples (<see cref="ModuleLevel"/>) into <paramref name="levels"/>, <paramref name="dimension"/> a row: nine samples a module, so nearly all the work of the re-read.
+    /// </summary>
+    /// <param name="luminance">Grayscale pixels, row-major, exactly <paramref name="width"/> × <paramref name="height"/> bytes: the vector tiers read them unchecked.</param>
+    /// <param name="width">The image's width.</param>
+    /// <param name="height">The image's height.</param>
+    /// <param name="transform">Where the grid's points lie in the image.</param>
+    /// <param name="dimension">Modules a side.</param>
+    /// <param name="nearest">Whether a sample is the pixel it falls in (<see cref="NearestSampleBelow"/>).</param>
+    /// <param name="negative">Whether the symbol was found in the image's negative.</param>
+    /// <param name="levels">The sums. A module that differed from one tier to another would move the level of every module around it.</param>
+    internal static void ModuleLevels(ReadOnlySpan<byte> luminance, int width, int height, in PerspectiveTransform transform, int dimension, bool nearest, bool negative, Span<int> levels)
+    {
+#if NET8_0_OR_GREATER
+        // The interpolation reads a pixel together with its right neighbour, which an image one pixel wide has none of
+        if (width >= 2 && width <= VectorCast.MaxExactFloatSide && height <= VectorCast.MaxExactFloatSide)
+        {
+            if (Vector256.IsHardwareAccelerated && dimension >= 8)
+            {
+                ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, negative, levels);
+                return;
+            }
+            if (Vector128.IsHardwareAccelerated && dimension >= 4)
+            {
+                ModuleLevelsVector128(luminance, width, height, transform, dimension, nearest, negative, levels);
+                return;
+            }
+        }
+#endif
+        ModuleLevelsScalar(luminance, width, height, transform, dimension, nearest, negative, levels);
+    }
+
+    internal static void ModuleLevelsScalar(ReadOnlySpan<byte> luminance, int width, int height, in PerspectiveTransform transform, int dimension, bool nearest, bool negative, Span<int> levels)
+    {
+        for (var v = 0; v < dimension; v++)
+        {
+            for (var u = 0; u < dimension; u++)
+                levels[v * dimension + u] = ModuleLevel(luminance, width, height, transform, u, v, nearest, negative);
+        }
     }
 
     internal static void SampleGridInModuleSpace(ReadOnlySpan<byte> luminance, int width, int height, in PerspectiveTransform transform, int dimension, bool nearest, bool negative, Span<int> scratch, Span<byte> modules)
@@ -139,11 +184,7 @@ internal static partial class QRImageDecoder
         var stride = dimension + 1;
         var sums = scratch.Slice(dimension * dimension, stride * stride);
 
-        for (var v = 0; v < dimension; v++)
-        {
-            for (var u = 0; u < dimension; u++)
-                levels[v * dimension + u] = ModuleLevel(luminance, width, height, transform, u, v, nearest, negative);
-        }
+        ModuleLevels(luminance, width, height, transform, dimension, nearest, negative, levels);
 
         // Running sums over the grid, so each window's total is four reads
         sums.Slice(0, stride).Clear();

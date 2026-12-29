@@ -7,7 +7,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// Standard homogeneous 3×3 formulation: a unit-square-to-quadrilateral transform is built directly from the target quad, its inverse comes from the adjugate matrix (a projective transform needs no normalization, so the adjugate substitutes for the true inverse), and quad-to-quad is the composition of the two.
 /// Mild keystone distortion is exactly representable. The affine case falls out naturally when the fourth point matches the parallelogram estimate.
 /// </remarks>
-internal readonly partial struct PerspectiveTransform
+internal readonly partial struct PerspectiveTransform : IGridMap
 {
     internal readonly float a11, a12, a13, a21, a22, a23, a31, a32, a33;
 
@@ -81,6 +81,8 @@ internal readonly partial struct PerspectiveTransform
         xOut = (a11 * x + a21 * y + a31) / denominator;
         yOut = (a12 * x + a22 * y + a32) / denominator;
     }
+
+    void IGridMap.Map(float u, float v, out float x, out float y) => Transform(u, v, out x, out y);
 
     /// <summary>
     /// Maps the unit square (0,0)-(1,1) onto the quadrilateral (x0,y0)..(x3,y3) given in the order top-left, top-right, bottom-right, bottom-left.

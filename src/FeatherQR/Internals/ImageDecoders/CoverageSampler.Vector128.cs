@@ -50,6 +50,19 @@ internal static partial class CoverageSampler
     {
         var u = Vector128.Create(0.5f, 1.5f, 2.5f, 3.5f) + Vector128.Create((float)column);
         map.Map(u, Vector128.Create(row + 0.5f), out var x, out var y);
+        var dark = Vector128.LessThan(Interpolate(ref pixels, width, height, x, y), Vector128.Create(midpoint)).AsUInt32() & Vector128<uint>.One;
+
+        var words = Vector128.Narrow(dark, dark);
+        var written = Vector128.Narrow(words, words).AsUInt32().ToScalar();
+        var changed = Unsafe.ReadUnaligned<uint>(ref destination) ^ written;
+        Unsafe.WriteUnaligned(ref destination, written);
+        return changed;
+    }
+
+    /// <summary>The luminance at four points, each lane <see cref="LuminanceSampler.Bilinear"/> of its point to the bit, on an image two pixels wide or more with sides up to <see cref="VectorCast.MaxExactFloatSide"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> Interpolate(ref byte pixels, int width, int height, Vector128<float> x, Vector128<float> y)
+    {
         x -= Vector128.Create(0.5f);
         y -= Vector128.Create(0.5f);
         var left = VectorCast.ToPixel(x, Vector128.Create((float)(width - 2)));
@@ -72,13 +85,7 @@ internal static partial class CoverageSampler
         var bottomRight = Vector128.ShiftRightLogical(four, 24);
         var upper = Vector128.ConvertToSingle(topLeft) + Vector128.ConvertToSingle(topRight - topLeft) * shareRight;
         var lower = Vector128.ConvertToSingle(bottomLeft) + Vector128.ConvertToSingle(bottomRight - bottomLeft) * shareRight;
-        var dark = Vector128.LessThan(upper + (lower - upper) * shareBelow, Vector128.Create(midpoint)).AsUInt32() & Vector128<uint>.One;
-
-        var words = Vector128.Narrow(dark, dark);
-        var written = Vector128.Narrow(words, words).AsUInt32().ToScalar();
-        var changed = Unsafe.ReadUnaligned<uint>(ref destination) ^ written;
-        Unsafe.WriteUnaligned(ref destination, written);
-        return changed;
+        return upper + (lower - upper) * shareBelow;
     }
 
     /// <summary>The pixels at <paramref name="above"/> and <paramref name="below"/>, each with its right neighbour: from the low byte up top left, top right, bottom left, bottom right.</summary>

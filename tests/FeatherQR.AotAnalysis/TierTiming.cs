@@ -347,6 +347,12 @@ internal static partial class TierTiming
         new("kernel/CoverageSampler-r17x139", () => Coverage(139, 17, 0)),
         new("kernel/CoverageSampler-r17x139-scalar", () => Coverage(139, 17, 1)),
         new("kernel/CoverageSampler-r17x139-v128", () => Coverage(139, 17, 128), Vector128.IsHardwareAccelerated),
+        new("kernel/QRModuleLevels-v10", () => ModuleLevels(0, nearest: false)),
+        new("kernel/QRModuleLevels-v10-scalar", () => ModuleLevels(1, nearest: false)),
+        new("kernel/QRModuleLevels-v10-v128", () => ModuleLevels(128, nearest: false), Vector128.IsHardwareAccelerated),
+        new("kernel/QRModuleLevels-v10-nearest", () => ModuleLevels(0, nearest: true)),
+        new("kernel/QRModuleLevels-v10-nearest-scalar", () => ModuleLevels(1, nearest: true)),
+        new("kernel/QRModuleLevels-v10-nearest-v128", () => ModuleLevels(128, nearest: true), Vector128.IsHardwareAccelerated),
         new("kernel/RmQRSubFinderLattice", () => RmQRLattice(scalar: false)),
         new("kernel/RmQRSubFinderLattice-scalar", () => RmQRLattice(scalar: true)),
         new("kernel/RmQRPerspectiveScreen", () => RmQRPerspective(RmQRImageDecoder.ScreenGrids)),
@@ -1176,6 +1182,26 @@ internal static partial class TierTiming
                 _ => CoverageSampler.SampleVector128(map, luminance, Width, Height, 127.5f, columns, rows, modules),
             };
             return modules[20];
+        };
+    }
+
+    /// <summary>A version 10 grid's module-space sums off noise, by the tiers of <see cref="Coverage"/>.</summary>
+    private static Func<int> ModuleLevels(int tier, bool nearest)
+    {
+        const int Side = 200, Dimension = 57;
+        var luminance = new byte[Side * Side];
+        new Random(8).NextBytes(luminance);
+        var levels = new int[Dimension * Dimension];
+        var transform = PerspectiveTransform.FromCoefficients(3.1f, 0.05f, 8f, -0.05f, 3.1f, 12f, 0.0001f, 0.0001f, 1f);
+        return () =>
+        {
+            if (tier == 0)
+                QRImageDecoder.ModuleLevels(luminance, Side, Side, transform, Dimension, nearest, negative: false, levels);
+            else if (tier == 1)
+                QRImageDecoder.ModuleLevelsScalar(luminance, Side, Side, transform, Dimension, nearest, negative: false, levels);
+            else
+                QRImageDecoder.ModuleLevelsVector128(luminance, Side, Side, transform, Dimension, nearest, negative: false, levels);
+            return levels[20];
         };
     }
 
