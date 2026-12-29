@@ -6,7 +6,8 @@ namespace FeatherQR.Tests;
 
 /// <summary>
 /// <see cref="ImageDecodeOptions"/>: the default is the standard effort, and the fast effort leaves out Standard QR's scan of the rows the strided scan skipped and its dim-region rule, keeping every pass.
-/// Micro QR, rMQR and the read of every symbology read the same at either effort.
+/// Micro QR and rMQR run the same passes at either effort, and at the fast one end a candidate at a grid that is the symbol's and does not read, which their own tests hold (<see cref="MicroQRComputedGridTest"/>, <see cref="RmQRConfirmedGridTest"/>).
+/// The read of every symbology reads Standard QR at the standard effort at either effort, and gives Micro QR and rMQR the caller's.
 /// </summary>
 public class ImageDecodeOptionsTest
 {

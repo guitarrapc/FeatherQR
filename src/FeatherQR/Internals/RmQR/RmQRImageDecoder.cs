@@ -784,9 +784,12 @@ internal static partial class RmQRImageDecoder
     {
         // The sweep can bring a candidate whose frames are an earlier one's, to the bit. Its search failed at its data at best, as the grid that opened this one did, so the result stands as it is
         var repeat = new FailedSearch(candidate.X, candidate.Y, uX, uY, vX, vY, observedX, observedY, (int)version, attemptsRemaining);
-        if (repeat.IsIn(image.FailedSearches, out var decodesLeft))
+        if (repeat.IsIn(image.FailedSearches, out var decodesLeft, out var metSymbolsGrid))
         {
             attemptsRemaining = decodesLeft;
+            // What the search said of the candidate is its result as the decodes left are: a caller ends the candidate on it
+            if (metSymbolsGrid)
+                best.GridIsTheSymbols();
             charsWritten = 0;
             info = best.Info;
             return best.Status;
@@ -830,7 +833,8 @@ internal static partial class RmQRImageDecoder
             }
         }
 
-        repeat.KeepIn(image.FailedSearches, attemptsRemaining);
+        // The decodes it had left name the search, and a candidate that met its symbol's grid before the search has one left, so the repeat met it too
+        repeat.KeepIn(image.FailedSearches, attemptsRemaining, best.SymbolsGridFailed);
         charsWritten = 0;
         info = best.Info;
         return best.Status;

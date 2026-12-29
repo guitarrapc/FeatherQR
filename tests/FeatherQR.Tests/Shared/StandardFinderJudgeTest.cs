@@ -1461,17 +1461,49 @@ public class StandardFinderJudgeTest
             .Because($"the fastest call: {fast * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms fast, {standard * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms standard");
     }
 
-    /// <summary>At the standard effort the same symbol's finder is searched by both decoders: rMQR's decode says nothing of whose grid it was, and its turn does not settle.</summary>
+    /// <summary>
+    /// At the standard effort rMQR's decode says nothing of whose grid it met, so its turn does not settle the candidate and Micro QR's search of the finder runs:
+    /// the read of every symbology costs at least what Micro QR's own read of the image does, which is that search.
+    /// </summary>
     [Test]
-    public async Task MixedRead_OfAnRmQRSymbolDamagedPastReading_AtTheStandardEffort_ReportsWhatMicroQRsSearchAdds()
+    [NotInParallel]
+    public async Task MixedRead_OfAnRmQRSymbolDamagedPastReading_AtTheStandardEffort_StillPaysMicroQRsSearch()
+    {
+        var (luminance, width, height) = RmQRDamagedPastReading();
+        var symbols = new SymbolDecodeResult[2];
+        await Assert.That(MicroQRImageDecoder.DecodeSymbols(luminance, width, height).Length).IsEqualTo(0);
+
+        var (mixed, micro, mixedFast) = (long.MaxValue, long.MaxValue, long.MaxValue);
+        for (var i = 0; i < 7; i++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols);
+            var afterMixed = System.Diagnostics.Stopwatch.GetTimestamp();
+            MicroQRImageDecoder.DecodeSymbols(luminance, width, height);
+            var afterMicro = System.Diagnostics.Stopwatch.GetTimestamp();
+            MixedImageDecoder.DecodeSymbols(luminance, width, height, symbols, fast: true);
+            mixedFast = Math.Min(mixedFast, System.Diagnostics.Stopwatch.GetTimestamp() - afterMicro);
+            micro = Math.Min(micro, afterMicro - afterMixed);
+            mixed = Math.Min(mixed, afterMixed - start);
+        }
+
+        string Ms(long ticks) => $"{ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F3} ms";
+        await Assert.That(mixed * 2).IsGreaterThan(micro).Because($"the fastest call: {Ms(mixed)} for every symbology, {Ms(micro)} for Micro QR alone");
+        await Assert.That(mixedFast * 2).IsLessThan(micro).Because($"a premise, that the search is what the fast effort leaves out: {Ms(mixedFast)} at the fast effort, {Ms(micro)} for Micro QR alone");
+    }
+
+    /// <summary>A premise of the two tests above: Micro QR's decode of that symbol's finder reaches its search, where it gives the turn.</summary>
+    [Test]
+    public async Task MicroQRDecodeCandidate_AtAnRmQRSymbolDamagedPastReading_ReachesItsSearch()
     {
         var (luminance, width, height) = RmQRDamagedPastReading();
         var scene = Find((luminance, width, height));
         await Assert.That(scene.Ranked.Length).IsGreaterThanOrEqualTo(1);
 
-        var (_, taken, asked) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: false);
+        var (status, taken, asked) = DecodeMicroQRGivingATurn(scene, scene.Ranked[0], settles: false);
 
-        await Assert.That(asked).IsTrue().Because("premise: Micro QR's decode of the finder reaches its search");
+        await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
+        await Assert.That(asked).IsTrue();
         await Assert.That(taken).IsEqualTo(1);
     }
 }
