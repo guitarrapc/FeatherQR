@@ -1015,7 +1015,7 @@ internal static partial class RmQRImageDecoder
     /// A grid sampled through a transform, decoded once: the frames carry a mirrored capture in their axes, so the transform is in
     /// symbol order and never transposed. Read again by coverage while the budget lasts (<see cref="GridRead"/>).
     /// </summary>
-    private struct TransformGrid(in PerspectiveTransform transform, int width, int height, bool budgetLeft) : IGridRead<RmQRCodeDecodeInfo>
+    internal partial struct TransformGrid(in PerspectiveTransform transform, int width, int height, bool budgetLeft) : IGridRead<RmQRCodeDecodeInfo>
     {
         private readonly PerspectiveTransform _transform = transform;
         private DecodeStatus _status;
@@ -1561,7 +1561,7 @@ internal static partial class RmQRImageDecoder
 
     /// <summary>
     /// Scalar fallback and parity reference for the vector tier.
-    /// Uses <see cref="PerspectiveTransform.Transform"/> unless the denominator is exactly 1 across the grid.
+    /// Uses <see cref="PerspectiveTransform.Transform(float, float, out float, out float)"/> unless the denominator is exactly 1 across the grid.
     /// </summary>
     internal static void SampleGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
@@ -1586,7 +1586,7 @@ internal static partial class RmQRImageDecoder
         }
     }
 
-    /// <summary>Preserves the numerator evaluation order of <see cref="PerspectiveTransform.Transform"/> so rounding selects the same pixels.</summary>
+    /// <summary>Preserves the numerator evaluation order of <see cref="PerspectiveTransform.Transform(float, float, out float, out float)"/> so rounding selects the same pixels.</summary>
     private static void SampleAffineGridScalar(ReadOnlySpan<byte> luminance, int width, int height, byte threshold, in PerspectiveTransform transform, int columns, int rows, Span<byte> modules)
     {
         float farX = width;

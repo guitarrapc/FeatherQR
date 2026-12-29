@@ -47,5 +47,24 @@ internal static partial class MicroQRImageDecoder
             }
         }
     }
+
+    internal partial struct BothWays<TGrid>
+    {
+        public readonly void Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y) => grid.Map(u, v, out x, out y);
+    }
+
+    internal readonly partial struct AffineGrid
+    {
+        public void Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y)
+        {
+            x = Vector128.Create(originX) + u * uX + v * vX;
+            y = Vector128.Create(originY) + u * uY + v * vY;
+        }
+    }
+
+    internal readonly partial struct ProjectiveGrid
+    {
+        public void Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y) => _transform.Transform(u, v, out x, out y);
+    }
 }
 #endif

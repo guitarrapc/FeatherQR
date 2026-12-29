@@ -155,6 +155,7 @@ The scan has these rules:
 The grid read has these rules:
 
 - A grid is read again by coverage only on an image with grey levels, when it got past its format information, neither read, read too long nor gave a verdict, and the decoder's own condition holds. The re-read is decoded only when it changes a module, and the further of the two decodes is returned.
+- The re-read samples a vector of modules at a time (`CoverageSampler`), since a Micro QR image that does not read can sample hundreds of grids so. Each module is what the interpolation of one point (`LuminanceSampler`) gives it, to the bit, at the image's edges and at a point that is no number too: a module that differed would decode another grid.
 - A grid is never read again after a read, a read too long or a verdict. Otherwise, on an image crafted to read another text by coverage, a call too short for the first text would get the other text back as a success, and a verdict would give way to that text.
 - Micro QR's own condition is that an orientation past its format information read that word exactly, since its single format copy lets up to about a fifth of random grids past within three bits. rMQR's is budget left, since its two copies let few random grids past.
 

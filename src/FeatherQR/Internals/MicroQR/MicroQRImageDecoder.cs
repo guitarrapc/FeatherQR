@@ -712,7 +712,7 @@ internal static partial class MicroQRImageDecoder
     /// correctable distance and seldom an exact one.
     /// With a known format it is read in that direction alone, and only when its word is the known one (<see cref="DecodeKnownWay"/>).
     /// </remarks>
-    internal struct BothWays<TGrid>(TGrid grid, int size, MicroQRKnownFormat known = default) : IGridRead<MicroQRCodeDecodeInfo>
+    internal partial struct BothWays<TGrid>(TGrid grid, int size, MicroQRKnownFormat known = default) : IGridRead<MicroQRCodeDecodeInfo>
         where TGrid : struct, ICoverageGrid
     {
         private DecodeStatus _straight;
@@ -820,12 +820,9 @@ internal static partial class MicroQRImageDecoder
     }
 
     /// <summary>A sampled grid that can be sampled again by coverage: grid coordinates to image coordinates.</summary>
-    internal interface ICoverageGrid : ISampledGrid
-    {
-        void Map(float u, float v, out float x, out float y);
-    }
+    internal interface ICoverageGrid : ISampledGrid, IGridMap;
 
-    internal readonly struct AffineGrid(float originX, float originY, float uX, float uY, float vX, float vY) : ICoverageGrid
+    internal readonly partial struct AffineGrid(float originX, float originY, float uX, float uY, float vX, float vY) : ICoverageGrid
     {
         public void Map(float u, float v, out float x, out float y)
         {
@@ -840,7 +837,7 @@ internal static partial class MicroQRImageDecoder
         public SymbolCorners Corners(int size, bool transposed) => SymbolGeometry.FromAffine(originX, originY, uX, uY, vX, vY, size, transposed);
     }
 
-    private readonly struct ProjectiveGrid(in PerspectiveTransform transform) : ICoverageGrid
+    internal readonly partial struct ProjectiveGrid(in PerspectiveTransform transform) : ICoverageGrid
     {
         private readonly PerspectiveTransform _transform = transform;
 
