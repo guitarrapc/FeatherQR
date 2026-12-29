@@ -15,16 +15,17 @@ public class CoverageSamplerParityTest
     /// <summary>The tier the library takes, beside the ones called directly: 0 scalar, 128 and 256.</summary>
     private const int Dispatch = -1;
 
-    /// <summary>Micro QR's sizes, the rMQR widths, and widths that leave a vector step every remainder.</summary>
+    /// <summary>Micro QR's sizes, the rMQR widths, two of Standard QR's sizes, and widths that leave a vector step every remainder.</summary>
     private static readonly (int Columns, int Rows)[] Grids =
     [
         (11, 11), (13, 13), (15, 15), (17, 17),
         (27, 11), (43, 7), (59, 9), (77, 13), (99, 15), (139, 17),
+        (21, 21), (45, 45),
         (8, 3), (9, 2), (10, 3), (12, 2), (14, 5), (16, 1),
     ];
 
     /// <summary>Which of the decoders' grids maps the modules.</summary>
-    private const int GridKinds = 3;
+    private const int GridKinds = 4;
 
     [Test]
     [Arguments(Dispatch)]
@@ -206,6 +207,51 @@ public class CoverageSamplerParityTest
         await Assert.That(missed).IsEmpty();
     }
 
+    /// <summary>
+    /// Points on and past the last row of centres, split at the very level of each module in turn. A tier that stopped a row short, as it does a column, would blend the two rows with share 1, and a + (b - a) · 1 is not always b between two values that are not whole.
+    /// </summary>
+    [Test]
+    [Arguments(Dispatch)]
+    [Arguments(0)]
+    [Arguments(128)]
+    [Arguments(256)]
+    public async Task Sample_OnTheLastRow_SplitsAtTheVeryLevel(int tier)
+    {
+        if (!IsAccelerated(tier))
+        {
+            Skip.Test($"Vector{tier} not accelerated on this machine");
+            return;
+        }
+
+        const int Columns = 21, Rows = 4, Width = 40, Height = 6;
+        var random = new Random(37);
+        var mismatches = new List<string>();
+        var blendsApart = 0;
+        for (var trial = 0; trial < 20; trial++)
+        {
+            var luminance = new byte[Width * Height];
+            random.NextBytes(luminance);
+            var frame = new Frame(PerspectiveTransform.FromCoefficients(1.7f + (float)random.NextDouble() * 0.1f, 0f, 0.3f, 0f, 0.5f, Height - 0.75f, 0f, 0f, 1f));
+            var levels = Reference(luminance, Width, Height, frame, Columns, Rows);
+            var rowAbove = Reference(luminance.AsSpan(0, Width * (Height - 1)), Width, Height - 1, frame, Columns, Rows);
+            for (var k = 0; k < levels.Length; k++)
+            {
+                blendsApart += rowAbove[k] + (levels[k] - rowAbove[k]) < levels[k] ? 1 : 0;
+                var want = levels.Select(level => level < levels[k] ? (byte)1 : (byte)0).ToArray();
+                for (var kind = 0; kind < GridKinds; kind++)
+                {
+                    var modules = new byte[want.Length];
+                    Sample(tier, kind, frame, luminance, Width, Height, levels[k], Columns, Rows, modules);
+                    if (!modules.AsSpan().SequenceEqual(want))
+                        mismatches.Add($"trial {trial} by grid {kind}, split at the level of module {k}");
+                }
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(blendsApart).IsGreaterThan(20).Because("a blend of the two rows that falls below the last row's level has to be met");
+    }
+
     /// <summary>Images and grids too small for a vector tier, which the dispatch gives a lower one: one pixel wide, where a pixel has no right neighbour, and under eight and four columns.</summary>
     [Test]
     public async Task Sample_TooSmallForAVectorTier_MatchesTheLoop()
@@ -285,7 +331,9 @@ public class CoverageSamplerParityTest
         {
             0 => Sample(tier, new MicroQRImageDecoder.BothWays<MicroQRImageDecoder.AffineGrid>(new MicroQRImageDecoder.AffineGrid(t.a31, t.a32, t.a11, t.a12, t.a21, t.a22), columns), luminance, width, height, midpoint, columns, rows, modules),
             1 => Sample(tier, new MicroQRImageDecoder.BothWays<MicroQRImageDecoder.ProjectiveGrid>(new MicroQRImageDecoder.ProjectiveGrid(t), columns), luminance, width, height, midpoint, columns, rows, modules),
-            _ => Sample(tier, new RmQRImageDecoder.TransformGrid(t, columns, rows, budgetLeft: true), luminance, width, height, midpoint, columns, rows, modules),
+            2 => Sample(tier, new RmQRImageDecoder.TransformGrid(t, columns, rows, budgetLeft: true), luminance, width, height, midpoint, columns, rows, modules),
+            // Standard QR hands the transform itself over
+            _ => Sample(tier, t, luminance, width, height, midpoint, columns, rows, modules),
         };
     }
 

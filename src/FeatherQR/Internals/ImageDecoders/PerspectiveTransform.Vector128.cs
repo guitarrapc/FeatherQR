@@ -14,5 +14,7 @@ internal readonly partial struct PerspectiveTransform
         xOut = (a11 * x + a21 * y + Vector128.Create(a31)) / denominator;
         yOut = (a12 * x + a22 * y + Vector128.Create(a32)) / denominator;
     }
+
+    void IGridMap.Map(Vector128<float> u, Vector128<float> v, out Vector128<float> x, out Vector128<float> y) => Transform(u, v, out x, out y);
 }
 #endif

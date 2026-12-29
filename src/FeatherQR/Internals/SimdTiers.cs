@@ -214,7 +214,7 @@ internal static class SimdTiers
         new("FinderAxisSweep", (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // PerspectiveGridSampler.Sample: a square grid through one projective transform (Standard QR's four-point, parallelogram and frame grids, Micro QR's perspective search). The 128-bit tier also takes grids too small for the 256-bit one, and converts coordinates with SSE2 on x64 and PackedSimd on WebAssembly (VectorCast).
         new("PerspectiveGridSampler", (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
-        // CoverageSampler.Sample: a grid read again by coverage (Micro QR, rMQR), each module interpolated between four pixels. The 128-bit tier also takes grids too narrow for the 256-bit one, whose rows it finishes where four columns or fewer are left. Coordinates are converted as RmQRSubFinderLattice's.
+        // CoverageSampler.Sample: a grid read again by coverage (every symbology), each module interpolated between four pixels. The 128-bit tier also takes grids too narrow for the 256-bit one, whose rows it finishes where four columns or fewer are left. Coordinates are converted as RmQRSubFinderLattice's.
         new("CoverageSampler", (SimdTier.Avx2, Isa.Vector256 && Isa.Avx2), (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // PngEncoder.MarkStarts: the PNG writer's match-start marks, each byte of a scanline compared with the one before it and with the scanline above, 32 positions a compare on 256-bit vectors and 16 on 128-bit ones, each compare's sign bits gathered into the word.
         new("PngStartMarks", (SimdTier.Vector256, Isa.Vector256), (SimdTier.Vector128, Isa.Vector128)),
@@ -233,6 +233,8 @@ internal static class SimdTiers
         new("AlignmentRowMask", (SimdTier.Vector256, Isa.Vector256), (SimdTier.AdvSimd, Isa.AdvSimd), (SimdTier.Vector128, Isa.Vector128)),
         // QRImageDecoder.SampleGridPiecewise: the piecewise mesh sampler. The 128-bit tier converts coordinates with SSE2 on x64 and PackedSimd on WebAssembly (VectorCast).
         new("QRSampleGridPiecewise", (SimdTier.Avx2, Isa.Avx2), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
+        // QRImageDecoder.ModuleLevels: the module-space re-read's sums of nine samples a module. Pixels are interpolated as CoverageSampler's, and coordinates converted as RmQRSubFinderLattice's.
+        new("QRModuleLevels", (SimdTier.Avx2, Isa.Vector256 && Isa.Avx2), (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // StructuredAppendPlanner.TryNarrowWithLanes / WalkLanes: the chunk-budget walks over eight budgets at once. The 128-bit tier's saturating add is SSE2 on x64 and PackedSimd on WebAssembly.
         new("StructuredAppendLanes", (SimdTier.Vector256, Isa.Vector256), (SimdTier.AdvSimd, Isa.AdvSimd), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // StructuredAppendPlanner.Parity: the XOR of the message's encoded bytes
@@ -326,6 +328,7 @@ internal static class SimdTiers
         new("AlignmentRowMask",        [Vector128],     [Vector256],          [AdvSimd],            [Vector128]),
         // ARM64 takes the portable 128-bit tier: a tier of its own intrinsics is no faster
         new("QRSampleGridPiecewise",   [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
+        new("QRModuleLevels",          [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
         new("StructuredAppendLanes",   [Sse2],          [Vector256],          [AdvSimd],            [PackedSimd]),
         // x64 and WebAssembly stay scalar: the parity pass is too small a share of a Structured Append encode there
         new("StructuredAppendParity",  [Scalar],        [Scalar],             [AdvSimd],            [Scalar]),

@@ -799,16 +799,8 @@ internal static partial class QRImageDecoder
     }
 
     internal static void SampleGridByCoverage(ReadOnlySpan<byte> luminance, int width, int height, float midpoint, in PerspectiveTransform transform, int dimension, Span<byte> modules)
-    {
-        for (var v = 0; v < dimension; v++)
-        {
-            for (var u = 0; u < dimension; u++)
-            {
-                transform.Transform(u + 0.5f, v + 0.5f, out var x, out var y);
-                modules[v * dimension + u] = LuminanceSampler.Bilinear(luminance, width, height, x, y) < midpoint ? (byte)1 : (byte)0;
-            }
-        }
-    }
+        // Whether a module changed is not asked: the buffer holds another grid
+        => CoverageSampler.Sample(transform, luminance, width, height, midpoint, dimension, dimension, modules);
 
     /// <summary>
     /// Decodes the sampled matrix, retrying once transposed (a mirrored capture) unless the first grid settled it.

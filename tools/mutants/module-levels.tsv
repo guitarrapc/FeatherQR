@@ -1,0 +1,46 @@
+# Planted faults for Standard QR's two re-reads of a failed grid (standardqr-decoder.md, module-space re-read): the nine samples of each
+# vector tier and the order they are added in, the sum that is no number, the pixels taken whole, the last step of a row, the dispatch, and
+# the calls. The interpolation and the coverage sampler's own faults are in coverage-sampler.tsv.
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/module-levels.tsv <out-dir> --filter "/*/*/ModuleLevelsParityTest/*"
+#
+ML-v128-step-u	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	columns + Vector128.Create(Step), row	columns + Vector128.Create(2 * Step), row
+ML-v128-step-v	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	Create(v + 0.5f + Step)	Create(v + 0.5f)
+ML-v128-row-centre	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	var row = Vector128.Create(v + 0.5f)	var row = Vector128.Create((float)v)
+ML-v128-swapped-axes	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	transform.Transform(columns, row, out x, out y)	transform.Transform(row, columns, out x, out y)
+ML-v128-step-absolute	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	        vy -= y;	
+ML-v128-order-of-samples	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	level += CoverageSampler.Interpolate(ref pixels, width, height, x + (float)i * ux + (float)j * vx, y + (float)i * uy + (float)j * vy)	level += CoverageSampler.Interpolate(ref pixels, width, height, x + (float)j * ux + (float)i * vx, y + (float)j * uy + (float)i * vy)
+ML-v128-nan-kept	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	 & Vector128.Equals(level, level).AsInt32()	
+ML-v128-not-rounded	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	level + Vector128.Create(0.5f)	level
+ML-v128-nearest-column-short	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	(float)(width - 1)	(float)(width - 2)
+ML-v128-nearest-row-short	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
+ML-v128-nearest-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	var sx = x + (float)i * ux + (float)j * vx	var sx = x + (float)i * vx
+ML-v128-polarity-lost	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	if (negative)	if (false)
+ML-v128-tail-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	column < dimension; column += 4	column + 4 <= dimension; column += 4
+ML-v128-tail-shifted	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	Math.Min(column, dimension - 4)	Math.Min(column, dimension - 5)
+ML-v256-step-u	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	columns + Vector256.Create(Step), row	columns + Vector256.Create(2 * Step), row
+ML-v256-step-v	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	Create(v + 0.5f + Step)	Create(v + 0.5f)
+ML-v256-row-centre	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	var row = Vector256.Create(v + 0.5f)	var row = Vector256.Create((float)v)
+ML-v256-swapped-axes	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	transform.Transform(columns, row, out x, out y)	transform.Transform(row, columns, out x, out y)
+ML-v256-step-absolute	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	        vy -= y;	
+ML-v256-order-of-samples	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	level += CoverageSampler.Interpolate(ref pixels, width, height, x + (float)i * ux + (float)j * vx, y + (float)i * uy + (float)j * vy)	level += CoverageSampler.Interpolate(ref pixels, width, height, x + (float)j * ux + (float)i * vx, y + (float)j * uy + (float)i * vy)
+ML-v256-nan-kept	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	 & Vector256.Equals(level, level).AsInt32()	
+ML-v256-not-rounded	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	level + Vector256.Create(0.5f)	level
+ML-v256-nearest-column-short	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	(float)(width - 1)	(float)(width - 2)
+ML-v256-nearest-row-short	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	(float)(height - 1)	(float)Math.Max(height - 2, 0)
+ML-v256-nearest-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	var sx = x + (float)i * ux + (float)j * vx	var sx = x + (float)i * vx
+ML-v256-polarity-lost	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	if (negative)	if (false)
+ML-v256-tail-dropped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	column < dimension; column += 8	column + 8 <= dimension; column += 8
+ML-v256-tail-shifted	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	Math.Min(column, dimension - 8)	Math.Min(column, dimension - 9)
+ML-v256-lanes-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector256.cs	(int)Unsafe.Add(ref pixels, high.GetElement(3))	(int)Unsafe.Add(ref pixels, low.GetElement(3))
+ML-v128-lanes-swapped	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.Vector128.cs	(int)Unsafe.Add(ref pixels, at.GetElement(3))	(int)Unsafe.Add(ref pixels, at.GetElement(2))
+ML-scalar-nan	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	float.IsNaN(level) ? 0 : (int)(level + 0.5f)	float.IsNaN(level) ? 1 : (int)(level + 0.5f)
+ML-dispatch-one-pixel-wide	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	width >= 2 && width	width >= 1 && width
+ML-dispatch-small-256	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	dimension >= 8	dimension >= 7
+ML-dispatch-small-128	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	dimension >= 4	dimension >= 3
+ML-dispatch-polarity-256	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, negative, levels)	ModuleLevelsVector256(luminance, width, height, transform, dimension, nearest, false, levels)
+ML-wiring-nearest	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	        ModuleLevels(luminance, width, height, transform, dimension, nearest, negative, levels);	        ModuleLevels(luminance, width, height, transform, dimension, false, negative, levels);
+ML-wiring-negative	src/FeatherQR/Internals/StandardQR/QRImageDecoder.ModuleSpace.cs	        ModuleLevels(luminance, width, height, transform, dimension, nearest, negative, levels);	        ModuleLevels(luminance, width, height, transform, dimension, nearest, false, levels);
+ML-coverage-midpoint	src/FeatherQR/Internals/StandardQR/QRImageDecoder.cs	CoverageSampler.Sample(transform, luminance, width, height, midpoint,	CoverageSampler.Sample(transform, luminance, width, height, (int)midpoint,
+ML-map-256-swapped	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector256.cs	=> Transform(u, v,	=> Transform(v, u,
+ML-map-128-swapped	src/FeatherQR/Internals/ImageDecoders/PerspectiveTransform.Vector128.cs	=> Transform(u, v,	=> Transform(v, u,
