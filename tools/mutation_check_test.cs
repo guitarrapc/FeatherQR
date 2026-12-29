@@ -91,6 +91,7 @@ try
     File.WriteAllText(Path.Combine(occupied, "B.result.json"), "{");
     Check("run: over a broken result in another case", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "b", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));
     Expect("run: the result has the case of its id", Directory.GetFiles(occupied).Any(f => Path.GetFileName(f) == "b.result.json"));
+    Expect("run: no temporary file is left", Directory.GetFiles(occupied).All(f => Path.GetExtension(f) is ".json" or ".log" or ".txt" or ".tsv" or ".csproj"));
     File.WriteAllText(Path.Combine(occupied, "BASE.result.json"), Result("BASE", "[]"));
     using (new FileStream(Path.Combine(occupied, "BASE.result.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         Check("run: --only, which writes no BASE, while another process holds it", 0, "BUILD FAILED", "run", mutants, occupied, "--only", "A", "--allow-dirty", "--project", Path.Combine(occupied, "project.csproj"));

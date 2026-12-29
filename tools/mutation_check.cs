@@ -227,9 +227,7 @@ static int Run(string mutantsPath, string outDir, string[] options)
         // a test whose result went missing without a crash (the framework caught what the fault broke) counts against BASE's total
         else if (baseTotal is { } expected && result.Built && !result.TimedOut && result.Total < expected && !result.Catches.Any(c => c.Source == Crash))
             result = result with { Catches = [.. result.Catches, new Catch("?", "?", $"{expected - result.Total} of BASE's {expected} tests reported no result", Missing)] };
-        var resultPath = Path.Combine(outDir, mutant.Id + ResultSuffix);
-        File.Delete(resultPath); // where file names ignore case, a file written over would keep the case of the name it had
-        File.WriteAllText(resultPath, JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        SaveResult(outDir, result);
         var methods = result.Catches.Select(c => $"{c.Class}.{c.Method}").Distinct().Count();
         var status = !result.Built ? "BUILD FAILED" : result.TimedOut ? "TIMED OUT" : result.Catches.Count == 0 ? "not caught" : $"caught by {methods} method{(methods == 1 ? "" : "s")}";
         var crashed = result.Catches.Count(c => c.Source == Crash);
@@ -239,6 +237,22 @@ static int Run(string mutantsPath, string outDir, string[] options)
             throw new ToolException("the unchanged suite must build and catch nothing; see the logs in " + outDir);
     }
     return 0;
+}
+
+// Moved into place once written, so that a run killed here leaves the result there was, whole. A file written over in place would also
+// keep the case of the name it had where file names ignore case, and the result would not be under its id's.
+static void SaveResult(string outDir, Result result)
+{
+    var temporary = Path.Combine(outDir, Path.GetRandomFileName());
+    try
+    {
+        File.WriteAllText(temporary, JsonSerializer.Serialize(result, ResultJson.Default.Result));
+        File.Move(temporary, Path.Combine(outDir, result.Id + ResultSuffix), overwrite: true);
+    }
+    finally
+    {
+        File.Delete(temporary);
+    }
 }
 
 static Result RunOne(Mutant mutant, int index, string project, string tfm, string dll, List<string> filters, string outDir, TimeSpan timeout)
@@ -534,6 +548,7 @@ static int Helper(string path)
 static List<Mutant> LoadMutants(string path)
 {
     var edits = new List<(string Id, Edit Edit)>();
+    var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     var lineNumber = 0;
     foreach (var line in File.ReadLines(path))
     {
@@ -550,8 +565,8 @@ static List<Mutant> LoadMutants(string path)
             throw new ToolException($"{path}:{lineNumber}: the id is {id.Length} characters long, and with {ResultSuffix} would pass the 255 a file name may have");
         if (id.Equals(Baseline, StringComparison.OrdinalIgnoreCase))
             throw new ToolException($"{path}:{lineNumber}: {Baseline} is the unchanged run's id");
-        if (edits.Find(e => e.Id != id && e.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).Id is { } other)
-            throw new ToolException($"{path}:{lineNumber}: the ids {other} and {id} differ only in case, and would name the same files on Windows and macOS");
+        if (!ids.TryAdd(id, id) && ids[id] != id)
+            throw new ToolException($"{path}:{lineNumber}: the ids {ids[id]} and {id} differ only in case, and would name the same files on Windows and macOS");
         edits.Add((parts[0], new Edit(parts[1].Replace('\\', '/'), parts[2], parts[3], lineNumber)));
     }
     return edits.GroupBy(e => e.Id).Select(g => new Mutant(g.Key, g.Select(e => e.Edit).ToList())).ToList();
@@ -568,7 +583,7 @@ static List<Result> LoadResults(string dir)
     var old = Directory.GetFiles(dir, "*.json").Where(f => !f.EndsWith(ResultSuffix, StringComparison.Ordinal) && !ids.Contains(Path.GetFileNameWithoutExtension(f)) && IsOldResult(f))
         .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
     if (old.Count > 0)
-        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, whatever its id, or run its fault again, under an id the mutants file takes");
+        throw new ToolException($"{dir} holds results named as before {ResultSuffix}: {Join(old)}; rename each <id>.json to <id>{ResultSuffix}, or, where that name is too long, run the faults again into a fresh directory");
     if (results.Count == 0)
         throw new ToolException($"no *{ResultSuffix} in {dir}; is it the <out-dir> of a `run`?");
     return results;
