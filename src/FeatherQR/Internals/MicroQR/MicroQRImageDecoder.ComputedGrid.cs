@@ -42,7 +42,7 @@ internal static partial class MicroQRImageDecoder
     /// A computed grid that lies on the symbol and did not read: its size in modules, 0 for none, the finder's centre on its plane, its two module vectors there, and its format word where that is known.
     /// </summary>
     /// <remarks>
-    /// It lies on the symbol when at least <see cref="MinConfirmedCornerAgreement"/> of its finder corner's 64 modules read as a finder's, its seed modules are <see cref="MinConfirmedModuleLength"/> pixels or longer,
+    /// It lies on the symbol when at least <see cref="MinConfirmedCornerAgreement"/> of its finder corner's 64 modules read as a finder's, its seed modules are <see cref="MinConfirmedModuleLength"/> pixels or longer (<see cref="MinFastConfirmedModuleLength"/> at the fast effort),
     /// and every boundary and edge its last timing walk measured lies within <see cref="MaxConfirmedTimingOffset"/> of a module of the grid.
     /// A symbol whose two timing patterns lost their last dark modules gives a grid of a smaller size that passes all of these. Its format word is the symbol's and names another size, so a grid whose word does (<see cref="MicroQRMatrixDecoder.FormatNamesAnotherSize"/>) is not confirmed.
     /// </remarks>
@@ -51,8 +51,11 @@ internal static partial class MicroQRImageDecoder
     /// <summary>The fewest of the finder corner's 64 modules that read as a finder's in a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const int MinConfirmedCornerAgreement = 60;
 
-    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
+    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>) at the standard effort, where the grid's format word narrows the search that follows.</summary>
     internal const double MinConfirmedModuleLength = 2.5;
+
+    /// <summary>The shortest seed module, in pixels, of a confirmed grid at the fast effort, where the grid ends the search. Shorter than the standard effort's, which is to lose no read to the narrowed search.</summary>
+    internal const double MinFastConfirmedModuleLength = 2.0;
 
     /// <summary>How far, in modules, a timing boundary or edge may lie off a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const double MaxConfirmedTimingOffset = 0.25;
@@ -65,7 +68,7 @@ internal static partial class MicroQRImageDecoder
     /// The search that follows tries frames of fixed shapes round the finder, and a symbol in perspective fits none of them where its far end lies a module off.
     /// The finder's sides carry that perspective, and the timing patterns carry it to the symbol's far end.
     /// <paramref name="outlineFound"/> is false when a side was not found from this seed frame, as with a pattern inside the quiet zone or a damaged ring, so another frame can be tried.
-    /// A grid that does not read leaves the search as it was.
+    /// A grid that does not read and is not confirmed leaves the search as it was. A confirmed one (<paramref name="confirmed"/>) ends the search at the fast effort, but for the grids round it, and at the standard effort narrows it to the grids that read its format word.
     /// </remarks>
     internal static DecodeStatus TryComputedGrid(
         in ImageView image,
@@ -162,7 +165,7 @@ internal static partial class MicroQRImageDecoder
                 return status;
             // This grid lies on the symbol, so its format word is the one the search's grids have to read
             if (confirmed.Size == 0 && !namesAnotherSize && cornerAgreement >= MinConfirmedCornerAgreement
-                && Math.Min(uLength, vLength) >= MinConfirmedModuleLength
+                && Math.Min(uLength, vLength) >= (image.Fast ? MinFastConfirmedModuleLength : MinConfirmedModuleLength)
                 && Math.Max(rowTiming.WorstOffset(), columnTiming.WorstOffset()) < MaxConfirmedTimingOffset)
             {
                 MapPlane(plane, 3.5, 3.5, out var middleX, out var middleY);

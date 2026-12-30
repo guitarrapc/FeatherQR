@@ -6,8 +6,14 @@
 MF-standard-too	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!image.Fast || confirmed.Size == 0)	if (confirmed.Size == 0)
 MF-never	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	if (confirmed.Size == 0 && !namesAnotherSize	if (false && confirmed.Size == 0 && !namesAnotherSize
 MF-search-goes-on	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.cs	if (!image.Fast || confirmed.Size == 0)	if (true || confirmed.Size == 0)
-MF-length-below	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.3;
-MF-length-above	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.7;
+MF-length-below	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.45;
+MF-length-above	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinConfirmedModuleLength = 2.5;	internal const double MinConfirmedModuleLength = 2.55;
+MF-fast-length-below	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinFastConfirmedModuleLength = 2.0;	internal const double MinFastConfirmedModuleLength = 1.95;
+MF-fast-length-above	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinFastConfirmedModuleLength = 2.0;	internal const double MinFastConfirmedModuleLength = 2.05;
+MF-fast-length-far-below	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MinFastConfirmedModuleLength = 2.0;	internal const double MinFastConfirmedModuleLength = 1.5;
+MF-length-past-not-from	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	>= (image.Fast ? MinFastConfirmedModuleLength : MinConfirmedModuleLength)	> (image.Fast ? MinFastConfirmedModuleLength : MinConfirmedModuleLength)
+MF-fast-length-at-standard	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	>= (image.Fast ? MinFastConfirmedModuleLength : MinConfirmedModuleLength)	>= MinFastConfirmedModuleLength
+MF-standard-length-at-fast	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	>= (image.Fast ? MinFastConfirmedModuleLength : MinConfirmedModuleLength)	>= MinConfirmedModuleLength
 MF-corner-59	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const int MinConfirmedCornerAgreement = 60;	internal const int MinConfirmedCornerAgreement = 59;
 MF-corner-61	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const int MinConfirmedCornerAgreement = 60;	internal const int MinConfirmedCornerAgreement = 61;
 MF-timing-not-asked	src/FeatherQR/Internals/MicroQR/MicroQRImageDecoder.ComputedGrid.cs	internal const double MaxConfirmedTimingOffset = 0.25;	internal const double MaxConfirmedTimingOffset = 10;
