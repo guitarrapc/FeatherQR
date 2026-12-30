@@ -15,8 +15,15 @@ public class ConcentricCentroidParityTest
     /// <summary>Every remainder of a vector step after none to three of them, and rows of a window on large modules.</summary>
     private static readonly int[] Lengths = [.. Enumerable.Range(0, 68), 255, 256, 257, 1000, 3000];
 
-    /// <summary>The light and dark levels a histogram can give, the least and the most apart among them.</summary>
-    private static readonly (int Light, int Dark)[] Levels = [(255, 0), (240, 20), (200, 100), (128, 127), (255, 254), (1, 0), (129, 1), (90, 60)];
+    /// <summary>
+    /// Light and dark levels. The first line holds levels a read can reach, from the most apart to the least, 32 (<see cref="GreyLevels"/> is off under it).
+    /// The second holds closer ones no read reaches, for the sums alone.
+    /// </summary>
+    private static readonly (int Light, int Dark)[] Levels =
+    [
+        (255, 0), (240, 20), (200, 100), (129, 1), (128, 96),
+        (90, 60), (128, 127), (255, 254), (1, 0),
+    ];
 
     [Test]
     [Arguments(Dispatch)]

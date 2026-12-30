@@ -88,7 +88,7 @@ internal static partial class ConcentricCentroid
     }
 
     /// <summary>Σ d and Σ d · i over the row, d = min(max(light − luminance, 0), range).</summary>
-    /// <remarks>Whole numbers, so the vector tier's sums are the scalar loop's. A window holds the square of a module's length in pixels, so on large modules this loop is a good part of a read.</remarks>
+    /// <remarks>Whole numbers, so the vector tier's sums are the scalar loop's. The pixels of a window grow with the square of a module's length, so on large modules this loop is a good part of a read.</remarks>
     internal static void SumRow(ReadOnlySpan<byte> row, int light, int range, out int weight, out int moment)
     {
 #if NET8_0_OR_GREATER

@@ -13,8 +13,8 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// The walk gives no answer off the image, on axes too short to sample, or when consecutive nearly dark steps suggest shadowed paper.
 /// </para>
 /// <para>
-/// A step is sampled a pixel apart, so its samples grow with the square of the module's length in pixels. They are counted only until the step's side of both shares is certain.
-/// Sampling a large module more sparsely is not done: a step's share often lies near a limit, and at 8 samples a module about one answer in a hundred changed.
+/// A step is sampled at most a pixel apart along both axes, so on large modules its samples grow with the square of the module's length in pixels. They are counted only until the step's side of both shares is certain.
+/// A large module is not sampled more sparsely, because a step whose share lies near a limit could then change the answer.
 /// </para>
 /// </remarks>
 internal static class FinderExtentProbe
@@ -64,7 +64,7 @@ internal static class FinderExtentProbe
         if (alongLength < 0.5f || acrossLength < 0.5f)
             return false;
 
-        // A pixel apart along and across, two and fourteen samples a step at least
+        // At most a pixel apart along and across, two and fourteen samples a step at least
         var alongStep = Math.Min(1f / alongLength, 0.25f);
         var acrossStep = Math.Min(1f / acrossLength, 0.5f);
         // Every line across the band has its samples at the same offsets from its middle
