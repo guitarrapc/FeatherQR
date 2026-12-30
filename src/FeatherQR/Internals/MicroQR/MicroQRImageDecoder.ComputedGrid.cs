@@ -51,8 +51,11 @@ internal static partial class MicroQRImageDecoder
     /// <summary>The fewest of the finder corner's 64 modules that read as a finder's in a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const int MinConfirmedCornerAgreement = 60;
 
-    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
-    internal const double MinConfirmedModuleLength = 2.5;
+    /// <summary>
+    /// The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>).
+    /// From here up a grid that passes the other tests lay on its symbol in every render measured. Under 1.7 px intact symbols scaled up bilinearly gave grids that passed them and did not read.
+    /// </summary>
+    internal const double MinConfirmedModuleLength = 2.0;
 
     /// <summary>How far, in modules, a timing boundary or edge may lie off a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const double MaxConfirmedTimingOffset = 0.25;

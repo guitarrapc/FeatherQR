@@ -485,8 +485,9 @@ public class MicroQRComputedGridTest
 
     /// <summary>Under <see cref="MicroQRImageDecoder.MinConfirmedModuleLength"/> pixels a module no grid is confirmed.</summary>
     [Test]
-    [Arguments(2.4f, false)]
-    [Arguments(2.6f, true)]
+    [Arguments(1.9f, false)]
+    [Arguments(2.1f, true)]
+    [Arguments(2.4f, true)]
     [Arguments(4f, true)]
     public async Task DamagedSymbol_IsConfirmed_OnlyFromTheModuleLengthUp(float pixelsPerModule, bool confirms)
     {
@@ -496,6 +497,25 @@ public class MicroQRComputedGridTest
 
         await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
         await Assert.That(confirmed.Size).IsEqualTo(confirms ? size : 0);
+    }
+
+    /// <summary>
+    /// Why the module length is no lower: an intact symbol scaled up bilinearly to under two pixels a module can give a computed grid that passes the other tests and does not read,
+    /// and the search that goes on reads it. These read at the fast effort, and did not with a grid confirmed from 1.5 px.
+    /// </summary>
+    [Test]
+    [Arguments("Z6hmMguv", MicroQRVersion.M3, MicroQREccLevel.L, 1.53f)]
+    [Arguments("3067", MicroQRVersion.M1, MicroQREccLevel.ErrorDetectionOnly, 1.66f)]
+    public async Task IntactSymbol_UnderTheConfirmedModuleLength_ReadsAtTheFastEffort(string text, MicroQRVersion version, MicroQREccLevel level, float pixelsPerModule)
+    {
+        var data = MicroQRCodeGenerator.Create(text, level, new MicroQRCodeGeneratorOptions { QuietZoneSize = 2, Version = version });
+        var (luminance, width, height) = BilinearUpscaleRenderer.Render((row, column) => data[row, column], data.Size, data.Size, pixelsPerModule);
+        var destination = new char[64];
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(luminance, width, height, destination, out var written, out _, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(read).IsTrue();
+        await Assert.That(new string(destination, 0, written)).IsEqualTo(text);
     }
 
     /// <summary>A grid is confirmed with <see cref="MicroQRImageDecoder.MinConfirmedCornerAgreement"/> of its finder corner's 64 modules reading as a finder's, and not with one fewer.</summary>
