@@ -22,7 +22,7 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -38,7 +38,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="text">Decoded text, or an empty string when decoding fails.</param>
         /// <param name="info">What the attempt found: status, version, level, mask and corrections, and on success where the symbol sits in the image (Corners).</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -80,7 +80,7 @@ public static class MicroQRCodeDecoderExtensions
         /// <param name="bitmap">The bitmap to scan.</param>
         /// <param name="bytes">The decoded bytes, or an empty array when decoding fails.</param>
         /// <param name="info">What the attempt to read the bytes found, in the fields <see cref="TryDecode(SKBitmap, out string, out MicroQRCodeDecodeInfo, in ImageDecodeOptions)"/> reports.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns><c>true</c> when a Micro QR code was found and decoded.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -131,7 +131,7 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <param name="cancellationToken">Stops the call before the decode and during the reads.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -154,7 +154,7 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns>The result in every case. On a failure <see cref="MicroQRCodeDecodeResult.Success"/> is <c>false</c> and <see cref="MicroQRCodeDecodeInfo.Status"/> says why.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>
@@ -172,7 +172,7 @@ public static class MicroQRCodeDecoderExtensions
         /// Reads the bitmap's luminance as <see cref="MicroQRCodeDecoder.DecodeImageSymbols(ReadOnlySpan{byte}, int, int, in ImageDecodeOptions, CancellationToken)"/> reads it: each symbol that decodes, once, in the order found.
         /// </remarks>
         /// <param name="bitmap">The bitmap to scan.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bitmap"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="bitmap"/> has no pixels and is a size the read searches.</exception>
@@ -193,7 +193,7 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <param name="cancellationToken">Stops the call before the decode, during the reads, and between the candidates the search tries.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
@@ -214,7 +214,7 @@ public static class MicroQRCodeDecoderExtensions
         /// </remarks>
         /// <param name="image">The encoded image, read from its position to its end. Left open afterwards.</param>
         /// <param name="limits">The most bytes the read takes from the stream, and the most pixels the image's header may declare. <c>null</c> for <see cref="ImageStreamReadLimits.Default"/>.</param>
-        /// <param name="options">Optional settings for the decode. Micro QR reads the same at every <see cref="ImageDecodeOptions.Effort"/>.</param>
+        /// <param name="options">Optional settings for the decode. At <see cref="ImageDecodeEffort.Fast"/> the search of a finder ends with the grids around a computed grid that lies on the symbol and does not read.</param>
         /// <returns>The symbols read, an empty array when there is none.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="image"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="image"/> is not readable.</exception>

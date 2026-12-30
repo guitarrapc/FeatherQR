@@ -511,6 +511,73 @@ public class MicroQRComputedGridTest
     }
 
     /// <summary>
+    /// A grid whose seed modules are exactly an effort's length is confirmed, and one a float under it is not. The seed is given outright:
+    /// the frame measured off a photograph drawn at 2.5 px a module is a few millionths of a pixel longer, so that render does not ask the length itself.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task DamagedSymbol_WithSeedModulesOfExactlyTheEffortsLength_IsConfirmed_AndNotAFloatUnderIt(bool fast)
+    {
+        var length = (float)(fast ? MicroQRImageDecoder.MinFastConfirmedModuleLength : MicroQRImageDecoder.MinConfirmedModuleLength);
+        var photograph = Damaged(length, 0f, 0f, out var size);
+
+        var at = ConfirmedFromSeed(photograph, size, fast, length);
+        var under = ConfirmedFromSeed(photograph, size, fast, MathF.BitDecrement(length));
+
+        await Assert.That(at.Size).IsEqualTo(size);
+        await Assert.That(under.Size).IsEqualTo(0);
+    }
+
+    // The grid confirmed from a seed frame along the image axes with modules of exactly this length, at the finder's drawn centre
+    private static MicroQRImageDecoder.ConfirmedGrid ConfirmedFromSeed(CameraRenderer.Photograph photograph, int size, bool fast, float length)
+    {
+        var (centreX, centreY, _, _, _, _) = DrawnFinderFrame(photograph, turn: 0);
+        var threshold = Binarizer.ComputeOtsuThreshold(photograph.Luminance, out var grey);
+        var image = new ImageView(photograph.Luminance, photograph.Width, photograph.Height, threshold, grey, fast);
+        var centre = new FinderPattern { X = (float)centreX, Y = (float)centreY, ModuleSize = length, Count = 1 };
+        var best = new SearchResult<MicroQRCodeDecodeInfo>(ReportRule.Furthest, default);
+        MicroQRImageDecoder.TryComputedGrid(image, centre, length, 0f, 0f, length, new byte[size * size + 64 * 64], new char[64], out _, out _, ref best, out _, out var confirmed);
+        return confirmed;
+    }
+
+    /// <summary>
+    /// The symbol a review found when the standard effort confirmed grids from 2 px too: an intact M2 symbol turned 75° in light perspective, drawn at 1.98 px a module with hard edges.
+    /// Its finder gives seed modules over 2 px, its computed grid passes the tests and does not read, and the search narrowed to that grid's format word does not read it either. The search as it is reads it.
+    /// </summary>
+    [Test]
+    public async Task IntactTurnedSymbol_UnderTheStandardModuleLength_IsReadAtTheStandardEffort()
+    {
+        const string Text = "123456";
+        const int Side = 64;
+        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.L, new MicroQRCodeGeneratorOptions { Version = MicroQRVersion.M2, QuietZoneSize = 0 });
+        var pixels = new byte[Side * Side];
+        var angle = Math.PI * 75 / 180;
+        var cos = Math.Cos(angle) / 1.98;
+        var sin = Math.Sin(angle) / 1.98;
+        for (var y = 0; y < Side; y++)
+        {
+            for (var x = 0; x < Side; x++)
+            {
+                double u = x - 31.5, v = y - 31.5;
+                var w = 1 - (u * cos + v * sin) * 0.012;
+                u /= w;
+                v /= w;
+                var column = (int)Math.Floor(u * cos + v * sin + 6.5);
+                var row = (int)Math.Floor(-u * sin + v * cos + 6.5);
+                var dark = (uint)column < (uint)data.Size && (uint)row < (uint)data.Size && data[row, column];
+                pixels[y * Side + x] = dark ? (byte)0 : (byte)255;
+            }
+        }
+        var destination = new char[64];
+
+        var read = MicroQRCodeDecoder.TryDecodeImage(pixels, Side, Side, destination, out var written, out _);
+
+        await Assert.That(read).IsTrue();
+        await Assert.That(new string(destination, 0, written)).IsEqualTo(Text);
+    }
+
+    /// <summary>
     /// What the fast effort's shorter length gives up: on bowed paper photographed at a tilt, under 2.5 px a module, the computed plane can pass the tests and neither it nor a grid round it read,
     /// while the search reads the symbol. The standard effort does not confirm a grid that short, so its search runs as it did.
     /// </summary>

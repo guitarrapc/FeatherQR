@@ -51,7 +51,7 @@ internal static partial class MicroQRImageDecoder
     /// <summary>The fewest of the finder corner's 64 modules that read as a finder's in a confirmed grid (<see cref="ConfirmedGrid"/>).</summary>
     internal const int MinConfirmedCornerAgreement = 60;
 
-    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>) at the standard effort, where the grid's format word narrows the search that follows.</summary>
+    /// <summary>The shortest seed module, in pixels, of a confirmed grid (<see cref="ConfirmedGrid"/>) at the standard effort, where the grid's format word, when it is known, narrows the search that follows.</summary>
     internal const double MinConfirmedModuleLength = 2.5;
 
     /// <summary>The shortest seed module, in pixels, of a confirmed grid at the fast effort, where the grid ends the search. Shorter than the standard effort's, which is to lose no read to the narrowed search.</summary>
@@ -68,7 +68,7 @@ internal static partial class MicroQRImageDecoder
     /// The search that follows tries frames of fixed shapes round the finder, and a symbol in perspective fits none of them where its far end lies a module off.
     /// The finder's sides carry that perspective, and the timing patterns carry it to the symbol's far end.
     /// <paramref name="outlineFound"/> is false when a side was not found from this seed frame, as with a pattern inside the quiet zone or a damaged ring, so another frame can be tried.
-    /// A grid that does not read and is not confirmed leaves the search as it was. A confirmed one (<paramref name="confirmed"/>) ends the search at the fast effort, but for the grids round it, and at the standard effort narrows it to the grids that read its format word.
+    /// A grid that does not read and is not confirmed leaves the search as it was. A confirmed one (<paramref name="confirmed"/>) ends the search at the fast effort, but for the grids round it, and at the standard effort, when its format is known (<see cref="MicroQRKnownFormat"/>), narrows it to the grids that read its format word. One whose format is not known leaves the standard effort's search as it was, and the grids round it are tried after.
     /// </remarks>
     internal static DecodeStatus TryComputedGrid(
         in ImageView image,
