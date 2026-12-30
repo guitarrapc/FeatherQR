@@ -1,0 +1,23 @@
+# Planted faults for the two loops whose time grew with the square of a module's length in pixels: the extent probe that stops counting a step
+# once its shares are certain (FinderExtentProbe.cs), and the row sums of a pattern's centre in vectors (ConcentricCentroid.Vector128.cs).
+#
+#   dotnet run tools/mutation_check.cs -- run tools/mutants/large-module-cost.tsv <out-dir> --filter "/*/*/(FinderExtentProbeParityTest|ConcentricCentroidParityTest)/*"
+#
+LM-extent-decided-at-dark	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	(dark >= darkFrom && dark + left < shadedFrom)	(dark >= darkFrom)
+LM-extent-light-one-early	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	dark + left < darkFrom ||	dark + left <= darkFrom ||
+LM-extent-shaded-one-early	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	dark + left < shadedFrom)	dark + left <= shadedFrom)
+LM-extent-shaded-one-late	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	var shaded = dark >= shadedFrom;	var shaded = dark > shadedFrom;
+LM-extent-dark-one-late	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	if (dark < darkFrom)	if (dark <= darkFrom)
+LM-extent-fewest-estimate-only	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	while (count / (float)total < share)	while (count < 0)
+LM-extent-left-not-counted	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	left -= count;	left -= piece;
+LM-extent-last-piece-dropped	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	for (var done = 0; done < acrossCount &&	for (var done = 0; done + piece <= acrossCount &&
+LM-extent-pieces-start-over	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	across = FillOffsets(across, acrossStep	across = FillOffsets(firstAcross, acrossStep
+LM-extent-pieces-not-refilled	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	if (!inOnePiece)	if (!inOnePiece && done == 0)
+LM-extent-corner-not-held	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	IsOn(center + lastAlong + firstAcross, size) && IsOn(center + lastAlong + lastAcross, size)	IsOn(center + lastAlong + firstAcross, size)
+LM-extent-shaded-kept-over-light	src/FeatherQR/Internals/ImageDecoders/FinderExtentProbe.cs	            previousShaded = shaded;	            previousShaded |= shaded;
+LM-centroid-steps-off-by-one	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	((steps - 1) * weighed	(steps * weighed
+LM-centroid-weights-added-first	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	            weightsOfSteps += weights;␤            weights += weightLow + weightHigh;	            weights += weightLow + weightHigh;␤            weightsOfSteps += weights;
+LM-centroid-range-not-capped	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	Vector128.Min(Vector128.Max(lights, pixel) - pixel, ranges)	Vector128.Max(lights, pixel) - pixel
+LM-centroid-rest-from-its-own-start	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	restMoment + restWeight * i	restMoment
+LM-centroid-lane-seven-twice	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	(ushort)8, 9, 10, 11, 12, 13, 14, 15	(ushort)7, 9, 10, 11, 12, 13, 14, 15
+LM-centroid-step-past-the-row	src/FeatherQR/Internals/ImageDecoders/ConcentricCentroid.Vector128.cs	i <= row.Length - Vector128<byte>.Count	i <= row.Length

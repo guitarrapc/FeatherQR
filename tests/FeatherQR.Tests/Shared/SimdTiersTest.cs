@@ -42,6 +42,7 @@ public class SimdTiersTest
         ["FinderAxisSweep"] = ["ImageDecoders/FinderAxisEstimator.cs", "ImageDecoders/VectorCast.Simd.cs"],
         ["PerspectiveGridSampler"] = ["ImageDecoders/PerspectiveGridSampler.cs", "ImageDecoders/VectorCast.Simd.cs"],
         ["CoverageSampler"] = ["ImageDecoders/CoverageSampler.cs", "ImageDecoders/VectorCast.Simd.cs"],
+        ["ConcentricCentroid"] = ["ImageDecoders/ConcentricCentroid.cs"],
         ["PngStartMarks"] = ["ImageWriters/PngEncoder.cs", "ImageWriters/PngEncoder.Vector128.cs", "ImageWriters/PngEncoder.Vector256.cs"],
         ["ModulePlacerExpandBits"] = ["StandardQR/ModulePlacer.ExpandBits.cs"],
         ["ModulePlacerMaskCode"] = ["StandardQR/ModulePlacer.Masking.cs", "StandardQR/ModulePlacer.Masking.Simd.cs"],
