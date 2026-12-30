@@ -1,3 +1,7 @@
+#if NET8_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
+
 namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
@@ -8,7 +12,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 /// The centroid weighs every pixel by the share of it that is dark, so an edge that lands inside a pixel moves the centre by the share it covers.
 /// The window is square along the symbol's axes and ends inside the light ring round the centre square, so the pixels at its edge are light and weigh nothing wherever the edge falls.
 /// </remarks>
-internal static class ConcentricCentroid
+internal static partial class ConcentricCentroid
 {
     /// <summary>The second pass centres the window on the square: below 1.6 px/module the light ring is under two pixels wide and a window off centre takes in more of the dark ring on one side.</summary>
     private const int Passes = 2;
@@ -84,7 +88,21 @@ internal static class ConcentricCentroid
     }
 
     /// <summary>Σ d and Σ d · i over the row, d = min(max(light − luminance, 0), range).</summary>
+    /// <remarks>Whole numbers, so the vector tier's sums are the scalar loop's. The pixels of a window grow with the square of a module's length, so on large modules this loop is a good part of a read.</remarks>
     internal static void SumRow(ReadOnlySpan<byte> row, int light, int range, out int weight, out int moment)
+    {
+#if NET8_0_OR_GREATER
+        if (Vector128.IsHardwareAccelerated && row.Length >= Vector128<byte>.Count)
+        {
+            SumRowVector128(row, light, range, out weight, out moment);
+            return;
+        }
+#endif
+        SumRowScalar(row, light, range, out weight, out moment);
+    }
+
+    /// <summary>Scalar tier: <see cref="SumRow"/> a pixel at a time, which also ends every row of the vector tier.</summary>
+    internal static void SumRowScalar(ReadOnlySpan<byte> row, int light, int range, out int weight, out int moment)
     {
         weight = 0;
         moment = 0;

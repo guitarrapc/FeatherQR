@@ -323,6 +323,11 @@ internal static partial class TierTiming
         new("kernel/LuminanceHalver-740-scalar", () => Halver(740, 740, scalar: true)),
         new("kernel/LuminanceHalver-12mp", () => Halver(3024, 4032, scalar: false)),
         new("kernel/LuminanceHalver-12mp-scalar", () => Halver(3024, 4032, scalar: true)),
+        // The rows of the window a finder's centre is weighed in, on modules of 8 and 80 px
+        new("kernel/ConcentricCentroid-8px", () => CentroidRows(32, scalar: false)),
+        new("kernel/ConcentricCentroid-8px-scalar", () => CentroidRows(32, scalar: true)),
+        new("kernel/ConcentricCentroid-80px", () => CentroidRows(320, scalar: false)),
+        new("kernel/ConcentricCentroid-80px-scalar", () => CentroidRows(320, scalar: true)),
         new("kernel/LocalBinarizer", () => LocalBinarize(scalar: false)),
         new("kernel/LocalBinarizer-scalar", () => LocalBinarize(scalar: true)),
         new("kernel/FinderRowMask-v40", () => FinderRows(Crisp(Large(), 3f), FinderRowKernel.MaskWalk)),
@@ -963,6 +968,27 @@ internal static partial class TierTiming
                 LuminanceHalver.Halve(source, width, height, destination);
                 return destination[1];
             };
+    }
+
+    /// <summary>A window <paramref name="side"/> pixels each way of a noise image, summed a row at a time.</summary>
+    private static Func<int> CentroidRows(int side, bool scalar)
+    {
+        var window = Noise(side, side).Luminance;
+        return () =>
+        {
+            var total = 0;
+            for (var y = 0; y < side; y++)
+            {
+                var row = window.AsSpan(y * side, side);
+                int weight, moment;
+                if (scalar)
+                    ConcentricCentroid.SumRowScalar(row, 200, 150, out weight, out moment);
+                else
+                    ConcentricCentroid.SumRow(row, 200, 150, out weight, out moment);
+                total += weight ^ moment;
+            }
+            return total;
+        };
     }
 
     private static Func<int> LocalBinarize(bool scalar)

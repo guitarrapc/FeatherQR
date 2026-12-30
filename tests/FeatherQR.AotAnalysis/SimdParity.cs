@@ -46,6 +46,7 @@ internal static class SimdParity
         failures += Report("TextAnalyzer", TextAnalyzerMismatches);
         failures += Report("Binarizer histogram", HistogramMismatches);
         failures += Report("LuminanceHalver", HalverMismatches);
+        failures += Report("ConcentricCentroid.SumRow", CentroidRowMismatches);
         failures += Report("LocalBinarizer", LocalBinarizerMismatches);
         failures += Report("LuminanceConverter", LuminanceMismatches);
         failures += Report("LuminanceConverter, three bytes a pixel", LuminanceRgb24Mismatches);
@@ -837,6 +838,26 @@ internal static class SimdParity
                 tier(buffer, width, height, buffer);
                 if (!buffer.AsSpan(0, expected.Length).SequenceEqual(expected))
                     mismatches.Add($"{name} {width}x{height} in place");
+            }
+        }
+        return mismatches;
+    }
+
+    /// <summary>The row sums of a pattern's centre in vectors against the scalar form, over every remainder of a step and rows as long as a window on large modules.</summary>
+    private static List<string> CentroidRowMismatches()
+    {
+        var mismatches = new List<string>();
+        var random = new Random(20261230);
+        foreach (var length in Enumerable.Range(0, 50).Concat([255, 256, 257, 1000, 3000]))
+        {
+            var row = new byte[length];
+            foreach (var (light, dark) in new[] { (255, 0), (200, 100), (128, 127), (1, 0) })
+            {
+                random.NextBytes(row);
+                ConcentricCentroid.SumRowScalar(row, light, light - dark, out var weight, out var moment);
+                ConcentricCentroid.SumRowVector128(row, light, light - dark, out var vectorWeight, out var vectorMoment);
+                if (weight != vectorWeight || moment != vectorMoment)
+                    mismatches.Add($"{length} pixels, {light}/{dark}");
             }
         }
         return mismatches;

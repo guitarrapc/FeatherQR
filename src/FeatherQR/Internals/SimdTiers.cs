@@ -216,6 +216,8 @@ internal static class SimdTiers
         new("PerspectiveGridSampler", (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
         // CoverageSampler.Sample: a grid read again by coverage (every symbology), each module interpolated between four pixels. The 128-bit tier also takes grids too narrow for the 256-bit one, whose rows it finishes where four columns or fewer are left. Coordinates are converted as RmQRSubFinderLattice's.
         new("CoverageSampler", (SimdTier.Avx2, Isa.Vector256 && Isa.Avx2), (SimdTier.Vector256, Isa.Vector256), (SimdTier.Sse2, Isa.Vector128 && Isa.Sse2), (SimdTier.PackedSimd, Isa.Vector128 && Isa.PackedSimd), (SimdTier.Vector128, Isa.Vector128)),
+        // ConcentricCentroid.SumRow: the darkness of a row of the window a finder's centre is weighed in, and its moment, in whole numbers.
+        new("ConcentricCentroid", (SimdTier.Vector128, Isa.Vector128)),
         // PngEncoder.MarkStarts: the PNG writer's match-start marks, each byte of a scanline compared with the one before it and with the scanline above, 32 positions a compare on 256-bit vectors and 16 on 128-bit ones, each compare's sign bits gathered into the word.
         new("PngStartMarks", (SimdTier.Vector256, Isa.Vector256), (SimdTier.Vector128, Isa.Vector128)),
 
@@ -314,6 +316,8 @@ internal static class SimdTiers
         new("FinderAxisSweep",         [Sse2],          [Sse2],               [Vector128],          [PackedSimd]),
         new("PerspectiveGridSampler",  [Sse2],          [Vector256],          [Vector128],          [PackedSimd]),
         new("CoverageSampler",         [Sse2],          [Avx2],               [Vector128],          [PackedSimd]),
+        // x64 with AVX2 keeps the 128-bit tier: the rows are a few modules long, so on most images a 256-bit step would take one or two of them
+        new("ConcentricCentroid",      [Vector128],     [Vector128],          [Vector128],          [Vector128]),
         new("PngStartMarks",           [Vector128],     [Vector256],          [Vector128],          [Vector128]),
 
         // ---- Standard QR ----
