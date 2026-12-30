@@ -483,20 +483,53 @@ public class MicroQRComputedGridTest
         await Assert.That(confirmed.Size).IsEqualTo(0);
     }
 
-    /// <summary>Under <see cref="MicroQRImageDecoder.MinConfirmedModuleLength"/> pixels a module no grid is confirmed.</summary>
+    /// <summary>
+    /// A grid is confirmed from <see cref="MicroQRImageDecoder.MinConfirmedModuleLength"/> pixels a module, and at the fast effort from <see cref="MicroQRImageDecoder.MinFastConfirmedModuleLength"/>.
+    /// The standard effort keeps the longer length because a confirmed grid's format word narrows its search, and under it that search has read symbols the narrowed one does not.
+    /// </summary>
     [Test]
-    [Arguments(1.9f, false)]
-    [Arguments(2.1f, true)]
-    [Arguments(2.4f, true)]
-    [Arguments(4f, true)]
-    public async Task DamagedSymbol_IsConfirmed_OnlyFromTheModuleLengthUp(float pixelsPerModule, bool confirms)
+    [Arguments(1.9f, true, false)]
+    [Arguments(1.97f, true, false)]
+    [Arguments(2f, true, true)]
+    [Arguments(2.1f, true, true)]
+    [Arguments(2.4f, true, true)]
+    [Arguments(4f, true, true)]
+    [Arguments(2f, false, false)]
+    [Arguments(2.4f, false, false)]
+    [Arguments(2.47f, false, false)]
+    [Arguments(2.5f, false, true)]
+    [Arguments(2.6f, false, true)]
+    [Arguments(4f, false, true)]
+    public async Task DamagedSymbol_IsConfirmed_OnlyFromTheEffortsModuleLengthUp(float pixelsPerModule, bool fast, bool confirms)
     {
         var photograph = Damaged(pixelsPerModule, 0f, 0f, out var size);
 
-        var confirmed = Confirmed(photograph, size, fast: true, out var status);
+        var confirmed = Confirmed(photograph, size, fast, out var status);
 
         await Assert.That(status).IsNotEqualTo(DecodeStatus.Success);
         await Assert.That(confirmed.Size).IsEqualTo(confirms ? size : 0);
+    }
+
+    /// <summary>
+    /// What the fast effort's shorter length gives up: on bowed paper photographed at a tilt, under 2.5 px a module, the computed plane can pass the tests and neither it nor a grid round it read,
+    /// while the search reads the symbol. The standard effort does not confirm a grid that short, so its search runs as it did.
+    /// </summary>
+    [Test]
+    public async Task BowedTiltedSymbol_UnderTheStandardModuleLength_IsReadAtTheStandardEffort_AndNotAtTheFastEffort()
+    {
+        const string Text = "31970675021377";
+        var data = MicroQRCodeGenerator.Create(Text, MicroQREccLevel.Q, new MicroQRCodeGeneratorOptions { QuietZoneSize = 0, Version = MicroQRVersion.M4 });
+        var photograph = CameraRenderer.Render((row, column) => data[row, column], data.Size, data.Size, 3, new CameraRenderer.Shot(2.496f, 33.7f, 269.1f, 31.6f, BowModules: 1.08f, BlurSigma: 0.14f));
+        var destination = new char[64];
+
+        var standard = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, destination, out var written, out _);
+        var text = new string(destination, 0, written);
+        var fast = MicroQRCodeDecoder.TryDecodeImage(photograph.Luminance, photograph.Width, photograph.Height, destination, out _, out var fastInfo, new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast });
+
+        await Assert.That(standard).IsTrue();
+        await Assert.That(text).IsEqualTo(Text);
+        await Assert.That(fast).IsFalse();
+        await Assert.That(fastInfo.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
     }
 
     /// <summary>
