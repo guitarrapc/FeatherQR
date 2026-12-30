@@ -2,6 +2,7 @@ namespace FeatherQR.Internals.ImageDecoders;
 
 /// <summary>
 /// A search of one reading that read nothing, by its arguments: the two points it starts from, the frame's axes, the version and the decodes it had left.
+/// It keeps what the search left: the decodes, and whether it met a grid that is the symbol's own and did not read (<see cref="SearchResult{TInfo}.SymbolsGridFailed"/>).
 /// </summary>
 /// <remarks>
 /// A search's grids depend on these and the reading alone, so the same arguments again would fail again, having spent as many decodes.
@@ -25,16 +26,20 @@ internal readonly struct FailedSearch(float fromX, float fromY, float uX, float 
     private readonly int _version = version;
     private readonly int _attempts = attempts;
     private readonly int _left;
+    private readonly bool _metSymbolsGrid;
 
-    private FailedSearch(in FailedSearch search, int left)
+    private FailedSearch(in FailedSearch search, int left, bool metSymbolsGrid)
         : this(search._fromX, search._fromY, search._uX, search._uY, search._vX, search._vY, search._toX, search._toY, search._version, search._attempts)
-        => _left = left;
+    {
+        _left = left;
+        _metSymbolsGrid = metSymbolsGrid;
+    }
 
     /// <summary>Whether a search is kept here. None starts with no decode left, so an entry of an empty room is none's.</summary>
     public bool IsKept => _attempts != 0;
 
-    /// <summary>Whether <paramref name="room"/> holds this search, and the decodes it left.</summary>
-    public bool IsIn(ReadOnlySpan<FailedSearch> room, out int left)
+    /// <summary>Whether <paramref name="room"/> holds this search, and what it left: the decodes, and whether it met the symbol's own grid.</summary>
+    public bool IsIn(ReadOnlySpan<FailedSearch> room, out int left, out bool metSymbolsGrid)
     {
         foreach (ref readonly var kept in room)
         {
@@ -44,19 +49,21 @@ internal readonly struct FailedSearch(float fromX, float fromY, float uX, float 
                 && kept._toX == _toX && kept._toY == _toY)
             {
                 left = kept._left;
+                metSymbolsGrid = kept._metSymbolsGrid;
                 return true;
             }
         }
         left = 0;
+        metSymbolsGrid = false;
         return false;
     }
 
-    /// <summary>Keeps this search, which left <paramref name="left"/> decodes, in <paramref name="room"/>, in place of the oldest once full.</summary>
-    public void KeepIn(Span<FailedSearch> room, int left)
+    /// <summary>Keeps this search, which left <paramref name="left"/> decodes and met the symbol's own grid or not, in <paramref name="room"/>, in place of the oldest once full.</summary>
+    public void KeepIn(Span<FailedSearch> room, int left, bool metSymbolsGrid)
     {
         if (room.IsEmpty)
             return;
         room.Slice(0, room.Length - 1).CopyTo(room.Slice(1));
-        room[0] = new FailedSearch(this, left);
+        room[0] = new FailedSearch(this, left, metSymbolsGrid);
     }
 }

@@ -425,7 +425,7 @@ internal static partial class MicroQRImageDecoder
                     if (standard.IsStandardFinder(image))
                         return best.Report(out charsWritten, out info);
 
-                    // A caller that tries the candidate as another symbology too has that decode run here, before the search. A symbol it reads is no Micro QR symbol, and this search is what its finder would cost
+                    // A caller that tries the candidate as another symbology too has that decode run here, before the search. A candidate it settles, by a read or by its own symbol's grid that does not read, is no Micro QR symbol, and this search is what its finder would cost
                     if (standard.IsSettledByAnother(image))
                         return best.Report(out charsWritten, out info);
 

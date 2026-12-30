@@ -630,6 +630,31 @@ public class MicroQRComputedGridTest
         await Assert.That(fastInfo.Status).IsEqualTo(DecodeStatus.DataUncorrectable);
     }
 
+    /// <summary>
+    /// The read of every symbology gives the effort to Micro QR's decode: the symbol <see cref="SymbolDamagedPastItsLevel_ReadByTheSearch_IsNotReadAtTheFastEffort"/> draws is read at the standard effort and not at the fast one, by each of its entries.
+    /// </summary>
+    [Test]
+    public async Task SymbolDamagedPastItsLevel_ReadByTheSearch_IsNotReadByTheReadOfEverySymbologyAtTheFastEffort()
+    {
+        var (drawn, size) = Inverted("HELLO WORLD", 3, seed: 3);
+        var photograph = CameraRenderer.Render((row, column) => drawn[row * size + column] != 0, size, size, QuietZone, new CameraRenderer.Shot(4f, 0f, 45f, 0f, BlurSigma: 0.5f));
+        var (luminance, width, height) = (photograph.Luminance, photograph.Width, photograph.Height);
+        var fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };
+
+        var standard = SymbolDecoder.DecodeImageSymbols(luminance, width, height);
+        await Assert.That(standard.Length).IsEqualTo(1);
+        await Assert.That(standard[0].Symbology).IsEqualTo(Symbology.MicroQR);
+        await Assert.That(standard[0].Text).IsEqualTo("HELLO WORLD");
+        await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, width, height, new SymbolDecodeResult[2])).IsEqualTo(1);
+        await Assert.That(SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height).Length).IsEqualTo(1);
+        await Assert.That(SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[2])).IsEqualTo(1);
+
+        await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, width, height, fast).Length).IsEqualTo(0);
+        await Assert.That(SymbolDecoder.DecodeImageSymbols(luminance, width, height, new SymbolDecodeResult[2], fast)).IsEqualTo(0);
+        await Assert.That(SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, fast).Length).IsEqualTo(0);
+        await Assert.That(SymbolDecoder.DecodeImageSymbolsBytes(luminance, width, height, new SymbolDecodeBytesResult[2], fast)).IsEqualTo(0);
+    }
+
     /// <summary>A plane through four points is exact, and fitted to more it stays within their scatter.</summary>
     [Test]
     public async Task FitPlane_ThroughFourPoints_MapsThemExactly()

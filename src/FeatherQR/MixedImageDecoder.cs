@@ -23,6 +23,8 @@ namespace FeatherQR;
 /// </para>
 /// <para>
 /// Standard QR reads at the standard effort, whatever the caller's: each finder of a QR code a faster read missed would be decoded as a Micro QR and an rMQR candidate, which takes longer than the stages the faster read leaves out.
+/// Micro QR and rMQR read at the caller's effort, as their own readers do: at the fast one each ends a candidate at a grid that is the symbol's and does not read, where most of the time of an image that does not read goes.
+/// A candidate rMQR ends so is ended for Micro QR too, whose search is the rest of that time.
 /// </para>
 /// <para>
 /// The results are in that order: Standard QR's first reads, then Micro QR's and rMQR's as found, then the codes Standard QR's second read adds.
@@ -42,7 +44,7 @@ internal static class MixedImageDecoder
     /// <remarks>Nothing but the texts is allocated.</remarks>
     /// <returns>How many symbols were written.</returns>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check, the symbols read so far left in <paramref name="symbols"/>.</exception>
-    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> symbols, CancellationToken cancellationToken = default)
+    internal static int DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, Span<SymbolDecodeResult> symbols, bool fast = false, CancellationToken cancellationToken = default)
     {
         if (symbols.IsEmpty || !ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return 0;
@@ -63,7 +65,7 @@ internal static class MixedImageDecoder
             if (count == symbols.Length)
                 return count;
 
-            var decoder = new SingleFinderDecoder(rented, count, rentedHistogram);
+            var decoder = new SingleFinderDecoder(rented, count, rentedHistogram, fast);
             var single = CandidateScan.DecodeSymbols<SingleFinderDecoder, SingleFinderInfo, SymbolDecodeResult>(ref decoder, luminance, width, height, symbols.Slice(count), shared, cancellationToken);
             var read = count + single;
             if (single == 0 || read == symbols.Length)
@@ -113,10 +115,10 @@ internal static class MixedImageDecoder
     }
 
     /// <summary>
-    /// Decodes every symbol of a grayscale image, of any of the three symbologies, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{SymbolDecodeResult}, CancellationToken)"/> does with room for all of them.
+    /// Decodes every symbol of a grayscale image, of any of the three symbologies, as <see cref="DecodeSymbols(ReadOnlySpan{byte}, int, int, Span{SymbolDecodeResult}, bool, CancellationToken)"/> does with room for all of them.
     /// </summary>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, at the next check.</exception>
-    internal static SymbolDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, CancellationToken cancellationToken = default)
+    internal static SymbolDecodeResult[] DecodeSymbols(ReadOnlySpan<byte> luminance, int width, int height, bool fast = false, CancellationToken cancellationToken = default)
     {
         if (!ImageDimensions.TryGetPixelCount(width, height, out var pixelCount) || luminance.Length < pixelCount)
             return [];
@@ -133,7 +135,7 @@ internal static class MixedImageDecoder
             Binarizer.FillHistogram(luminance, histogram);
             var shared = rows.Over();
             var standardCount = QRImageDecoder.DecodeSymbolsBeside(luminance, width, height, histogram, ref standard, seeded: 0, ref shared, cancellationToken);
-            var decoder = new SingleFinderDecoder(standard, standardCount, rentedHistogram);
+            var decoder = new SingleFinderDecoder(standard, standardCount, rentedHistogram, fast);
             var singleCount = CandidateScan.DecodeSymbols<SingleFinderDecoder, SingleFinderInfo, SymbolDecodeResult>(ref decoder, luminance, width, height, ref single, shared, cancellationToken);
             var read = standardCount + singleCount;
             if (read == 0)
@@ -209,16 +211,17 @@ internal static class MixedImageDecoder
     /// <remarks>
     /// <para>
     /// Micro QR's search is the most a candidate costs, and an rMQR symbol's finder spends it in full before rMQR reads the symbol at once. A Micro QR symbol reads before its search nearly always, so it does not wait for rMQR's decode.
-    /// Every stage of both decoders still runs at a candidate neither reads, each once, so no read is given up: rMQR's decode is moved ahead of Micro QR's search (<see cref="StandardFinderJudge.GiveTurn"/>), not put in its place.
+    /// At the standard effort every stage of both decoders still runs at a candidate neither reads, each once, so no read is given up: rMQR's decode is moved ahead of Micro QR's search (<see cref="StandardFinderJudge.GiveTurn"/>), not put in its place.
     /// A candidate that reads as an rMQR symbol and, through Micro QR's search, as a Micro QR one is returned as the rMQR symbol. One of the two is a misread, and Micro QR's search is where its misreads come from.
     /// </para>
     /// <para>
     /// Where Micro QR's decode ends before its search, at a read or with no grid to search from, rMQR's decode follows it.
     /// </para>
     /// </remarks>
-    private readonly unsafe struct SingleFinderDecoder(QRCodeDecodeResult[] standard, int standardCount, int[] histogram) : ISymbolsDecoder<SingleFinderInfo, SymbolDecodeResult>
+    private readonly unsafe struct SingleFinderDecoder(QRCodeDecodeResult[] standard, int standardCount, int[] histogram, bool fast) : ISymbolsDecoder<SingleFinderInfo, SymbolDecodeResult>
     {
-        public bool Fast => false;
+        /// <summary>The caller's effort, which Micro QR's and rMQR's decodes of a candidate take as their own readers give it to them.</summary>
+        public bool Fast => _fast;
 
         public ThreeFinderSymbolTest? StandardFinders => StandardQRFinders.AreSymbolFinders;
 
@@ -232,6 +235,7 @@ internal static class MixedImageDecoder
         private readonly QRCodeDecodeResult[] _standard = standard;
         private readonly int _standardCount = standardCount;
         private readonly int[] _histogram = histogram;
+        private readonly bool _fast = fast;
 
         /// <summary>One buffer serves both: a decoder's text matters only when it reads, and the candidate ends there.</summary>
         public int MaxChars => Math.Max(Micro.MaxChars, Rmqr.MaxChars);
@@ -306,14 +310,17 @@ internal static class MixedImageDecoder
             return result.Report(out charsWritten, out info);
         }
 
-        /// <summary>rMQR's decode of the candidate of <paramref name="state"/>, an <see cref="RmqrDecode"/>. True when it read a symbol.</summary>
+        /// <summary>
+        /// rMQR's decode of the candidate of <paramref name="state"/>, an <see cref="RmqrDecode"/>. True when it read a symbol,
+        /// or ended its own search at a grid that is an rMQR symbol's and does not read, which it does at the fast effort: the finder is that symbol's, and Micro QR's search of it would find nothing.
+        /// </summary>
         private static bool TakeRmqrTurn(in ImageView image, nint state, ref StandardFinderJudge standard)
         {
             ref var rmqr = ref *(RmqrDecode*)state;
             var result = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, Rmqr.NotDetected);
             rmqr.Status = Rmqr.DecodeCandidate(image, rmqr.Candidate, new Span<byte>(rmqr.Modules, Rmqr.ModuleBufferLength), new Span<char>(rmqr.Chars, rmqr.CharsLength), out rmqr.CharsWritten, out rmqr.Info, ref result, ref standard);
             rmqr.Decoded = true;
-            return AttemptStatus.IsTerminal(rmqr.Status);
+            return AttemptStatus.IsTerminal(rmqr.Status) || result.SymbolsGridFailed;
         }
 
         private bool IsInsideStandardQR(in FinderPattern candidate)

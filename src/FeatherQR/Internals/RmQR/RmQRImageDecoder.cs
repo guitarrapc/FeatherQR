@@ -762,7 +762,7 @@ internal static partial class RmQRImageDecoder
     /// Bounded search over the projective denominator coefficients.
     /// For every pair, the finder→sub-finder correspondence determines the finder-local Jacobian scale and rotation in closed form (a homography maps the grid line through both centers to the image line through both centers, and only the scale along it depends on the coefficients).
     /// </summary>
-    private static DecodeStatus TryPerspectiveVariants(
+    internal static DecodeStatus TryPerspectiveVariants(
         in ImageView image,
         in FinderPattern candidate,
         float uX,
@@ -784,14 +784,19 @@ internal static partial class RmQRImageDecoder
     {
         // The sweep can bring a candidate whose frames are an earlier one's, to the bit. Its search failed at its data at best, as the grid that opened this one did, so the result stands as it is
         var repeat = new FailedSearch(candidate.X, candidate.Y, uX, uY, vX, vY, observedX, observedY, (int)version, attemptsRemaining);
-        if (repeat.IsIn(image.FailedSearches, out var decodesLeft))
+        if (repeat.IsIn(image.FailedSearches, out var decodesLeft, out var metSymbolsGrid))
         {
             attemptsRemaining = decodesLeft;
+            // What the search said of the candidate is its result as the decodes left are: a caller ends the candidate on it
+            if (metSymbolsGrid)
+                best.GridIsTheSymbols();
             charsWritten = 0;
             info = best.Info;
             return best.Status;
         }
 
+        // The search is kept as what it found itself. A candidate that met its symbol's grid before it comes with the decodes that grid left, and so does one that spent the rest
+        var metSymbolsGridBefore = best.SymbolsGridFailed;
         Span<float> storage = stackalloc float[PerspectiveSearch.StorageLength];
         var search = new PerspectiveSearch(candidate, uX, uY, version, observedX, observedY, storage);
         Span<float> columns = stackalloc float[EdgeTimingRows.MaxColumns];
@@ -830,7 +835,7 @@ internal static partial class RmQRImageDecoder
             }
         }
 
-        repeat.KeepIn(image.FailedSearches, attemptsRemaining);
+        repeat.KeepIn(image.FailedSearches, attemptsRemaining, !metSymbolsGridBefore && best.SymbolsGridFailed);
         charsWritten = 0;
         info = best.Info;
         return best.Status;
@@ -872,7 +877,10 @@ internal static partial class RmQRImageDecoder
         if (image.Fast && status == DecodeStatus.DataUncorrectable && attemptsRemaining > DecodesLeftAfterConfirmedGrid
             && IsSymbolsGrid(gridModules, transform, symbolWidth, symbolHeight)
             && FixedEdgesLieOnGrid(image, transform, symbolWidth, symbolHeight))
+        {
             attemptsRemaining = DecodesLeftAfterConfirmedGrid;
+            best.GridIsTheSymbols();
+        }
         return status;
     }
 

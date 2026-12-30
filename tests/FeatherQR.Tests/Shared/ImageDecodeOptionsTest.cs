@@ -6,7 +6,8 @@ namespace FeatherQR.Tests;
 
 /// <summary>
 /// <see cref="ImageDecodeOptions"/>: the default is the standard effort, and the fast effort leaves out Standard QR's scan of the rows the strided scan skipped and its dim-region rule, keeping every pass.
-/// Micro QR, rMQR and the read of every symbology read the same at either effort.
+/// Micro QR and rMQR run the same passes at either effort, and at the fast one end a candidate at a grid that is the symbol's and does not read, which their own tests hold (<see cref="MicroQRComputedGridTest"/>, <see cref="RmQRConfirmedGridTest"/>).
+/// The read of every symbology reads Standard QR at the standard effort at either effort, and gives Micro QR and rMQR the caller's.
 /// </summary>
 public class ImageDecodeOptionsTest
 {
@@ -345,6 +346,25 @@ public class ImageDecodeOptionsTest
         await Assert.That(fastText).IsEqualTo(standardText);
         await Assert.That(fastInfo).IsEqualTo(standardInfo);
         await Assert.That(fastSymbols.Length).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// Symbols that read at once read the same at either effort in the read of every symbology: the fast effort leaves out only what comes after a grid that does not read.
+    /// </summary>
+    [Test]
+    [Arguments(MixedSymbolsDecodeTest.Mix.AllThree, 3, 2, 0f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.MicroAndRmQR, 2, 2, 0f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.AllThree, 3, 1, 20f)]
+    [Arguments(MixedSymbolsDecodeTest.Mix.StandardAndRmQR, 2, 1, 0f)]
+    public async Task Symbols_ASheetOfSymbologies_ReadsTheSameAtFast(MixedSymbolsDecodeTest.Mix mix, int across, int down, float degrees)
+    {
+        var (luminance, width, height) = MixedSymbolsDecodeTest.RenderGrid(mix, across, down, degrees);
+
+        var standard = SymbolDecoder.DecodeImageSymbols(luminance, width, height).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+        var fast = SymbolDecoder.DecodeImageSymbols(luminance, width, height, Fast).Select(s => (s.Symbology, s.Text, s.Corners)).ToArray();
+
+        await Assert.That(standard.Length).IsEqualTo(across * down);
+        await Assert.That(fast).IsEquivalentTo(standard, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>

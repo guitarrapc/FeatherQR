@@ -573,8 +573,8 @@ public class CandidateScanTest
             var kept = 0;
             foreach (var search in image.FailedSearches)
                 kept += search.IsKept ? 1 : 0;
-            seen.Add(new RoomSeen(reading, image.FailedSearches.Length, kept, Search(seen.Count).IsIn(image.FailedSearches, out _)));
-            Search(seen.Count).KeepIn(image.FailedSearches, 0);
+            seen.Add(new RoomSeen(reading, image.FailedSearches.Length, kept, Search(seen.Count).IsIn(image.FailedSearches, out _, out _)));
+            Search(seen.Count).KeepIn(image.FailedSearches, 0, false);
             info = new ScriptedInfo(seen.Count, DecodeStatus.DataUncorrectable, default);
             charsWritten = 0;
             result.Other(DecodeStatus.DataUncorrectable, 0, info);

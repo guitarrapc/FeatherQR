@@ -24,6 +24,10 @@ public class RmQRConfirmedGridTest
     /// The grid lies <paramref name="shiftAlong"/> modules along the rows and <paramref name="shiftAcross"/> across them off the drawn symbol, and the read is at <see cref="ImageDecodeEffort.Fast"/> unless <paramref name="fast"/> is false.
     /// </summary>
     private static DecodeStatus Attempt(Data data, int fixedFlipped, float pixelsPerModule, bool formatDamaged, ref int left, bool fast = true, float shiftAlong = 0f, float shiftAcross = 0f)
+        => Attempt(data, fixedFlipped, pixelsPerModule, formatDamaged, ref left, out _, fast, shiftAlong, shiftAcross);
+
+    /// <summary>The same, with whether the search's result says the grid was the symbol's own and did not read (<see cref="SearchResult{TInfo}.SymbolsGridFailed"/>).</summary>
+    private static DecodeStatus Attempt(Data data, int fixedFlipped, float pixelsPerModule, bool formatDamaged, ref int left, out bool symbolsGridFailed, bool fast = true, float shiftAlong = 0f, float shiftAcross = 0f)
     {
         var symbol = RmQRCodeDecoderImageTest.Create("RMQR IMAGE 123", RmQREccLevel.M, Version);
         var (columns, rows) = (symbol.Width - 2 * QuietZone, symbol.Height - 2 * QuietZone);
@@ -72,7 +76,9 @@ public class RmQRConfirmedGridTest
         var transform = PerspectiveTransform.FromCoefficients(pixelsPerModule, 0, (QuietZone + shiftAlong) * pixelsPerModule, 0, pixelsPerModule, (QuietZone + shiftAcross) * pixelsPerModule, 0, 0, 1);
         var image = new ImageView(luminance, width, height, threshold, grey, fast);
         var best = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, default);
-        return RmQRImageDecoder.Attempt(image, transform, columns, rows, pixelsPerModule, new byte[columns * rows], new char[64], out _, out _, ref best, ref left);
+        var status = RmQRImageDecoder.Attempt(image, transform, columns, rows, pixelsPerModule, new byte[columns * rows], new char[64], out _, out _, ref best, ref left);
+        symbolsGridFailed = best.SymbolsGridFailed;
+        return status;
     }
 
     /// <summary>The most fixed modules a grid may differ in and still be the symbol's: one in twenty.</summary>
@@ -107,6 +113,43 @@ public class RmQRConfirmedGridTest
         await Assert.That((atStatus, pastStatus)).IsEqualTo((DecodeStatus.DataUncorrectable, DecodeStatus.DataUncorrectable));
         await Assert.That(at).IsEqualTo(RmQRImageDecoder.DecodesLeftAfterConfirmedGrid);
         await Assert.That(past).IsEqualTo(Budget - 1).Because("a grid whose fixed modules differ past the bound is charged its decode and nothing more");
+    }
+
+    /// <summary>
+    /// The search's result says when a grid ended the candidate as the symbol's own (<see cref="SearchResult{TInfo}.SymbolsGridFailed"/>), which the read of every symbology ends Micro QR's search of the finder on.
+    /// It says so exactly where the candidate ends: not at the standard effort, at intact data, at damaged format information, under the module length, or off the fixed edges.
+    /// </summary>
+    [Test]
+    public async Task SymbolsGridFailed_IsSaid_ExactlyWhereTheCandidateEnds()
+    {
+        var left = Budget;
+        Attempt(Data.Damaged, 0, 4f, formatDamaged: false, ref left, out var ends);
+        await Assert.That(left).IsEqualTo(RmQRImageDecoder.DecodesLeftAfterConfirmedGrid).Because("premise: the candidate ends");
+        await Assert.That(ends).IsTrue();
+
+        left = Budget;
+        Attempt(Data.Damaged, 0, 4f, formatDamaged: false, ref left, out var atStandard, fast: false);
+        await Assert.That(atStandard).IsFalse();
+
+        left = Budget;
+        Attempt(Data.Intact, 0, 4f, formatDamaged: false, ref left, out var intact);
+        await Assert.That(intact).IsFalse();
+
+        left = Budget;
+        Attempt(Data.Damaged, 0, 4f, formatDamaged: true, ref left, out var formatDamaged);
+        await Assert.That(formatDamaged).IsFalse();
+
+        left = Budget;
+        Attempt(Data.Damaged, 0, 1.5f, formatDamaged: false, ref left, out var small);
+        await Assert.That(small).IsFalse();
+
+        left = Budget;
+        Attempt(Data.Damaged, 0, 4f, formatDamaged: false, ref left, out var offTheEdges, shiftAlong: 0.3f);
+        await Assert.That(offTheEdges).IsFalse();
+
+        left = Budget;
+        Attempt(Data.Damaged, MostDiffering() + 1, 4f, formatDamaged: false, ref left, out var differing);
+        await Assert.That(differing).IsFalse();
     }
 
     /// <summary>Under <see cref="RmQRImageDecoder.MinConfirmedModuleLength"/> a pixel a module the same grid sampled again can read, so the candidate keeps its budget.</summary>

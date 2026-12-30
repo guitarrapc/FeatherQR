@@ -10,7 +10,7 @@ internal delegate bool ThreeFinderSymbolTest(in ImageView image, ReadOnlySpan<Fi
 
 /// <summary>
 /// Another decoder's decode of a candidate, taken where the decoder that has the candidate is about to start the search that costs it most (<see cref="StandardFinderJudge.IsSettledByAnother(in ImageView)"/>).
-/// True when it settled the candidate: it read a symbol there, so the search has nothing left to find.
+/// True when it settled the candidate, so that the search has nothing left to find: it read a symbol there, or it ended its own search at a grid that is its symbol's and does not read (<see cref="SearchResult{TInfo}.SymbolsGridFailed"/>), which a decoder does at the fast effort.
 /// </summary>
 /// <remarks>
 /// <paramref name="state"/> is the address of the caller's own, on its stack: the turn is a static method, so giving it allocates nothing.

@@ -22,10 +22,10 @@ PS-timing-last-column	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.PerspectiveS
 PS-timing-v128-tail	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	TimingRowsAgreeScalar(image, rows, transform, i, mismatches)	TimingRowsAgreeScalar(image, rows, transform, i)
 PS-timing-v128-bound	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	if (mismatches > rows.MaxMismatches)	if (mismatches >= rows.MaxMismatches)
 PS-timing-v128-one-row	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	var gridY = side == 0 ? 0.5f : rows.BottomRow;	var gridY = 0.5f;
-PS-repeat-searched	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	        repeat.KeepIn(image.FailedSearches, attemptsRemaining);␤	
+PS-repeat-searched	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.cs	        repeat.KeepIn(image.FailedSearches, attemptsRemaining, best.SymbolsGridFailed);␤	
 PS-repeat-any-budget	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	if (kept._attempts == _attempts && kept._version	if (kept._attempts != 0 && kept._version
 PS-repeat-other-end	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	                && kept._toX == _toX && kept._toY == _toY)	)
-PS-repeat-newest-dropped	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	room[0] = new FailedSearch(this, left);	room[room.Length - 1] = new FailedSearch(this, left);
+PS-repeat-newest-dropped	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	room[0] = new FailedSearch(this, left, metSymbolsGrid);	room[room.Length - 1] = new FailedSearch(this, left, metSymbolsGrid);
 PS-repeat-spends-nothing	src/FeatherQR/Internals/ImageDecoders/FailedSearch.cs	left = kept._left;	left = kept._left + 1;
 PS-v128-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector128.cs	                dark &= (Vector128.Equals(x, x) & Vector128.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	                var missM
 PS-v256-no-number-dark	src/FeatherQR/Internals/RmQR/RmQRImageDecoder.Vector256.cs	                dark &= (Vector256.Equals(x, x) & Vector256.Equals(y, y)).ExtractMostSignificantBits();␤                var missM	                var missM

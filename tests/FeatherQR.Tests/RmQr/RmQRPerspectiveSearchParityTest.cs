@@ -313,16 +313,17 @@ public class RmQRPerspectiveSearchParityTest
         }
 
         var room = new FailedSearch[FailedSearch.Kept];
-        await Assert.That(Search(-1).IsIn(room, out _)).IsFalse();
-        Search(-1).KeepIn(room, 17);
-        await Assert.That(Search(-1).IsIn(room, out var left)).IsTrue();
+        await Assert.That(Search(-1).IsIn(room, out _, out _)).IsFalse();
+        Search(-1).KeepIn(room, 17, true);
+        await Assert.That(Search(-1).IsIn(room, out var left, out var met)).IsTrue();
+        await Assert.That(met).IsTrue();
         await Assert.That(left).IsEqualTo(17);
         for (var field = 0; field < Fields; field++)
-            await Assert.That(Search(field).IsIn(room, out _)).IsFalse().Because($"argument {field}");
+            await Assert.That(Search(field).IsIn(room, out _, out _)).IsFalse().Because($"argument {field}");
 
         // No room, nothing kept
-        await Assert.That(Search(-1).IsIn(default, out _)).IsFalse();
-        Search(-1).KeepIn(default, 1);
+        await Assert.That(Search(-1).IsIn(default, out _, out _)).IsFalse();
+        Search(-1).KeepIn(default, 1, false);
     }
 
     /// <summary>A full room drops the oldest search.</summary>
@@ -332,20 +333,95 @@ public class RmQRPerspectiveSearchParityTest
         FailedSearch Search(int n) => new(n, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 5, 200);
         var room = new FailedSearch[FailedSearch.Kept];
         for (var n = 0; n <= FailedSearch.Kept; n++)
-            Search(n).KeepIn(room, n);
-        await Assert.That(Search(0).IsIn(room, out _)).IsFalse();
+            Search(n).KeepIn(room, n, n % 2 == 1);
+        await Assert.That(Search(0).IsIn(room, out _, out _)).IsFalse();
         for (var n = 1; n <= FailedSearch.Kept; n++)
         {
-            await Assert.That(Search(n).IsIn(room, out var left)).IsTrue().Because($"search {n}");
+            await Assert.That(Search(n).IsIn(room, out var left, out var met)).IsTrue().Because($"search {n}");
+            await Assert.That(met).IsEqualTo(n % 2 == 1).Because($"search {n}");
             await Assert.That(left).IsEqualTo(n);
         }
     }
 
+    /// <summary>
+    /// At the fast effort a search can be where the symbol's own grid is first met, and the candidate ends there for a caller that tries it as another symbology too (<see cref="SearchResult{TInfo}.SymbolsGridFailed"/>).
+    /// A candidate that repeats that search skips it, and says of the grid what the search it skipped said.
+    /// </summary>
+    [Test]
+    public async Task Candidate_RepeatingAFailedSearch_SaysWhatItSaidOfTheSymbolsGrid()
+    {
+        var (luminance, width, height, finder) = DamagedSymbol(3.2619073f, 3.9838216f, 0.12782556f);
+        var first = GridsOf(luminance, width, height, finder);
+        await Assert.That(first.Kept).IsGreaterThan(0).Because("the premise: the candidate opens the perspective search");
+        await Assert.That(first.Said.Last()).IsTrue().Because("the premise: the symbol's own grid is met");
+        await Assert.That(GridsOf(luminance, width, height, finder, searches: false).Said.Last()).IsTrue().Because("the same with no room for failed searches");
+
+        var again = finder;
+        again.ModuleSize += 0.0000002f;
+        again.Count++;
+        var alone = GridsOf(luminance, width, height, again);
+        await Assert.That(alone.Said.Last()).IsTrue().Because("the premise: the second candidate meets the grid by itself");
+
+        var both = GridsOf(luminance, width, height, finder, again);
+        await Assert.That(both.Kept).IsEqualTo(first.Kept).Because("the premise: the second candidate's search is a repeat");
+        await Assert.That(both.Said).IsEquivalentTo(new[] { true, true }, CollectionOrdering.Matching);
+    }
+
+    /// <summary>
+    /// A candidate can come to the search with its symbol's grid already met, and one decode left. Another comes to the same search with one left because it spent the rest.
+    /// The search is kept as what it found itself, so the second is not said to have met a grid it never did.
+    /// </summary>
+    [Test]
+    public async Task Candidate_RepeatingASearchOfOneThatMetTheSymbolsGridBeforeIt_IsNotSaidToHaveMetIt()
+    {
+        var room = new FailedSearch[FailedSearch.Kept];
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: true)).IsTrue().Because("the candidate keeps what it knew before the search");
+        await Assert.That(room.Count(search => search.IsKept)).IsEqualTo(1).Because("the premise: the search failed and is kept");
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: false)).IsFalse();
+        await Assert.That(room.Count(search => search.IsKept)).IsEqualTo(1).Because("the premise: the second search is a repeat");
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: true)).IsTrue().Because("a repeat takes nothing from what the candidate knew");
+    }
+
+    // Whether a candidate says its symbol's grid was met after a perspective search that finds nothing, entered at the fast effort with one decode left
+    private static bool SearchWithOneDecodeLeft(FailedSearch[] room, bool metBefore)
+    {
+        const int Width = 200, Height = 60;
+        var luminance = Enumerable.Repeat((byte)255, Width * Height).ToArray();
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var image = new ImageView(luminance, Width, Height, threshold, grey, fast: true).WithFailedSearches(room);
+        var best = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, new RmQRImageDecoder.CandidateDecoder(true).NotDetected);
+        if (metBefore)
+            best.GridIsTheSymbols();
+        var left = RmQRImageDecoder.DecodesLeftAfterConfirmedGrid;
+        RmQRImageDecoder.TryPerspectiveVariants(image, new FinderPattern { X = 20, Y = 30, ModuleSize = 4 }, 4, 0, 0, 4, RmQRVersion.R7x43, 43, 7, 0.5f, 170, 30,
+            new byte[RmQRImageDecoder.MaxModules], new char[64], out _, out _, ref best, ref left);
+        return best.SymbolsGridFailed;
+    }
+
+    // Whether each finder's decode at the fast effort says a grid was the symbol's own and did not read, and the searches the reading holds after them
+    private static (bool[] Said, int Kept) GridsOf(byte[] luminance, int width, int height, FinderPattern finder, FinderPattern? second = null, bool searches = true)
+    {
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var room = new FailedSearch[searches ? FailedSearch.Kept : 0];
+        var image = new ImageView(luminance, width, height, threshold, grey, fast: true).WithFailedSearches(room);
+        var decoder = new RmQRImageDecoder.CandidateDecoder(true);
+        FinderPattern[] finders = second is { } other ? [finder, other] : [finder];
+        var said = new bool[finders.Length];
+        for (var i = 0; i < finders.Length; i++)
+        {
+            var result = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, decoder.NotDetected);
+            var judge = new StandardFinderJudge(finders, finders[i], null, false);
+            decoder.DecodeCandidate(image, finders[i], new byte[RmQRImageDecoder.MaxModules], new char[600], out _, out _, ref result, ref judge);
+            said[i] = result.SymbolsGridFailed;
+        }
+        return (said, room.Count(search => search.IsKept));
+    }
+
     // An R7x43 whose data is damaged past correction, drawn with grey edges, and the finder candidate at its finder
-    private static (byte[] Luminance, int Width, int Height, FinderPattern Finder) DamagedSymbol()
+    private static (byte[] Luminance, int Width, int Height, FinderPattern Finder) DamagedSymbol(float pixelsPerModule = 5.2f, float degrees = 0f, float keystone = 0f)
     {
         var data = RmQRCodeGenerator.Create("12345", RmQREccLevel.M, new RmQRCodeGeneratorOptions { Version = RmQRVersion.R7x43, QuietZoneSize = 0 });
-        var (luminance, width, height) = SupersampledRenderer.Render((r, c) => data[r, c] ^ (r is > 0 and < 6 && c is > 11 and < 35 && (r * 7 + c * 5) % 4 == 0), data.Width, data.Height, 5.2f, 0f);
+        var (luminance, width, height) = SupersampledRenderer.Render((r, c) => data[r, c] ^ (r is > 0 and < 6 && c is > 11 and < 35 && (r * 7 + c * 5) % 4 == 0), data.Width, data.Height, pixelsPerModule, degrees, keystone);
         var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
         var candidates = new FinderPattern[FinderPatternFinder.MaxFinderCandidates];
         var found = FinderPatternFinder.FindCandidatesFullSweep(luminance, width, height, threshold, candidates, grey);
