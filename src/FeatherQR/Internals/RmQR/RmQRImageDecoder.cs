@@ -762,7 +762,7 @@ internal static partial class RmQRImageDecoder
     /// Bounded search over the projective denominator coefficients.
     /// For every pair, the finder→sub-finder correspondence determines the finder-local Jacobian scale and rotation in closed form (a homography maps the grid line through both centers to the image line through both centers, and only the scale along it depends on the coefficients).
     /// </summary>
-    private static DecodeStatus TryPerspectiveVariants(
+    internal static DecodeStatus TryPerspectiveVariants(
         in ImageView image,
         in FinderPattern candidate,
         float uX,
@@ -795,6 +795,8 @@ internal static partial class RmQRImageDecoder
             return best.Status;
         }
 
+        // The search is kept as what it found itself. A candidate that met its symbol's grid before it comes with the decodes that grid left, and so does one that spent the rest
+        var metSymbolsGridBefore = best.SymbolsGridFailed;
         Span<float> storage = stackalloc float[PerspectiveSearch.StorageLength];
         var search = new PerspectiveSearch(candidate, uX, uY, version, observedX, observedY, storage);
         Span<float> columns = stackalloc float[EdgeTimingRows.MaxColumns];
@@ -833,8 +835,7 @@ internal static partial class RmQRImageDecoder
             }
         }
 
-        // The decodes it had left name the search, and a candidate that met its symbol's grid before the search has one left, so the repeat met it too
-        repeat.KeepIn(image.FailedSearches, attemptsRemaining, best.SymbolsGridFailed);
+        repeat.KeepIn(image.FailedSearches, attemptsRemaining, !metSymbolsGridBefore && best.SymbolsGridFailed);
         charsWritten = 0;
         info = best.Info;
         return best.Status;

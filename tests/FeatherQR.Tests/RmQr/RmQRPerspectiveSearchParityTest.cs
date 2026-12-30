@@ -367,6 +367,37 @@ public class RmQRPerspectiveSearchParityTest
         await Assert.That(both.Said).IsEquivalentTo(new[] { true, true }, CollectionOrdering.Matching);
     }
 
+    /// <summary>
+    /// A candidate can come to the search with its symbol's grid already met, and one decode left. Another comes to the same search with one left because it spent the rest.
+    /// The search is kept as what it found itself, so the second is not said to have met a grid it never did.
+    /// </summary>
+    [Test]
+    public async Task Candidate_RepeatingASearchOfOneThatMetTheSymbolsGridBeforeIt_IsNotSaidToHaveMetIt()
+    {
+        var room = new FailedSearch[FailedSearch.Kept];
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: true)).IsTrue().Because("the candidate keeps what it knew before the search");
+        await Assert.That(room.Count(search => search.IsKept)).IsEqualTo(1).Because("the premise: the search failed and is kept");
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: false)).IsFalse();
+        await Assert.That(room.Count(search => search.IsKept)).IsEqualTo(1).Because("the premise: the second search is a repeat");
+        await Assert.That(SearchWithOneDecodeLeft(room, metBefore: true)).IsTrue().Because("a repeat takes nothing from what the candidate knew");
+    }
+
+    // Whether a candidate says its symbol's grid was met after a perspective search that finds nothing, entered at the fast effort with one decode left
+    private static bool SearchWithOneDecodeLeft(FailedSearch[] room, bool metBefore)
+    {
+        const int Width = 200, Height = 60;
+        var luminance = Enumerable.Repeat((byte)255, Width * Height).ToArray();
+        var threshold = Binarizer.ComputeOtsuThreshold(luminance, out var grey);
+        var image = new ImageView(luminance, Width, Height, threshold, grey, fast: true).WithFailedSearches(room);
+        var best = new SearchResult<RmQRCodeDecodeInfo>(ReportRule.Furthest, new RmQRImageDecoder.CandidateDecoder(true).NotDetected);
+        if (metBefore)
+            best.GridIsTheSymbols();
+        var left = RmQRImageDecoder.DecodesLeftAfterConfirmedGrid;
+        RmQRImageDecoder.TryPerspectiveVariants(image, new FinderPattern { X = 20, Y = 30, ModuleSize = 4 }, 4, 0, 0, 4, RmQRVersion.R7x43, 43, 7, 0.5f, 170, 30,
+            new byte[RmQRImageDecoder.MaxModules], new char[64], out _, out _, ref best, ref left);
+        return best.SymbolsGridFailed;
+    }
+
     // Whether each finder's decode at the fast effort says a grid was the symbol's own and did not read, and the searches the reading holds after them
     private static (bool[] Said, int Kept) GridsOf(byte[] luminance, int width, int height, FinderPattern finder, FinderPattern? second = null, bool searches = true)
     {
