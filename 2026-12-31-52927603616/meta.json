@@ -1,0 +1,41 @@
+{
+  "dir": "2026-12-31-52927603616",
+  "date": "2026-12-31",
+  "runId": 52927603616,
+  "url": "https://github.com/guitarrapc/FeatherQR/actions/runs/52927603616",
+  "branch": "claude/project-thread-m3onk1",
+  "commit": "35b1da7be90a2e571b3df2fcea8b06ccc33d42fb",
+  "featherqr": "2.0.0-rc.3",
+  "archs": [
+    {
+      "arch": "linux-arm64",
+      "cpu": "Neoverse-N2",
+      "kernel": "7.0.0-1020-azure",
+      "runtime": ".NET 10.0.16 linux-arm64",
+      "image": "sha256:f24c11033de454d2e9f85c8eaef330be495e0bbd947710d6970dc364e584ad4b",
+      "featherqr": "2.0.0-rc.3",
+      "entries": 33,
+      "clis": 23,
+      "reports": [
+        "accuracy.md",
+        "cold.md",
+        "run.md"
+      ]
+    },
+    {
+      "arch": "linux-x64",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "kernel": "7.0.0-1020-azure",
+      "runtime": ".NET 10.0.16 linux-x64",
+      "image": "sha256:06597ae994ae4af48ef23712c3dc3c3740b02c13a73d29fe63d9564ab68fb41d",
+      "featherqr": "2.0.0-rc.3",
+      "entries": 33,
+      "clis": 33,
+      "reports": [
+        "accuracy.md",
+        "cold.md",
+        "run.md"
+      ]
+    }
+  ]
+}

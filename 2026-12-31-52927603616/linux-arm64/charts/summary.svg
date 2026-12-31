@@ -1,0 +1,375 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="2036" viewBox="0 0 820 2036">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
+.bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.s{font-size:11px}
+.gr{stroke:#d1d9e0;stroke-width:1}.base{fill:#257de0}.oth{fill:#8c959f}.rej{fill:#d1242f}.nb{fill:#f6f8fa}
+.b0{fill:#e6f1fb}.b1{fill:#b5d4f4}.b2{fill:#85b7eb}.b3{fill:#378add}.b4{fill:#185fa5}.b5{fill:#0c447c}.b6{fill:#042c53}
+.k0,.k1,.k2{fill:#1f2328}.k3,.k4,.k5,.k6{fill:#ffffff}
+@media (prefers-color-scheme:dark){
+text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}.rej{fill:#f85149}.nb{fill:#151b23}
+.b0{fill:#0c2340}.b1{fill:#0c447c}.b2{fill:#185fa5}.b3{fill:#378add}.b4{fill:#85b7eb}.b5{fill:#b5d4f4}.b6{fill:#e6f1fb}
+.k0,.k1,.k2,.k3{fill:#ffffff}.k4,.k5,.k6{fill:#0d1117}
+}
+</style>
+<rect class="bg" width="820" height="2036"/>
+<text x="16" y="30" class="h1">Time against FeatherQR, linux-arm64, Neoverse-N2</text>
+<text x="16" y="50" class="mu">2026-12-31, FeatherQR 2.0.0-rc.3 at 35b1da7 on claude/project-thread-m3onk1, run 52927603616</text>
+<text x="16" y="68" class="mu s">Each bar is a library's median per call over FeatherQR's on the same entry, as a geometric mean over the entries both pass (n).</text>
+<text x="16" y="84" class="mu s">A panel holds one operation on one symbology. The axis is linear from 0, so the baseline's bar is 1×.</text>
+<text x="16" y="100" class="mu s">The operation charts beside this one show every entry, with its version and error correction level.</text>
+<text x="16" y="142" class="h2">Encode, Standard QR v1–v4</text>
+<line class="gr" x1="262" y1="152" x2="262" y2="486"/>
+<text x="262" y="500" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="354" y1="152" x2="354" y2="486"/>
+<text x="354" y="500" class="mu s" text-anchor="middle">25×</text>
+<line class="gr" x1="446" y1="152" x2="446" y2="486"/>
+<text x="446" y="500" class="mu s" text-anchor="middle">50×</text>
+<line class="gr" x1="538" y1="152" x2="538" y2="486"/>
+<text x="538" y="500" class="mu s" text-anchor="middle">75×</text>
+<line class="gr" x1="630" y1="152" x2="630" y2="486"/>
+<text x="630" y="500" class="mu s" text-anchor="middle">100×</text>
+<line class="gr" x1="722" y1="152" x2="722" y2="486"/>
+<text x="722" y="500" class="mu s" text-anchor="middle">125×</text>
+<text x="16" y="169" class="h2">FeatherQR</text>
+<text x="214" y="169" class="mu s">.NET</text>
+<rect class="base" x="262" y="158" width="3.7" height="14" rx="2"/>
+<text x="271.7" y="169">1× (baseline)<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="191">Net.Codecrete.QrCodeGenerator</text>
+<text x="214" y="191" class="mu s">.NET</text>
+<rect class="oth" x="262" y="180" width="8.5" height="14" rx="2"/>
+<text x="276.5" y="191">2.31×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="213">go-qr</text>
+<text x="214" y="213" class="mu s">Go</text>
+<rect class="oth" x="262" y="202" width="27.7" height="14" rx="2"/>
+<text x="295.7" y="213">7.54×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="235">QRCoder</text>
+<text x="214" y="235" class="mu s">.NET</text>
+<rect class="oth" x="262" y="224" width="46.9" height="14" rx="2"/>
+<text x="314.9" y="235">12.7×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="257">libqrencode</text>
+<text x="214" y="257" class="mu s">C</text>
+<rect class="oth" x="262" y="246" width="48.4" height="14" rx="2"/>
+<text x="316.4" y="257">13.2×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="279">fast_qr</text>
+<text x="214" y="279" class="mu s">Rust</text>
+<rect class="oth" x="262" y="268" width="59.5" height="14" rx="2"/>
+<text x="327.5" y="279">16.2×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="301">libzint</text>
+<text x="214" y="301" class="mu s">C</text>
+<rect class="oth" x="262" y="290" width="74.6" height="14" rx="2"/>
+<text x="342.6" y="301">20.3×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="323">ZXingCpp</text>
+<text x="214" y="323" class="mu s">.NET</text>
+<rect class="oth" x="262" y="312" width="118.6" height="14" rx="2"/>
+<text x="386.6" y="323">32.2×<tspan class="mu s"> (4)</tspan></text>
+<text x="16" y="345">zxing-cpp</text>
+<text x="214" y="345" class="mu s">C++</text>
+<rect class="oth" x="262" y="334" width="125.7" height="14" rx="2"/>
+<text x="393.7" y="345">34.2×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="367">ZXing</text>
+<text x="214" y="367" class="mu s">Java</text>
+<rect class="oth" x="262" y="356" width="139.3" height="14" rx="2"/>
+<text x="407.3" y="367">37.9×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="389">ZXing.Net</text>
+<text x="214" y="389" class="mu s">.NET</text>
+<rect class="oth" x="262" y="378" width="196.4" height="14" rx="2"/>
+<text x="464.4" y="389">53.4×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="411">CodeGlyphX</text>
+<text x="214" y="411" class="mu s">.NET</text>
+<rect class="oth" x="262" y="400" width="199.6" height="14" rx="2"/>
+<text x="467.6" y="411">54.2×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="433">gozxing</text>
+<text x="214" y="433" class="mu s">Go</text>
+<rect class="oth" x="262" y="422" width="254.3" height="14" rx="2"/>
+<text x="522.3" y="433">69.1×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="455">go-qrcode</text>
+<text x="214" y="455" class="mu s">Go</text>
+<rect class="oth" x="262" y="444" width="341.9" height="14" rx="2"/>
+<text x="609.9" y="455">92.9×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="477">qrcode</text>
+<text x="214" y="477" class="mu s">Rust</text>
+<rect class="oth" x="262" y="466" width="397.1" height="14" rx="2"/>
+<text x="665.1" y="477">108×<tspan class="mu s"> (4)</tspan></text>
+<text x="16" y="530" class="h2">Encode, Micro QR M2–M4</text>
+<line class="gr" x1="262" y1="540" x2="262" y2="720"/>
+<text x="262" y="734" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="377" y1="540" x2="377" y2="720"/>
+<text x="377" y="734" class="mu s" text-anchor="middle">5×</text>
+<line class="gr" x1="492" y1="540" x2="492" y2="720"/>
+<text x="492" y="734" class="mu s" text-anchor="middle">10×</text>
+<line class="gr" x1="607" y1="540" x2="607" y2="720"/>
+<text x="607" y="734" class="mu s" text-anchor="middle">15×</text>
+<line class="gr" x1="722" y1="540" x2="722" y2="720"/>
+<text x="722" y="734" class="mu s" text-anchor="middle">20×</text>
+<text x="16" y="557" class="h2">FeatherQR</text>
+<text x="214" y="557" class="mu s">.NET</text>
+<rect class="base" x="262" y="546" width="23" height="14" rx="2"/>
+<text x="291" y="557">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="579">libqrencode</text>
+<text x="214" y="579" class="mu s">C</text>
+<rect class="oth" x="262" y="568" width="118.2" height="14" rx="2"/>
+<text x="386.2" y="579">5.14×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="601">libzint</text>
+<text x="214" y="601" class="mu s">C</text>
+<rect class="oth" x="262" y="590" width="137.7" height="14" rx="2"/>
+<text x="405.7" y="601">5.99×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="623">QRCoder</text>
+<text x="214" y="623" class="mu s">.NET</text>
+<rect class="oth" x="262" y="612" width="193.5" height="14" rx="2"/>
+<text x="461.5" y="623">8.41×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="645">qrcode</text>
+<text x="214" y="645" class="mu s">Rust</text>
+<rect class="oth" x="262" y="634" width="271.8" height="14" rx="2"/>
+<text x="539.8" y="645">11.8×<tspan class="mu s"> (2)</tspan></text>
+<text x="16" y="667">CodeGlyphX</text>
+<text x="214" y="667" class="mu s">.NET</text>
+<rect class="oth" x="262" y="656" width="317.8" height="14" rx="2"/>
+<text x="585.8" y="667">13.8×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="689">zxing-cpp</text>
+<text x="214" y="689" class="mu s">C++</text>
+<rect class="oth" x="262" y="678" width="397" height="14" rx="2"/>
+<text x="665" y="689">17.3×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="711">ZXingCpp</text>
+<text x="214" y="711" class="mu s">.NET</text>
+<rect class="oth" x="262" y="700" width="427.8" height="14" rx="2"/>
+<text x="695.8" y="711">18.6×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="764" class="h2">Encode, rMQR R7x43–R17x139</text>
+<line class="gr" x1="262" y1="774" x2="262" y2="888"/>
+<text x="262" y="902" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="354" y1="774" x2="354" y2="888"/>
+<text x="354" y="902" class="mu s" text-anchor="middle">5×</text>
+<line class="gr" x1="446" y1="774" x2="446" y2="888"/>
+<text x="446" y="902" class="mu s" text-anchor="middle">10×</text>
+<line class="gr" x1="538" y1="774" x2="538" y2="888"/>
+<text x="538" y="902" class="mu s" text-anchor="middle">15×</text>
+<line class="gr" x1="630" y1="774" x2="630" y2="888"/>
+<text x="630" y="902" class="mu s" text-anchor="middle">20×</text>
+<line class="gr" x1="722" y1="774" x2="722" y2="888"/>
+<text x="722" y="902" class="mu s" text-anchor="middle">25×</text>
+<text x="16" y="791" class="h2">FeatherQR</text>
+<text x="214" y="791" class="mu s">.NET</text>
+<rect class="base" x="262" y="780" width="18.4" height="14" rx="2"/>
+<text x="286.4" y="791">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="813">libzint</text>
+<text x="214" y="813" class="mu s">C</text>
+<rect class="oth" x="262" y="802" width="132.9" height="14" rx="2"/>
+<text x="400.9" y="813">7.22×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="835">CodeGlyphX</text>
+<text x="214" y="835" class="mu s">.NET</text>
+<rect class="oth" x="262" y="824" width="168.9" height="14" rx="2"/>
+<text x="436.9" y="835">9.18×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="857">zxing-cpp</text>
+<text x="214" y="857" class="mu s">C++</text>
+<rect class="oth" x="262" y="846" width="361.9" height="14" rx="2"/>
+<text x="629.9" y="857">19.7×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="879">ZXingCpp</text>
+<text x="214" y="879" class="mu s">.NET</text>
+<rect class="oth" x="262" y="868" width="380.5" height="14" rx="2"/>
+<text x="648.5" y="879">20.7×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="932" class="h2">Decode a module matrix, Standard QR v1–v4</text>
+<line class="gr" x1="262" y1="942" x2="262" y2="1122"/>
+<text x="262" y="1136" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="354" y1="942" x2="354" y2="1122"/>
+<text x="354" y="1136" class="mu s" text-anchor="middle">25×</text>
+<line class="gr" x1="446" y1="942" x2="446" y2="1122"/>
+<text x="446" y="1136" class="mu s" text-anchor="middle">50×</text>
+<line class="gr" x1="538" y1="942" x2="538" y2="1122"/>
+<text x="538" y="1136" class="mu s" text-anchor="middle">75×</text>
+<line class="gr" x1="630" y1="942" x2="630" y2="1122"/>
+<text x="630" y="1136" class="mu s" text-anchor="middle">100×</text>
+<line class="gr" x1="722" y1="942" x2="722" y2="1122"/>
+<text x="722" y="1136" class="mu s" text-anchor="middle">125×</text>
+<text x="16" y="959" class="h2">FeatherQR</text>
+<text x="214" y="959" class="mu s">.NET</text>
+<rect class="base" x="262" y="948" width="3.7" height="14" rx="2"/>
+<text x="271.7" y="959">1× (baseline)<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="981">quirc</text>
+<text x="214" y="981" class="mu s">C</text>
+<rect class="oth" x="262" y="970" width="26" height="14" rx="2"/>
+<text x="294" y="981">7.07×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1003">ZXing</text>
+<text x="214" y="1003" class="mu s">Java</text>
+<rect class="oth" x="262" y="992" width="27.7" height="14" rx="2"/>
+<text x="295.7" y="1003">7.54×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1025">ZXing.Net</text>
+<text x="214" y="1025" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1014" width="33.6" height="14" rx="2"/>
+<text x="301.6" y="1025">9.12×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1047">zxing-cpp</text>
+<text x="214" y="1047" class="mu s">C++</text>
+<rect class="oth" x="262" y="1036" width="39" height="14" rx="2"/>
+<text x="307" y="1047">10.6×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1069">CodeGlyphX</text>
+<text x="214" y="1069" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1058" width="39" height="14" rx="2"/>
+<text x="307" y="1069">10.6×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1091">gozxing</text>
+<text x="214" y="1091" class="mu s">Go</text>
+<rect class="oth" x="262" y="1080" width="47.8" height="14" rx="2"/>
+<text x="315.8" y="1091">13.0×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1113">rqrr</text>
+<text x="214" y="1113" class="mu s">Rust</text>
+<rect class="oth" x="262" y="1102" width="408.3" height="14" rx="2"/>
+<text x="676.3" y="1113">111×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1166" class="h2">Decode a module matrix, Micro QR M2–M4</text>
+<line class="gr" x1="262" y1="1176" x2="262" y2="1246"/>
+<text x="262" y="1260" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="377" y1="1176" x2="377" y2="1246"/>
+<text x="377" y="1260" class="mu s" text-anchor="middle">2×</text>
+<line class="gr" x1="492" y1="1176" x2="492" y2="1246"/>
+<text x="492" y="1260" class="mu s" text-anchor="middle">4×</text>
+<line class="gr" x1="607" y1="1176" x2="607" y2="1246"/>
+<text x="607" y="1260" class="mu s" text-anchor="middle">6×</text>
+<line class="gr" x1="722" y1="1176" x2="722" y2="1246"/>
+<text x="722" y="1260" class="mu s" text-anchor="middle">8×</text>
+<text x="16" y="1193" class="h2">FeatherQR</text>
+<text x="214" y="1193" class="mu s">.NET</text>
+<rect class="base" x="262" y="1182" width="57.5" height="14" rx="2"/>
+<text x="325.5" y="1193">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1215">CodeGlyphX</text>
+<text x="214" y="1215" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1204" width="366.1" height="14" rx="2"/>
+<text x="634.1" y="1215">6.37×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1237">zxing-cpp</text>
+<text x="214" y="1237" class="mu s">C++</text>
+<rect class="oth" x="262" y="1226" width="398.9" height="14" rx="2"/>
+<text x="666.9" y="1237">6.94×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1290" class="h2">Decode a module matrix, rMQR R7x43–R17x139</text>
+<line class="gr" x1="262" y1="1300" x2="262" y2="1370"/>
+<text x="262" y="1384" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="377" y1="1300" x2="377" y2="1370"/>
+<text x="377" y="1384" class="mu s" text-anchor="middle">5×</text>
+<line class="gr" x1="492" y1="1300" x2="492" y2="1370"/>
+<text x="492" y="1384" class="mu s" text-anchor="middle">10×</text>
+<line class="gr" x1="607" y1="1300" x2="607" y2="1370"/>
+<text x="607" y="1384" class="mu s" text-anchor="middle">15×</text>
+<line class="gr" x1="722" y1="1300" x2="722" y2="1370"/>
+<text x="722" y="1384" class="mu s" text-anchor="middle">20×</text>
+<text x="16" y="1317" class="h2">FeatherQR</text>
+<text x="214" y="1317" class="mu s">.NET</text>
+<rect class="base" x="262" y="1306" width="23" height="14" rx="2"/>
+<text x="291" y="1317">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1339">zxing-cpp</text>
+<text x="214" y="1339" class="mu s">C++</text>
+<rect class="oth" x="262" y="1328" width="307.6" height="14" rx="2"/>
+<text x="575.6" y="1339">13.4×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1361">CodeGlyphX</text>
+<text x="214" y="1361" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1350" width="408.4" height="14" rx="2"/>
+<text x="676.4" y="1361">17.8×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1414" class="h2">Decode an image, Standard QR v1–v4</text>
+<line class="gr" x1="262" y1="1424" x2="262" y2="1714"/>
+<text x="262" y="1728" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="354" y1="1424" x2="354" y2="1714"/>
+<text x="354" y="1728" class="mu s" text-anchor="middle">25×</text>
+<line class="gr" x1="446" y1="1424" x2="446" y2="1714"/>
+<text x="446" y="1728" class="mu s" text-anchor="middle">50×</text>
+<line class="gr" x1="538" y1="1424" x2="538" y2="1714"/>
+<text x="538" y="1728" class="mu s" text-anchor="middle">75×</text>
+<line class="gr" x1="630" y1="1424" x2="630" y2="1714"/>
+<text x="630" y="1728" class="mu s" text-anchor="middle">100×</text>
+<line class="gr" x1="722" y1="1424" x2="722" y2="1714"/>
+<text x="722" y="1728" class="mu s" text-anchor="middle">125×</text>
+<text x="16" y="1441" class="h2">FeatherQR</text>
+<text x="214" y="1441" class="mu s">.NET</text>
+<rect class="base" x="262" y="1430" width="3.7" height="14" rx="2"/>
+<text x="271.7" y="1441">1× (baseline)<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1463">FeatherQR Fast</text>
+<text x="214" y="1463" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1452" width="3.7" height="14" rx="2"/>
+<text x="271.7" y="1463">1.00×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1485">zxing-cpp</text>
+<text x="214" y="1485" class="mu s">C++</text>
+<rect class="oth" x="262" y="1474" width="11.3" height="14" rx="2"/>
+<text x="279.3" y="1485">3.07×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1507">ZXingCpp</text>
+<text x="214" y="1507" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1496" width="11.9" height="14" rx="2"/>
+<text x="279.9" y="1507">3.24×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1529">go-qr</text>
+<text x="214" y="1529" class="mu s">Go</text>
+<rect class="oth" x="262" y="1518" width="14.5" height="14" rx="2"/>
+<text x="282.5" y="1529">3.93×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1551">ZXing</text>
+<text x="214" y="1551" class="mu s">Java</text>
+<rect class="oth" x="262" y="1540" width="21.5" height="14" rx="2"/>
+<text x="289.5" y="1551">5.84×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1573">gozxing</text>
+<text x="214" y="1573" class="mu s">Go</text>
+<rect class="oth" x="262" y="1562" width="38.7" height="14" rx="2"/>
+<text x="306.7" y="1573">10.5×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1595">ZXing.Net</text>
+<text x="214" y="1595" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1584" width="40.8" height="14" rx="2"/>
+<text x="308.8" y="1595">11.1×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1617">CodeGlyphX</text>
+<text x="214" y="1617" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1606" width="77.3" height="14" rx="2"/>
+<text x="345.3" y="1617">21.0×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1639">BoofCV</text>
+<text x="214" y="1639" class="mu s">Java</text>
+<rect class="oth" x="262" y="1628" width="81.9" height="14" rx="2"/>
+<text x="349.9" y="1639">22.2×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1661">quirc</text>
+<text x="214" y="1661" class="mu s">C</text>
+<rect class="oth" x="262" y="1650" width="92.5" height="14" rx="2"/>
+<text x="360.5" y="1661">25.1×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1683">zbar</text>
+<text x="214" y="1683" class="mu s">C</text>
+<rect class="oth" x="262" y="1672" width="158.5" height="14" rx="2"/>
+<text x="426.5" y="1683">43.1×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1705">rqrr</text>
+<text x="214" y="1705" class="mu s">Rust</text>
+<rect class="oth" x="262" y="1694" width="400" height="14" rx="2"/>
+<text x="668" y="1705">109×<tspan class="mu s"> (5)</tspan></text>
+<text x="16" y="1758" class="h2">Decode an image, Micro QR M2–M4</text>
+<line class="gr" x1="262" y1="1768" x2="262" y2="1882"/>
+<text x="262" y="1896" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="415.3" y1="1768" x2="415.3" y2="1882"/>
+<text x="415.3" y="1896" class="mu s" text-anchor="middle">10×</text>
+<line class="gr" x1="568.7" y1="1768" x2="568.7" y2="1882"/>
+<text x="568.7" y="1896" class="mu s" text-anchor="middle">20×</text>
+<line class="gr" x1="722" y1="1768" x2="722" y2="1882"/>
+<text x="722" y="1896" class="mu s" text-anchor="middle">30×</text>
+<text x="16" y="1785" class="h2">FeatherQR</text>
+<text x="214" y="1785" class="mu s">.NET</text>
+<rect class="base" x="262" y="1774" width="15.3" height="14" rx="2"/>
+<text x="283.3" y="1785">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1807">zxing-cpp</text>
+<text x="214" y="1807" class="mu s">C++</text>
+<rect class="oth" x="262" y="1796" width="185.6" height="14" rx="2"/>
+<text x="453.6" y="1807">12.1×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1829">ZXingCpp</text>
+<text x="214" y="1829" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1818" width="190.2" height="14" rx="2"/>
+<text x="458.2" y="1829">12.4×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1851">CodeGlyphX</text>
+<text x="214" y="1851" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1840" width="296.5" height="14" rx="2"/>
+<text x="564.5" y="1851">19.3×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1873">BoofCV</text>
+<text x="214" y="1873" class="mu s">Java</text>
+<rect class="oth" x="262" y="1862" width="414.6" height="14" rx="2"/>
+<text x="682.6" y="1873">27.0×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1926" class="h2">Decode an image, rMQR R7x43–R17x139</text>
+<line class="gr" x1="262" y1="1936" x2="262" y2="2006"/>
+<text x="262" y="2020" class="mu s" text-anchor="middle">0×</text>
+<line class="gr" x1="415.3" y1="1936" x2="415.3" y2="2006"/>
+<text x="415.3" y="2020" class="mu s" text-anchor="middle">5×</text>
+<line class="gr" x1="568.7" y1="1936" x2="568.7" y2="2006"/>
+<text x="568.7" y="2020" class="mu s" text-anchor="middle">10×</text>
+<line class="gr" x1="722" y1="1936" x2="722" y2="2006"/>
+<text x="722" y="2020" class="mu s" text-anchor="middle">15×</text>
+<text x="16" y="1953" class="h2">FeatherQR</text>
+<text x="214" y="1953" class="mu s">.NET</text>
+<rect class="base" x="262" y="1942" width="30.7" height="14" rx="2"/>
+<text x="298.7" y="1953">1× (baseline)<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1975">zxing-cpp</text>
+<text x="214" y="1975" class="mu s">C++</text>
+<rect class="oth" x="262" y="1964" width="413.8" height="14" rx="2"/>
+<text x="681.8" y="1975">13.5×<tspan class="mu s"> (3)</tspan></text>
+<text x="16" y="1997">ZXingCpp</text>
+<text x="214" y="1997" class="mu s">.NET</text>
+<rect class="oth" x="262" y="1986" width="421.4" height="14" rx="2"/>
+<text x="689.4" y="1997">13.7×<tspan class="mu s"> (3)</tspan></text>
+</svg>

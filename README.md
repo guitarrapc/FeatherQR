@@ -38,6 +38,7 @@ Every run of the `Cross-language benchmark` workflow, newest first. [The spec](h
 
 | Date | FeatherQR | Commit | Branch | Machines | Actions run |
 |---|---|---|---|---|---|
+| [2026-12-31](2026-12-31-52927603616/README.md) | 2.0.0-rc.3 | [35b1da7](https://github.com/guitarrapc/FeatherQR/commit/35b1da7be90a2e571b3df2fcea8b06ccc33d42fb) | `claude/project-thread-m3onk1` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [52927603616](https://github.com/guitarrapc/FeatherQR/actions/runs/52927603616) |
 | [2026-12-22](2026-12-22-50953083070/README.md) | 2.0.0-rc.3 | [0df5e03](https://github.com/guitarrapc/FeatherQR/commit/0df5e034d5c561976a8d31bb43bce43e9081ff27) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 9V45 96-Core Processor | [50953083070](https://github.com/guitarrapc/FeatherQR/actions/runs/50953083070) |
 | [2026-12-14](2026-12-14-49243819183/README.md) | 2.0.0-rc.2 | [20bacc9](https://github.com/guitarrapc/FeatherQR/commit/20bacc9e4d92d8735029cbb03dadf9247aa92221) | `main` | linux-arm64 Neoverse-N2<br>linux-x64 AMD EPYC 7763 64-Core Processor | [49243819183](https://github.com/guitarrapc/FeatherQR/actions/runs/49243819183) |
 | [2026-12-10](2026-12-10-48476136138/README.md) | 2.0.0-rc.2 | [f9b7ab8](https://github.com/guitarrapc/FeatherQR/commit/f9b7ab819d43dcaad3842840313b0e1fd931ced4) | `cross-language-accuracy` | linux-arm64 Neoverse-N2<br>linux-x64 Intel(R) Xeon(R) 6975P-C | [48476136138](https://github.com/guitarrapc/FeatherQR/actions/runs/48476136138) |
