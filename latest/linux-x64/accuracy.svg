@@ -12,8 +12,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 }
 </style>
 <rect class="bg" width="820" height="1188"/>
-<text x="16" y="30" class="h1">Images read, linux-x64, AMD EPYC 9V45 96-Core Processor</text>
-<text x="16" y="50" class="mu">2026-12-22, FeatherQR 2.0.0-rc.3 at 0df5e03 on main, run 50953083070</text>
+<text x="16" y="30" class="h1">Images read, linux-x64, AMD EPYC 9V74 80-Core Processor</text>
+<text x="16" y="50" class="mu">2026-12-31, FeatherQR 2.0.0-rc.3 at fd38e47 on main, run 52937036862</text>
 <text x="16" y="68" class="mu s">Each bar is the share of a set's images a library read, with their count. The axis is linear from 0 to 100 %.</text>
 <text x="16" y="84" class="mu s">Every library is handed the same grey pixels, told the symbology, and makes the call the time charts time.</text>
 <text x="16" y="100" class="mu s">A sample set's image is read upright and at the three other right angles. Its text file names one text, and a read with</text>
@@ -49,16 +49,16 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="556.8" y="293">430 (80.2 %)<tspan class="mu s"></tspan></text>
 <text x="16" y="315">zxing-cpp</text>
 <text x="214" y="315" class="mu s">C++</text>
-<rect class="oth" x="262" y="304" width="261.3" height="14" rx="2"/>
-<text x="529.3" y="315">389 (72.6 %)<tspan class="mu s"></tspan></text>
+<rect class="oth" x="262" y="304" width="267.3" height="14" rx="2"/>
+<text x="535.3" y="315">398 (74.3 %)<tspan class="mu s"></tspan></text>
 <text x="16" y="337">ZXingCpp</text>
 <text x="214" y="337" class="mu s">.NET</text>
-<rect class="oth" x="262" y="326" width="261.3" height="14" rx="2"/>
-<text x="529.3" y="337">389 (72.6 %)<tspan class="mu s"></tspan></text>
+<rect class="oth" x="262" y="326" width="267.3" height="14" rx="2"/>
+<text x="535.3" y="337">398 (74.3 %)<tspan class="mu s"></tspan></text>
 <text x="16" y="359">CodeGlyphX</text>
 <text x="214" y="359" class="mu s">.NET</text>
 <rect class="oth" x="262" y="348" width="256.6" height="14" rx="2"/>
-<text x="524.6" y="359">382 (71.3 %)<tspan class="mu s"> (58 error)</tspan></text>
+<text x="524.6" y="359">382 (71.3 %)<tspan class="mu s"> (58 error, 2 timed out)</tspan></text>
 <text x="16" y="381">BoofCV</text>
 <text x="214" y="381" class="mu s">Java</text>
 <rect class="oth" x="262" y="370" width="235.1" height="14" rx="2"/>
@@ -75,12 +75,12 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="214" y="447" class="mu s">C</text>
 <rect class="oth" x="262" y="436" width="163.2" height="14" rx="2"/>
 <text x="431.2" y="447">243 (45.3 %)<tspan class="mu s"></tspan></text>
-<text x="16" y="469">ZXing.Net</text>
-<text x="214" y="469" class="mu s">.NET</text>
-<rect class="oth" x="262" y="458" width="102.8" height="14" rx="2"/>
-<text x="370.8" y="469">153 (28.5 %)<tspan class="mu s"></tspan></text>
-<text x="16" y="491">ZXing</text>
-<text x="214" y="491" class="mu s">Java</text>
+<text x="16" y="469">ZXing</text>
+<text x="214" y="469" class="mu s">Java</text>
+<rect class="oth" x="262" y="458" width="116.9" height="14" rx="2"/>
+<text x="384.9" y="469">174 (32.5 %)<tspan class="mu s"></tspan></text>
+<text x="16" y="491">ZXing.Net</text>
+<text x="214" y="491" class="mu s">.NET</text>
 <rect class="oth" x="262" y="480" width="102.8" height="14" rx="2"/>
 <text x="370.8" y="491">153 (28.5 %)<tspan class="mu s"></tspan></text>
 <text x="16" y="513">gozxing</text>
@@ -110,12 +110,12 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="595.2" y="615">498 (90.9 %)<tspan class="mu s"> (4 another text)</tspan></text>
 <text x="16" y="637">zxing-cpp</text>
 <text x="214" y="637" class="mu s">C++</text>
-<rect class="oth" x="262" y="626" width="316" height="14" rx="2"/>
-<text x="584" y="637">481 (87.8 %)<tspan class="mu s"> (8 another text)</tspan></text>
+<rect class="oth" x="262" y="626" width="316.6" height="14" rx="2"/>
+<text x="584.6" y="637">482 (88.0 %)<tspan class="mu s"> (8 another text)</tspan></text>
 <text x="16" y="659">ZXingCpp</text>
 <text x="214" y="659" class="mu s">.NET</text>
-<rect class="oth" x="262" y="648" width="316" height="14" rx="2"/>
-<text x="584" y="659">481 (87.8 %)<tspan class="mu s"> (8 another text)</tspan></text>
+<rect class="oth" x="262" y="648" width="316.6" height="14" rx="2"/>
+<text x="584.6" y="659">482 (88.0 %)<tspan class="mu s"> (8 another text)</tspan></text>
 <text x="16" y="681">go-qr</text>
 <text x="214" y="681" class="mu s">Go</text>
 <rect class="oth" x="262" y="670" width="312.7" height="14" rx="2"/>
@@ -130,8 +130,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="517.6" y="725">380 (69.3 %)<tspan class="mu s"> (4 another text)</tspan></text>
 <text x="16" y="747">ZXing</text>
 <text x="214" y="747" class="mu s">Java</text>
-<rect class="oth" x="262" y="736" width="248.3" height="14" rx="2"/>
-<text x="516.3" y="747">378 (69.0 %)<tspan class="mu s"> (4 another text)</tspan></text>
+<rect class="oth" x="262" y="736" width="247" height="14" rx="2"/>
+<text x="515" y="747">376 (68.6 %)<tspan class="mu s"> (4 another text)</tspan></text>
 <text x="16" y="769">zbar</text>
 <text x="214" y="769" class="mu s">C</text>
 <rect class="oth" x="262" y="758" width="243.7" height="14" rx="2"/>

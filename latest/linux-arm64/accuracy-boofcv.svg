@@ -13,7 +13,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 </style>
 <rect class="bg" width="1170" height="598"/>
 <text x="16" y="30" class="h1">BoofCV's photographs by category, linux-arm64, Neoverse-N2</text>
-<text x="16" y="50" class="mu">2026-12-22, FeatherQR 2.0.0-rc.3 at 0df5e03 on main, run 50953083070</text>
+<text x="16" y="50" class="mu">2026-12-31, FeatherQR 2.0.0-rc.3 at fd38e47 on main, run 52937036862</text>
 <text x="16" y="68" class="mu s">Each cell is how many of a category's photographs a library read, shaded by their share.</text>
 <text x="16" y="84" class="mu s">A text counts only when another read in the set gives it too. Every library is handed the same grey pixels.</text>
 <text x="204" y="118" class="h2" text-anchor="middle">FeatherQR</text>
@@ -36,10 +36,10 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="812" y="132" class="mu s" text-anchor="middle">Rust</text>
 <text x="888" y="118" text-anchor="middle">zbar</text>
 <text x="888" y="132" class="mu s" text-anchor="middle">C</text>
-<text x="964" y="118" text-anchor="middle">ZXing.Net</text>
-<text x="964" y="132" class="mu s" text-anchor="middle">.NET</text>
-<text x="1040" y="118" text-anchor="middle">ZXing</text>
-<text x="1040" y="132" class="mu s" text-anchor="middle">Java</text>
+<text x="964" y="118" text-anchor="middle">ZXing</text>
+<text x="964" y="132" class="mu s" text-anchor="middle">Java</text>
+<text x="1040" y="118" text-anchor="middle">ZXing.Net</text>
+<text x="1040" y="132" class="mu s" text-anchor="middle">.NET</text>
 <text x="1116" y="118" text-anchor="middle">gozxing</text>
 <text x="1116" y="132" class="mu s" text-anchor="middle">Go</text>
 <text x="16" y="157">blurred (45)</text>
@@ -50,9 +50,9 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b2" x="319" y="142" width="74" height="22" rx="3"/>
 <text x="356" y="157" class="k2 s" text-anchor="middle">37</text>
 <rect class="b3" x="395" y="142" width="74" height="22" rx="3"/>
-<text x="432" y="157" class="k3 s" text-anchor="middle">31</text>
+<text x="432" y="157" class="k3 s" text-anchor="middle">32</text>
 <rect class="b3" x="471" y="142" width="74" height="22" rx="3"/>
-<text x="508" y="157" class="k3 s" text-anchor="middle">31</text>
+<text x="508" y="157" class="k3 s" text-anchor="middle">32</text>
 <rect class="b3" x="547" y="142" width="74" height="22" rx="3"/>
 <text x="584" y="157" class="k3 s" text-anchor="middle">35</text>
 <rect class="b4" x="623" y="142" width="74" height="22" rx="3"/>
@@ -64,7 +64,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b4" x="851" y="142" width="74" height="22" rx="3"/>
 <text x="888" y="157" class="k4 s" text-anchor="middle">20</text>
 <rect class="b5" x="927" y="142" width="74" height="22" rx="3"/>
-<text x="964" y="157" class="k5 s" text-anchor="middle">12</text>
+<text x="964" y="157" class="k5 s" text-anchor="middle">11</text>
 <rect class="b5" x="1003" y="142" width="74" height="22" rx="3"/>
 <text x="1040" y="157" class="k5 s" text-anchor="middle">12</text>
 <rect class="b5" x="1079" y="142" width="74" height="22" rx="3"/>
@@ -90,8 +90,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="812" y="181" class="k5 s" text-anchor="middle">11</text>
 <rect class="b5" x="851" y="166" width="74" height="22" rx="3"/>
 <text x="888" y="181" class="k5 s" text-anchor="middle">11</text>
-<rect class="b6" x="927" y="166" width="74" height="22" rx="3"/>
-<text x="964" y="181" class="k6 s" text-anchor="middle">6</text>
+<rect class="b5" x="927" y="166" width="74" height="22" rx="3"/>
+<text x="964" y="181" class="k5 s" text-anchor="middle">8</text>
 <rect class="b6" x="1003" y="166" width="74" height="22" rx="3"/>
 <text x="1040" y="181" class="k6 s" text-anchor="middle">6</text>
 <rect class="b6" x="1079" y="166" width="74" height="22" rx="3"/>
@@ -117,8 +117,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="812" y="205" class="k4 s" text-anchor="middle">13</text>
 <rect class="b3" x="851" y="190" width="74" height="22" rx="3"/>
 <text x="888" y="205" class="k3 s" text-anchor="middle">18</text>
-<rect class="b5" x="927" y="190" width="74" height="22" rx="3"/>
-<text x="964" y="205" class="k5 s" text-anchor="middle">8</text>
+<rect class="b3" x="927" y="190" width="74" height="22" rx="3"/>
+<text x="964" y="205" class="k3 s" text-anchor="middle">17</text>
 <rect class="b5" x="1003" y="190" width="74" height="22" rx="3"/>
 <text x="1040" y="205" class="k5 s" text-anchor="middle">8</text>
 <rect class="b5" x="1079" y="190" width="74" height="22" rx="3"/>
@@ -130,10 +130,10 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="280" y="229" class="k0 s" text-anchor="middle">40</text>
 <rect class="b0" x="319" y="214" width="74" height="22" rx="3"/>
 <text x="356" y="229" class="k0 s" text-anchor="middle">40</text>
-<rect class="b2" x="395" y="214" width="74" height="22" rx="3"/>
-<text x="432" y="229" class="k2 s" text-anchor="middle">35</text>
-<rect class="b2" x="471" y="214" width="74" height="22" rx="3"/>
-<text x="508" y="229" class="k2 s" text-anchor="middle">35</text>
+<rect class="b0" x="395" y="214" width="74" height="22" rx="3"/>
+<text x="432" y="229" class="k0 s" text-anchor="middle">40</text>
+<rect class="b0" x="471" y="214" width="74" height="22" rx="3"/>
+<text x="508" y="229" class="k0 s" text-anchor="middle">40</text>
 <rect class="b4" x="547" y="214" width="74" height="22" rx="3"/>
 <text x="584" y="229" class="k4 s" text-anchor="middle">20</text>
 <rect class="b0" x="623" y="214" width="74" height="22" rx="3"/>
@@ -212,9 +212,9 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b3" x="319" y="286" width="74" height="22" rx="3"/>
 <text x="356" y="301" class="k3 s" text-anchor="middle">33</text>
 <rect class="b4" x="395" y="286" width="74" height="22" rx="3"/>
-<text x="432" y="301" class="k4 s" text-anchor="middle">20</text>
+<text x="432" y="301" class="k4 s" text-anchor="middle">21</text>
 <rect class="b4" x="471" y="286" width="74" height="22" rx="3"/>
-<text x="508" y="301" class="k4 s" text-anchor="middle">20</text>
+<text x="508" y="301" class="k4 s" text-anchor="middle">21</text>
 <rect class="b3" x="547" y="286" width="74" height="22" rx="3"/>
 <text x="584" y="301" class="k3 s" text-anchor="middle">36</text>
 <rect class="b5" x="623" y="286" width="74" height="22" rx="3"/>
@@ -279,8 +279,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="812" y="349" class="k0 s" text-anchor="middle">7</text>
 <rect class="b0" x="851" y="334" width="74" height="22" rx="3"/>
 <text x="888" y="349" class="k0 s" text-anchor="middle">7</text>
-<rect class="b5" x="927" y="334" width="74" height="22" rx="3"/>
-<text x="964" y="349" class="k5 s" text-anchor="middle">2</text>
+<rect class="b4" x="927" y="334" width="74" height="22" rx="3"/>
+<text x="964" y="349" class="k4 s" text-anchor="middle">3</text>
 <rect class="b5" x="1003" y="334" width="74" height="22" rx="3"/>
 <text x="1040" y="349" class="k5 s" text-anchor="middle">2</text>
 <rect class="b5" x="1079" y="334" width="74" height="22" rx="3"/>
@@ -334,7 +334,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b3" x="851" y="382" width="74" height="22" rx="3"/>
 <text x="888" y="397" class="k3 s" text-anchor="middle">47</text>
 <rect class="b3" x="927" y="382" width="74" height="22" rx="3"/>
-<text x="964" y="397" class="k3 s" text-anchor="middle">41</text>
+<text x="964" y="397" class="k3 s" text-anchor="middle">42</text>
 <rect class="b3" x="1003" y="382" width="74" height="22" rx="3"/>
 <text x="1040" y="397" class="k3 s" text-anchor="middle">41</text>
 <rect class="b3" x="1079" y="382" width="74" height="22" rx="3"/>
@@ -346,10 +346,10 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="280" y="421" class="k0 s" text-anchor="middle">16</text>
 <rect class="b1" x="319" y="406" width="74" height="22" rx="3"/>
 <text x="356" y="421" class="k1 s" text-anchor="middle">15</text>
-<rect class="b3" x="395" y="406" width="74" height="22" rx="3"/>
-<text x="432" y="421" class="k3 s" text-anchor="middle">12</text>
-<rect class="b3" x="471" y="406" width="74" height="22" rx="3"/>
-<text x="508" y="421" class="k3 s" text-anchor="middle">12</text>
+<rect class="b2" x="395" y="406" width="74" height="22" rx="3"/>
+<text x="432" y="421" class="k2 s" text-anchor="middle">14</text>
+<rect class="b2" x="471" y="406" width="74" height="22" rx="3"/>
+<text x="508" y="421" class="k2 s" text-anchor="middle">14</text>
 <rect class="b0" x="547" y="406" width="74" height="22" rx="3"/>
 <text x="584" y="421" class="k0 s" text-anchor="middle">16</text>
 <rect class="b6" x="623" y="406" width="74" height="22" rx="3"/>
@@ -360,8 +360,8 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <text x="812" y="421" class="k6 s" text-anchor="middle">2</text>
 <rect class="b3" x="851" y="406" width="74" height="22" rx="3"/>
 <text x="888" y="421" class="k3 s" text-anchor="middle">10</text>
-<rect class="b6" x="927" y="406" width="74" height="22" rx="3"/>
-<text x="964" y="421" class="k6 s" text-anchor="middle">2</text>
+<rect class="b5" x="927" y="406" width="74" height="22" rx="3"/>
+<text x="964" y="421" class="k5 s" text-anchor="middle">5</text>
 <rect class="b6" x="1003" y="406" width="74" height="22" rx="3"/>
 <text x="1040" y="421" class="k6 s" text-anchor="middle">2</text>
 <rect class="b6" x="1079" y="406" width="74" height="22" rx="3"/>
@@ -442,7 +442,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b3" x="851" y="478" width="74" height="22" rx="3"/>
 <text x="888" y="493" class="k3 s" text-anchor="middle">28</text>
 <rect class="b4" x="927" y="478" width="74" height="22" rx="3"/>
-<text x="964" y="493" class="k4 s" text-anchor="middle">19</text>
+<text x="964" y="493" class="k4 s" text-anchor="middle">24</text>
 <rect class="b4" x="1003" y="478" width="74" height="22" rx="3"/>
 <text x="1040" y="493" class="k4 s" text-anchor="middle">19</text>
 <rect class="b4" x="1079" y="478" width="74" height="22" rx="3"/>
@@ -469,7 +469,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b1" x="851" y="502" width="74" height="22" rx="3"/>
 <text x="888" y="517" class="k1 s" text-anchor="middle">13</text>
 <rect class="b4" x="927" y="502" width="74" height="22" rx="3"/>
-<text x="964" y="517" class="k4 s" text-anchor="middle">7</text>
+<text x="964" y="517" class="k4 s" text-anchor="middle">8</text>
 <rect class="b4" x="1003" y="502" width="74" height="22" rx="3"/>
 <text x="1040" y="517" class="k4 s" text-anchor="middle">7</text>
 <rect class="b4" x="1079" y="502" width="74" height="22" rx="3"/>
@@ -482,9 +482,9 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b2" x="319" y="526" width="74" height="22" rx="3"/>
 <text x="356" y="541" class="k2 s" text-anchor="middle">430</text>
 <rect class="b3" x="395" y="526" width="74" height="22" rx="3"/>
-<text x="432" y="541" class="k3 s" text-anchor="middle">389</text>
+<text x="432" y="541" class="k3 s" text-anchor="middle">398</text>
 <rect class="b3" x="471" y="526" width="74" height="22" rx="3"/>
-<text x="508" y="541" class="k3 s" text-anchor="middle">389</text>
+<text x="508" y="541" class="k3 s" text-anchor="middle">398</text>
 <rect class="b3" x="547" y="526" width="74" height="22" rx="3"/>
 <text x="584" y="541" class="k3 s" text-anchor="middle">382</text>
 <rect class="b3" x="623" y="526" width="74" height="22" rx="3"/>
@@ -496,7 +496,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 <rect class="b4" x="851" y="526" width="74" height="22" rx="3"/>
 <text x="888" y="541" class="k4 s" text-anchor="middle">243</text>
 <rect class="b5" x="927" y="526" width="74" height="22" rx="3"/>
-<text x="964" y="541" class="k5 s" text-anchor="middle">153</text>
+<text x="964" y="541" class="k5 s" text-anchor="middle">174</text>
 <rect class="b5" x="1003" y="526" width="74" height="22" rx="3"/>
 <text x="1040" y="541" class="k5 s" text-anchor="middle">153</text>
 <rect class="b5" x="1079" y="526" width="74" height="22" rx="3"/>
