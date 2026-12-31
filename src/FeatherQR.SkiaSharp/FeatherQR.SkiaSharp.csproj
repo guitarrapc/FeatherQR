@@ -17,6 +17,7 @@
 
     <!-- API compatibility. Ensures that the package is compatible with the last released version. -->
     <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
 
     <!-- Trimming/NativeAOT. IsAotCompatible turns on the trim/AOT/single-file analyzers. -->
     <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</IsAotCompatible>
