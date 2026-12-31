@@ -15,10 +15,42 @@ Each section covers one release, newest first. Read every section between your c
 
 This guide compares 2.0.0 with 1.2.0. From a 2.0.0 preview or release candidate, start at [Upgrading from a 2.0.0 prerelease](#upgrading-from-a-200-prerelease).
 
+With a coding agent, start at [Migrate with a coding agent](#migrate-with-a-coding-agent). By hand:
+
 1. Change the package ([Packages](#packages)).
-2. Run the rename script ([Renames](#renames)).
+2. Rename the namespaces, types and members ([Renames](#renames)).
 3. Build, and fix each error ([Compile errors](#compile-errors)). On C# 13 or earlier, also read [Older C# versions](#older-c-versions).
 4. Check what changes without a compiler error ([Behavior changes](#behavior-changes)).
+
+These changes give no compiler error. Check them first, also after an agent has migrated the code:
+
+| Change | Effect |
+|---|---|
+| [Segmentation values are swapped](#encoding) | A stored `Single` or `Optimal` integer means the other one |
+| [`Optimal` segmentation is the default](#encoding) | The same text can give a different symbol |
+| [Whole-pixel modules](#image-size-and-padding) | An image can have padding, and the symbol in it can be smaller |
+| [Shift_JIS detection without an ECI header](#decoding) | A decode can succeed with different text |
+| [No net8.0 build](#target-frameworks) | Encoding and decoding are slower on .NET 8 and .NET 9 |
+
+### Migrate with a coding agent
+
+Give this prompt to a coding agent, such as Claude Code, Codex or GitHub Copilot:
+
+```text
+Migrate this project from SkiaSharp.QrCode 1.x to FeatherQR 2.0.0.
+
+First read the migration guide, and follow every section between the current version and 2.0.0:
+https://github.com/guitarrapc/FeatherQR/blob/main/docs/migration.md
+
+- Update the package references, namespaces, types and method calls.
+- Keep the target frameworks and the C# language version.
+- Keep the current encoding and rendering results where the guide shows how.
+- Check every item under "Behavior changes", even when the code compiles. Look for stored segmentation values, image sizes, whole-number percentages, and decoded text.
+- Build the project and run its tests.
+- Report each behavior change that needs my decision.
+```
+
+Review the diff before you commit.
 
 ### Packages
 
@@ -60,38 +92,13 @@ The packages target net10.0, netstandard2.1 and netstandard2.0. The net8.0 targe
 | `QRCodeRenderer.GetIconRects` | `SymbolRenderer.GetIconRectangles` |
 | `QRCodeImageBuilderBase<TSelf>` | `SymbolImageBuilderBase<TSelf>` |
 
-This script makes every rename:
-
-```shell
-# bash and GNU sed, from your repository root
-# Windows: Git Bash or WSL. macOS: replace sed with gsed (brew install gnu-sed)
-find . -type f \( -name '*.cs' -o -name '*.razor' -o -name '*.cshtml' \) -not -path '*/obj/*' -not -path '*/bin/*' -print0 \
-  | xargs -0 grep -lE 'SkiaSharp\.QrCode|ECCLevel|QRCode|CreateQrCode|QrSize|Utf8BOM' \
-  | tr '\n' '\0' \
-  | xargs -0 sed -i \
-    -e 's/\bSkiaSharp\.QrCode\.Image\b/FeatherQR.SkiaSharp/g' \
-    -e 's/\bSkiaSharp\.QrCode\b/FeatherQR/g' \
-    -e 's/\bCreateQrCode\b/Create/g' \
-    -e 's/\bCreateMicroQRCode\b/Create/g' \
-    -e 's/\bCreateRmQRCode\b/Create/g' \
-    -e 's/\bQRCodeSegmentation\b/QRSegmentation/g' \
-    -e 's/\bQRCodeVersionRange\b/QRVersionRange/g' \
-    -e 's/\bQRCodeDecodeStatus\b/DecodeStatus/g' \
-    -e 's/\bECCLevel\b/QREccLevel/g' \
-    -e 's/\bQrSize\b/Size/g' \
-    -e 's/\bUtf8BOM\b/Utf8Bom/g' \
-    -e 's/\bQRCodeRenderer\b/SymbolRenderer/g' \
-    -e 's/\bGetIconRects\b/GetIconRectangles/g' \
-    -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g'
-```
-
-- The script does not change project files. Edit a global using such as `<Using Include="SkiaSharp.QrCode" />` by hand.
-- Review the diff before you commit. Other QR libraries also use `ECCLevel` and `CreateQrCode`, and `QrSize` and `Utf8BOM` can match your own code.
+- `QRCodeRenderer` and the `SKBitmap` overloads of the decoders moved from `SkiaSharp.QrCode` to `FeatherQR.SkiaSharp`. A file that uses them needs `using FeatherQR.SkiaSharp;`, even if it had only `using SkiaSharp.QrCode;`. `using static SkiaSharp.QrCode.QRCodeRenderer;` becomes `using static FeatherQR.SkiaSharp.SymbolRenderer;`.
+- Also change global usings in project files, such as `<Using Include="SkiaSharp.QrCode" />`.
 - If your own code is in a `namespace FeatherQR.Something`, a bare `SkiaSharp` resolves to `FeatherQR.SkiaSharp`. Put `using SkiaSharp;` above the namespace declaration.
 
 ### Compile errors
 
-Search this table for the method or parameter that the error names. The 1.x column and the `// 1.x` blocks show the code before the rename script.
+Search this table for the method or parameter that the error names. The 1.x column and the `// 1.x` blocks show the code before the renames.
 
 | 1.x | 2.0.0 |
 |---|---|
@@ -329,7 +336,7 @@ var recolored = gradient with { Colors = [SKColors.Red, SKColors.Blue] };
 // 2.0.0
 SKColor[] colors = gradient.Colors.ToArray();
 var evenly = gradient.ColorPositions.IsEmpty;
-var recolored = new GradientOptions([SKColors.Red, SKColors.Blue], gradient.Direction);
+var recolored = new GradientOptions([SKColors.Red, SKColors.Blue], gradient.Direction, gradient.ColorPositions);
 ```
 
 `gradient with { Direction = ... }` still compiles.
@@ -517,7 +524,7 @@ var icon = IconData.FromImage(bitmap, IconSize.Percent(40, maxCoreOccupancyPerce
 
 #### Encoding
 
-The format of `GetRawData()` does not change, so data saved by 1.2.0 restores in 2.0.0.
+The format of `GetRawData()` does not change, and symbols generated by 1.2.0 restore in 2.0.0. Data with invalid format information, such as from an empty `new QRCodeData(version, quietZoneSize)`, now throws `InvalidDataException`.
 
 `Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. To keep the output of the 1.x default, `Single`:
 

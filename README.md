@@ -50,6 +50,8 @@ FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
+Start with `FeatherQR` for SVG, PNG, raw pixels, and decoding from grayscale pixels. Add `FeatherQR.SkiaSharp` to decode image files, draw on an `SKCanvas`, use gradients or custom shapes, draw icons into raster images, or write JPEG and WebP.
+
 ```bash
 dotnet add package FeatherQR
 
@@ -121,7 +123,7 @@ The examples below use .NET 10, C# 14, implicit usings, and the three `using` di
 | Decode an `SKBitmap` or an image file | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
 | Decode all symbol types from an `SKBitmap` or an image file | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 
-[FeatherQR or FeatherQR.SkiaSharp](#featherqr-or-featherqrskiasharp) shows the same image options in both packages.
+[The Same Task in Each Package](#the-same-task-in-each-package) shows the image APIs of both packages side by side.
 
 ## Generate
 
@@ -435,9 +437,7 @@ if (RmQRCodeGenerator.TryGetRequiredBufferSize("content", RmQREccLevel.M, out va
 
 [samples/ConsoleAppCore](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleAppCore) and [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) make the images in this section.
 
-### FeatherQR or FeatherQR.SkiaSharp
-
-Use `FeatherQR.SkiaSharp` for gradients, custom shapes, icons drawn into raster images, and JPEG or WebP. For everything else, `FeatherQR` is enough, and its PNG files are smaller.
+### The Same Task in Each Package
 
 In this table, `options` is a `SymbolImageOptions` and `builder` is a `QRCodeImageBuilder`.
 
@@ -458,7 +458,7 @@ In this table, `options` is a `SymbolImageOptions` and `builder` is a `QRCodeIma
 | Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `builder.ToBitmap()` |
 | Read an image | `QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
 
-With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512. The core writes a plain PNG in 1 bit per pixel and a styled one in 4. `FeatherQR.SkiaSharp` writes 8-bit RGB.
+With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512, or 512 pixels wide for rMQR. The core writes a plain PNG in 1 bit per pixel and a styled one in 4. `FeatherQR.SkiaSharp` writes 8-bit RGB.
 
 ### Module Rectangles for Your Renderer
 
