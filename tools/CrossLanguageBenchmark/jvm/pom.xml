@@ -14,7 +14,7 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <boofcv.version>1.6.0</boofcv.version>
-    <zxing.version>3.5.4</zxing.version>
+    <zxing.version>3.6.0</zxing.version>
   </properties>
 
   <dependencies>
