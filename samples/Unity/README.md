@@ -393,27 +393,27 @@ For a compressed texture or a `WebCamTexture`, get the pixels with `GetPixels32`
 | 7 | CoreCLR | net10.0 | Yes |
 | 7 | IL2CPP | net10.0 | No |
 
-Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. Against CoreCLR, decoding takes up to three times as long on IL2CPP and up to thirteen times as long on Mono. Converting a 1280x720 camera frame to luminance takes one to three milliseconds there, so `ReadQRCodeAsync` and `ReadSymbolsAsync` convert on the worker thread. Generating a symbol takes a small part of a frame on every backend.
+Unity 7 with CoreCLR runs FeatherQR as fast as .NET 10. The other backends run the scalar paths. Against CoreCLR, decoding takes about three times as long on IL2CPP and up to fourteen times as long on Mono. Converting a 1280x720 camera frame to luminance takes one to three milliseconds there, so `ReadQRCodeAsync` and `ReadSymbolsAsync` convert on the worker thread. Generating a symbol takes a small part of a frame on every backend.
 
 On every backend, the call you pick sets how long a camera frame takes:
 
 - `QRCodeDecoder.TryDecodeImage` looks for QR Code only and stops at the first one.
 - `DecodeImageSymbols` goes on looking after a read, so a frame with one QR Code takes about as long as a frame without a symbol. Give it a `Span` with room for one result, and it stops at the first read too. `ReadQRCodeAsync` calls `QRCodeDecoder.DecodeImageSymbols` with room for one result.
-- `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes two and a half to a little over three times as long as `QRCodeDecoder`.
-- `MicroQRCodeDecoder` alone takes about as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
-- `ReadQRCodeAsync` and the scan scene decode at `ImageDecodeEffort.Fast`, which leaves out two `QRCodeDecoder` stages that read few symbols, so a frame without a symbol returns sooner. Only the QR Code target of the scan scene gains from it: `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` read the same at either effort, so the scene's other targets and `ReadSymbolsAsync` take as long as at `Standard`.
+- `SymbolDecoder` looks for all three symbologies. On a frame without a symbol, it takes 1.6 to 1.7 times as long as `QRCodeDecoder`.
+- `MicroQRCodeDecoder` alone takes about three quarters as long as `QRCodeDecoder` on a frame without a symbol. On a frame with a QR Code, it takes longer than `SymbolDecoder` with room for one result, which stops at that QR Code.
+- `ReadQRCodeAsync` and the scan scene decode at `ImageDecodeEffort.Fast`. `QRCodeDecoder` then leaves out two stages that read few symbols, so a frame without a symbol returns sooner. `MicroQRCodeDecoder`, `RmQRCodeDecoder` and `SymbolDecoder` take as long as at `Standard` on such a frame. They return sooner only when they find a Micro QR or rMQR symbol that they cannot read. `ReadSymbolsAsync` decodes at `Standard`.
 
 ## Compared with ZXing.Net
 
-FeatherQR 2.0.0-rc.3 and ZXing.Net 0.16.11 read and generated the same QR Codes in the same Unity players.
+FeatherQR 2.0.0 and ZXing.Net 0.16.11 read and generated the same QR Codes in the same Unity players.
 
 - With a QR Code in view, FeatherQR reads a camera frame in less than half of ZXing.Net's time, and about a tenth of it on Unity 7 CoreCLR.
-- A FeatherQR read allocates only its result. ZXing.Net allocates about 1.1 MB a frame, so a game that reads every frame runs the GC on two of every three frames on Mono and IL2CPP.
+- A FeatherQR read allocates only its result. ZXing.Net allocates about 1.1 MB a frame, so a game that reads every frame runs the GC on half to two thirds of its frames on Mono and IL2CPP.
 - FeatherQR reads 125 of the 137 QR Code photographs in the [test fixtures](../../tests/FeatherQR.Tests/Fixtures/RealImages/zxing-cpp-samples). ZXing.Net reads 81, with or without `TryHarder`.
-- FeatherQR reads 14 of the 16 Micro QR photographs and all 3 rMQR ones there, and generates both symbologies. ZXing.Net supports neither.
-- Generating a QR Code into 296x296 RGBA pixels takes FeatherQR 0.02–0.05 ms. ZXing.Net takes 1.1–2.8 ms.
+- FeatherQR reads all 16 Micro QR photographs and all 3 rMQR ones there, and generates both symbologies. ZXing.Net supports neither.
+- Generating a QR Code into 296x296 RGBA pixels takes FeatherQR 0.02–0.05 ms. ZXing.Net takes 1.0–2.8 ms.
 
-A frame with no symbol is where FeatherQR is not always ahead. Before it gives up, it also tries the inverted image, a local threshold for uneven light, and smaller scales. At `Standard` that takes 2.4 times as long as ZXing.Net on Mono, a little longer on Unity 6.7 IL2CPP, as long on Unity 7 IL2CPP, and about a third as long on CoreCLR. At `Fast`, which `ReadQRCodeAsync` uses, it takes 1.7 times as long on Mono, less time than ZXing.Net on IL2CPP, and a fifth as long on CoreCLR. `ReadQRCodeAsync` reads on a worker thread, so this time does not hold up the game's frames.
+A frame with no symbol is where FeatherQR is not always ahead. Before it gives up, it also tries the inverted image, a local threshold for uneven light, and smaller scales. At `Standard` that takes 2.3 times as long as ZXing.Net on Mono, a little longer on Unity 6.7 IL2CPP, as long on Unity 7 IL2CPP, and about a third as long on CoreCLR. At `Fast`, which `ReadQRCodeAsync` uses, it takes 1.7 times as long on Mono, less time than ZXing.Net on IL2CPP, and a fifth as long on CoreCLR. `ReadQRCodeAsync` reads on a worker thread, so this time does not hold up the game's frames.
 
 ### Reading a camera frame
 
@@ -421,10 +421,10 @@ Each frame is 1280x720 RGBA from `GetPixels32`, with one version 3 QR Code at 4 
 
 | Unity | Backend | QR Code, FeatherQR | QR Code, ZXing.Net | No symbol, FeatherQR Standard | No symbol, FeatherQR Fast | No symbol, ZXing.Net |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6.7 | Mono | 3.8ms | 9.3ms | 20.8ms | 15.3ms | 8.8ms |
-| 6.7 | IL2CPP | 2.4ms | 5.5ms | 6.0ms | 4.5ms | 5.1ms |
-| 7 | CoreCLR | 0.41ms | 4.3ms | 1.4ms | 0.86ms | 4.0ms |
-| 7 | IL2CPP | 1.8ms | 5.5ms | 5.0ms | 3.7ms | 5.1ms |
+| 6.7 | Mono | 3.8ms | 9.2ms | 20.2ms | 15.1ms | 8.7ms |
+| 6.7 | IL2CPP | 2.3ms | 5.5ms | 5.9ms | 4.4ms | 5.1ms |
+| 7 | CoreCLR | 0.40ms | 4.1ms | 1.4ms | 0.87ms | 3.9ms |
+| 7 | IL2CPP | 1.8ms | 5.7ms | 5.0ms | 3.6ms | 5.1ms |
 
 ### Garbage and GCs
 
@@ -442,10 +442,10 @@ GCs in 300 frames. Each frame makes 64 KB of the game's own garbage and reads a 
 
 | Unity | Backend | Game alone | With FeatherQR | With ZXing.Net |
 | --- | --- | --- | --- | --- |
-| 6.7 | Mono | 15 | 15 | 200 |
-| 6.7 | IL2CPP | 15 | 15 | 224 |
+| 6.7 | Mono | 14 | 15 | 196 |
+| 6.7 | IL2CPP | 14 | 14 | 180 |
 | 7 | CoreCLR | 0 | 0 | 10 |
-| 7 | IL2CPP | 14 | 15 | 200 |
+| 7 | IL2CPP | 13 | 13 | 150 |
 
 `ReadQRCodeAsync` adds the cost of Unity's `Awaitable`: about 1 KB a read on Unity 6.7 and under 100 B on Unity 7.
 
