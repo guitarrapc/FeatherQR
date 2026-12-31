@@ -52,6 +52,16 @@ Write("SimpleCorpusDecode", "simplecorpus_decode", "Time to decode one Standard 
     r => new[] { ("_ImageDecode", "Decode an image"), ("_MatrixDecode", "Decode a module matrix") }.SelectMany(o => ranges.Select(g =>
         Panel($"{o.Item2}, {Lower(g.Title)}", r.Where(x => x["Range"] == g.Key && x.Method.Contains(o.Item1)), x => Library(x, o.Item1), "Mean/code", "Alloc/code"))));
 
+// The top of the README shows only the whole corpus.
+Write("SimpleCorpusEncode", "overview_encode", "Time to encode one Standard QR code",
+    [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level. " + Ratio],
+    r => [Panel("Encode a text", r, x => Library(x, "_Encode"), "Mean/code", "Alloc/code")], x => x["Range"] == "All" && x.Method != "FeatherQR_Single_Encode");
+
+Write("SimpleCorpusDecode", "overview_decode", "Time to decode one Standard QR code",
+    [Compared("CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level. " + Ratio],
+    r => new[] { ("_ImageDecode", "Decode an image"), ("_MatrixDecode", "Decode a module matrix") }.Select(o =>
+        Panel(o.Item2, r.Where(x => x.Method.Contains(o.Item1)), x => Library(x, o.Item1), "Mean/code", "Alloc/code")), x => x["Range"] == "All");
+
 Write("SimpleEncode", "simpleencode", "Time to encode one Standard QR code, by payload",
     [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), Ratio + Axis],
     r => payloads.Select(p => Panel(p.Title, r.Where(x => x.Method.Contains($"_{p.Key}_")), x => Library(x, $"_{p.Key}_Encode"))));
@@ -167,13 +177,13 @@ static double Nanoseconds(string text)
     };
 }
 
-void Write(string benchmark, string file, string title, string[] lines, Func<Row[], IEnumerable<Panel>> draw)
+void Write(string benchmark, string file, string title, string[] lines, Func<Row[], IEnumerable<Panel>> draw, Func<Row, bool>? only = null)
 {
     var report = File.ReadAllLines(Path.Combine(results, benchmark + "-report-default.md"));
     var cpu = Regex.Match(report.First(x => x.Contains("logical and")), @"^(.+?) \d+\.\d+GHz").Groups[1].Value;
     var runtime = Regex.Match(report.First(x => x.TrimStart().StartsWith("ShortRun")), @"\.NET [\d.]+").Value;
     var table = report.Where(x => x.Contains(" | ") || x.TrimEnd().EndsWith('|')).Select(x => x.Split('|').Select(c => c.Trim().Trim('*', '\'')).ToArray()).ToArray();
-    var rows = table.Skip(2).Where(c => c[0].Length > 0).Select(c => new Row(table[0], c)).ToArray();
+    var rows = table.Skip(2).Where(c => c[0].Length > 0).Select(c => new Row(table[0], c)).Where(only ?? (_ => true)).ToArray();
     var panels = draw(rows).ToArray();
 
     var drawn = panels.SelectMany(p => p.Bars).Count();
