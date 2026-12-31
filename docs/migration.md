@@ -40,7 +40,7 @@ Give this prompt to a coding agent, such as Claude Code, Codex or GitHub Copilot
 Migrate this project from SkiaSharp.QrCode 1.x to FeatherQR 2.0.0.
 
 First read the migration guide, and follow every section between the current version and 2.0.0:
-https://github.com/guitarrapc/FeatherQR/blob/main/docs/migration.md
+https://github.com/guitarrapc/FeatherQR/blob/2.0.0/docs/migration.md
 
 - Update the package references, namespaces, types and method calls.
 - Keep the target frameworks and the C# language version.
