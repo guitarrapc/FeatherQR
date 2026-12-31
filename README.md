@@ -35,7 +35,6 @@ FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The
 | Micro QR (M1–M4) | ISO/IEC 18004 | ✅ | ✅ |
 | rMQR (R7x43–R17x139) | ISO/IEC 23941 | ✅ | ✅ |
 
-- Designed for speed and minimal memory allocation
 - Get the dark modules as rectangles for your own renderer, or write SVG, small 1-bit PNG, raw pixels, and terminal text without additional dependencies.
 - Render styled PNG, JPEG, WebP, and SVG images with gradients, shapes, and icons through SkiaSharp.
 - Decode module matrices, pixels, image files, and streams, including every symbol in one image.
@@ -122,26 +121,7 @@ The examples below use .NET 10, C# 14, implicit usings, and the three `using` di
 | Decode an `SKBitmap` or an image file | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
 | Decode all symbol types from an `SKBitmap` or an image file | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 
-The same task in each package, where `options` is a `SymbolImageOptions` and `builder` is a `QRCodeImageBuilder`:
-
-| What | `FeatherQR` | `FeatherQR.SkiaSharp` |
-| --- | --- | --- |
-| Size, equal modules | `Width = 512, Height = 512` | `.WithSize(512, 512)` |
-| Size, filled | `Width = 512, Height = 512, FillCanvas = true` | `.WithSize(512, 512).WithFillCanvas()` |
-| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)` |
-| Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
-| Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
-| Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
-| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
-| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `builder.ToByteArray()` |
-| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `builder.ToSvgString()` |
-| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `builder.SaveTo(stream)` |
-| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await builder.SaveToAsync(stream)` |
-| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `builder.SaveTo(bufferWriter)` |
-| Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `builder.ToBitmap()` |
-| Read an image | `QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
-
-With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512. For small PNG files, use the core. It writes a plain symbol in 1 bit per pixel and a styled symbol in 4, and `FeatherQR.SkiaSharp` writes 8-bit RGB.
+[FeatherQR or FeatherQR.SkiaSharp](#featherqr-or-featherqrskiasharp) shows the same image options in both packages.
 
 ## Generate
 
@@ -455,6 +435,31 @@ if (RmQRCodeGenerator.TryGetRequiredBufferSize("content", RmQREccLevel.M, out va
 
 [samples/ConsoleAppCore](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleAppCore) and [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) make the images in this section.
 
+### FeatherQR or FeatherQR.SkiaSharp
+
+Use `FeatherQR.SkiaSharp` for gradients, custom shapes, icons drawn into raster images, and JPEG or WebP. For everything else, `FeatherQR` is enough, and its PNG files are smaller.
+
+In this table, `options` is a `SymbolImageOptions` and `builder` is a `QRCodeImageBuilder`.
+
+| What | `FeatherQR` | `FeatherQR.SkiaSharp` |
+| --- | --- | --- |
+| Size, equal modules | `Width = 512, Height = 512` | `.WithSize(512, 512)` |
+| Size, filled | `Width = 512, Height = 512, FillCanvas = true` | `.WithSize(512, 512).WithFillCanvas()` |
+| Modules | `ModuleStyle = ModuleStyle.Circle, ModuleScalePercent = 92` | `.WithModuleShape(CircleModuleShape.Default, moduleScalePercent: 92)` |
+| Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
+| Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
+| Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
+| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
+| PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `builder.ToByteArray()` |
+| SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `builder.ToSvgString()` |
+| Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `builder.SaveTo(stream)` |
+| Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await builder.SaveToAsync(stream)` |
+| Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `builder.SaveTo(bufferWriter)` |
+| Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `builder.ToBitmap()` |
+| Read an image | `QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
+
+With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512. The core writes a plain PNG in 1 bit per pixel and a styled one in 4. `FeatherQR.SkiaSharp` writes 8-bit RGB.
+
 ### Module Rectangles for Your Renderer
 
 `GetModuleRectangles` returns the dark modules as merged rectangles. Draw them directly with a GPU or a graphics API, with no image to encode or upload. The coordinates are in modules, include the quiet zone, and match the `qr[row, col]` indexer. The rectangles do not overlap, so a translucent color stays even.
@@ -512,13 +517,9 @@ ArrayPool<ModuleRect>.Shared.Return(rects);
 
 ### Plain Images with FeatherQR
 
-`SymbolImageWriter` writes SVG, PNG, raw pixels, and terminal text from any symbol with only the core package. A symbol gives the same bytes on every target framework.
+`SymbolImageWriter` writes SVG, PNG, raw pixels, and terminal text from any symbol, as in the [Quick Start](#quick-start). A symbol gives the same bytes on every target framework.
 
 ```csharp
-var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
-File.WriteAllText("qrcode.svg", SymbolImageWriter.GetSvgString(qr));
-File.WriteAllBytes("qrcode.png", SymbolImageWriter.GetPngBytes(qr));
-
 // Without the quiet zone
 var bare = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { QuietZoneSize = 0 });
 File.WriteAllBytes("bare.png", SymbolImageWriter.GetPngBytes(bare));
@@ -855,11 +856,16 @@ static void ReadAll(byte[] luminance, int width, int height)
 }
 ```
 
-A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. `SymbolDecoder` takes longer than the decoder for the type in the image, especially when it finds finder patterns but decodes nothing. Use a single-symbology decoder when you know the type. On an image of another type, the Micro QR and rMQR decoders can take longer than `SymbolDecoder`: `SymbolDecoder` skips finder patterns inside Standard QR Codes it has already decoded. The Micro QR decoder can also skip its orientation search when two estimates of a finder's axes indicate a longer symbol.
+A search for every symbol takes longer than a decode of one, even with one symbol in the image. Images with many finder patterns of other codes can take several times longer. When you know the type, use its own decoder, because `SymbolDecoder` takes longer. When you do not know it, use `SymbolDecoder`: the Micro QR and rMQR decoders can take longer than it on an image of another type.
 
 ### Faster Reads for Camera Frames
 
-A camera that misses a frame reads the next one, so a quick answer matters more there than a read of every hard frame. `ImageDecodeEffort.Fast` leaves out two Standard QR stages that read few symbols but take much of the time of a frame that does not read: a scan of the rows the first finder search skipped, and a rule that reads a label in a dim part of an image whose other part is lit. A symbol that only those stages read is missed. On its frame, a read that stops at the first symbol usually takes longer than at `Standard`, where it reads. `MicroQRCodeDecoder` and `RmQRCodeDecoder` end the search of a finder pattern once a grid lies on the symbol and does not read. A symbol damaged past what its error correction restores, which `Standard` sometimes reads through a grid a fraction of a module off, is missed. `SymbolDecoder` reads Micro QR and rMQR codes as their decoders do at `Fast`, and QR Codes as at `Standard`: it would try each finder of a QR Code it missed as a Micro QR and an rMQR code, which takes longer than the stages left out.
+`ImageDecodeEffort.Fast` usually returns sooner from a frame that does not read. Use it when another frame follows, as with a camera. It misses a few symbols that `Standard` reads, such as:
+
+- a Standard QR label in a dim part of an image whose other part is lit
+- a Micro QR or rMQR symbol damaged past what its error correction restores
+
+`SymbolDecoder` applies `Fast` to Micro QR and rMQR, and reads QR Codes as at `Standard`.
 
 ```csharp
 var fast = new ImageDecodeOptions { Effort = ImageDecodeEffort.Fast };

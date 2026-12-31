@@ -33,7 +33,9 @@ This guide compares 2.0.0 with 1.2.0. From a 2.0.0 preview or release candidate,
 | Generators, decoders, `GetModuleRectangles`, plain SVG and PNG | `FeatherQR` (no SkiaSharp) |
 | GS1 element strings and GS1 Digital Link URIs (new) | `FeatherQR.Gs1` |
 
-`SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`, so an existing reference continues to work. Use the same version for all packages. `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when another version is referenced.
+- `SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`. An existing reference still restores, but your code needs the same changes.
+- Use the same version for all packages. `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when another version is referenced.
+- A library compiled against `SkiaSharp.QrCode` 1.x needs the 1.x assembly. With `SkiaSharp.QrCode` 2.0.0 in the app, it throws `FileNotFoundException` when it runs. Until the library moves to 2.0.0, reference `FeatherQR.SkiaSharp` in the app and leave `SkiaSharp.QrCode` at 1.x. The two can run in one app, because the assembly names and namespaces differ.
 
 ### Target frameworks
 
@@ -83,23 +85,24 @@ find . -type f \( -name '*.cs' -o -name '*.razor' -o -name '*.cshtml' \) -not -p
     -e 's/\bQRCodeImageBuilderBase\b/SymbolImageBuilderBase/g'
 ```
 
+- The script does not change project files. Edit a global using such as `<Using Include="SkiaSharp.QrCode" />` by hand.
 - Review the diff before you commit. Other QR libraries also use `ECCLevel` and `CreateQrCode`, and `QrSize` and `Utf8BOM` can match your own code.
 - If your own code is in a `namespace FeatherQR.Something`, a bare `SkiaSharp` resolves to `FeatherQR.SkiaSharp`. Put `using SkiaSharp;` above the namespace declaration.
 
 ### Compile errors
 
-The 1.x column and the `// 1.x` blocks show the code before the rename script.
+Search this table for the method or parameter that the error names. The 1.x column and the `// 1.x` blocks show the code before the rename script.
 
 | 1.x | 2.0.0 |
 |---|---|
 | `CreateQrCode(plainText: text, ...)`, `CreateQrCode(textSpan: text, ...)` | `Create(text: text, ...)` |
-| `CreateQrCode(text, ecc, requestedVersion: 5)` | [Generator options](#generator-options) |
-| `new QRCodeImageBuilder(text).WithErrorCorrection(ecc)` | [Builder options](#builder-options) |
+| The arguments `requestedVersion`, `quietZoneSize`, `eciMode` and `utf8BOM` of `CreateQrCode` and `CreateMicroQRCode` | [Generator options](#generator-options) |
+| `WithErrorCorrection`, `WithErrorCorrectionBoost`, `WithVersion`, `WithQuietZone`, `WithEciMode`, `WithMaskPattern`, `WithSegmentation`, `WithHeight`, `WithFitStrategy` | [Builder options](#builder-options) |
 | `SavePng`, `SaveSvg`, `WritePng`, `WriteSvg`, `WriteImage`, `GetImageBytes`, `GetSvgBytes` | [Static helpers](#static-helpers) |
 | `GetPngBytes(qrCodeData)`, `GetSvgString(qrCodeData)` | [Static helpers](#static-helpers) |
 | `GetRequiredBufferSize(...)` | [Buffer sizing](#buffer-sizing) |
 | `canvas.Render(data, ...)` | [Canvas rendering](#canvas-rendering) |
-| `IconSizePercent`, `FromImageByModules` | [Icons](#icons) |
+| `FromImage(bitmap, 15, 10)`, `FromImageByModules`, `IconSizePercent`, `IconBorderWidth`, `IconSizeModules`, `IconBorderModules`, `MaxCoreOccupancyPercent` | [Icons](#icons) |
 | `QRCodeRenderer.GetIconRects(...).iconRect` and `.borderRect` | `SymbolRenderer.GetIconRectangles(...).Icon` and `.Border` |
 | `WithColors(codeColor: a, clearColor: c)` | [Colors](#colors) |
 | `gradient.Colors` as an `SKColor[]` | [GradientOptions](#gradientoptions) |
@@ -115,7 +118,7 @@ The 1.x column and the `// 1.x` blocks show the code before the rename script.
 | `new QRCodeImageBuilder(qrCodeData: qr)`, `new MicroQRCodeImageBuilder(microQrCodeData: qr)`, `new RmQRCodeImageBuilder(rmQrCodeData: qr)` | `data: qr` |
 | A class that derives from a data type, an image builder, `IconData` or `GradientOptions` | These types are sealed. `ModuleShape`, `FinderPatternShape` and `IconShape` stay open |
 | `Compression` | Removed. Compress the bytes from `GetRawData()` yourself |
-| `Vector2Slim` | Removed |
+| `Vector2Slim` | Removed. No public API used it |
 
 #### Older C# versions
 
@@ -333,7 +336,7 @@ var recolored = new GradientOptions([SKColors.Red, SKColors.Blue], gradient.Dire
 
 #### Percentages
 
-A value named a percent takes a whole percent as an `int`, as `SymbolImageOptions.ModuleScalePercent` and `ModuleCornerRadiusPercent` do. Multiply each 1.x fraction by 100. The same percent draws the same image.
+A percent is now a whole number, as an `int`. Multiply each 1.x fraction by 100.
 
 ```csharp
 // 1.x
@@ -514,6 +517,8 @@ var icon = IconData.FromImage(bitmap, IconSize.Percent(40, maxCoreOccupancyPerce
 
 #### Encoding
 
+The format of `GetRawData()` does not change, so data saved by 1.2.0 restores in 2.0.0.
+
 `Optimal` segmentation is the default. The symbol can be smaller, an rMQR symbol can get a different shape, and content that overflowed can now fit. To keep the output of the 1.x default, `Single`:
 
 ```csharp
@@ -613,14 +618,15 @@ No migration needed: [plain images without SkiaSharp](../README.md#plain-images-
 
 ### Upgrading from a 2.0.0 prerelease
 
-1. Update all FeatherQR packages together and recompile. A binary compiled against a prerelease can throw `TypeLoadException` or `MissingMethodException` on 2.0.0. A binary from preview.5 or earlier can also pass `Single` and `Optimal` as each other's values, with no error. From 2.0.0, `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when they differ.
+1. Update all FeatherQR packages together and recompile. A binary compiled against a prerelease can throw `TypeLoadException` or `MissingMethodException` on 2.0.0. A binary from preview.5 or earlier can also pass `Single` and `Optimal` as each other's values, with no error.
 2. Fix the [compile errors](#compile-errors) and the rows below from your prerelease on.
 3. Read the [behavior changes](#behavior-changes). `Optimal` is the default from preview.6, and whole-pixel modules from preview.9.
-4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher level than in the prereleases. The level rises while any stream Optimal can write at the chosen version fits. The version does not change, so the symbol size and `TryGetRequiredBufferSize` stay the same. Boost-off output and `QRSegmentation.Single` output do not change.
+4. With `BoostEccLevel = true` and `QRSegmentation.Optimal`, the boost can reach a higher ECC level than in the prereleases. The version and the symbol size do not change.
 5. In FeatherQR.Gs1, `TryGetRequiredBufferSizeGs1` and `TryGetRequiredBufferSizeGs1DigitalLink` throw the same `Gs1FormatException` as `CreateGs1` and `CreateGs1DigitalLink` for data that is not valid GS1 data, or that a Digital Link URI cannot carry. `false` now means only that the data does not fit. To test the data without an exception, call `Gs1ElementString.TryFromHri`, `TryValidate` or `TryToDigitalLink` first.
-6. A bare `default` or `new()` as the third argument of a bytes `QRCodeGenerator.Create` or `RmQRCodeGenerator.Create` now selects the options. In the prereleases it selected the destination overload and threw for the empty buffer.
-7. In FeatherQR.Gs1, `CreateGs1` and `TryGetRequiredBufferSizeGs1` throw `ArgumentException` for an `EciMode` other than the default. In the prereleases they wrote the ECI header asked for, which a GS1 QR Code does not carry. `CreateGs1DigitalLink` still writes the ECI header asked for.
-8. A `default` as the fourth argument of an image decode, followed by a token or another `default`, such as `QRCodeDecoder.DecodeImageSymbols(luminance, width, height, default, cancellationToken: token)`, now selects the decode options and returns every symbol in an array. In the prereleases it selected the form with a destination, which read nothing into the empty room and returned 0. Also `DecodeImageSymbolsBytes`, Micro QR, rMQR and `SymbolDecoder`. With C# 12 or earlier, such as Unity, a bare `default` or `new()` as the fourth argument with nothing after it now selects the form with a destination and returns 0, where the prereleases returned every symbol. Pass `ImageDecodeOptions.Default` instead.
+6. In FeatherQR.Gs1, `CreateGs1` and `TryGetRequiredBufferSizeGs1` throw `ArgumentException` for an `EciMode` other than the default. The prereleases wrote an ECI header, which a GS1 QR Code does not carry. `CreateGs1DigitalLink` still accepts an `EciMode`.
+7. Replace a bare `default` or `new()` argument with a named value, because it can now select another overload with no error:
+   - Third argument of `Create` with bytes, on `QRCodeGenerator` and `RmQRCodeGenerator`: it now selects the options, not the destination. Pass `QRCodeGeneratorOptions.Default` or `RmQRCodeGeneratorOptions.Default`.
+   - Fourth argument of `DecodeImageSymbols` and `DecodeImageSymbolsBytes`, on every decoder: followed by a token or another `default`, it now selects the options, not the destination. On C# 12 or earlier, such as in Unity, with nothing after it, it now selects the destination and returns 0. Pass `ImageDecodeOptions.Default`.
 
 | Up to | Prerelease | 2.0.0 |
 |---|---|---|
