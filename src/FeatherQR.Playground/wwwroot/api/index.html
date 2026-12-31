@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <title>FeatherQR API</title>
-  <meta name="description" content="Every public type in FeatherQR, FeatherQR.SkiaSharp and FeatherQR.Gs1 2.0.0-rc.3" />
+  <meta name="description" content="Every public type in FeatherQR, FeatherQR.SkiaSharp and FeatherQR.Gs1 2.0.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" id="meta-color-scheme" content="light dark" />
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
@@ -469,8 +469,8 @@
       FeatherQR API
     </h1>
     <a class="version-badge" target="_blank" rel="noopener noreferrer"
-      href="https://github.com/guitarrapc/FeatherQR/releases/tag/2.0.0-rc.3"
-      aria-label="Release 2.0.0-rc.3, open on GitHub">v2.0.0-rc.3</a>
+      href="https://github.com/guitarrapc/FeatherQR/releases/tag/2.0.0"
+      aria-label="Release 2.0.0, open on GitHub">v2.0.0</a>
     <a class="nav-link" href="../">Playground</a>
     <a class="nav-link" href="../benchmarks.html" aria-label="Benchmarks against other QR code libraries">Benchmarks</a>
     <span class="meta"><span id="count">94 types</span></span>
@@ -731,7 +731,7 @@
             </div>
           </div>
         </article>
-        <article class="type" id="FeatherQR.ImageDecodeEffort" data-name="featherqr.imagedecodeeffort" data-text="featherqr.imagedecodeeffort public enum imagedecodeeffort : int how much work an image decode spends on a symbol it does not find at once ( effort ).  value standard = 0, the default, for an image read once and for many images.  value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed. on their image, a read that stops at the first symbol usually takes longer than at standard , where it reads. qrcodedecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. microqrcodedecoder , rmqrcodedecoder and symboldecoder read as at standard . symboldecoder would try each finder of a qr code it missed as a micro qr and an rmqr code, which takes longer than the stages left out. ">
+        <article class="type" id="FeatherQR.ImageDecodeEffort" data-name="featherqr.imagedecodeeffort" data-text="featherqr.imagedecodeeffort public enum imagedecodeeffort : int how much work an image decode spends on a symbol it does not find at once ( effort ).  value standard = 0, the default, for an image read once and for many images.  value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed. on their image, a read that stops at the first symbol usually takes longer than at standard , where it reads. qrcodedecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. microqrcodedecoder and rmqrcodedecoder end the search of a finder at a grid that lies on the symbol and does not read. a symbol damaged past what its error correction restores, which standard sometimes reads through a grid a fraction of a module off, is missed. symboldecoder reads micro qr and rmqr codes as their decoders do at this effort, and qr codes as at standard : it would try each finder of a qr code it missed as a micro qr and an rmqr code, which takes longer than the stages left out. ">
           <h3><a class="anchor" href="#FeatherQR.ImageDecodeEffort" aria-label="Link to FeatherQR.ImageDecodeEffort">#</a><span class="kind">enum</span> <span class="name">ImageDecodeEffort</span></h3>
           <pre class="sig"><code>public enum ImageDecodeEffort : int</code></pre>
           <p class="doc">How much work an image decode spends on a symbol it does not find at once ( Effort ).</p>
@@ -740,9 +740,9 @@
               <pre class="sig"><code>Standard = 0,</code></pre>
               <p class="doc">The default, for an image read once and for many images.</p>
             </div>
-            <div class="member" data-text="value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed. on their image, a read that stops at the first symbol usually takes longer than at standard , where it reads. qrcodedecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. microqrcodedecoder , rmqrcodedecoder and symboldecoder read as at standard . symboldecoder would try each finder of a qr code it missed as a micro qr and an rmqr code, which takes longer than the stages left out. ">
+            <div class="member" data-text="value fast = 1, for a caller that retries on the next frame, such as a camera. an image with no symbol in it, or one neither effort reads, usually returns sooner. a few symbols that only the stages left out read are missed. on their image, a read that stops at the first symbol usually takes longer than at standard , where it reads. qrcodedecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. microqrcodedecoder and rmqrcodedecoder end the search of a finder at a grid that lies on the symbol and does not read. a symbol damaged past what its error correction restores, which standard sometimes reads through a grid a fraction of a module off, is missed. symboldecoder reads micro qr and rmqr codes as their decoders do at this effort, and qr codes as at standard : it would try each finder of a qr code it missed as a micro qr and an rmqr code, which takes longer than the stages left out. ">
               <pre class="sig"><code>Fast = 1,</code></pre>
-              <p class="doc">For a caller that retries on the next frame, such as a camera. An image with no symbol in it, or one neither effort reads, usually returns sooner. A few symbols that only the stages left out read are missed. On their image, a read that stops at the first symbol usually takes longer than at Standard , where it reads. QRCodeDecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. MicroQRCodeDecoder , RmQRCodeDecoder and SymbolDecoder read as at Standard . SymbolDecoder would try each finder of a QR code it missed as a Micro QR and an rMQR code, which takes longer than the stages left out.</p>
+              <p class="doc">For a caller that retries on the next frame, such as a camera. An image with no symbol in it, or one neither effort reads, usually returns sooner. A few symbols that only the stages left out read are missed. On their image, a read that stops at the first symbol usually takes longer than at Standard , where it reads. QRCodeDecoder leaves out the scan of the rows its strided finder search skipped, and the rule that reads a label in the dim part of an image whose other part is lit. MicroQRCodeDecoder and RmQRCodeDecoder end the search of a finder at a grid that lies on the symbol and does not read. A symbol damaged past what its error correction restores, which Standard sometimes reads through a grid a fraction of a module off, is missed. SymbolDecoder reads Micro QR and rMQR codes as their decoders do at this effort, and QR codes as at Standard : it would try each finder of a QR code it missed as a Micro QR and an rMQR code, which takes longer than the stages left out.</p>
             </div>
           </div>
         </article>
