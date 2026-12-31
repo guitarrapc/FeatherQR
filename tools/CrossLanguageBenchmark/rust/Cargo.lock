@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "fast_qr"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aafa8088286fa3903718197ceb03dac70f8b4763748fbdca1e431a5a7217a09e"
+checksum = "d86895768c8d590f712273beb892faf27e847c2ffbd478170f113805c4a7be52"
 
 [[package]]
 name = "foldhash"

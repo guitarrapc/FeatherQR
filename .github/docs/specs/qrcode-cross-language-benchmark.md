@@ -35,28 +35,28 @@ Every reader gets the same grey pixels. SkiaSharp decodes the file and draws it 
 | Language | Library | Pinned |
 |---|---|---|
 | .NET | FeatherQR | This repository |
-| C++ | zxing-cpp | v3.2.0, the commit the ZXingCpp package 0.5.4 ships |
+| C++ | zxing-cpp | v3.2.3, the commit the ZXingCpp package 0.5.7 ships |
 | C | libzint | 2.16.0, the submodule zxing-cpp bundles as its writer |
-| .NET | ZXingCpp package | 0.5.4 |
+| .NET | ZXingCpp package | 0.5.7 |
 | .NET | ZXing.Net | 0.16.11 |
-| .NET | QRCoder | 1.9.0 |
+| .NET | QRCoder | 1.10.0 |
 | .NET | QR Code generator for .NET (Net.Codecrete.QrCodeGenerator) | 3.2.1 |
-| .NET | CodeGlyphX | 3.1.0 |
+| .NET | CodeGlyphX | 3.2.0 |
 | C | quirc | v1.2 |
 | C | zbar | 0.23.93, Ubuntu noble's package |
 | C | libqrencode | 4.1.1, Ubuntu noble's package |
 | Rust | rqrr | 0.11.0 |
-| Rust | fast_qr | 0.14.0 |
+| Rust | fast_qr | 0.15.0 |
 | Rust | qrcode | 0.15.0 |
 | Java | BoofCV | 1.6.0 |
-| Java | ZXing | 3.5.4 |
+| Java | ZXing | 3.6.0 |
 | Go | gozxing | 0.1.1 |
 | Go | go-qrcode (skip2) | Its last commit, da1b656 |
 | Go | go-qr (piglig) | v2.7.0 |
 
 The .NET packages are the versions `Directory.Packages.props` pins for the whole repository, so the benchmark project measures the same ones.
 
-Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64, and on the JIT at `ImageDecodeEffort.Fast`, the effort for camera frames. At `Fast` it offers only the Standard QR image decode, the one operation that effort changes, and names itself FeatherQR Fast, so the accuracy pass and the charts give it a row of its own. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The other .NET libraries run on the JIT with FeatherQR's runtime settings. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.4.
+Native libraries are built twice on x64, at the toolchain's default target and at `x86-64-v3`. For C, C++, Rust and Go the default is baseline x86-64, as a user's release build gets it. The .NET JIT and the JVM pick instructions on the host, and a distribution's package is built once by the distribution, so each of those has one build. FeatherQR also runs on the JIT with `DOTNET_EnableAVX=0` on x64, and on the JIT at `ImageDecodeEffort.Fast`, the effort for camera frames. At `Fast` it offers only the Standard QR image decode, the one operation that effort changes, and names itself FeatherQR Fast, so the accuracy pass and the charts give it a row of its own. The ZXingCpp package runs as shipped and with its `libZXing.so` replaced by one built from the same commit and flags as the default zxing-cpp build. The other .NET libraries run on the JIT with FeatherQR's runtime settings. The JVM CLIs run on JRE 25, and the Go CLIs are built with Go 1.27.5.
 
 Each library answers a question:
 
