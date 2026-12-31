@@ -60,6 +60,6 @@ The check leaves the camera off, so no camera frame reaches the camera helpers i
 samples/Unity/Builds/6000.7.0b11/Mono/FeatherQRSample.exe -featherqr-check check -featherqr-camera 60
 ```
 
-## After 2.0.0 ships
+## After a release
 
-Set `PackageValidationBaselineVersion` to `2.0.0` in `FeatherQR`, `FeatherQR.SkiaSharp` and `FeatherQR.Gs1`. The `SkiaSharp.QrCode` metapackage runs no package validation.
+Once the packages are on nuget.org, set `PackageValidationBaselineVersion` to the published version in `FeatherQR`, `FeatherQR.SkiaSharp` and `FeatherQR.Gs1`, and move the [Unity sample's version](#version). The `SkiaSharp.QrCode` metapackage runs no package validation.

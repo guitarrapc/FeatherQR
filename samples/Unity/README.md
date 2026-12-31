@@ -24,7 +24,7 @@ In the same players, FeatherQR reads a QR Code from a camera frame in less than 
 On Unity 7, NuGetForUnity 4.5.0 cannot pick a target framework yet. Add `targetFramework="net10.0"` to FeatherQR's line in `Assets/packages.config`:
 
 ```xml
-<package id="FeatherQR" version="2.0.0-rc.3" manuallyInstalled="true" targetFramework="net10.0" />
+<package id="FeatherQR" version="2.0.0" manuallyInstalled="true" targetFramework="net10.0" />
 ```
 
 ### Build and check
