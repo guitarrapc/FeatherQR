@@ -1,19 +1,19 @@
 {
-  "dir": "2026-12-31-52937036862",
-  "date": "2026-12-31",
-  "runId": 52937036862,
-  "url": "https://github.com/guitarrapc/FeatherQR/actions/runs/52937036862",
+  "dir": "2027-01-01-53115237554",
+  "date": "2027-01-01",
+  "runId": 53115237554,
+  "url": "https://github.com/guitarrapc/FeatherQR/actions/runs/53115237554",
   "branch": "main",
-  "commit": "fd38e479faade01a44fa6ea5513aefe23f568cd2",
-  "featherqr": "2.0.0-rc.3",
+  "commit": "41b969c0417f3863b3c83ee520abc35b812000cc",
+  "featherqr": "2.0.0",
   "archs": [
     {
       "arch": "linux-arm64",
       "cpu": "Neoverse-N2",
       "kernel": "7.0.0-1020-azure",
       "runtime": ".NET 10.0.16 linux-arm64",
-      "image": "sha256:02e2f0474ca9ba47ce1dc366147a94a5b28b22f11121c3a5e9439d82b1485c49",
-      "featherqr": "2.0.0-rc.3",
+      "image": "sha256:3bd1b5e130279ffe42755b2fc8a36651d3465307b492364e925bb8d2668fe40d",
+      "featherqr": "2.0.0",
       "entries": 33,
       "clis": 23,
       "reports": [
@@ -24,11 +24,11 @@
     },
     {
       "arch": "linux-x64",
-      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
       "kernel": "7.0.0-1020-azure",
       "runtime": ".NET 10.0.16 linux-x64",
-      "image": "sha256:81662910037d7d1577f6c3a80de30e20130b3d604bee274c66287836305a37ec",
-      "featherqr": "2.0.0-rc.3",
+      "image": "sha256:a9e677165227e3c9f9288beb87d8ebdec12d9f18e3f3b81d796608baa86bb5cb",
+      "featherqr": "2.0.0",
       "entries": 33,
       "clis": 33,
       "reports": [

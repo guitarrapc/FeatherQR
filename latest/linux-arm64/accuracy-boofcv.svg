@@ -13,7 +13,7 @@ text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fil
 </style>
 <rect class="bg" width="1170" height="598"/>
 <text x="16" y="30" class="h1">BoofCV's photographs by category, linux-arm64, Neoverse-N2</text>
-<text x="16" y="50" class="mu">2026-12-31, FeatherQR 2.0.0-rc.3 at fd38e47 on main, run 52937036862</text>
+<text x="16" y="50" class="mu">2027-01-01, FeatherQR 2.0.0 at 41b969c on main, run 53115237554</text>
 <text x="16" y="68" class="mu s">Each cell is how many of a category's photographs a library read, shaded by their share.</text>
 <text x="16" y="84" class="mu s">A text counts only when another read in the set gives it too. Every library is handed the same grey pixels.</text>
 <text x="204" y="118" class="h2" text-anchor="middle">FeatherQR</text>
