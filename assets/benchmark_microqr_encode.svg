@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="482" viewBox="0 0 820 482">
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
+.bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.b{font-weight:600}.s{font-size:11px}
+.gr{stroke:#d1d9e0;stroke-width:1}.base{fill:#257de0}.oth{fill:#8c959f}
+@media (prefers-color-scheme:dark){
+text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}
+}
+</style>
+<rect class="bg" width="820" height="482"/>
+<text x="16" y="30" class="h1">Time to encode one Micro QR code with FeatherQR</text>
+<text x="16" y="50" class="mu s">2027-01-01, FeatherQR 2.0.0 at 54d6c82, AMD Ryzen 9 7950X3D, .NET 10.0.15</text>
+<text x="16" y="66" class="mu s">Each label ends with the version and the error correction level.</text>
+<text x="16" y="82" class="mu s">The axis is linear from 0, and each panel has its own.</text>
+<text x="16" y="124" class="h2">Create returns MicroQRCodeData</text>
+<text x="804" y="124" class="mu s" text-anchor="end">Allocated</text>
+<line class="gr" x1="236" y1="134" x2="236" y2="226"/>
+<text x="236" y="240" class="mu s" text-anchor="middle">0 ns</text>
+<line class="gr" x1="331" y1="134" x2="331" y2="226"/>
+<text x="331" y="240" class="mu s" text-anchor="middle">50 ns</text>
+<line class="gr" x1="426" y1="134" x2="426" y2="226"/>
+<text x="426" y="240" class="mu s" text-anchor="middle">100 ns</text>
+<line class="gr" x1="521" y1="134" x2="521" y2="226"/>
+<text x="521" y="240" class="mu s" text-anchor="middle">150 ns</text>
+<line class="gr" x1="616" y1="134" x2="616" y2="226"/>
+<text x="616" y="240" class="mu s" text-anchor="middle">200 ns</text>
+<text x="16" y="151">Numeric, 10 digits, M2-L</text>
+<rect class="base" x="236" y="140" width="257.3" height="14" rx="2"/>
+<text x="499.3" y="151">135 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="151" class="mu s" text-anchor="end">88 B</text>
+<text x="16" y="173">Alphanumeric, 14 chars, M3-L</text>
+<rect class="base" x="236" y="162" width="331.7" height="14" rx="2"/>
+<text x="573.7" y="173">175 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="173" class="mu s" text-anchor="end">96 B</text>
+<text x="16" y="195">Byte, 13 chars, M4-M</text>
+<rect class="base" x="236" y="184" width="347.7" height="14" rx="2"/>
+<text x="589.7" y="195">183 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="195" class="mu s" text-anchor="end">104 B</text>
+<text x="16" y="217">Kanji, 8 chars, M4-M</text>
+<rect class="base" x="236" y="206" width="352.3" height="14" rx="2"/>
+<text x="594.3" y="217">185 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="217" class="mu s" text-anchor="end">104 B</text>
+<text x="16" y="270" class="h2">Into the caller's buffer</text>
+<text x="804" y="270" class="mu s" text-anchor="end">Allocated</text>
+<line class="gr" x1="236" y1="280" x2="236" y2="372"/>
+<text x="236" y="386" class="mu s" text-anchor="middle">0 ns</text>
+<line class="gr" x1="331" y1="280" x2="331" y2="372"/>
+<text x="331" y="386" class="mu s" text-anchor="middle">50 ns</text>
+<line class="gr" x1="426" y1="280" x2="426" y2="372"/>
+<text x="426" y="386" class="mu s" text-anchor="middle">100 ns</text>
+<line class="gr" x1="521" y1="280" x2="521" y2="372"/>
+<text x="521" y="386" class="mu s" text-anchor="middle">150 ns</text>
+<line class="gr" x1="616" y1="280" x2="616" y2="372"/>
+<text x="616" y="386" class="mu s" text-anchor="middle">200 ns</text>
+<text x="16" y="297">Numeric, 10 digits, M2-L</text>
+<rect class="base" x="236" y="286" width="232.8" height="14" rx="2"/>
+<text x="474.8" y="297">123 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="297" class="mu s" text-anchor="end">0 B</text>
+<text x="16" y="319">Alphanumeric, 14 chars, M3-L</text>
+<rect class="base" x="236" y="308" width="311.2" height="14" rx="2"/>
+<text x="553.2" y="319">164 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="319" class="mu s" text-anchor="end">0 B</text>
+<text x="16" y="341">Byte, 13 chars, M4-M</text>
+<rect class="base" x="236" y="330" width="317.9" height="14" rx="2"/>
+<text x="559.9" y="341">167 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="341" class="mu s" text-anchor="end">0 B</text>
+<text x="16" y="363">Kanji, 8 chars, M4-M</text>
+<rect class="base" x="236" y="352" width="353.6" height="14" rx="2"/>
+<text x="595.6" y="363">186 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="363" class="mu s" text-anchor="end">0 B</text>
+<text x="16" y="416" class="h2">Version named by the caller</text>
+<text x="804" y="416" class="mu s" text-anchor="end">Allocated</text>
+<line class="gr" x1="236" y1="426" x2="236" y2="452"/>
+<text x="236" y="466" class="mu s" text-anchor="middle">0 ns</text>
+<line class="gr" x1="331" y1="426" x2="331" y2="452"/>
+<text x="331" y="466" class="mu s" text-anchor="middle">50 ns</text>
+<line class="gr" x1="426" y1="426" x2="426" y2="452"/>
+<text x="426" y="466" class="mu s" text-anchor="middle">100 ns</text>
+<line class="gr" x1="521" y1="426" x2="521" y2="452"/>
+<text x="521" y="466" class="mu s" text-anchor="middle">150 ns</text>
+<line class="gr" x1="616" y1="426" x2="616" y2="452"/>
+<text x="616" y="466" class="mu s" text-anchor="middle">200 ns</text>
+<text x="16" y="443">Kanji, 8 chars, M4-M</text>
+<rect class="base" x="236" y="432" width="343.9" height="14" rx="2"/>
+<text x="585.9" y="443">181 ns<tspan class="mu s"></tspan></text>
+<text x="804" y="443" class="mu s" text-anchor="end">104 B</text>
+</svg>
