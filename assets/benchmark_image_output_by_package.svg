@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1190" viewBox="0 0 820 1190">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1310" viewBox="0 0 820 1310">
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
 .bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.b{font-weight:600}.s{font-size:11px}
@@ -7,218 +7,334 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}
 }
 </style>
-<rect class="bg" width="820" height="1190"/>
-<text x="16" y="30" class="h1">Time to write the same 512 × 512 image from each package</text>
+<rect class="bg" width="820" height="1310"/>
+<text x="16" y="30" class="h1">Time and memory to write the same 512 × 512 image from each package</text>
 <text x="16" y="50" class="mu s">2027-01-01, FeatherQR 2.0.0 at 54d6c82, AMD Ryzen 9 7950X3D, .NET 10.0.15</text>
 <text x="16" y="66" class="mu s">The symbol is made beforehand. Styled images have circle modules and circle finder patterns.</text>
 <text x="16" y="82" class="mu s">Allocated counts managed memory only, so SkiaSharp's native memory is not in it.</text>
-<text x="16" y="98" class="mu s">Each bar is the mean time, with its ratio to FeatherQR's in parentheses. The axis is linear from 0, and each panel has its own.</text>
+<text x="16" y="98" class="mu s">Bars show the mean time and the allocated memory, with ratios to FeatherQR in parentheses. The axes are linear from 0, and each panel has its own.</text>
 <text x="16" y="140" class="h2">PNG, version 2</text>
-<text x="804" y="140" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="150" x2="236" y2="198"/>
-<text x="236" y="212" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="312" y1="150" x2="312" y2="198"/>
-<text x="312" y="212" class="mu s" text-anchor="middle">1 ms</text>
-<line class="gr" x1="388" y1="150" x2="388" y2="198"/>
-<text x="388" y="212" class="mu s" text-anchor="middle">2 ms</text>
-<line class="gr" x1="464" y1="150" x2="464" y2="198"/>
-<text x="464" y="212" class="mu s" text-anchor="middle">3 ms</text>
-<line class="gr" x1="540" y1="150" x2="540" y2="198"/>
-<text x="540" y="212" class="mu s" text-anchor="middle">4 ms</text>
-<line class="gr" x1="616" y1="150" x2="616" y2="198"/>
-<text x="616" y="212" class="mu s" text-anchor="middle">5 ms</text>
-<text x="16" y="167" class="b">FeatherQR</text>
-<rect class="base" x="236" y="156" width="1" height="14" rx="2"/>
-<text x="243" y="167">13.3 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="167" class="mu s" text-anchor="end">600 B</text>
-<text x="16" y="189">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="178" width="339.8" height="14" rx="2"/>
-<text x="581.8" y="189">4.47 ms<tspan class="mu s"> (336×)</tspan></text>
-<text x="804" y="189" class="mu s" text-anchor="end">5,808 B</text>
-<text x="16" y="242" class="h2">PNG, version 40</text>
-<text x="804" y="242" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="252" x2="236" y2="300"/>
-<text x="236" y="314" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="312" y1="252" x2="312" y2="300"/>
-<text x="312" y="314" class="mu s" text-anchor="middle">2 ms</text>
-<line class="gr" x1="388" y1="252" x2="388" y2="300"/>
-<text x="388" y="314" class="mu s" text-anchor="middle">4 ms</text>
-<line class="gr" x1="464" y1="252" x2="464" y2="300"/>
-<text x="464" y="314" class="mu s" text-anchor="middle">6 ms</text>
-<line class="gr" x1="540" y1="252" x2="540" y2="300"/>
-<text x="540" y="314" class="mu s" text-anchor="middle">8 ms</text>
-<line class="gr" x1="616" y1="252" x2="616" y2="300"/>
-<text x="616" y="314" class="mu s" text-anchor="middle">10 ms</text>
-<text x="16" y="269" class="b">FeatherQR</text>
-<rect class="base" x="236" y="258" width="4.2" height="14" rx="2"/>
-<text x="246.2" y="269">112 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="269" class="mu s" text-anchor="end">5,568 B</text>
-<text x="16" y="291">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="280" width="309.9" height="14" rx="2"/>
-<text x="551.9" y="291">8.16 ms<tspan class="mu s"> (73.0×)</tspan></text>
-<text x="804" y="291" class="mu s" text-anchor="end">17,432 B</text>
-<text x="16" y="344" class="h2">Styled PNG, version 2</text>
-<text x="804" y="344" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="354" x2="236" y2="402"/>
-<text x="236" y="416" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="362.7" y1="354" x2="362.7" y2="402"/>
-<text x="362.7" y="416" class="mu s" text-anchor="middle">2 ms</text>
-<line class="gr" x1="489.3" y1="354" x2="489.3" y2="402"/>
-<text x="489.3" y="416" class="mu s" text-anchor="middle">4 ms</text>
-<line class="gr" x1="616" y1="354" x2="616" y2="402"/>
-<text x="616" y="416" class="mu s" text-anchor="middle">6 ms</text>
-<text x="16" y="371" class="b">FeatherQR</text>
-<rect class="base" x="236" y="360" width="18.9" height="14" rx="2"/>
-<text x="260.9" y="371">298 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="371" class="mu s" text-anchor="end">5,640 B</text>
-<text x="16" y="393">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="382" width="336.5" height="14" rx="2"/>
-<text x="578.5" y="393">5.31 ms<tspan class="mu s"> (17.8×)</tspan></text>
-<text x="804" y="393" class="mu s" text-anchor="end">20,312 B</text>
-<text x="16" y="446" class="h2">Styled PNG, version 40</text>
-<text x="804" y="446" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="456" x2="236" y2="504"/>
-<text x="236" y="518" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="331" y1="456" x2="331" y2="504"/>
-<text x="331" y="518" class="mu s" text-anchor="middle">5 ms</text>
-<line class="gr" x1="426" y1="456" x2="426" y2="504"/>
-<text x="426" y="518" class="mu s" text-anchor="middle">10 ms</text>
-<line class="gr" x1="521" y1="456" x2="521" y2="504"/>
-<text x="521" y="518" class="mu s" text-anchor="middle">15 ms</text>
-<line class="gr" x1="616" y1="456" x2="616" y2="504"/>
-<text x="616" y="518" class="mu s" text-anchor="middle">20 ms</text>
-<text x="16" y="473" class="b">FeatherQR</text>
-<rect class="base" x="236" y="462" width="12.9" height="14" rx="2"/>
-<text x="254.9" y="473">679 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="473" class="mu s" text-anchor="end">7,640 B</text>
-<text x="16" y="495">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="484" width="320.8" height="14" rx="2"/>
-<text x="562.8" y="495">16.9 ms<tspan class="mu s"> (24.9×)</tspan></text>
-<text x="804" y="495" class="mu s" text-anchor="end">18,832 B</text>
-<text x="16" y="548" class="h2">SVG, version 2</text>
-<text x="804" y="548" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="558" x2="236" y2="606"/>
-<text x="236" y="620" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="558" x2="362.7" y2="606"/>
-<text x="362.7" y="620" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="489.3" y1="558" x2="489.3" y2="606"/>
-<text x="489.3" y="620" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="616" y1="558" x2="616" y2="606"/>
-<text x="616" y="620" class="mu s" text-anchor="middle">300 µs</text>
-<text x="16" y="575" class="b">FeatherQR</text>
-<rect class="base" x="236" y="564" width="1" height="14" rx="2"/>
-<text x="243" y="575">738 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="575" class="mu s" text-anchor="end">2,528 B</text>
-<text x="16" y="597">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="586" width="331.6" height="14" rx="2"/>
-<text x="573.6" y="597">262 µs<tspan class="mu s"> (355×)</tspan></text>
-<text x="804" y="597" class="mu s" text-anchor="end">38,728 B</text>
-<text x="16" y="650" class="h2">SVG, version 40</text>
-<text x="804" y="650" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="660" x2="236" y2="708"/>
-<text x="236" y="722" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="312" y1="660" x2="312" y2="708"/>
-<text x="312" y="722" class="mu s" text-anchor="middle">2.5 ms</text>
-<line class="gr" x1="388" y1="660" x2="388" y2="708"/>
-<text x="388" y="722" class="mu s" text-anchor="middle">5 ms</text>
-<line class="gr" x1="464" y1="660" x2="464" y2="708"/>
-<text x="464" y="722" class="mu s" text-anchor="middle">7.5 ms</text>
-<line class="gr" x1="540" y1="660" x2="540" y2="708"/>
-<text x="540" y="722" class="mu s" text-anchor="middle">10 ms</text>
-<line class="gr" x1="616" y1="660" x2="616" y2="708"/>
-<text x="616" y="722" class="mu s" text-anchor="middle">12.5 ms</text>
-<text x="16" y="677" class="b">FeatherQR</text>
-<rect class="base" x="236" y="666" width="1.7" height="14" rx="2"/>
-<text x="243.7" y="677">56.6 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="677" class="mu s" text-anchor="end">95,881 B</text>
-<text x="16" y="699">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="688" width="365.2" height="14" rx="2"/>
-<text x="607.2" y="699">12.0 ms<tspan class="mu s"> (212×)</tspan></text>
-<text x="804" y="699" class="mu s" text-anchor="end">1,778,003 B</text>
-<text x="16" y="752" class="h2">Styled SVG, version 2</text>
-<text x="804" y="752" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="762" x2="236" y2="810"/>
-<text x="236" y="824" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="762" x2="331" y2="810"/>
-<text x="331" y="824" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="426" y1="762" x2="426" y2="810"/>
-<text x="426" y="824" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="521" y1="762" x2="521" y2="810"/>
-<text x="521" y="824" class="mu s" text-anchor="middle">300 µs</text>
-<line class="gr" x1="616" y1="762" x2="616" y2="810"/>
-<text x="616" y="824" class="mu s" text-anchor="middle">400 µs</text>
-<text x="16" y="779" class="b">FeatherQR</text>
-<rect class="base" x="236" y="768" width="1.2" height="14" rx="2"/>
-<text x="243.2" y="779">1.23 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="779" class="mu s" text-anchor="end">3,928 B</text>
-<text x="16" y="801">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="790" width="362.1" height="14" rx="2"/>
-<text x="604.1" y="801">381 µs<tspan class="mu s"> (311×)</tspan></text>
-<text x="804" y="801" class="mu s" text-anchor="end">69,328 B</text>
-<text x="16" y="854" class="h2">Styled SVG, version 40</text>
-<text x="804" y="854" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="864" x2="236" y2="912"/>
-<text x="236" y="926" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="362.7" y1="864" x2="362.7" y2="912"/>
-<text x="362.7" y="926" class="mu s" text-anchor="middle">10 ms</text>
-<line class="gr" x1="489.3" y1="864" x2="489.3" y2="912"/>
-<text x="489.3" y="926" class="mu s" text-anchor="middle">20 ms</text>
-<line class="gr" x1="616" y1="864" x2="616" y2="912"/>
-<text x="616" y="926" class="mu s" text-anchor="middle">30 ms</text>
-<text x="16" y="881" class="b">FeatherQR</text>
-<rect class="base" x="236" y="870" width="1" height="14" rx="2"/>
-<text x="243" y="881">59.5 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="881" class="mu s" text-anchor="end">198,898 B</text>
-<text x="16" y="903">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="892" width="334.8" height="14" rx="2"/>
-<text x="576.8" y="903">26.4 ms<tspan class="mu s"> (444×)</tspan></text>
-<text x="804" y="903" class="mu s" text-anchor="end">4,134,662 B</text>
-<text x="16" y="956" class="h2">Pixels of an SKBitmap, version 2</text>
-<text x="804" y="956" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="966" x2="236" y2="1036"/>
-<text x="236" y="1050" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="966" x2="331" y2="1036"/>
-<text x="331" y="1050" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="426" y1="966" x2="426" y2="1036"/>
-<text x="426" y="1050" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="521" y1="966" x2="521" y2="1036"/>
-<text x="521" y="1050" class="mu s" text-anchor="middle">300 µs</text>
-<line class="gr" x1="616" y1="966" x2="616" y2="1036"/>
-<text x="616" y="1050" class="mu s" text-anchor="middle">400 µs</text>
-<text x="16" y="983" class="b">FeatherQR</text>
-<rect class="base" x="236" y="972" width="183.8" height="14" rx="2"/>
-<text x="425.8" y="983">193 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="983" class="mu s" text-anchor="end">80 B</text>
-<text x="16" y="1005" class="b">FeatherQR, copied from a buffer</text>
-<rect class="base" x="236" y="994" width="363.4" height="14" rx="2"/>
-<text x="605.4" y="1005">383 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="1005" class="mu s" text-anchor="end">1,049,128 B</text>
-<text x="16" y="1027">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="1016" width="379.3" height="14" rx="2"/>
-<text x="621.3" y="1027">399 µs<tspan class="mu s"> (2.06×)</tspan></text>
-<text x="804" y="1027" class="mu s" text-anchor="end">3,064 B</text>
-<text x="16" y="1080" class="h2">Pixels of an SKBitmap, version 40</text>
-<text x="804" y="1080" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="1090" x2="236" y2="1160"/>
-<text x="236" y="1174" class="mu s" text-anchor="middle">0 ms</text>
-<line class="gr" x1="331" y1="1090" x2="331" y2="1160"/>
-<text x="331" y="1174" class="mu s" text-anchor="middle">0.5 ms</text>
-<line class="gr" x1="426" y1="1090" x2="426" y2="1160"/>
-<text x="426" y="1174" class="mu s" text-anchor="middle">1 ms</text>
-<line class="gr" x1="521" y1="1090" x2="521" y2="1160"/>
-<text x="521" y="1174" class="mu s" text-anchor="middle">1.5 ms</text>
-<line class="gr" x1="616" y1="1090" x2="616" y2="1160"/>
-<text x="616" y="1174" class="mu s" text-anchor="middle">2 ms</text>
-<text x="16" y="1107" class="b">FeatherQR</text>
-<rect class="base" x="236" y="1096" width="46.3" height="14" rx="2"/>
-<text x="288.3" y="1107">243 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="1107" class="mu s" text-anchor="end">80 B</text>
-<text x="16" y="1129" class="b">FeatherQR, copied from a buffer</text>
-<rect class="base" x="236" y="1118" width="88.2" height="14" rx="2"/>
-<text x="330.2" y="1129">464 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="1129" class="mu s" text-anchor="end">1,049,128 B</text>
-<text x="16" y="1151">FeatherQR.SkiaSharp</text>
-<rect class="oth" x="236" y="1140" width="302.4" height="14" rx="2"/>
-<text x="544.4" y="1151">1.59 ms<tspan class="mu s"> (6.54×)</tspan></text>
-<text x="804" y="1151" class="mu s" text-anchor="end">3,064 B</text>
+<text x="216" y="156" class="mu s">Time</text>
+<text x="536" y="156" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="162" x2="216" y2="210"/>
+<text x="216" y="224" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="282.7" y1="162" x2="282.7" y2="210"/>
+<text x="282.7" y="224" class="mu s" text-anchor="middle">2 ms</text>
+<line class="gr" x1="349.3" y1="162" x2="349.3" y2="210"/>
+<text x="349.3" y="224" class="mu s" text-anchor="middle">4 ms</text>
+<line class="gr" x1="416" y1="162" x2="416" y2="210"/>
+<text x="416" y="224" class="mu s" text-anchor="middle">6 ms</text>
+<rect class="base" x="216" y="168" width="1" height="14" rx="2"/>
+<text x="223" y="179">13.3 µs</text>
+<rect class="oth" x="216" y="190" width="149" height="14" rx="2"/>
+<text x="371" y="201">4.47 ms<tspan class="mu s"> (336×)</tspan></text>
+<line class="gr" x1="536" y1="162" x2="536" y2="210"/>
+<text x="536" y="224" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="162" x2="592.7" y2="210"/>
+<text x="592.7" y="224" class="mu s" text-anchor="middle">2 KB</text>
+<line class="gr" x1="649.3" y1="162" x2="649.3" y2="210"/>
+<text x="649.3" y="224" class="mu s" text-anchor="middle">4 KB</text>
+<line class="gr" x1="706" y1="162" x2="706" y2="210"/>
+<text x="706" y="224" class="mu s" text-anchor="middle">6 KB</text>
+<rect class="base" x="536" y="168" width="16.6" height="14" rx="2"/>
+<text x="558.6" y="179">600 B</text>
+<rect class="oth" x="536" y="190" width="160.7" height="14" rx="2"/>
+<text x="702.7" y="201">5.67 KB<tspan class="mu s"> (9.68×)</tspan></text>
+<text x="16" y="179" class="b">FeatherQR</text>
+<text x="16" y="201">FeatherQR.SkiaSharp</text>
+<text x="16" y="254" class="h2">PNG, version 40</text>
+<text x="216" y="270" class="mu s">Time</text>
+<text x="536" y="270" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="276" x2="216" y2="324"/>
+<text x="216" y="338" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="266" y1="276" x2="266" y2="324"/>
+<text x="266" y="338" class="mu s" text-anchor="middle">2.5 ms</text>
+<line class="gr" x1="316" y1="276" x2="316" y2="324"/>
+<text x="316" y="338" class="mu s" text-anchor="middle">5 ms</text>
+<line class="gr" x1="366" y1="276" x2="366" y2="324"/>
+<text x="366" y="338" class="mu s" text-anchor="middle">7.5 ms</text>
+<line class="gr" x1="416" y1="276" x2="416" y2="324"/>
+<text x="416" y="338" class="mu s" text-anchor="middle">10 ms</text>
+<rect class="base" x="216" y="282" width="2.2" height="14" rx="2"/>
+<text x="224.2" y="293">112 µs</text>
+<rect class="oth" x="216" y="304" width="163.1" height="14" rx="2"/>
+<text x="385.1" y="315">8.16 ms<tspan class="mu s"> (73.0×)</tspan></text>
+<line class="gr" x1="536" y1="276" x2="536" y2="324"/>
+<text x="536" y="338" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="276" x2="578.5" y2="324"/>
+<text x="578.5" y="338" class="mu s" text-anchor="middle">5 KB</text>
+<line class="gr" x1="621" y1="276" x2="621" y2="324"/>
+<text x="621" y="338" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="663.5" y1="276" x2="663.5" y2="324"/>
+<text x="663.5" y="338" class="mu s" text-anchor="middle">15 KB</text>
+<line class="gr" x1="706" y1="276" x2="706" y2="324"/>
+<text x="706" y="338" class="mu s" text-anchor="middle">20 KB</text>
+<rect class="base" x="536" y="282" width="46.2" height="14" rx="2"/>
+<text x="588.2" y="293">5.44 KB</text>
+<rect class="oth" x="536" y="304" width="144.7" height="14" rx="2"/>
+<text x="686.7" y="315">17.0 KB<tspan class="mu s"> (3.13×)</tspan></text>
+<text x="16" y="293" class="b">FeatherQR</text>
+<text x="16" y="315">FeatherQR.SkiaSharp</text>
+<text x="16" y="368" class="h2">Styled PNG, version 2</text>
+<text x="216" y="384" class="mu s">Time</text>
+<text x="536" y="384" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="390" x2="216" y2="438"/>
+<text x="216" y="452" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="282.7" y1="390" x2="282.7" y2="438"/>
+<text x="282.7" y="452" class="mu s" text-anchor="middle">2 ms</text>
+<line class="gr" x1="349.3" y1="390" x2="349.3" y2="438"/>
+<text x="349.3" y="452" class="mu s" text-anchor="middle">4 ms</text>
+<line class="gr" x1="416" y1="390" x2="416" y2="438"/>
+<text x="416" y="452" class="mu s" text-anchor="middle">6 ms</text>
+<rect class="base" x="216" y="396" width="9.9" height="14" rx="2"/>
+<text x="231.9" y="407">298 µs</text>
+<rect class="oth" x="216" y="418" width="177.1" height="14" rx="2"/>
+<text x="399.1" y="429">5.31 ms<tspan class="mu s"> (17.8×)</tspan></text>
+<line class="gr" x1="536" y1="390" x2="536" y2="438"/>
+<text x="536" y="452" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="390" x2="578.5" y2="438"/>
+<text x="578.5" y="452" class="mu s" text-anchor="middle">5 KB</text>
+<line class="gr" x1="621" y1="390" x2="621" y2="438"/>
+<text x="621" y="452" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="663.5" y1="390" x2="663.5" y2="438"/>
+<text x="663.5" y="452" class="mu s" text-anchor="middle">15 KB</text>
+<line class="gr" x1="706" y1="390" x2="706" y2="438"/>
+<text x="706" y="452" class="mu s" text-anchor="middle">20 KB</text>
+<rect class="base" x="536" y="396" width="46.8" height="14" rx="2"/>
+<text x="588.8" y="407">5.51 KB</text>
+<rect class="oth" x="536" y="418" width="168.6" height="14" rx="2"/>
+<text x="710.6" y="429">19.8 KB<tspan class="mu s"> (3.60×)</tspan></text>
+<text x="16" y="407" class="b">FeatherQR</text>
+<text x="16" y="429">FeatherQR.SkiaSharp</text>
+<text x="16" y="482" class="h2">Styled PNG, version 40</text>
+<text x="216" y="498" class="mu s">Time</text>
+<text x="536" y="498" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="504" x2="216" y2="552"/>
+<text x="216" y="566" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="266" y1="504" x2="266" y2="552"/>
+<text x="266" y="566" class="mu s" text-anchor="middle">5 ms</text>
+<line class="gr" x1="316" y1="504" x2="316" y2="552"/>
+<text x="316" y="566" class="mu s" text-anchor="middle">10 ms</text>
+<line class="gr" x1="366" y1="504" x2="366" y2="552"/>
+<text x="366" y="566" class="mu s" text-anchor="middle">15 ms</text>
+<line class="gr" x1="416" y1="504" x2="416" y2="552"/>
+<text x="416" y="566" class="mu s" text-anchor="middle">20 ms</text>
+<rect class="base" x="216" y="510" width="6.8" height="14" rx="2"/>
+<text x="228.8" y="521">679 µs</text>
+<rect class="oth" x="216" y="532" width="168.9" height="14" rx="2"/>
+<text x="390.9" y="543">16.9 ms<tspan class="mu s"> (24.9×)</tspan></text>
+<line class="gr" x1="536" y1="504" x2="536" y2="552"/>
+<text x="536" y="566" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="504" x2="578.5" y2="552"/>
+<text x="578.5" y="566" class="mu s" text-anchor="middle">5 KB</text>
+<line class="gr" x1="621" y1="504" x2="621" y2="552"/>
+<text x="621" y="566" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="663.5" y1="504" x2="663.5" y2="552"/>
+<text x="663.5" y="566" class="mu s" text-anchor="middle">15 KB</text>
+<line class="gr" x1="706" y1="504" x2="706" y2="552"/>
+<text x="706" y="566" class="mu s" text-anchor="middle">20 KB</text>
+<rect class="base" x="536" y="510" width="63.4" height="14" rx="2"/>
+<text x="605.4" y="521">7.46 KB</text>
+<rect class="oth" x="536" y="532" width="156.3" height="14" rx="2"/>
+<text x="698.3" y="543">18.4 KB<tspan class="mu s"> (2.46×)</tspan></text>
+<text x="16" y="521" class="b">FeatherQR</text>
+<text x="16" y="543">FeatherQR.SkiaSharp</text>
+<text x="16" y="596" class="h2">SVG, version 2</text>
+<text x="216" y="612" class="mu s">Time</text>
+<text x="536" y="612" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="618" x2="216" y2="666"/>
+<text x="216" y="680" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="618" x2="282.7" y2="666"/>
+<text x="282.7" y="680" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="349.3" y1="618" x2="349.3" y2="666"/>
+<text x="349.3" y="680" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="416" y1="618" x2="416" y2="666"/>
+<text x="416" y="680" class="mu s" text-anchor="middle">300 µs</text>
+<rect class="base" x="216" y="624" width="1" height="14" rx="2"/>
+<text x="223" y="635">738 ns</text>
+<rect class="oth" x="216" y="646" width="174.5" height="14" rx="2"/>
+<text x="396.5" y="657">262 µs<tspan class="mu s"> (355×)</tspan></text>
+<line class="gr" x1="536" y1="618" x2="536" y2="666"/>
+<text x="536" y="680" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="618" x2="578.5" y2="666"/>
+<text x="578.5" y="680" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="621" y1="618" x2="621" y2="666"/>
+<text x="621" y="680" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="663.5" y1="618" x2="663.5" y2="666"/>
+<text x="663.5" y="680" class="mu s" text-anchor="middle">30 KB</text>
+<line class="gr" x1="706" y1="618" x2="706" y2="666"/>
+<text x="706" y="680" class="mu s" text-anchor="middle">40 KB</text>
+<rect class="base" x="536" y="624" width="10.5" height="14" rx="2"/>
+<text x="552.5" y="635">2.47 KB</text>
+<rect class="oth" x="536" y="646" width="160.7" height="14" rx="2"/>
+<text x="702.7" y="657">37.8 KB<tspan class="mu s"> (15.3×)</tspan></text>
+<text x="16" y="635" class="b">FeatherQR</text>
+<text x="16" y="657">FeatherQR.SkiaSharp</text>
+<text x="16" y="710" class="h2">SVG, version 40</text>
+<text x="216" y="726" class="mu s">Time</text>
+<text x="536" y="726" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="732" x2="216" y2="780"/>
+<text x="216" y="794" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="282.7" y1="732" x2="282.7" y2="780"/>
+<text x="282.7" y="794" class="mu s" text-anchor="middle">5 ms</text>
+<line class="gr" x1="349.3" y1="732" x2="349.3" y2="780"/>
+<text x="349.3" y="794" class="mu s" text-anchor="middle">10 ms</text>
+<line class="gr" x1="416" y1="732" x2="416" y2="780"/>
+<text x="416" y="794" class="mu s" text-anchor="middle">15 ms</text>
+<rect class="base" x="216" y="738" width="1" height="14" rx="2"/>
+<text x="223" y="749">56.6 µs</text>
+<rect class="oth" x="216" y="760" width="160.2" height="14" rx="2"/>
+<text x="382.2" y="771">12.0 ms<tspan class="mu s"> (212×)</tspan></text>
+<line class="gr" x1="536" y1="732" x2="536" y2="780"/>
+<text x="536" y="794" class="mu s" text-anchor="middle">0 MB</text>
+<line class="gr" x1="578.5" y1="732" x2="578.5" y2="780"/>
+<text x="578.5" y="794" class="mu s" text-anchor="middle">0.5 MB</text>
+<line class="gr" x1="621" y1="732" x2="621" y2="780"/>
+<text x="621" y="794" class="mu s" text-anchor="middle">1 MB</text>
+<line class="gr" x1="663.5" y1="732" x2="663.5" y2="780"/>
+<text x="663.5" y="794" class="mu s" text-anchor="middle">1.5 MB</text>
+<line class="gr" x1="706" y1="732" x2="706" y2="780"/>
+<text x="706" y="794" class="mu s" text-anchor="middle">2 MB</text>
+<rect class="base" x="536" y="738" width="7.8" height="14" rx="2"/>
+<text x="549.8" y="749">93.6 KB</text>
+<rect class="oth" x="536" y="760" width="144.1" height="14" rx="2"/>
+<text x="686.1" y="771">1.70 MB<tspan class="mu s"> (18.5×)</tspan></text>
+<text x="16" y="749" class="b">FeatherQR</text>
+<text x="16" y="771">FeatherQR.SkiaSharp</text>
+<text x="16" y="824" class="h2">Styled SVG, version 2</text>
+<text x="216" y="840" class="mu s">Time</text>
+<text x="536" y="840" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="846" x2="216" y2="894"/>
+<text x="216" y="908" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="846" x2="266" y2="894"/>
+<text x="266" y="908" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="316" y1="846" x2="316" y2="894"/>
+<text x="316" y="908" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="366" y1="846" x2="366" y2="894"/>
+<text x="366" y="908" class="mu s" text-anchor="middle">300 µs</text>
+<line class="gr" x1="416" y1="846" x2="416" y2="894"/>
+<text x="416" y="908" class="mu s" text-anchor="middle">400 µs</text>
+<rect class="base" x="216" y="852" width="1" height="14" rx="2"/>
+<text x="223" y="863">1.23 µs</text>
+<rect class="oth" x="216" y="874" width="190.6" height="14" rx="2"/>
+<text x="412.6" y="885">381 µs<tspan class="mu s"> (311×)</tspan></text>
+<line class="gr" x1="536" y1="846" x2="536" y2="894"/>
+<text x="536" y="908" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="846" x2="578.5" y2="894"/>
+<text x="578.5" y="908" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="621" y1="846" x2="621" y2="894"/>
+<text x="621" y="908" class="mu s" text-anchor="middle">40 KB</text>
+<line class="gr" x1="663.5" y1="846" x2="663.5" y2="894"/>
+<text x="663.5" y="908" class="mu s" text-anchor="middle">60 KB</text>
+<line class="gr" x1="706" y1="846" x2="706" y2="894"/>
+<text x="706" y="908" class="mu s" text-anchor="middle">80 KB</text>
+<rect class="base" x="536" y="852" width="8.2" height="14" rx="2"/>
+<text x="550.2" y="863">3.84 KB</text>
+<rect class="oth" x="536" y="874" width="143.9" height="14" rx="2"/>
+<text x="685.9" y="885">67.7 KB<tspan class="mu s"> (17.6×)</tspan></text>
+<text x="16" y="863" class="b">FeatherQR</text>
+<text x="16" y="885">FeatherQR.SkiaSharp</text>
+<text x="16" y="938" class="h2">Styled SVG, version 40</text>
+<text x="216" y="954" class="mu s">Time</text>
+<text x="536" y="954" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="960" x2="216" y2="1008"/>
+<text x="216" y="1022" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="282.7" y1="960" x2="282.7" y2="1008"/>
+<text x="282.7" y="1022" class="mu s" text-anchor="middle">10 ms</text>
+<line class="gr" x1="349.3" y1="960" x2="349.3" y2="1008"/>
+<text x="349.3" y="1022" class="mu s" text-anchor="middle">20 ms</text>
+<line class="gr" x1="416" y1="960" x2="416" y2="1008"/>
+<text x="416" y="1022" class="mu s" text-anchor="middle">30 ms</text>
+<rect class="base" x="216" y="966" width="1" height="14" rx="2"/>
+<text x="223" y="977">59.5 µs</text>
+<rect class="oth" x="216" y="988" width="176.2" height="14" rx="2"/>
+<text x="398.2" y="999">26.4 ms<tspan class="mu s"> (444×)</tspan></text>
+<line class="gr" x1="536" y1="960" x2="536" y2="1008"/>
+<text x="536" y="1022" class="mu s" text-anchor="middle">0 MB</text>
+<line class="gr" x1="578.5" y1="960" x2="578.5" y2="1008"/>
+<text x="578.5" y="1022" class="mu s" text-anchor="middle">1 MB</text>
+<line class="gr" x1="621" y1="960" x2="621" y2="1008"/>
+<text x="621" y="1022" class="mu s" text-anchor="middle">2 MB</text>
+<line class="gr" x1="663.5" y1="960" x2="663.5" y2="1008"/>
+<text x="663.5" y="1022" class="mu s" text-anchor="middle">3 MB</text>
+<line class="gr" x1="706" y1="960" x2="706" y2="1008"/>
+<text x="706" y="1022" class="mu s" text-anchor="middle">4 MB</text>
+<rect class="base" x="536" y="966" width="8.1" height="14" rx="2"/>
+<text x="550.1" y="977">194 KB</text>
+<rect class="oth" x="536" y="988" width="167.6" height="14" rx="2"/>
+<text x="709.6" y="999">3.94 MB<tspan class="mu s"> (20.8×)</tspan></text>
+<text x="16" y="977" class="b">FeatherQR</text>
+<text x="16" y="999">FeatherQR.SkiaSharp</text>
+<text x="16" y="1052" class="h2">Pixels of an SKBitmap, version 2</text>
+<text x="216" y="1068" class="mu s">Time</text>
+<text x="536" y="1068" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="1074" x2="216" y2="1144"/>
+<text x="216" y="1158" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="1074" x2="266" y2="1144"/>
+<text x="266" y="1158" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="316" y1="1074" x2="316" y2="1144"/>
+<text x="316" y="1158" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="366" y1="1074" x2="366" y2="1144"/>
+<text x="366" y="1158" class="mu s" text-anchor="middle">300 µs</text>
+<line class="gr" x1="416" y1="1074" x2="416" y2="1144"/>
+<text x="416" y="1158" class="mu s" text-anchor="middle">400 µs</text>
+<rect class="base" x="216" y="1080" width="96.7" height="14" rx="2"/>
+<text x="318.7" y="1091">193 µs</text>
+<rect class="base" x="216" y="1102" width="191.3" height="14" rx="2"/>
+<text x="413.3" y="1113">383 µs</text>
+<rect class="oth" x="216" y="1124" width="199.6" height="14" rx="2"/>
+<text x="421.6" y="1135">399 µs<tspan class="mu s"> (2.06×)</tspan></text>
+<line class="gr" x1="536" y1="1074" x2="536" y2="1144"/>
+<text x="536" y="1158" class="mu s" text-anchor="middle">0 MB</text>
+<line class="gr" x1="592.7" y1="1074" x2="592.7" y2="1144"/>
+<text x="592.7" y="1158" class="mu s" text-anchor="middle">0.5 MB</text>
+<line class="gr" x1="649.3" y1="1074" x2="649.3" y2="1144"/>
+<text x="649.3" y="1158" class="mu s" text-anchor="middle">1 MB</text>
+<line class="gr" x1="706" y1="1074" x2="706" y2="1144"/>
+<text x="706" y="1158" class="mu s" text-anchor="middle">1.5 MB</text>
+<rect class="base" x="536" y="1080" width="1" height="14" rx="2"/>
+<text x="543" y="1091">80 B</text>
+<rect class="base" x="536" y="1102" width="113.4" height="14" rx="2"/>
+<text x="655.4" y="1113">1.00 MB</text>
+<rect class="oth" x="536" y="1124" width="1" height="14" rx="2"/>
+<text x="543" y="1135">2.99 KB<tspan class="mu s"> (38.3×)</tspan></text>
+<text x="16" y="1091" class="b">FeatherQR</text>
+<text x="16" y="1113" class="b">FeatherQR, copied from a buffer</text>
+<text x="16" y="1135">FeatherQR.SkiaSharp</text>
+<text x="16" y="1188" class="h2">Pixels of an SKBitmap, version 40</text>
+<text x="216" y="1204" class="mu s">Time</text>
+<text x="536" y="1204" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="1210" x2="216" y2="1280"/>
+<text x="216" y="1294" class="mu s" text-anchor="middle">0 ms</text>
+<line class="gr" x1="266" y1="1210" x2="266" y2="1280"/>
+<text x="266" y="1294" class="mu s" text-anchor="middle">0.5 ms</text>
+<line class="gr" x1="316" y1="1210" x2="316" y2="1280"/>
+<text x="316" y="1294" class="mu s" text-anchor="middle">1 ms</text>
+<line class="gr" x1="366" y1="1210" x2="366" y2="1280"/>
+<text x="366" y="1294" class="mu s" text-anchor="middle">1.5 ms</text>
+<line class="gr" x1="416" y1="1210" x2="416" y2="1280"/>
+<text x="416" y="1294" class="mu s" text-anchor="middle">2 ms</text>
+<rect class="base" x="216" y="1216" width="24.3" height="14" rx="2"/>
+<text x="246.3" y="1227">243 µs</text>
+<rect class="base" x="216" y="1238" width="46.4" height="14" rx="2"/>
+<text x="268.4" y="1249">464 µs</text>
+<rect class="oth" x="216" y="1260" width="159.2" height="14" rx="2"/>
+<text x="381.2" y="1271">1.59 ms<tspan class="mu s"> (6.54×)</tspan></text>
+<line class="gr" x1="536" y1="1210" x2="536" y2="1280"/>
+<text x="536" y="1294" class="mu s" text-anchor="middle">0 MB</text>
+<line class="gr" x1="592.7" y1="1210" x2="592.7" y2="1280"/>
+<text x="592.7" y="1294" class="mu s" text-anchor="middle">0.5 MB</text>
+<line class="gr" x1="649.3" y1="1210" x2="649.3" y2="1280"/>
+<text x="649.3" y="1294" class="mu s" text-anchor="middle">1 MB</text>
+<line class="gr" x1="706" y1="1210" x2="706" y2="1280"/>
+<text x="706" y="1294" class="mu s" text-anchor="middle">1.5 MB</text>
+<rect class="base" x="536" y="1216" width="1" height="14" rx="2"/>
+<text x="543" y="1227">80 B</text>
+<rect class="base" x="536" y="1238" width="113.4" height="14" rx="2"/>
+<text x="655.4" y="1249">1.00 MB</text>
+<rect class="oth" x="536" y="1260" width="1" height="14" rx="2"/>
+<text x="543" y="1271">2.99 KB<tspan class="mu s"> (38.3×)</tspan></text>
+<text x="16" y="1227" class="b">FeatherQR</text>
+<text x="16" y="1249" class="b">FeatherQR, copied from a buffer</text>
+<text x="16" y="1271">FeatherQR.SkiaSharp</text>
 </svg>

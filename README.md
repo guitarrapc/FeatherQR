@@ -24,9 +24,9 @@ FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The
 
 [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) has the code for these images. The [benchmarks](#benchmarks) compare FeatherQR with other libraries:
 
-![Time to encode one Standard QR code by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_overview_encode.svg)
+![Time and memory to encode one Standard QR code by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_overview_encode.svg)
 
-![Time to decode one Standard QR code by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_overview_decode.svg)
+![Time and memory to decode one Standard QR code by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_overview_decode.svg)
 
 ## Features
 
@@ -1126,73 +1126,73 @@ docker run --rm --cpuset-cpus 2,3 --memory 4g -v xlang-out:/out featherqr-xlang 
 
 The corpus of everyday text by version, against other .NET libraries:
 
-![Time to encode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_encode.svg)
+![Time and memory to encode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_encode.svg)
 
-![Time to decode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_decode.svg)
+![Time and memory to decode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_decode.svg)
 
 <details>
 <summary>Result tables</summary>
 
-![Table: time to encode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_encode_net10.png)
+![Table: time and memory to encode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_encode_net10.png)
 
-![Table: time to decode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_decode_net10.png)
+![Table: time and memory to decode by library and version](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simplecorpus_decode_net10.png)
 
 </details>
 
 Each payload, against other .NET libraries:
 
-![Time to encode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode.svg)
+![Time and memory to encode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode.svg)
 
-![Time to decode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode.svg)
+![Time and memory to decode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode.svg)
 
 <details>
 <summary>Result tables</summary>
 
-![Table: time to encode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode_net10.png)
+![Table: time and memory to encode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpleencode_net10.png)
 
-![Table: time to decode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode_net10.png)
+![Table: time and memory to decode each payload by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_simpledecode_net10.png)
 
 </details>
 
 Each symbology with FeatherQR:
 
-![Time to encode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_encode.svg)
+![Time and memory to encode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_encode.svg)
 
-![Time to decode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_decode.svg)
+![Time and memory to decode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_decode.svg)
 
-![Time to encode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_encode.svg)
+![Time and memory to encode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_encode.svg)
 
-![Time to decode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_decode.svg)
+![Time and memory to decode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_decode.svg)
 
-![Time to encode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_encode.svg)
+![Time and memory to encode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_encode.svg)
 
-![Time to decode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_decode.svg)
+![Time and memory to decode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_decode.svg)
 
 <details>
 <summary>Result tables</summary>
 
-![Table: time to encode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_encode.png)
+![Table: time and memory to encode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_encode.png)
 
-![Table: time to decode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_decode.png)
+![Table: time and memory to decode Standard QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_standardqr_decode.png)
 
-![Table: time to encode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_encode.png)
+![Table: time and memory to encode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_encode.png)
 
-![Table: time to decode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_decode.png)
+![Table: time and memory to decode Micro QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_microqr_decode.png)
 
-![Table: time to encode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_encode.png)
+![Table: time and memory to encode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_encode.png)
 
-![Table: time to decode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_decode.png)
+![Table: time and memory to decode rMQR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_rmqr_decode.png)
 
 </details>
 
 The same image from each package. The core `SymbolImageWriter` is faster and allocates less than `FeatherQR.SkiaSharp`.
 
-![Time to write the same image from each package](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_image_output_by_package.svg)
+![Time and memory to write the same image from each package](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_image_output_by_package.svg)
 
 <details>
 <summary>Result tables</summary>
 
-![Table: time to write the same image from each package](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_image_output_by_package.png)
+![Table: time and memory to write the same image from each package](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_image_output_by_package.png)
 
 </details>
 
