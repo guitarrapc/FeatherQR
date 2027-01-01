@@ -28,8 +28,8 @@ var props = File.ReadAllText("Directory.Packages.props");
 var versions = Libraries.Split(';').ToDictionary(x => x, x => Regex.Match(props, $"Include=\"{Regex.Escape(x)}\" Version=\"([^\"]+)\"").Groups[1].Value);
 string Compared(params string[] names) => "Compared with " + string.Join(", ", names.Select(n => $"{n} {versions[n]}")) + ".";
 
-const string Axis = "The axis is linear from 0, and each panel has its own.";
-const string Ratio = "Each bar is the mean time, with its ratio to FeatherQR's in parentheses. ";
+const string Axis = "The axes are linear from 0, and each panel has its own.";
+const string Ratio = "Bars show the mean time and the allocated memory, with ratios to FeatherQR in parentheses. ";
 
 (string Key, string Title)[] ranges =
 [
@@ -43,30 +43,30 @@ const string Ratio = "Each bar is the mean time, with its ratio to FeatherQR's i
 
 // Comparisons with other libraries
 
-Write("SimpleCorpusEncode", "simplecorpus_encode", "Time to encode one Standard QR code, averaged over a corpus",
+Write("SimpleCorpusEncode", "simplecorpus_encode", "Time and memory to encode one Standard QR code, averaged over a corpus",
     [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), "The corpus is everyday text at every error correction level, grouped by the version FeatherQR selects.", "Single mode encodes each text in one mode instead of mixing modes.", Ratio + Axis],
     r => ranges.Select(g => Panel(g.Title, r.Where(x => x["Range"] == g.Key), x => Library(x, "_Encode"), "Mean/code", "Alloc/code")));
 
-Write("SimpleCorpusDecode", "simplecorpus_decode", "Time to decode one Standard QR code, averaged over a corpus",
+Write("SimpleCorpusDecode", "simplecorpus_decode", "Time and memory to decode one Standard QR code, averaged over a corpus",
     [Compared("CodeGlyphX", "ZXing.Net"), "The corpus is everyday text at every error correction level, grouped by the version FeatherQR selects.", Ratio + Axis],
     r => new[] { ("_ImageDecode", "Decode an image"), ("_MatrixDecode", "Decode a module matrix") }.SelectMany(o => ranges.Select(g =>
         Panel($"{o.Item2}, {Lower(g.Title)}", r.Where(x => x["Range"] == g.Key && x.Method.Contains(o.Item1)), x => Library(x, o.Item1), "Mean/code", "Alloc/code"))));
 
 // The top of the README shows only the whole corpus.
-Write("SimpleCorpusEncode", "overview_encode", "Time to encode one Standard QR code",
-    [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level. " + Ratio],
+Write("SimpleCorpusEncode", "overview_encode", "Time and memory to encode one Standard QR code",
+    [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level.", Ratio.Trim()],
     r => [Panel("Encode a text", r, x => Library(x, "_Encode"), "Mean/code", "Alloc/code")], x => x["Range"] == "All" && x.Method != "FeatherQR_Single_Encode");
 
-Write("SimpleCorpusDecode", "overview_decode", "Time to decode one Standard QR code",
-    [Compared("CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level. " + Ratio],
+Write("SimpleCorpusDecode", "overview_decode", "Time and memory to decode one Standard QR code",
+    [Compared("CodeGlyphX", "ZXing.Net"), "Averaged over a corpus of everyday text at every error correction level.", Ratio.Trim()],
     r => new[] { ("_ImageDecode", "Decode an image"), ("_MatrixDecode", "Decode a module matrix") }.Select(o =>
         Panel(o.Item2, r.Where(x => x.Method.Contains(o.Item1)), x => Library(x, o.Item1), "Mean/code", "Alloc/code")), x => x["Range"] == "All");
 
-Write("SimpleEncode", "simpleencode", "Time to encode one Standard QR code, by payload",
+Write("SimpleEncode", "simpleencode", "Time and memory to encode one Standard QR code, by payload",
     [Compared("Net.Codecrete.QrCodeGenerator", "QRCoder", "CodeGlyphX", "ZXing.Net"), Ratio + Axis],
     r => payloads.Select(p => Panel(p.Title, r.Where(x => x.Method.Contains($"_{p.Key}_")), x => Library(x, $"_{p.Key}_Encode"))));
 
-Write("SimpleDecode", "simpledecode", "Time to decode one Standard QR code, by payload",
+Write("SimpleDecode", "simpledecode", "Time and memory to decode one Standard QR code, by payload",
     [Compared("CodeGlyphX", "ZXing.Net"), Ratio + Axis],
     r => new[] { ("ImageDecode", "Decode an image"), ("MatrixDecode", "Decode a module matrix") }.SelectMany(o => payloads.Select(p =>
         Panel($"{o.Item2}: {Lower(p.Title)}", r.Where(x => x.Method.EndsWith($"_{p.Key}_{o.Item1}")), x => Library(x, $"_{p.Key}_{o.Item1}")))));
@@ -117,7 +117,7 @@ WriteSymbology("RmQR", "rmqr", "rMQR", "RmQRCodeData", rectangular);
 
 // FeatherQR's packages
 
-Write("ImageOutputByPackage", "image_output_by_package", "Time to write the same 512 × 512 image from each package",
+Write("ImageOutputByPackage", "image_output_by_package", "Time and memory to write the same 512 × 512 image from each package",
     ["The symbol is made beforehand. Styled images have circle modules and circle finder patterns.",
         "Allocated counts managed memory only, so SkiaSharp's native memory is not in it.", Ratio + Axis],
     r => new[] { ("Png", "PNG"), ("PngStyled", "Styled PNG"), ("Svg", "SVG"), ("SvgStyled", "Styled SVG"), ("Pixels", "Pixels of an SKBitmap") }
@@ -130,8 +130,8 @@ void WriteSymbology(string prefix, string file, string symbology, string type, D
 {
     foreach (var (operation, title, first, lines) in new[]
     {
-        ("Encode", $"Time to encode one {symbology} code with FeatherQR", $"Create returns {type}", new[] { "Each label ends with the version and the error correction level.", Axis }),
-        ("Decode", $"Time to decode one {symbology} code with FeatherQR", "TryDecode returns a string", new[] { (symbology == "Standard QR" ? "Module matrices without a quiet zone, except the image. " : "Module matrices without a quiet zone. ") + "A damaged symbol has flipped modules that error correction restores.", Axis }),
+        ("Encode", $"Time and memory to encode one {symbology} code with FeatherQR", $"Create returns {type}", new[] { "Each label ends with the version and the error correction level.", Axis }),
+        ("Decode", $"Time and memory to decode one {symbology} code with FeatherQR", "TryDecode returns a string", new[] { (symbology == "Standard QR" ? "Module matrices without a quiet zone, except the image. " : "Module matrices without a quiet zone. ") + "A damaged symbol has flipped modules that error correction restores.", Axis }),
     })
     {
         var groups = new[] { ("", first), ("Span", "Into the caller's buffer"), ("Boost", "BoostEccLevel, which raises the level when it fits"), ("Pinned", "Version named by the caller") };
@@ -160,10 +160,12 @@ static string Library(Row row, string suffix) => row.Method.Replace(suffix, "|")
 // FeatherQR's bars come first in the report's order, then the others from the fastest.
 static Panel Panel(string title, IEnumerable<Row> rows, Func<Row, string> label, string time = "Mean", string allocated = "Allocated", bool ratio = true)
 {
-    var bars = rows.Select(r => new Bar(label(r), Nanoseconds(r[time]), r[allocated] is "-" ? "0 B" : r[allocated], r.Method)).ToArray();
-    var baseline = ratio ? bars.Single(b => b.Label == "FeatherQR").Time : double.NaN;
+    var bars = rows.Select(r => new Bar(label(r), Nanoseconds(r[time]), Bytes(r[allocated]), r.Method)).ToArray();
+    var baseline = ratio ? bars.Single(b => b.Label == "FeatherQR") : null;
     return new Panel(title, baseline, [.. bars.Where(b => b.IsOwn(ratio)).OrderBy(b => b.Label == "FeatherQR" ? 0 : 1), .. bars.Where(b => !b.IsOwn(ratio)).OrderBy(b => b.Time)]);
 }
+
+static long Bytes(string text) => text is "-" ? 0 : long.Parse(text.Split(' ')[0].Replace(",", ""), CultureInfo.InvariantCulture);
 
 static double Nanoseconds(string text)
 {
@@ -203,10 +205,10 @@ sealed class Row(string[] header, string[] cells)
     public string this[string column] => cells[Array.IndexOf(header, column)];
 }
 
-// Baseline is the time the ratios are against, and NaN draws none.
-sealed record Panel(string Title, double Baseline, Bar[] Bars);
+// Baseline is the bar the ratios are against, and null draws none.
+sealed record Panel(string Title, Bar? Baseline, Bar[] Bars);
 
-sealed record Bar(string Label, double Time, string Allocated, string Method)
+sealed record Bar(string Label, double Time, long Allocated, string Method)
 {
     public bool IsOwn(bool compared) => !compared || (Label.StartsWith("FeatherQR") && Label != "FeatherQR.SkiaSharp");
 }
@@ -217,8 +219,10 @@ static class Svg
     const int Width = 820;
     const int Margin = 16;
     const int RowHeight = 22;
-    const int BarX = 236;
-    const int BarWidth = 380;
+    const int TimeX = 216;
+    const int TimeWidth = 200;
+    const int AllocatedX = 536;
+    const int AllocatedWidth = 170;
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     const string Style = """
@@ -263,33 +267,55 @@ static class Svg
     {
         y += 30;
         Text(body, Margin, y, panel.Title, "h2");
-        Text(body, Width - Margin, y, "Allocated", "mu s", "end");
-        y += 10;
+        y += 16;
+        Text(body, TimeX, y, "Time", "mu s");
+        Text(body, AllocatedX, y, "Allocated", "mu s");
+        y += 6;
         var longest = panel.Bars.Max(b => b.Time);
-        var (unit, ns) = longest >= 1_000_000 ? ("ms", 1_000_000d) : longest >= 1_000 ? ("µs", 1_000d) : ("ns", 1d);
-        var step = NiceStep(longest / ns / 5);
-        var axisMax = Math.Ceiling(longest / ns / step) * step;
+        var (timeUnit, ns) = longest >= 1_000_000 ? ("ms", 1_000_000d) : longest >= 1_000 ? ("µs", 1_000d) : ("ns", 1d);
+        var largest = panel.Bars.Max(b => b.Allocated);
+        var (sizeUnit, bytes) = largest >= 1024 * 1024 ? ("MB", 1024d * 1024) : largest >= 1024 ? ("KB", 1024d) : ("B", 1d);
+        DrawColumn(body, y, panel, TimeX, TimeWidth, b => b.Time, ns, timeUnit, Duration);
+        DrawColumn(body, y, panel, AllocatedX, AllocatedWidth, b => b.Allocated, bytes, sizeUnit, Size);
+        foreach (var bar in panel.Bars)
+        {
+            Text(body, Margin, y + RowHeight / 2 + 6, bar.Label, panel.Baseline is not null && bar.IsOwn(true) ? "b" : null);
+            y += RowHeight;
+        }
+        return y + 18;
+    }
+
+    static void DrawColumn(StringBuilder body, int y, Panel panel, int left, int columnWidth, Func<Bar, double> value, double scale, string unit, Func<double, string> format)
+    {
         var bottom = y + panel.Bars.Length * RowHeight + 4;
+        var largest = panel.Bars.Max(value) / scale;
+        // A column of zeros has no scale to show.
+        var step = largest > 0 ? NiceStep(largest / 4) : 1;
+        var axisMax = largest > 0 ? Math.Ceiling(largest / step) * step : 0;
         for (var tick = 0d; tick <= axisMax + step / 2; tick += step)
         {
-            var x = BarX + tick / axisMax * BarWidth;
+            var x = left + (axisMax > 0 ? tick / axisMax * columnWidth : 0);
             body.Append(Inv, $"""<line class="gr" x1="{x:0.#}" y1="{y}" x2="{x:0.#}" y2="{bottom}"/>""").Append('\n');
             Text(body, x, bottom + 14, $"{tick.ToString("0.##", Inv)} {unit}", "mu s", "middle");
+            if (axisMax is 0)
+            {
+                break;
+            }
         }
         foreach (var bar in panel.Bars)
         {
             var middle = y + RowHeight / 2 + 2;
-            var compared = !double.IsNaN(panel.Baseline);
-            var own = bar.IsOwn(compared);
-            var width = Math.Max(1, bar.Time / ns / axisMax * BarWidth);
-            var note = own ? "" : $" ({Times(bar.Time / panel.Baseline)})";
-            Text(body, Margin, middle + 4, bar.Label, compared && own ? "b" : null);
-            body.Append(Inv, $"""<rect class="{(own ? "base" : "oth")}" x="{BarX}" y="{middle - 7}" width="{width:0.#}" height="14" rx="2"/>""").Append('\n');
-            body.Append(Inv, $"""<text x="{BarX + width + 6:0.#}" y="{middle + 4}">{Duration(bar.Time)}<tspan class="mu s">{note}</tspan></text>""").Append('\n');
-            Text(body, Width - Margin, middle + 4, Bytes(bar.Allocated), "mu s", "end");
+            var own = bar.IsOwn(panel.Baseline is not null);
+            var width = 0d;
+            if (value(bar) > 0)
+            {
+                width = Math.Max(1, value(bar) / scale / axisMax * columnWidth);
+                body.Append(Inv, $"""<rect class="{(own ? "base" : "oth")}" x="{left}" y="{middle - 7}" width="{width:0.#}" height="14" rx="2"/>""").Append('\n');
+            }
+            var note = own ? "" : $"""<tspan class="mu s"> ({Times(value(bar) / value(panel.Baseline!))})</tspan>""";
+            body.Append(Inv, $"""<text x="{left + width + 6:0.#}" y="{middle + 4}">{format(value(bar))}{note}</text>""").Append('\n');
             y += RowHeight;
         }
-        return bottom + 14;
     }
 
     static void Text(StringBuilder body, double x, double y, string text, string? cls, string? anchor = null)
@@ -333,5 +359,11 @@ static class Svg
             : (us / 1_000).ToString("0.0", Inv) + " ms";
     }
 
-    static string Bytes(string text) => long.Parse(text.Split(' ')[0].Replace(",", ""), Inv).ToString("#,0", Inv) + " B";
+    static string Size(double bytes)
+    {
+        var kb = bytes / 1024;
+        return bytes < 1024 ? bytes.ToString("0", Inv) + " B" : kb < 1024 ? Digits(kb) + " KB" : Digits(kb / 1024) + " MB";
+
+        static string Digits(double value) => value.ToString(value < 10 ? "0.00" : value < 100 ? "0.0" : "0", Inv);
+    }
 }

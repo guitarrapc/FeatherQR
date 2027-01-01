@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="490" viewBox="0 0 820 490">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="514" viewBox="0 0 820 514">
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
 .bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.b{font-weight:600}.s{font-size:11px}
@@ -7,81 +7,97 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}
 }
 </style>
-<rect class="bg" width="820" height="490"/>
-<text x="16" y="30" class="h1">Time to decode one rMQR code with FeatherQR</text>
+<rect class="bg" width="820" height="514"/>
+<text x="16" y="30" class="h1">Time and memory to decode one rMQR code with FeatherQR</text>
 <text x="16" y="50" class="mu s">2027-01-01, FeatherQR 2.0.0 at 54d6c82, AMD Ryzen 9 7950X3D, .NET 10.0.15</text>
 <text x="16" y="66" class="mu s">Module matrices without a quiet zone. A damaged symbol has flipped modules that error correction restores.</text>
-<text x="16" y="82" class="mu s">The axis is linear from 0, and each panel has its own.</text>
+<text x="16" y="82" class="mu s">The axes are linear from 0, and each panel has its own.</text>
 <text x="16" y="124" class="h2">TryDecode returns a string</text>
-<text x="804" y="124" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="134" x2="236" y2="270"/>
-<text x="236" y="284" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="134" x2="362.7" y2="270"/>
-<text x="362.7" y="284" class="mu s" text-anchor="middle">0.5 µs</text>
-<line class="gr" x1="489.3" y1="134" x2="489.3" y2="270"/>
-<text x="489.3" y="284" class="mu s" text-anchor="middle">1 µs</text>
-<line class="gr" x1="616" y1="134" x2="616" y2="270"/>
-<text x="616" y="284" class="mu s" text-anchor="middle">1.5 µs</text>
-<text x="16" y="151">Numeric, 12 digits, R11x27-M</text>
-<rect class="base" x="236" y="140" width="39.8" height="14" rx="2"/>
-<text x="281.8" y="151">157 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="151" class="mu s" text-anchor="end">48 B</text>
-<text x="16" y="173">Alphanumeric, 43 chars, R15x43-M</text>
-<rect class="base" x="236" y="162" width="65.8" height="14" rx="2"/>
-<text x="307.8" y="173">260 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="173" class="mu s" text-anchor="end">112 B</text>
-<text x="16" y="195">Byte, 150 chars, R17x139-M</text>
-<rect class="base" x="236" y="184" width="151.5" height="14" rx="2"/>
-<text x="393.5" y="195">598 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="195" class="mu s" text-anchor="end">328 B</text>
-<text x="16" y="217">Kanji, 92 chars, R17x139-M</text>
-<rect class="base" x="236" y="206" width="172.1" height="14" rx="2"/>
-<text x="414.1" y="217">679 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="217" class="mu s" text-anchor="end">208 B</text>
-<text x="16" y="239">Numeric, R11x27-M, damaged</text>
-<rect class="base" x="236" y="228" width="70.6" height="14" rx="2"/>
-<text x="312.6" y="239">279 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="239" class="mu s" text-anchor="end">48 B</text>
-<text x="16" y="261">Byte, R17x139-M, damaged</text>
-<rect class="base" x="236" y="250" width="322.8" height="14" rx="2"/>
-<text x="564.8" y="261">1.27 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="261" class="mu s" text-anchor="end">328 B</text>
-<text x="16" y="314" class="h2">Into the caller's buffer</text>
-<text x="804" y="314" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="324" x2="236" y2="460"/>
-<text x="236" y="474" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="324" x2="312" y2="460"/>
-<text x="312" y="474" class="mu s" text-anchor="middle">0.25 µs</text>
-<line class="gr" x1="388" y1="324" x2="388" y2="460"/>
-<text x="388" y="474" class="mu s" text-anchor="middle">0.5 µs</text>
-<line class="gr" x1="464" y1="324" x2="464" y2="460"/>
-<text x="464" y="474" class="mu s" text-anchor="middle">0.75 µs</text>
-<line class="gr" x1="540" y1="324" x2="540" y2="460"/>
-<text x="540" y="474" class="mu s" text-anchor="middle">1 µs</text>
-<line class="gr" x1="616" y1="324" x2="616" y2="460"/>
-<text x="616" y="474" class="mu s" text-anchor="middle">1.25 µs</text>
-<text x="16" y="341">Numeric, 12 digits, R11x27-M</text>
-<rect class="base" x="236" y="330" width="39.6" height="14" rx="2"/>
-<text x="281.6" y="341">130 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="341" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="363">Alphanumeric, 43 chars, R15x43-M</text>
-<rect class="base" x="236" y="352" width="65.7" height="14" rx="2"/>
-<text x="307.7" y="363">216 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="363" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="385">Byte, 150 chars, R17x139-M</text>
-<rect class="base" x="236" y="374" width="169.3" height="14" rx="2"/>
-<text x="411.3" y="385">557 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="385" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="407">Kanji, 92 chars, R17x139-M</text>
-<rect class="base" x="236" y="396" width="191.9" height="14" rx="2"/>
-<text x="433.9" y="407">631 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="407" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="429">Numeric, R11x27-M, damaged</text>
-<rect class="base" x="236" y="418" width="74.6" height="14" rx="2"/>
-<text x="316.6" y="429">246 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="429" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="451">Byte, R17x139-M, damaged</text>
-<rect class="base" x="236" y="440" width="371.8" height="14" rx="2"/>
-<text x="613.8" y="451">1.22 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="451" class="mu s" text-anchor="end">0 B</text>
+<text x="216" y="140" class="mu s">Time</text>
+<text x="536" y="140" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="146" x2="216" y2="282"/>
+<text x="216" y="296" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="146" x2="282.7" y2="282"/>
+<text x="282.7" y="296" class="mu s" text-anchor="middle">0.5 µs</text>
+<line class="gr" x1="349.3" y1="146" x2="349.3" y2="282"/>
+<text x="349.3" y="296" class="mu s" text-anchor="middle">1 µs</text>
+<line class="gr" x1="416" y1="146" x2="416" y2="282"/>
+<text x="416" y="296" class="mu s" text-anchor="middle">1.5 µs</text>
+<rect class="base" x="216" y="152" width="20.9" height="14" rx="2"/>
+<text x="242.9" y="163">157 ns</text>
+<rect class="base" x="216" y="174" width="34.6" height="14" rx="2"/>
+<text x="256.6" y="185">260 ns</text>
+<rect class="base" x="216" y="196" width="79.7" height="14" rx="2"/>
+<text x="301.7" y="207">598 ns</text>
+<rect class="base" x="216" y="218" width="90.6" height="14" rx="2"/>
+<text x="312.6" y="229">679 ns</text>
+<rect class="base" x="216" y="240" width="37.1" height="14" rx="2"/>
+<text x="259.1" y="251">279 ns</text>
+<rect class="base" x="216" y="262" width="169.9" height="14" rx="2"/>
+<text x="391.9" y="273">1.27 µs</text>
+<line class="gr" x1="536" y1="146" x2="536" y2="282"/>
+<text x="536" y="296" class="mu s" text-anchor="middle">0 B</text>
+<line class="gr" x1="578.5" y1="146" x2="578.5" y2="282"/>
+<text x="578.5" y="296" class="mu s" text-anchor="middle">100 B</text>
+<line class="gr" x1="621" y1="146" x2="621" y2="282"/>
+<text x="621" y="296" class="mu s" text-anchor="middle">200 B</text>
+<line class="gr" x1="663.5" y1="146" x2="663.5" y2="282"/>
+<text x="663.5" y="296" class="mu s" text-anchor="middle">300 B</text>
+<line class="gr" x1="706" y1="146" x2="706" y2="282"/>
+<text x="706" y="296" class="mu s" text-anchor="middle">400 B</text>
+<rect class="base" x="536" y="152" width="20.4" height="14" rx="2"/>
+<text x="562.4" y="163">48 B</text>
+<rect class="base" x="536" y="174" width="47.6" height="14" rx="2"/>
+<text x="589.6" y="185">112 B</text>
+<rect class="base" x="536" y="196" width="139.4" height="14" rx="2"/>
+<text x="681.4" y="207">328 B</text>
+<rect class="base" x="536" y="218" width="88.4" height="14" rx="2"/>
+<text x="630.4" y="229">208 B</text>
+<rect class="base" x="536" y="240" width="20.4" height="14" rx="2"/>
+<text x="562.4" y="251">48 B</text>
+<rect class="base" x="536" y="262" width="139.4" height="14" rx="2"/>
+<text x="681.4" y="273">328 B</text>
+<text x="16" y="163">Numeric, 12 digits, R11x27-M</text>
+<text x="16" y="185">Alphanumeric, 43 chars, R15x43-M</text>
+<text x="16" y="207">Byte, 150 chars, R17x139-M</text>
+<text x="16" y="229">Kanji, 92 chars, R17x139-M</text>
+<text x="16" y="251">Numeric, R11x27-M, damaged</text>
+<text x="16" y="273">Byte, R17x139-M, damaged</text>
+<text x="16" y="326" class="h2">Into the caller's buffer</text>
+<text x="216" y="342" class="mu s">Time</text>
+<text x="536" y="342" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="348" x2="216" y2="484"/>
+<text x="216" y="498" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="348" x2="282.7" y2="484"/>
+<text x="282.7" y="498" class="mu s" text-anchor="middle">0.5 µs</text>
+<line class="gr" x1="349.3" y1="348" x2="349.3" y2="484"/>
+<text x="349.3" y="498" class="mu s" text-anchor="middle">1 µs</text>
+<line class="gr" x1="416" y1="348" x2="416" y2="484"/>
+<text x="416" y="498" class="mu s" text-anchor="middle">1.5 µs</text>
+<rect class="base" x="216" y="354" width="17.4" height="14" rx="2"/>
+<text x="239.4" y="365">130 ns</text>
+<rect class="base" x="216" y="376" width="28.8" height="14" rx="2"/>
+<text x="250.8" y="387">216 ns</text>
+<rect class="base" x="216" y="398" width="74.3" height="14" rx="2"/>
+<text x="296.3" y="409">557 ns</text>
+<rect class="base" x="216" y="420" width="84.1" height="14" rx="2"/>
+<text x="306.1" y="431">631 ns</text>
+<rect class="base" x="216" y="442" width="32.7" height="14" rx="2"/>
+<text x="254.7" y="453">246 ns</text>
+<rect class="base" x="216" y="464" width="163.1" height="14" rx="2"/>
+<text x="385.1" y="475">1.22 µs</text>
+<line class="gr" x1="536" y1="348" x2="536" y2="484"/>
+<text x="536" y="498" class="mu s" text-anchor="middle">0 B</text>
+<text x="542" y="365">0 B</text>
+<text x="542" y="387">0 B</text>
+<text x="542" y="409">0 B</text>
+<text x="542" y="431">0 B</text>
+<text x="542" y="453">0 B</text>
+<text x="542" y="475">0 B</text>
+<text x="16" y="365">Numeric, 12 digits, R11x27-M</text>
+<text x="16" y="387">Alphanumeric, 43 chars, R15x43-M</text>
+<text x="16" y="409">Byte, 150 chars, R17x139-M</text>
+<text x="16" y="431">Kanji, 92 chars, R17x139-M</text>
+<text x="16" y="453">Numeric, R11x27-M, damaged</text>
+<text x="16" y="475">Byte, R17x139-M, damaged</text>
 </svg>

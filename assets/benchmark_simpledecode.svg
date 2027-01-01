@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1240" viewBox="0 0 820 1240">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1360" viewBox="0 0 820 1360">
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
 .bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.b{font-weight:600}.s{font-size:11px}
@@ -7,233 +7,334 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}
 }
 </style>
-<rect class="bg" width="820" height="1240"/>
-<text x="16" y="30" class="h1">Time to decode one Standard QR code, by payload</text>
+<rect class="bg" width="820" height="1360"/>
+<text x="16" y="30" class="h1">Time and memory to decode one Standard QR code, by payload</text>
 <text x="16" y="50" class="mu s">2027-01-01, FeatherQR 2.0.0 at 54d6c82, AMD Ryzen 9 7950X3D, .NET 10.0.15</text>
 <text x="16" y="66" class="mu s">Compared with CodeGlyphX 3.2.0, ZXing.Net 0.16.11.</text>
-<text x="16" y="82" class="mu s">Each bar is the mean time, with its ratio to FeatherQR's in parentheses. The axis is linear from 0, and each panel has its own.</text>
+<text x="16" y="82" class="mu s">Bars show the mean time and the allocated memory, with ratios to FeatherQR in parentheses. The axes are linear from 0, and each panel has its own.</text>
 <text x="16" y="124" class="h2">Decode an image: numeric, 40 digits, version 1-L</text>
-<text x="804" y="124" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="134" x2="236" y2="204"/>
-<text x="236" y="218" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="134" x2="312" y2="204"/>
-<text x="312" y="218" class="mu s" text-anchor="middle">50 µs</text>
-<line class="gr" x1="388" y1="134" x2="388" y2="204"/>
-<text x="388" y="218" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="464" y1="134" x2="464" y2="204"/>
-<text x="464" y="218" class="mu s" text-anchor="middle">150 µs</text>
-<line class="gr" x1="540" y1="134" x2="540" y2="204"/>
-<text x="540" y="218" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="616" y1="134" x2="616" y2="204"/>
-<text x="616" y="218" class="mu s" text-anchor="middle">250 µs</text>
-<text x="16" y="151" class="b">FeatherQR</text>
-<rect class="base" x="236" y="140" width="21" height="14" rx="2"/>
-<text x="263" y="151">13.8 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="151" class="mu s" text-anchor="end">216 B</text>
-<text x="16" y="173">ZXing.Net</text>
-<rect class="oth" x="236" y="162" width="309.8" height="14" rx="2"/>
-<text x="551.8" y="173">204 µs<tspan class="mu s"> (14.8×)</tspan></text>
-<text x="804" y="173" class="mu s" text-anchor="end">69,672 B</text>
-<text x="16" y="195">CodeGlyphX</text>
-<rect class="oth" x="236" y="184" width="360.8" height="14" rx="2"/>
-<text x="602.8" y="195">237 µs<tspan class="mu s"> (17.2×)</tspan></text>
-<text x="804" y="195" class="mu s" text-anchor="end">1,624 B</text>
-<text x="16" y="248" class="h2">Decode an image: alphanumeric, 34 characters, version 2-L</text>
-<text x="804" y="248" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="258" x2="236" y2="328"/>
-<text x="236" y="342" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="258" x2="331" y2="328"/>
-<text x="331" y="342" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="426" y1="258" x2="426" y2="328"/>
-<text x="426" y="342" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="521" y1="258" x2="521" y2="328"/>
-<text x="521" y="342" class="mu s" text-anchor="middle">300 µs</text>
-<line class="gr" x1="616" y1="258" x2="616" y2="328"/>
-<text x="616" y="342" class="mu s" text-anchor="middle">400 µs</text>
-<text x="16" y="275" class="b">FeatherQR</text>
-<rect class="base" x="236" y="264" width="15.7" height="14" rx="2"/>
-<text x="257.7" y="275">16.5 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="275" class="mu s" text-anchor="end">208 B</text>
-<text x="16" y="297">ZXing.Net</text>
-<rect class="oth" x="236" y="286" width="264.5" height="14" rx="2"/>
-<text x="506.5" y="297">278 µs<tspan class="mu s"> (16.8×)</tspan></text>
-<text x="804" y="297" class="mu s" text-anchor="end">89,488 B</text>
-<text x="16" y="319">CodeGlyphX</text>
-<rect class="oth" x="236" y="308" width="305.1" height="14" rx="2"/>
-<text x="547.1" y="319">321 µs<tspan class="mu s"> (19.4×)</tspan></text>
-<text x="804" y="319" class="mu s" text-anchor="end">1,800 B</text>
-<text x="16" y="372" class="h2">Decode an image: URL, 48 characters, version 3-L</text>
-<text x="804" y="372" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="382" x2="236" y2="452"/>
-<text x="236" y="466" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="382" x2="312" y2="452"/>
-<text x="312" y="466" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="388" y1="382" x2="388" y2="452"/>
-<text x="388" y="466" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="464" y1="382" x2="464" y2="452"/>
-<text x="464" y="466" class="mu s" text-anchor="middle">300 µs</text>
-<line class="gr" x1="540" y1="382" x2="540" y2="452"/>
-<text x="540" y="466" class="mu s" text-anchor="middle">400 µs</text>
-<line class="gr" x1="616" y1="382" x2="616" y2="452"/>
-<text x="616" y="466" class="mu s" text-anchor="middle">500 µs</text>
-<text x="16" y="399" class="b">FeatherQR</text>
-<rect class="base" x="236" y="388" width="15.5" height="14" rx="2"/>
-<text x="257.5" y="399">20.4 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="399" class="mu s" text-anchor="end">232 B</text>
-<text x="16" y="421">ZXing.Net</text>
-<rect class="oth" x="236" y="410" width="265.1" height="14" rx="2"/>
-<text x="507.1" y="421">349 µs<tspan class="mu s"> (17.1×)</tspan></text>
-<text x="804" y="421" class="mu s" text-anchor="end">111,515 B</text>
-<text x="16" y="443">CodeGlyphX</text>
-<rect class="oth" x="236" y="432" width="306.2" height="14" rx="2"/>
-<text x="548.2" y="443">403 µs<tspan class="mu s"> (19.8×)</tspan></text>
-<text x="804" y="443" class="mu s" text-anchor="end">1,824 B</text>
-<text x="16" y="496" class="h2">Decode an image: text in several scripts, version 4-L</text>
-<text x="804" y="496" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="506" x2="236" y2="576"/>
-<text x="236" y="590" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="506" x2="362.7" y2="576"/>
-<text x="362.7" y="590" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="489.3" y1="506" x2="489.3" y2="576"/>
-<text x="489.3" y="590" class="mu s" text-anchor="middle">400 µs</text>
-<line class="gr" x1="616" y1="506" x2="616" y2="576"/>
-<text x="616" y="590" class="mu s" text-anchor="middle">600 µs</text>
-<text x="16" y="523" class="b">FeatherQR</text>
-<rect class="base" x="236" y="512" width="16.9" height="14" rx="2"/>
-<text x="258.9" y="523">26.7 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="523" class="mu s" text-anchor="end">208 B</text>
-<text x="16" y="545">ZXing.Net</text>
-<rect class="oth" x="236" y="534" width="270.5" height="14" rx="2"/>
-<text x="512.5" y="545">427 µs<tspan class="mu s"> (16.0×)</tspan></text>
-<text x="804" y="545" class="mu s" text-anchor="end">136,002 B</text>
-<text x="16" y="567">CodeGlyphX</text>
-<rect class="oth" x="236" y="556" width="326.4" height="14" rx="2"/>
-<text x="568.4" y="567">515 µs<tspan class="mu s"> (19.3×)</tspan></text>
-<text x="804" y="567" class="mu s" text-anchor="end">1,696 B</text>
-<text x="16" y="620" class="h2">Decode an image: Wi-Fi settings, 44 characters, version 3-L</text>
-<text x="804" y="620" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="630" x2="236" y2="700"/>
-<text x="236" y="714" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="630" x2="312" y2="700"/>
-<text x="312" y="714" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="388" y1="630" x2="388" y2="700"/>
-<text x="388" y="714" class="mu s" text-anchor="middle">200 µs</text>
-<line class="gr" x1="464" y1="630" x2="464" y2="700"/>
-<text x="464" y="714" class="mu s" text-anchor="middle">300 µs</text>
-<line class="gr" x1="540" y1="630" x2="540" y2="700"/>
-<text x="540" y="714" class="mu s" text-anchor="middle">400 µs</text>
-<line class="gr" x1="616" y1="630" x2="616" y2="700"/>
-<text x="616" y="714" class="mu s" text-anchor="middle">500 µs</text>
-<text x="16" y="647" class="b">FeatherQR</text>
-<rect class="base" x="236" y="636" width="14.5" height="14" rx="2"/>
-<text x="256.5" y="647">19.1 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="647" class="mu s" text-anchor="end">224 B</text>
-<text x="16" y="669">ZXing.Net</text>
-<rect class="oth" x="236" y="658" width="258.3" height="14" rx="2"/>
-<text x="500.3" y="669">340 µs<tspan class="mu s"> (17.8×)</tspan></text>
-<text x="804" y="669" class="mu s" text-anchor="end">111,459 B</text>
-<text x="16" y="691">CodeGlyphX</text>
-<rect class="oth" x="236" y="680" width="315.9" height="14" rx="2"/>
-<text x="557.9" y="691">416 µs<tspan class="mu s"> (21.7×)</tspan></text>
-<text x="804" y="691" class="mu s" text-anchor="end">1,576 B</text>
-<text x="16" y="744" class="h2">Decode a module matrix: numeric, 40 digits, version 1-L</text>
-<text x="804" y="744" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="754" x2="236" y2="802"/>
-<text x="236" y="816" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="754" x2="312" y2="802"/>
-<text x="312" y="816" class="mu s" text-anchor="middle">0.5 µs</text>
-<line class="gr" x1="388" y1="754" x2="388" y2="802"/>
-<text x="388" y="816" class="mu s" text-anchor="middle">1 µs</text>
-<line class="gr" x1="464" y1="754" x2="464" y2="802"/>
-<text x="464" y="816" class="mu s" text-anchor="middle">1.5 µs</text>
-<line class="gr" x1="540" y1="754" x2="540" y2="802"/>
-<text x="540" y="816" class="mu s" text-anchor="middle">2 µs</text>
-<line class="gr" x1="616" y1="754" x2="616" y2="802"/>
-<text x="616" y="816" class="mu s" text-anchor="middle">2.5 µs</text>
-<text x="16" y="771" class="b">FeatherQR</text>
-<rect class="base" x="236" y="760" width="43.5" height="14" rx="2"/>
-<text x="285.5" y="771">286 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="771" class="mu s" text-anchor="end">104 B</text>
-<text x="16" y="793">CodeGlyphX</text>
-<rect class="oth" x="236" y="782" width="355.5" height="14" rx="2"/>
-<text x="597.5" y="793">2.34 µs<tspan class="mu s"> (8.17×)</tspan></text>
-<text x="804" y="793" class="mu s" text-anchor="end">1,184 B</text>
-<text x="16" y="846" class="h2">Decode a module matrix: alphanumeric, 34 characters, version 2-L</text>
-<text x="804" y="846" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="856" x2="236" y2="904"/>
-<text x="236" y="918" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="856" x2="331" y2="904"/>
-<text x="331" y="918" class="mu s" text-anchor="middle">1 µs</text>
-<line class="gr" x1="426" y1="856" x2="426" y2="904"/>
-<text x="426" y="918" class="mu s" text-anchor="middle">2 µs</text>
-<line class="gr" x1="521" y1="856" x2="521" y2="904"/>
-<text x="521" y="918" class="mu s" text-anchor="middle">3 µs</text>
-<line class="gr" x1="616" y1="856" x2="616" y2="904"/>
-<text x="616" y="918" class="mu s" text-anchor="middle">4 µs</text>
-<text x="16" y="873" class="b">FeatherQR</text>
-<rect class="base" x="236" y="862" width="37.2" height="14" rx="2"/>
-<text x="279.2" y="873">391 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="873" class="mu s" text-anchor="end">96 B</text>
-<text x="16" y="895">CodeGlyphX</text>
-<rect class="oth" x="236" y="884" width="309.4" height="14" rx="2"/>
-<text x="551.4" y="895">3.26 µs<tspan class="mu s"> (8.32×)</tspan></text>
-<text x="804" y="895" class="mu s" text-anchor="end">1,336 B</text>
-<text x="16" y="948" class="h2">Decode a module matrix: URL, 48 characters, version 3-L</text>
-<text x="804" y="948" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="958" x2="236" y2="1006"/>
-<text x="236" y="1020" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="958" x2="362.7" y2="1006"/>
-<text x="362.7" y="1020" class="mu s" text-anchor="middle">2 µs</text>
-<line class="gr" x1="489.3" y1="958" x2="489.3" y2="1006"/>
-<text x="489.3" y="1020" class="mu s" text-anchor="middle">4 µs</text>
-<line class="gr" x1="616" y1="958" x2="616" y2="1006"/>
-<text x="616" y="1020" class="mu s" text-anchor="middle">6 µs</text>
-<text x="16" y="975" class="b">FeatherQR</text>
-<rect class="base" x="236" y="964" width="27.3" height="14" rx="2"/>
-<text x="269.3" y="975">432 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="975" class="mu s" text-anchor="end">120 B</text>
-<text x="16" y="997">CodeGlyphX</text>
-<rect class="oth" x="236" y="986" width="371.7" height="14" rx="2"/>
-<text x="613.7" y="997">5.87 µs<tspan class="mu s"> (13.6×)</tspan></text>
-<text x="804" y="997" class="mu s" text-anchor="end">1,328 B</text>
-<text x="16" y="1050" class="h2">Decode a module matrix: text in several scripts, version 4-L</text>
-<text x="804" y="1050" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="1060" x2="236" y2="1108"/>
-<text x="236" y="1122" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="1060" x2="312" y2="1108"/>
-<text x="312" y="1122" class="mu s" text-anchor="middle">2 µs</text>
-<line class="gr" x1="388" y1="1060" x2="388" y2="1108"/>
-<text x="388" y="1122" class="mu s" text-anchor="middle">4 µs</text>
-<line class="gr" x1="464" y1="1060" x2="464" y2="1108"/>
-<text x="464" y="1122" class="mu s" text-anchor="middle">6 µs</text>
-<line class="gr" x1="540" y1="1060" x2="540" y2="1108"/>
-<text x="540" y="1122" class="mu s" text-anchor="middle">8 µs</text>
-<line class="gr" x1="616" y1="1060" x2="616" y2="1108"/>
-<text x="616" y="1122" class="mu s" text-anchor="middle">10 µs</text>
-<text x="16" y="1077" class="b">FeatherQR</text>
-<rect class="base" x="236" y="1066" width="21.7" height="14" rx="2"/>
-<text x="263.7" y="1077">571 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="1077" class="mu s" text-anchor="end">96 B</text>
-<text x="16" y="1099">CodeGlyphX</text>
-<rect class="oth" x="236" y="1088" width="330.6" height="14" rx="2"/>
-<text x="572.6" y="1099">8.70 µs<tspan class="mu s"> (15.2×)</tspan></text>
-<text x="804" y="1099" class="mu s" text-anchor="end">1,168 B</text>
-<text x="16" y="1152" class="h2">Decode a module matrix: Wi-Fi settings, 44 characters, version 3-L</text>
-<text x="804" y="1152" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="1162" x2="236" y2="1210"/>
-<text x="236" y="1224" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="1162" x2="362.7" y2="1210"/>
-<text x="362.7" y="1224" class="mu s" text-anchor="middle">2 µs</text>
-<line class="gr" x1="489.3" y1="1162" x2="489.3" y2="1210"/>
-<text x="489.3" y="1224" class="mu s" text-anchor="middle">4 µs</text>
-<line class="gr" x1="616" y1="1162" x2="616" y2="1210"/>
-<text x="616" y="1224" class="mu s" text-anchor="middle">6 µs</text>
-<text x="16" y="1179" class="b">FeatherQR</text>
-<rect class="base" x="236" y="1168" width="29.5" height="14" rx="2"/>
-<text x="271.5" y="1179">466 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="1179" class="mu s" text-anchor="end">112 B</text>
-<text x="16" y="1201">CodeGlyphX</text>
-<rect class="oth" x="236" y="1190" width="344.8" height="14" rx="2"/>
-<text x="586.8" y="1201">5.44 µs<tspan class="mu s"> (11.7×)</tspan></text>
-<text x="804" y="1201" class="mu s" text-anchor="end">1,080 B</text>
+<text x="216" y="140" class="mu s">Time</text>
+<text x="536" y="140" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="146" x2="216" y2="216"/>
+<text x="216" y="230" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="146" x2="282.7" y2="216"/>
+<text x="282.7" y="230" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="349.3" y1="146" x2="349.3" y2="216"/>
+<text x="349.3" y="230" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="416" y1="146" x2="416" y2="216"/>
+<text x="416" y="230" class="mu s" text-anchor="middle">300 µs</text>
+<rect class="base" x="216" y="152" width="9.2" height="14" rx="2"/>
+<text x="231.2" y="163">13.8 µs</text>
+<rect class="oth" x="216" y="174" width="135.9" height="14" rx="2"/>
+<text x="357.9" y="185">204 µs<tspan class="mu s"> (14.8×)</tspan></text>
+<rect class="oth" x="216" y="196" width="158.3" height="14" rx="2"/>
+<text x="380.3" y="207">237 µs<tspan class="mu s"> (17.2×)</tspan></text>
+<line class="gr" x1="536" y1="146" x2="536" y2="216"/>
+<text x="536" y="230" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="146" x2="578.5" y2="216"/>
+<text x="578.5" y="230" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="621" y1="146" x2="621" y2="216"/>
+<text x="621" y="230" class="mu s" text-anchor="middle">40 KB</text>
+<line class="gr" x1="663.5" y1="146" x2="663.5" y2="216"/>
+<text x="663.5" y="230" class="mu s" text-anchor="middle">60 KB</text>
+<line class="gr" x1="706" y1="146" x2="706" y2="216"/>
+<text x="706" y="230" class="mu s" text-anchor="middle">80 KB</text>
+<rect class="base" x="536" y="152" width="1" height="14" rx="2"/>
+<text x="543" y="163">216 B</text>
+<rect class="oth" x="536" y="174" width="144.6" height="14" rx="2"/>
+<text x="686.6" y="185">68.0 KB<tspan class="mu s"> (323×)</tspan></text>
+<rect class="oth" x="536" y="196" width="3.4" height="14" rx="2"/>
+<text x="545.4" y="207">1.59 KB<tspan class="mu s"> (7.52×)</tspan></text>
+<text x="16" y="163" class="b">FeatherQR</text>
+<text x="16" y="185">ZXing.Net</text>
+<text x="16" y="207">CodeGlyphX</text>
+<text x="16" y="260" class="h2">Decode an image: alphanumeric, 34 characters, version 2-L</text>
+<text x="216" y="276" class="mu s">Time</text>
+<text x="536" y="276" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="282" x2="216" y2="352"/>
+<text x="216" y="366" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="282" x2="266" y2="352"/>
+<text x="266" y="366" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="316" y1="282" x2="316" y2="352"/>
+<text x="316" y="366" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="366" y1="282" x2="366" y2="352"/>
+<text x="366" y="366" class="mu s" text-anchor="middle">300 µs</text>
+<line class="gr" x1="416" y1="282" x2="416" y2="352"/>
+<text x="416" y="366" class="mu s" text-anchor="middle">400 µs</text>
+<rect class="base" x="216" y="288" width="8.3" height="14" rx="2"/>
+<text x="230.3" y="299">16.5 µs</text>
+<rect class="oth" x="216" y="310" width="139.2" height="14" rx="2"/>
+<text x="361.2" y="321">278 µs<tspan class="mu s"> (16.8×)</tspan></text>
+<rect class="oth" x="216" y="332" width="160.6" height="14" rx="2"/>
+<text x="382.6" y="343">321 µs<tspan class="mu s"> (19.4×)</tspan></text>
+<line class="gr" x1="536" y1="282" x2="536" y2="352"/>
+<text x="536" y="366" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="282" x2="578.5" y2="352"/>
+<text x="578.5" y="366" class="mu s" text-anchor="middle">25 KB</text>
+<line class="gr" x1="621" y1="282" x2="621" y2="352"/>
+<text x="621" y="366" class="mu s" text-anchor="middle">50 KB</text>
+<line class="gr" x1="663.5" y1="282" x2="663.5" y2="352"/>
+<text x="663.5" y="366" class="mu s" text-anchor="middle">75 KB</text>
+<line class="gr" x1="706" y1="282" x2="706" y2="352"/>
+<text x="706" y="366" class="mu s" text-anchor="middle">100 KB</text>
+<rect class="base" x="536" y="288" width="1" height="14" rx="2"/>
+<text x="543" y="299">208 B</text>
+<rect class="oth" x="536" y="310" width="148.6" height="14" rx="2"/>
+<text x="690.6" y="321">87.4 KB<tspan class="mu s"> (430×)</tspan></text>
+<rect class="oth" x="536" y="332" width="3" height="14" rx="2"/>
+<text x="545" y="343">1.76 KB<tspan class="mu s"> (8.65×)</tspan></text>
+<text x="16" y="299" class="b">FeatherQR</text>
+<text x="16" y="321">ZXing.Net</text>
+<text x="16" y="343">CodeGlyphX</text>
+<text x="16" y="396" class="h2">Decode an image: URL, 48 characters, version 3-L</text>
+<text x="216" y="412" class="mu s">Time</text>
+<text x="536" y="412" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="418" x2="216" y2="488"/>
+<text x="216" y="502" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="418" x2="282.7" y2="488"/>
+<text x="282.7" y="502" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="349.3" y1="418" x2="349.3" y2="488"/>
+<text x="349.3" y="502" class="mu s" text-anchor="middle">400 µs</text>
+<line class="gr" x1="416" y1="418" x2="416" y2="488"/>
+<text x="416" y="502" class="mu s" text-anchor="middle">600 µs</text>
+<rect class="base" x="216" y="424" width="6.8" height="14" rx="2"/>
+<text x="228.8" y="435">20.4 µs</text>
+<rect class="oth" x="216" y="446" width="116.3" height="14" rx="2"/>
+<text x="338.3" y="457">349 µs<tspan class="mu s"> (17.1×)</tspan></text>
+<rect class="oth" x="216" y="468" width="134.3" height="14" rx="2"/>
+<text x="356.3" y="479">403 µs<tspan class="mu s"> (19.8×)</tspan></text>
+<line class="gr" x1="536" y1="418" x2="536" y2="488"/>
+<text x="536" y="502" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="418" x2="592.7" y2="488"/>
+<text x="592.7" y="502" class="mu s" text-anchor="middle">50 KB</text>
+<line class="gr" x1="649.3" y1="418" x2="649.3" y2="488"/>
+<text x="649.3" y="502" class="mu s" text-anchor="middle">100 KB</text>
+<line class="gr" x1="706" y1="418" x2="706" y2="488"/>
+<text x="706" y="502" class="mu s" text-anchor="middle">150 KB</text>
+<rect class="base" x="536" y="424" width="1" height="14" rx="2"/>
+<text x="543" y="435">232 B</text>
+<rect class="oth" x="536" y="446" width="123.4" height="14" rx="2"/>
+<text x="665.4" y="457">109 KB<tspan class="mu s"> (481×)</tspan></text>
+<rect class="oth" x="536" y="468" width="2" height="14" rx="2"/>
+<text x="544" y="479">1.78 KB<tspan class="mu s"> (7.86×)</tspan></text>
+<text x="16" y="435" class="b">FeatherQR</text>
+<text x="16" y="457">ZXing.Net</text>
+<text x="16" y="479">CodeGlyphX</text>
+<text x="16" y="532" class="h2">Decode an image: text in several scripts, version 4-L</text>
+<text x="216" y="548" class="mu s">Time</text>
+<text x="536" y="548" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="554" x2="216" y2="624"/>
+<text x="216" y="638" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="554" x2="282.7" y2="624"/>
+<text x="282.7" y="638" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="349.3" y1="554" x2="349.3" y2="624"/>
+<text x="349.3" y="638" class="mu s" text-anchor="middle">400 µs</text>
+<line class="gr" x1="416" y1="554" x2="416" y2="624"/>
+<text x="416" y="638" class="mu s" text-anchor="middle">600 µs</text>
+<rect class="base" x="216" y="560" width="8.9" height="14" rx="2"/>
+<text x="230.9" y="571">26.7 µs</text>
+<rect class="oth" x="216" y="582" width="142.4" height="14" rx="2"/>
+<text x="364.4" y="593">427 µs<tspan class="mu s"> (16.0×)</tspan></text>
+<rect class="oth" x="216" y="604" width="171.8" height="14" rx="2"/>
+<text x="393.8" y="615">515 µs<tspan class="mu s"> (19.3×)</tspan></text>
+<line class="gr" x1="536" y1="554" x2="536" y2="624"/>
+<text x="536" y="638" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="554" x2="592.7" y2="624"/>
+<text x="592.7" y="638" class="mu s" text-anchor="middle">50 KB</text>
+<line class="gr" x1="649.3" y1="554" x2="649.3" y2="624"/>
+<text x="649.3" y="638" class="mu s" text-anchor="middle">100 KB</text>
+<line class="gr" x1="706" y1="554" x2="706" y2="624"/>
+<text x="706" y="638" class="mu s" text-anchor="middle">150 KB</text>
+<rect class="base" x="536" y="560" width="1" height="14" rx="2"/>
+<text x="543" y="571">208 B</text>
+<rect class="oth" x="536" y="582" width="150.5" height="14" rx="2"/>
+<text x="692.5" y="593">133 KB<tspan class="mu s"> (654×)</tspan></text>
+<rect class="oth" x="536" y="604" width="1.9" height="14" rx="2"/>
+<text x="543.9" y="615">1.66 KB<tspan class="mu s"> (8.15×)</tspan></text>
+<text x="16" y="571" class="b">FeatherQR</text>
+<text x="16" y="593">ZXing.Net</text>
+<text x="16" y="615">CodeGlyphX</text>
+<text x="16" y="668" class="h2">Decode an image: Wi-Fi settings, 44 characters, version 3-L</text>
+<text x="216" y="684" class="mu s">Time</text>
+<text x="536" y="684" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="690" x2="216" y2="760"/>
+<text x="216" y="774" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="690" x2="282.7" y2="760"/>
+<text x="282.7" y="774" class="mu s" text-anchor="middle">200 µs</text>
+<line class="gr" x1="349.3" y1="690" x2="349.3" y2="760"/>
+<text x="349.3" y="774" class="mu s" text-anchor="middle">400 µs</text>
+<line class="gr" x1="416" y1="690" x2="416" y2="760"/>
+<text x="416" y="774" class="mu s" text-anchor="middle">600 µs</text>
+<rect class="base" x="216" y="696" width="6.4" height="14" rx="2"/>
+<text x="228.4" y="707">19.1 µs</text>
+<rect class="oth" x="216" y="718" width="113.3" height="14" rx="2"/>
+<text x="335.3" y="729">340 µs<tspan class="mu s"> (17.8×)</tspan></text>
+<rect class="oth" x="216" y="740" width="138.5" height="14" rx="2"/>
+<text x="360.5" y="751">416 µs<tspan class="mu s"> (21.7×)</tspan></text>
+<line class="gr" x1="536" y1="690" x2="536" y2="760"/>
+<text x="536" y="774" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="690" x2="592.7" y2="760"/>
+<text x="592.7" y="774" class="mu s" text-anchor="middle">50 KB</text>
+<line class="gr" x1="649.3" y1="690" x2="649.3" y2="760"/>
+<text x="649.3" y="774" class="mu s" text-anchor="middle">100 KB</text>
+<line class="gr" x1="706" y1="690" x2="706" y2="760"/>
+<text x="706" y="774" class="mu s" text-anchor="middle">150 KB</text>
+<rect class="base" x="536" y="696" width="1" height="14" rx="2"/>
+<text x="543" y="707">224 B</text>
+<rect class="oth" x="536" y="718" width="123.4" height="14" rx="2"/>
+<text x="665.4" y="729">109 KB<tspan class="mu s"> (498×)</tspan></text>
+<rect class="oth" x="536" y="740" width="1.7" height="14" rx="2"/>
+<text x="543.7" y="751">1.54 KB<tspan class="mu s"> (7.04×)</tspan></text>
+<text x="16" y="707" class="b">FeatherQR</text>
+<text x="16" y="729">ZXing.Net</text>
+<text x="16" y="751">CodeGlyphX</text>
+<text x="16" y="804" class="h2">Decode a module matrix: numeric, 40 digits, version 1-L</text>
+<text x="216" y="820" class="mu s">Time</text>
+<text x="536" y="820" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="826" x2="216" y2="874"/>
+<text x="216" y="888" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="826" x2="282.7" y2="874"/>
+<text x="282.7" y="888" class="mu s" text-anchor="middle">1 µs</text>
+<line class="gr" x1="349.3" y1="826" x2="349.3" y2="874"/>
+<text x="349.3" y="888" class="mu s" text-anchor="middle">2 µs</text>
+<line class="gr" x1="416" y1="826" x2="416" y2="874"/>
+<text x="416" y="888" class="mu s" text-anchor="middle">3 µs</text>
+<rect class="base" x="216" y="832" width="19.1" height="14" rx="2"/>
+<text x="241.1" y="843">286 ns</text>
+<rect class="oth" x="216" y="854" width="155.9" height="14" rx="2"/>
+<text x="377.9" y="865">2.34 µs<tspan class="mu s"> (8.17×)</tspan></text>
+<line class="gr" x1="536" y1="826" x2="536" y2="874"/>
+<text x="536" y="888" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="826" x2="592.7" y2="874"/>
+<text x="592.7" y="888" class="mu s" text-anchor="middle">0.5 KB</text>
+<line class="gr" x1="649.3" y1="826" x2="649.3" y2="874"/>
+<text x="649.3" y="888" class="mu s" text-anchor="middle">1 KB</text>
+<line class="gr" x1="706" y1="826" x2="706" y2="874"/>
+<text x="706" y="888" class="mu s" text-anchor="middle">1.5 KB</text>
+<rect class="base" x="536" y="832" width="11.5" height="14" rx="2"/>
+<text x="553.5" y="843">104 B</text>
+<rect class="oth" x="536" y="854" width="131" height="14" rx="2"/>
+<text x="673" y="865">1.16 KB<tspan class="mu s"> (11.4×)</tspan></text>
+<text x="16" y="843" class="b">FeatherQR</text>
+<text x="16" y="865">CodeGlyphX</text>
+<text x="16" y="918" class="h2">Decode a module matrix: alphanumeric, 34 characters, version 2-L</text>
+<text x="216" y="934" class="mu s">Time</text>
+<text x="536" y="934" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="940" x2="216" y2="988"/>
+<text x="216" y="1002" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="940" x2="266" y2="988"/>
+<text x="266" y="1002" class="mu s" text-anchor="middle">1 µs</text>
+<line class="gr" x1="316" y1="940" x2="316" y2="988"/>
+<text x="316" y="1002" class="mu s" text-anchor="middle">2 µs</text>
+<line class="gr" x1="366" y1="940" x2="366" y2="988"/>
+<text x="366" y="1002" class="mu s" text-anchor="middle">3 µs</text>
+<line class="gr" x1="416" y1="940" x2="416" y2="988"/>
+<text x="416" y="1002" class="mu s" text-anchor="middle">4 µs</text>
+<rect class="base" x="216" y="946" width="19.6" height="14" rx="2"/>
+<text x="241.6" y="957">391 ns</text>
+<rect class="oth" x="216" y="968" width="162.8" height="14" rx="2"/>
+<text x="384.8" y="979">3.26 µs<tspan class="mu s"> (8.32×)</tspan></text>
+<line class="gr" x1="536" y1="940" x2="536" y2="988"/>
+<text x="536" y="1002" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="940" x2="592.7" y2="988"/>
+<text x="592.7" y="1002" class="mu s" text-anchor="middle">0.5 KB</text>
+<line class="gr" x1="649.3" y1="940" x2="649.3" y2="988"/>
+<text x="649.3" y="1002" class="mu s" text-anchor="middle">1 KB</text>
+<line class="gr" x1="706" y1="940" x2="706" y2="988"/>
+<text x="706" y="1002" class="mu s" text-anchor="middle">1.5 KB</text>
+<rect class="base" x="536" y="946" width="10.6" height="14" rx="2"/>
+<text x="552.6" y="957">96 B</text>
+<rect class="oth" x="536" y="968" width="147.9" height="14" rx="2"/>
+<text x="689.9" y="979">1.30 KB<tspan class="mu s"> (13.9×)</tspan></text>
+<text x="16" y="957" class="b">FeatherQR</text>
+<text x="16" y="979">CodeGlyphX</text>
+<text x="16" y="1032" class="h2">Decode a module matrix: URL, 48 characters, version 3-L</text>
+<text x="216" y="1048" class="mu s">Time</text>
+<text x="536" y="1048" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="1054" x2="216" y2="1102"/>
+<text x="216" y="1116" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="1054" x2="282.7" y2="1102"/>
+<text x="282.7" y="1116" class="mu s" text-anchor="middle">2 µs</text>
+<line class="gr" x1="349.3" y1="1054" x2="349.3" y2="1102"/>
+<text x="349.3" y="1116" class="mu s" text-anchor="middle">4 µs</text>
+<line class="gr" x1="416" y1="1054" x2="416" y2="1102"/>
+<text x="416" y="1116" class="mu s" text-anchor="middle">6 µs</text>
+<rect class="base" x="216" y="1060" width="14.4" height="14" rx="2"/>
+<text x="236.4" y="1071">432 ns</text>
+<rect class="oth" x="216" y="1082" width="195.6" height="14" rx="2"/>
+<text x="417.6" y="1093">5.87 µs<tspan class="mu s"> (13.6×)</tspan></text>
+<line class="gr" x1="536" y1="1054" x2="536" y2="1102"/>
+<text x="536" y="1116" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="1054" x2="592.7" y2="1102"/>
+<text x="592.7" y="1116" class="mu s" text-anchor="middle">0.5 KB</text>
+<line class="gr" x1="649.3" y1="1054" x2="649.3" y2="1102"/>
+<text x="649.3" y="1116" class="mu s" text-anchor="middle">1 KB</text>
+<line class="gr" x1="706" y1="1054" x2="706" y2="1102"/>
+<text x="706" y="1116" class="mu s" text-anchor="middle">1.5 KB</text>
+<rect class="base" x="536" y="1060" width="13.3" height="14" rx="2"/>
+<text x="555.3" y="1071">120 B</text>
+<rect class="oth" x="536" y="1082" width="147" height="14" rx="2"/>
+<text x="689" y="1093">1.30 KB<tspan class="mu s"> (11.1×)</tspan></text>
+<text x="16" y="1071" class="b">FeatherQR</text>
+<text x="16" y="1093">CodeGlyphX</text>
+<text x="16" y="1146" class="h2">Decode a module matrix: text in several scripts, version 4-L</text>
+<text x="216" y="1162" class="mu s">Time</text>
+<text x="536" y="1162" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="1168" x2="216" y2="1216"/>
+<text x="216" y="1230" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="1168" x2="266" y2="1216"/>
+<text x="266" y="1230" class="mu s" text-anchor="middle">2.5 µs</text>
+<line class="gr" x1="316" y1="1168" x2="316" y2="1216"/>
+<text x="316" y="1230" class="mu s" text-anchor="middle">5 µs</text>
+<line class="gr" x1="366" y1="1168" x2="366" y2="1216"/>
+<text x="366" y="1230" class="mu s" text-anchor="middle">7.5 µs</text>
+<line class="gr" x1="416" y1="1168" x2="416" y2="1216"/>
+<text x="416" y="1230" class="mu s" text-anchor="middle">10 µs</text>
+<rect class="base" x="216" y="1174" width="11.4" height="14" rx="2"/>
+<text x="233.4" y="1185">571 ns</text>
+<rect class="oth" x="216" y="1196" width="174" height="14" rx="2"/>
+<text x="396" y="1207">8.70 µs<tspan class="mu s"> (15.2×)</tspan></text>
+<line class="gr" x1="536" y1="1168" x2="536" y2="1216"/>
+<text x="536" y="1230" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="1168" x2="592.7" y2="1216"/>
+<text x="592.7" y="1230" class="mu s" text-anchor="middle">0.5 KB</text>
+<line class="gr" x1="649.3" y1="1168" x2="649.3" y2="1216"/>
+<text x="649.3" y="1230" class="mu s" text-anchor="middle">1 KB</text>
+<line class="gr" x1="706" y1="1168" x2="706" y2="1216"/>
+<text x="706" y="1230" class="mu s" text-anchor="middle">1.5 KB</text>
+<rect class="base" x="536" y="1174" width="10.6" height="14" rx="2"/>
+<text x="552.6" y="1185">96 B</text>
+<rect class="oth" x="536" y="1196" width="129.3" height="14" rx="2"/>
+<text x="671.3" y="1207">1.14 KB<tspan class="mu s"> (12.2×)</tspan></text>
+<text x="16" y="1185" class="b">FeatherQR</text>
+<text x="16" y="1207">CodeGlyphX</text>
+<text x="16" y="1260" class="h2">Decode a module matrix: Wi-Fi settings, 44 characters, version 3-L</text>
+<text x="216" y="1276" class="mu s">Time</text>
+<text x="536" y="1276" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="1282" x2="216" y2="1330"/>
+<text x="216" y="1344" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="1282" x2="282.7" y2="1330"/>
+<text x="282.7" y="1344" class="mu s" text-anchor="middle">2 µs</text>
+<line class="gr" x1="349.3" y1="1282" x2="349.3" y2="1330"/>
+<text x="349.3" y="1344" class="mu s" text-anchor="middle">4 µs</text>
+<line class="gr" x1="416" y1="1282" x2="416" y2="1330"/>
+<text x="416" y="1344" class="mu s" text-anchor="middle">6 µs</text>
+<rect class="base" x="216" y="1288" width="15.5" height="14" rx="2"/>
+<text x="237.5" y="1299">466 ns</text>
+<rect class="oth" x="216" y="1310" width="181.5" height="14" rx="2"/>
+<text x="403.5" y="1321">5.44 µs<tspan class="mu s"> (11.7×)</tspan></text>
+<line class="gr" x1="536" y1="1282" x2="536" y2="1330"/>
+<text x="536" y="1344" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="1282" x2="592.7" y2="1330"/>
+<text x="592.7" y="1344" class="mu s" text-anchor="middle">0.5 KB</text>
+<line class="gr" x1="649.3" y1="1282" x2="649.3" y2="1330"/>
+<text x="649.3" y="1344" class="mu s" text-anchor="middle">1 KB</text>
+<line class="gr" x1="706" y1="1282" x2="706" y2="1330"/>
+<text x="706" y="1344" class="mu s" text-anchor="middle">1.5 KB</text>
+<rect class="base" x="536" y="1288" width="12.4" height="14" rx="2"/>
+<text x="554.4" y="1299">112 B</text>
+<rect class="oth" x="536" y="1310" width="119.5" height="14" rx="2"/>
+<text x="661.5" y="1321">1.05 KB<tspan class="mu s"> (9.64×)</tspan></text>
+<text x="16" y="1299" class="b">FeatherQR</text>
+<text x="16" y="1321">CodeGlyphX</text>
 </svg>

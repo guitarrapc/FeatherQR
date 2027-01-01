@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1060" viewBox="0 0 820 1060">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1120" viewBox="0 0 820 1120">
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12px;fill:#1f2328}
 .bg{fill:#ffffff}.mu{fill:#59636e}.h1{font-size:15px;font-weight:600}.h2{font-size:13px;font-weight:600}.b{font-weight:600}.s{font-size:11px}
@@ -7,191 +7,261 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 text{fill:#f0f6fc}.bg{fill:#0d1117}.mu{fill:#9198a1}.gr{stroke:#3d444d}.base{fill:#338ced}
 }
 </style>
-<rect class="bg" width="820" height="1060"/>
-<text x="16" y="30" class="h1">Time to encode one Standard QR code, by payload</text>
+<rect class="bg" width="820" height="1120"/>
+<text x="16" y="30" class="h1">Time and memory to encode one Standard QR code, by payload</text>
 <text x="16" y="50" class="mu s">2027-01-01, FeatherQR 2.0.0 at 54d6c82, AMD Ryzen 9 7950X3D, .NET 10.0.15</text>
 <text x="16" y="66" class="mu s">Compared with Net.Codecrete.QrCodeGenerator 3.2.1, QRCoder 1.10.0, CodeGlyphX 3.2.0, ZXing.Net 0.16.11.</text>
-<text x="16" y="82" class="mu s">Each bar is the mean time, with its ratio to FeatherQR's in parentheses. The axis is linear from 0, and each panel has its own.</text>
+<text x="16" y="82" class="mu s">Bars show the mean time and the allocated memory, with ratios to FeatherQR in parentheses. The axes are linear from 0, and each panel has its own.</text>
 <text x="16" y="124" class="h2">Numeric, 40 digits, version 1-L</text>
-<text x="804" y="124" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="134" x2="236" y2="270"/>
-<text x="236" y="284" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="134" x2="312" y2="270"/>
-<text x="312" y="284" class="mu s" text-anchor="middle">10 µs</text>
-<line class="gr" x1="388" y1="134" x2="388" y2="270"/>
-<text x="388" y="284" class="mu s" text-anchor="middle">20 µs</text>
-<line class="gr" x1="464" y1="134" x2="464" y2="270"/>
-<text x="464" y="284" class="mu s" text-anchor="middle">30 µs</text>
-<line class="gr" x1="540" y1="134" x2="540" y2="270"/>
-<text x="540" y="284" class="mu s" text-anchor="middle">40 µs</text>
-<line class="gr" x1="616" y1="134" x2="616" y2="270"/>
-<text x="616" y="284" class="mu s" text-anchor="middle">50 µs</text>
-<text x="16" y="151" class="b">FeatherQR</text>
-<rect class="base" x="236" y="140" width="5.2" height="14" rx="2"/>
-<text x="247.2" y="151">686 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="151" class="mu s" text-anchor="end">120 B</text>
-<text x="16" y="173" class="b">FeatherQR, caller's buffer</text>
-<rect class="base" x="236" y="162" width="5.5" height="14" rx="2"/>
-<text x="247.5" y="173">720 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="173" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="195">Net.Codecrete.QrCodeGenerator</text>
-<rect class="oth" x="236" y="184" width="17.9" height="14" rx="2"/>
-<text x="259.9" y="195">2.35 µs<tspan class="mu s"> (3.42×)</tspan></text>
-<text x="804" y="195" class="mu s" text-anchor="end">1,232 B</text>
-<text x="16" y="217">QRCoder</text>
-<rect class="oth" x="236" y="206" width="83.7" height="14" rx="2"/>
-<text x="325.7" y="217">11.0 µs<tspan class="mu s"> (16.1×)</tspan></text>
-<text x="804" y="217" class="mu s" text-anchor="end">2,368 B</text>
-<text x="16" y="239">ZXing.Net</text>
-<rect class="oth" x="236" y="228" width="230.7" height="14" rx="2"/>
-<text x="472.7" y="239">30.4 µs<tspan class="mu s"> (44.2×)</tspan></text>
-<text x="804" y="239" class="mu s" text-anchor="end">16,024 B</text>
-<text x="16" y="261">CodeGlyphX</text>
-<rect class="oth" x="236" y="250" width="351.8" height="14" rx="2"/>
-<text x="593.8" y="261">46.3 µs<tspan class="mu s"> (67.4×)</tspan></text>
-<text x="804" y="261" class="mu s" text-anchor="end">3,368 B</text>
-<text x="16" y="314" class="h2">Alphanumeric, 34 characters, version 2-L</text>
-<text x="804" y="314" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="324" x2="236" y2="460"/>
-<text x="236" y="474" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="362.7" y1="324" x2="362.7" y2="460"/>
-<text x="362.7" y="474" class="mu s" text-anchor="middle">20 µs</text>
-<line class="gr" x1="489.3" y1="324" x2="489.3" y2="460"/>
-<text x="489.3" y="474" class="mu s" text-anchor="middle">40 µs</text>
-<line class="gr" x1="616" y1="324" x2="616" y2="460"/>
-<text x="616" y="474" class="mu s" text-anchor="middle">60 µs</text>
-<text x="16" y="341" class="b">FeatherQR</text>
-<rect class="base" x="236" y="330" width="5.8" height="14" rx="2"/>
-<text x="247.8" y="341">918 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="341" class="mu s" text-anchor="end">144 B</text>
-<text x="16" y="363" class="b">FeatherQR, caller's buffer</text>
-<rect class="base" x="236" y="352" width="5.8" height="14" rx="2"/>
-<text x="247.8" y="363">920 ns<tspan class="mu s"></tspan></text>
-<text x="804" y="363" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="385">Net.Codecrete.QrCodeGenerator</text>
-<rect class="oth" x="236" y="374" width="16.6" height="14" rx="2"/>
-<text x="258.6" y="385">2.61 µs<tspan class="mu s"> (2.85×)</tspan></text>
-<text x="804" y="385" class="mu s" text-anchor="end">1,400 B</text>
-<text x="16" y="407">QRCoder</text>
-<rect class="oth" x="236" y="396" width="108.4" height="14" rx="2"/>
-<text x="350.4" y="407">17.1 µs<tspan class="mu s"> (18.6×)</tspan></text>
-<text x="804" y="407" class="mu s" text-anchor="end">2,672 B</text>
-<text x="16" y="429">ZXing.Net</text>
-<rect class="oth" x="236" y="418" width="284.3" height="14" rx="2"/>
-<text x="526.3" y="429">44.9 µs<tspan class="mu s"> (48.9×)</tspan></text>
-<text x="804" y="429" class="mu s" text-anchor="end">33,456 B</text>
-<text x="16" y="451">CodeGlyphX</text>
-<rect class="oth" x="236" y="440" width="373.7" height="14" rx="2"/>
-<text x="615.7" y="451">59.0 µs<tspan class="mu s"> (64.3×)</tspan></text>
-<text x="804" y="451" class="mu s" text-anchor="end">3,480 B</text>
-<text x="16" y="504" class="h2">URL, 48 characters, version 3-L</text>
-<text x="804" y="504" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="514" x2="236" y2="650"/>
-<text x="236" y="664" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="514" x2="331" y2="650"/>
-<text x="331" y="664" class="mu s" text-anchor="middle">20 µs</text>
-<line class="gr" x1="426" y1="514" x2="426" y2="650"/>
-<text x="426" y="664" class="mu s" text-anchor="middle">40 µs</text>
-<line class="gr" x1="521" y1="514" x2="521" y2="650"/>
-<text x="521" y="664" class="mu s" text-anchor="middle">60 µs</text>
-<line class="gr" x1="616" y1="514" x2="616" y2="650"/>
-<text x="616" y="664" class="mu s" text-anchor="middle">80 µs</text>
-<text x="16" y="531" class="b">FeatherQR</text>
-<rect class="base" x="236" y="520" width="5.4" height="14" rx="2"/>
-<text x="247.4" y="531">1.14 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="531" class="mu s" text-anchor="end">176 B</text>
-<text x="16" y="553" class="b">FeatherQR, caller's buffer</text>
-<rect class="base" x="236" y="542" width="5.7" height="14" rx="2"/>
-<text x="247.7" y="553">1.19 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="553" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="575">Net.Codecrete.QrCodeGenerator</text>
-<rect class="oth" x="236" y="564" width="14.5" height="14" rx="2"/>
-<text x="256.5" y="575">3.05 µs<tspan class="mu s"> (2.68×)</tspan></text>
-<text x="804" y="575" class="mu s" text-anchor="end">1,552 B</text>
-<text x="16" y="597">QRCoder</text>
-<rect class="oth" x="236" y="586" width="103.9" height="14" rx="2"/>
-<text x="345.9" y="597">21.9 µs<tspan class="mu s"> (19.3×)</tspan></text>
-<text x="804" y="597" class="mu s" text-anchor="end">2,984 B</text>
-<text x="16" y="619">ZXing.Net</text>
-<rect class="oth" x="236" y="608" width="310.9" height="14" rx="2"/>
-<text x="552.9" y="619">65.5 µs<tspan class="mu s"> (57.6×)</tspan></text>
-<text x="804" y="619" class="mu s" text-anchor="end">69,184 B</text>
-<text x="16" y="641">CodeGlyphX</text>
-<rect class="oth" x="236" y="630" width="312.7" height="14" rx="2"/>
-<text x="554.7" y="641">65.8 µs<tspan class="mu s"> (58.0×)</tspan></text>
-<text x="804" y="641" class="mu s" text-anchor="end">4,280 B</text>
-<text x="16" y="694" class="h2">Text in several scripts, version 4-L</text>
-<text x="804" y="694" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="704" x2="236" y2="840"/>
-<text x="236" y="854" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="312" y1="704" x2="312" y2="840"/>
-<text x="312" y="854" class="mu s" text-anchor="middle">25 µs</text>
-<line class="gr" x1="388" y1="704" x2="388" y2="840"/>
-<text x="388" y="854" class="mu s" text-anchor="middle">50 µs</text>
-<line class="gr" x1="464" y1="704" x2="464" y2="840"/>
-<text x="464" y="854" class="mu s" text-anchor="middle">75 µs</text>
-<line class="gr" x1="540" y1="704" x2="540" y2="840"/>
-<text x="540" y="854" class="mu s" text-anchor="middle">100 µs</text>
-<line class="gr" x1="616" y1="704" x2="616" y2="840"/>
-<text x="616" y="854" class="mu s" text-anchor="middle">125 µs</text>
-<text x="16" y="721" class="b">FeatherQR</text>
-<rect class="base" x="236" y="710" width="4" height="14" rx="2"/>
-<text x="246" y="721">1.31 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="721" class="mu s" text-anchor="end">208 B</text>
-<text x="16" y="743" class="b">FeatherQR, caller's buffer</text>
-<rect class="base" x="236" y="732" width="3.7" height="14" rx="2"/>
-<text x="245.7" y="743">1.21 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="743" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="765">Net.Codecrete.QrCodeGenerator</text>
-<rect class="oth" x="236" y="754" width="11.5" height="14" rx="2"/>
-<text x="253.5" y="765">3.79 µs<tspan class="mu s"> (2.89×)</tspan></text>
-<text x="804" y="765" class="mu s" text-anchor="end">1,760 B</text>
-<text x="16" y="787">QRCoder</text>
-<rect class="oth" x="236" y="776" width="98.9" height="14" rx="2"/>
-<text x="340.9" y="787">32.5 µs<tspan class="mu s"> (24.8×)</tspan></text>
-<text x="804" y="787" class="mu s" text-anchor="end">3,328 B</text>
-<text x="16" y="809">CodeGlyphX</text>
-<rect class="oth" x="236" y="798" width="297.4" height="14" rx="2"/>
-<text x="539.4" y="809">97.8 µs<tspan class="mu s"> (74.4×)</tspan></text>
-<text x="804" y="809" class="mu s" text-anchor="end">4,168 B</text>
-<text x="16" y="831">ZXing.Net</text>
-<rect class="oth" x="236" y="820" width="329" height="14" rx="2"/>
-<text x="571" y="831">108 µs<tspan class="mu s"> (82.4×)</tspan></text>
-<text x="804" y="831" class="mu s" text-anchor="end">128,584 B</text>
-<text x="16" y="884" class="h2">Wi-Fi settings, 44 characters, version 3-L</text>
-<text x="804" y="884" class="mu s" text-anchor="end">Allocated</text>
-<line class="gr" x1="236" y1="894" x2="236" y2="1030"/>
-<text x="236" y="1044" class="mu s" text-anchor="middle">0 µs</text>
-<line class="gr" x1="331" y1="894" x2="331" y2="1030"/>
-<text x="331" y="1044" class="mu s" text-anchor="middle">20 µs</text>
-<line class="gr" x1="426" y1="894" x2="426" y2="1030"/>
-<text x="426" y="1044" class="mu s" text-anchor="middle">40 µs</text>
-<line class="gr" x1="521" y1="894" x2="521" y2="1030"/>
-<text x="521" y="1044" class="mu s" text-anchor="middle">60 µs</text>
-<line class="gr" x1="616" y1="894" x2="616" y2="1030"/>
-<text x="616" y="1044" class="mu s" text-anchor="middle">80 µs</text>
-<text x="16" y="911" class="b">FeatherQR</text>
-<rect class="base" x="236" y="900" width="5.2" height="14" rx="2"/>
-<text x="247.2" y="911">1.10 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="911" class="mu s" text-anchor="end">176 B</text>
-<text x="16" y="933" class="b">FeatherQR, caller's buffer</text>
-<rect class="base" x="236" y="922" width="5.2" height="14" rx="2"/>
-<text x="247.2" y="933">1.09 µs<tspan class="mu s"></tspan></text>
-<text x="804" y="933" class="mu s" text-anchor="end">0 B</text>
-<text x="16" y="955">Net.Codecrete.QrCodeGenerator</text>
-<rect class="oth" x="236" y="944" width="15.1" height="14" rx="2"/>
-<text x="257.1" y="955">3.18 µs<tspan class="mu s"> (2.91×)</tspan></text>
-<text x="804" y="955" class="mu s" text-anchor="end">1,624 B</text>
-<text x="16" y="977">QRCoder</text>
-<rect class="oth" x="236" y="966" width="105.6" height="14" rx="2"/>
-<text x="347.6" y="977">22.2 µs<tspan class="mu s"> (20.3×)</tspan></text>
-<text x="804" y="977" class="mu s" text-anchor="end">2,984 B</text>
-<text x="16" y="999">ZXing.Net</text>
-<rect class="oth" x="236" y="988" width="311.7" height="14" rx="2"/>
-<text x="553.7" y="999">65.6 µs<tspan class="mu s"> (59.9×)</tspan></text>
-<text x="804" y="999" class="mu s" text-anchor="end">70,088 B</text>
-<text x="16" y="1021">CodeGlyphX</text>
-<rect class="oth" x="236" y="1010" width="354.6" height="14" rx="2"/>
-<text x="596.6" y="1021">74.6 µs<tspan class="mu s"> (68.1×)</tspan></text>
-<text x="804" y="1021" class="mu s" text-anchor="end">4,264 B</text>
+<text x="216" y="140" class="mu s">Time</text>
+<text x="536" y="140" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="146" x2="216" y2="282"/>
+<text x="216" y="296" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="146" x2="282.7" y2="282"/>
+<text x="282.7" y="296" class="mu s" text-anchor="middle">20 µs</text>
+<line class="gr" x1="349.3" y1="146" x2="349.3" y2="282"/>
+<text x="349.3" y="296" class="mu s" text-anchor="middle">40 µs</text>
+<line class="gr" x1="416" y1="146" x2="416" y2="282"/>
+<text x="416" y="296" class="mu s" text-anchor="middle">60 µs</text>
+<rect class="base" x="216" y="152" width="2.3" height="14" rx="2"/>
+<text x="224.3" y="163">686 ns</text>
+<rect class="base" x="216" y="174" width="2.4" height="14" rx="2"/>
+<text x="224.4" y="185">720 ns</text>
+<rect class="oth" x="216" y="196" width="7.8" height="14" rx="2"/>
+<text x="229.8" y="207">2.35 µs<tspan class="mu s"> (3.42×)</tspan></text>
+<rect class="oth" x="216" y="218" width="36.7" height="14" rx="2"/>
+<text x="258.7" y="229">11.0 µs<tspan class="mu s"> (16.1×)</tspan></text>
+<rect class="oth" x="216" y="240" width="101.2" height="14" rx="2"/>
+<text x="323.2" y="251">30.4 µs<tspan class="mu s"> (44.2×)</tspan></text>
+<rect class="oth" x="216" y="262" width="154.3" height="14" rx="2"/>
+<text x="376.3" y="273">46.3 µs<tspan class="mu s"> (67.4×)</tspan></text>
+<line class="gr" x1="536" y1="146" x2="536" y2="282"/>
+<text x="536" y="296" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="146" x2="578.5" y2="282"/>
+<text x="578.5" y="296" class="mu s" text-anchor="middle">5 KB</text>
+<line class="gr" x1="621" y1="146" x2="621" y2="282"/>
+<text x="621" y="296" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="663.5" y1="146" x2="663.5" y2="282"/>
+<text x="663.5" y="296" class="mu s" text-anchor="middle">15 KB</text>
+<line class="gr" x1="706" y1="146" x2="706" y2="282"/>
+<text x="706" y="296" class="mu s" text-anchor="middle">20 KB</text>
+<rect class="base" x="536" y="152" width="1" height="14" rx="2"/>
+<text x="543" y="163">120 B</text>
+<text x="542" y="185">0 B</text>
+<rect class="oth" x="536" y="196" width="10.2" height="14" rx="2"/>
+<text x="552.2" y="207">1.20 KB<tspan class="mu s"> (10.3×)</tspan></text>
+<rect class="oth" x="536" y="218" width="19.7" height="14" rx="2"/>
+<text x="561.7" y="229">2.31 KB<tspan class="mu s"> (19.7×)</tspan></text>
+<rect class="oth" x="536" y="240" width="133" height="14" rx="2"/>
+<text x="675" y="251">15.6 KB<tspan class="mu s"> (134×)</tspan></text>
+<rect class="oth" x="536" y="262" width="28" height="14" rx="2"/>
+<text x="570" y="273">3.29 KB<tspan class="mu s"> (28.1×)</tspan></text>
+<text x="16" y="163" class="b">FeatherQR</text>
+<text x="16" y="185" class="b">FeatherQR, caller's buffer</text>
+<text x="16" y="207">Net.Codecrete.QrCodeGenerator</text>
+<text x="16" y="229">QRCoder</text>
+<text x="16" y="251">ZXing.Net</text>
+<text x="16" y="273">CodeGlyphX</text>
+<text x="16" y="326" class="h2">Alphanumeric, 34 characters, version 2-L</text>
+<text x="216" y="342" class="mu s">Time</text>
+<text x="536" y="342" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="348" x2="216" y2="484"/>
+<text x="216" y="498" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="348" x2="282.7" y2="484"/>
+<text x="282.7" y="498" class="mu s" text-anchor="middle">20 µs</text>
+<line class="gr" x1="349.3" y1="348" x2="349.3" y2="484"/>
+<text x="349.3" y="498" class="mu s" text-anchor="middle">40 µs</text>
+<line class="gr" x1="416" y1="348" x2="416" y2="484"/>
+<text x="416" y="498" class="mu s" text-anchor="middle">60 µs</text>
+<rect class="base" x="216" y="354" width="3.1" height="14" rx="2"/>
+<text x="225.1" y="365">918 ns</text>
+<rect class="base" x="216" y="376" width="3.1" height="14" rx="2"/>
+<text x="225.1" y="387">920 ns</text>
+<rect class="oth" x="216" y="398" width="8.7" height="14" rx="2"/>
+<text x="230.7" y="409">2.61 µs<tspan class="mu s"> (2.85×)</tspan></text>
+<rect class="oth" x="216" y="420" width="57" height="14" rx="2"/>
+<text x="279" y="431">17.1 µs<tspan class="mu s"> (18.6×)</tspan></text>
+<rect class="oth" x="216" y="442" width="149.6" height="14" rx="2"/>
+<text x="371.6" y="453">44.9 µs<tspan class="mu s"> (48.9×)</tspan></text>
+<rect class="oth" x="216" y="464" width="196.7" height="14" rx="2"/>
+<text x="418.7" y="475">59.0 µs<tspan class="mu s"> (64.3×)</tspan></text>
+<line class="gr" x1="536" y1="348" x2="536" y2="484"/>
+<text x="536" y="498" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="348" x2="578.5" y2="484"/>
+<text x="578.5" y="498" class="mu s" text-anchor="middle">10 KB</text>
+<line class="gr" x1="621" y1="348" x2="621" y2="484"/>
+<text x="621" y="498" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="663.5" y1="348" x2="663.5" y2="484"/>
+<text x="663.5" y="498" class="mu s" text-anchor="middle">30 KB</text>
+<line class="gr" x1="706" y1="348" x2="706" y2="484"/>
+<text x="706" y="498" class="mu s" text-anchor="middle">40 KB</text>
+<rect class="base" x="536" y="354" width="1" height="14" rx="2"/>
+<text x="543" y="365">144 B</text>
+<text x="542" y="387">0 B</text>
+<rect class="oth" x="536" y="398" width="5.8" height="14" rx="2"/>
+<text x="547.8" y="409">1.37 KB<tspan class="mu s"> (9.72×)</tspan></text>
+<rect class="oth" x="536" y="420" width="11.1" height="14" rx="2"/>
+<text x="553.1" y="431">2.61 KB<tspan class="mu s"> (18.6×)</tspan></text>
+<rect class="oth" x="536" y="442" width="138.9" height="14" rx="2"/>
+<text x="680.9" y="453">32.7 KB<tspan class="mu s"> (232×)</tspan></text>
+<rect class="oth" x="536" y="464" width="14.4" height="14" rx="2"/>
+<text x="556.4" y="475">3.40 KB<tspan class="mu s"> (24.2×)</tspan></text>
+<text x="16" y="365" class="b">FeatherQR</text>
+<text x="16" y="387" class="b">FeatherQR, caller's buffer</text>
+<text x="16" y="409">Net.Codecrete.QrCodeGenerator</text>
+<text x="16" y="431">QRCoder</text>
+<text x="16" y="453">ZXing.Net</text>
+<text x="16" y="475">CodeGlyphX</text>
+<text x="16" y="528" class="h2">URL, 48 characters, version 3-L</text>
+<text x="216" y="544" class="mu s">Time</text>
+<text x="536" y="544" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="550" x2="216" y2="686"/>
+<text x="216" y="700" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="550" x2="266" y2="686"/>
+<text x="266" y="700" class="mu s" text-anchor="middle">20 µs</text>
+<line class="gr" x1="316" y1="550" x2="316" y2="686"/>
+<text x="316" y="700" class="mu s" text-anchor="middle">40 µs</text>
+<line class="gr" x1="366" y1="550" x2="366" y2="686"/>
+<text x="366" y="700" class="mu s" text-anchor="middle">60 µs</text>
+<line class="gr" x1="416" y1="550" x2="416" y2="686"/>
+<text x="416" y="700" class="mu s" text-anchor="middle">80 µs</text>
+<rect class="base" x="216" y="556" width="2.8" height="14" rx="2"/>
+<text x="224.8" y="567">1.14 µs</text>
+<rect class="base" x="216" y="578" width="3" height="14" rx="2"/>
+<text x="225" y="589">1.19 µs</text>
+<rect class="oth" x="216" y="600" width="7.6" height="14" rx="2"/>
+<text x="229.6" y="611">3.05 µs<tspan class="mu s"> (2.68×)</tspan></text>
+<rect class="oth" x="216" y="622" width="54.7" height="14" rx="2"/>
+<text x="276.7" y="633">21.9 µs<tspan class="mu s"> (19.3×)</tspan></text>
+<rect class="oth" x="216" y="644" width="163.6" height="14" rx="2"/>
+<text x="385.6" y="655">65.5 µs<tspan class="mu s"> (57.6×)</tspan></text>
+<rect class="oth" x="216" y="666" width="164.6" height="14" rx="2"/>
+<text x="386.6" y="677">65.8 µs<tspan class="mu s"> (58.0×)</tspan></text>
+<line class="gr" x1="536" y1="550" x2="536" y2="686"/>
+<text x="536" y="700" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="550" x2="578.5" y2="686"/>
+<text x="578.5" y="700" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="621" y1="550" x2="621" y2="686"/>
+<text x="621" y="700" class="mu s" text-anchor="middle">40 KB</text>
+<line class="gr" x1="663.5" y1="550" x2="663.5" y2="686"/>
+<text x="663.5" y="700" class="mu s" text-anchor="middle">60 KB</text>
+<line class="gr" x1="706" y1="550" x2="706" y2="686"/>
+<text x="706" y="700" class="mu s" text-anchor="middle">80 KB</text>
+<rect class="base" x="536" y="556" width="1" height="14" rx="2"/>
+<text x="543" y="567">176 B</text>
+<text x="542" y="589">0 B</text>
+<rect class="oth" x="536" y="600" width="3.2" height="14" rx="2"/>
+<text x="545.2" y="611">1.52 KB<tspan class="mu s"> (8.82×)</tspan></text>
+<rect class="oth" x="536" y="622" width="6.2" height="14" rx="2"/>
+<text x="548.2" y="633">2.91 KB<tspan class="mu s"> (17.0×)</tspan></text>
+<rect class="oth" x="536" y="644" width="143.6" height="14" rx="2"/>
+<text x="685.6" y="655">67.6 KB<tspan class="mu s"> (393×)</tspan></text>
+<rect class="oth" x="536" y="666" width="8.9" height="14" rx="2"/>
+<text x="550.9" y="677">4.18 KB<tspan class="mu s"> (24.3×)</tspan></text>
+<text x="16" y="567" class="b">FeatherQR</text>
+<text x="16" y="589" class="b">FeatherQR, caller's buffer</text>
+<text x="16" y="611">Net.Codecrete.QrCodeGenerator</text>
+<text x="16" y="633">QRCoder</text>
+<text x="16" y="655">ZXing.Net</text>
+<text x="16" y="677">CodeGlyphX</text>
+<text x="16" y="730" class="h2">Text in several scripts, version 4-L</text>
+<text x="216" y="746" class="mu s">Time</text>
+<text x="536" y="746" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="752" x2="216" y2="888"/>
+<text x="216" y="902" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="282.7" y1="752" x2="282.7" y2="888"/>
+<text x="282.7" y="902" class="mu s" text-anchor="middle">50 µs</text>
+<line class="gr" x1="349.3" y1="752" x2="349.3" y2="888"/>
+<text x="349.3" y="902" class="mu s" text-anchor="middle">100 µs</text>
+<line class="gr" x1="416" y1="752" x2="416" y2="888"/>
+<text x="416" y="902" class="mu s" text-anchor="middle">150 µs</text>
+<rect class="base" x="216" y="758" width="1.8" height="14" rx="2"/>
+<text x="223.8" y="769">1.31 µs</text>
+<rect class="base" x="216" y="780" width="1.6" height="14" rx="2"/>
+<text x="223.6" y="791">1.21 µs</text>
+<rect class="oth" x="216" y="802" width="5.1" height="14" rx="2"/>
+<text x="227.1" y="813">3.79 µs<tspan class="mu s"> (2.89×)</tspan></text>
+<rect class="oth" x="216" y="824" width="43.4" height="14" rx="2"/>
+<text x="265.4" y="835">32.5 µs<tspan class="mu s"> (24.8×)</tspan></text>
+<rect class="oth" x="216" y="846" width="130.4" height="14" rx="2"/>
+<text x="352.4" y="857">97.8 µs<tspan class="mu s"> (74.4×)</tspan></text>
+<rect class="oth" x="216" y="868" width="144.3" height="14" rx="2"/>
+<text x="366.3" y="879">108 µs<tspan class="mu s"> (82.4×)</tspan></text>
+<line class="gr" x1="536" y1="752" x2="536" y2="888"/>
+<text x="536" y="902" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="592.7" y1="752" x2="592.7" y2="888"/>
+<text x="592.7" y="902" class="mu s" text-anchor="middle">50 KB</text>
+<line class="gr" x1="649.3" y1="752" x2="649.3" y2="888"/>
+<text x="649.3" y="902" class="mu s" text-anchor="middle">100 KB</text>
+<line class="gr" x1="706" y1="752" x2="706" y2="888"/>
+<text x="706" y="902" class="mu s" text-anchor="middle">150 KB</text>
+<rect class="base" x="536" y="758" width="1" height="14" rx="2"/>
+<text x="543" y="769">208 B</text>
+<text x="542" y="791">0 B</text>
+<rect class="oth" x="536" y="802" width="1.9" height="14" rx="2"/>
+<text x="543.9" y="813">1.72 KB<tspan class="mu s"> (8.46×)</tspan></text>
+<rect class="oth" x="536" y="824" width="3.7" height="14" rx="2"/>
+<text x="545.7" y="835">3.25 KB<tspan class="mu s"> (16.0×)</tspan></text>
+<rect class="oth" x="536" y="846" width="4.6" height="14" rx="2"/>
+<text x="546.6" y="857">4.07 KB<tspan class="mu s"> (20.0×)</tspan></text>
+<rect class="oth" x="536" y="868" width="142.3" height="14" rx="2"/>
+<text x="684.3" y="879">126 KB<tspan class="mu s"> (618×)</tspan></text>
+<text x="16" y="769" class="b">FeatherQR</text>
+<text x="16" y="791" class="b">FeatherQR, caller's buffer</text>
+<text x="16" y="813">Net.Codecrete.QrCodeGenerator</text>
+<text x="16" y="835">QRCoder</text>
+<text x="16" y="857">CodeGlyphX</text>
+<text x="16" y="879">ZXing.Net</text>
+<text x="16" y="932" class="h2">Wi-Fi settings, 44 characters, version 3-L</text>
+<text x="216" y="948" class="mu s">Time</text>
+<text x="536" y="948" class="mu s">Allocated</text>
+<line class="gr" x1="216" y1="954" x2="216" y2="1090"/>
+<text x="216" y="1104" class="mu s" text-anchor="middle">0 µs</text>
+<line class="gr" x1="266" y1="954" x2="266" y2="1090"/>
+<text x="266" y="1104" class="mu s" text-anchor="middle">20 µs</text>
+<line class="gr" x1="316" y1="954" x2="316" y2="1090"/>
+<text x="316" y="1104" class="mu s" text-anchor="middle">40 µs</text>
+<line class="gr" x1="366" y1="954" x2="366" y2="1090"/>
+<text x="366" y="1104" class="mu s" text-anchor="middle">60 µs</text>
+<line class="gr" x1="416" y1="954" x2="416" y2="1090"/>
+<text x="416" y="1104" class="mu s" text-anchor="middle">80 µs</text>
+<rect class="base" x="216" y="960" width="2.7" height="14" rx="2"/>
+<text x="224.7" y="971">1.10 µs</text>
+<rect class="base" x="216" y="982" width="2.7" height="14" rx="2"/>
+<text x="224.7" y="993">1.09 µs</text>
+<rect class="oth" x="216" y="1004" width="8" height="14" rx="2"/>
+<text x="230" y="1015">3.18 µs<tspan class="mu s"> (2.91×)</tspan></text>
+<rect class="oth" x="216" y="1026" width="55.6" height="14" rx="2"/>
+<text x="277.6" y="1037">22.2 µs<tspan class="mu s"> (20.3×)</tspan></text>
+<rect class="oth" x="216" y="1048" width="164" height="14" rx="2"/>
+<text x="386" y="1059">65.6 µs<tspan class="mu s"> (59.9×)</tspan></text>
+<rect class="oth" x="216" y="1070" width="186.6" height="14" rx="2"/>
+<text x="408.6" y="1081">74.6 µs<tspan class="mu s"> (68.1×)</tspan></text>
+<line class="gr" x1="536" y1="954" x2="536" y2="1090"/>
+<text x="536" y="1104" class="mu s" text-anchor="middle">0 KB</text>
+<line class="gr" x1="578.5" y1="954" x2="578.5" y2="1090"/>
+<text x="578.5" y="1104" class="mu s" text-anchor="middle">20 KB</text>
+<line class="gr" x1="621" y1="954" x2="621" y2="1090"/>
+<text x="621" y="1104" class="mu s" text-anchor="middle">40 KB</text>
+<line class="gr" x1="663.5" y1="954" x2="663.5" y2="1090"/>
+<text x="663.5" y="1104" class="mu s" text-anchor="middle">60 KB</text>
+<line class="gr" x1="706" y1="954" x2="706" y2="1090"/>
+<text x="706" y="1104" class="mu s" text-anchor="middle">80 KB</text>
+<rect class="base" x="536" y="960" width="1" height="14" rx="2"/>
+<text x="543" y="971">176 B</text>
+<text x="542" y="993">0 B</text>
+<rect class="oth" x="536" y="1004" width="3.4" height="14" rx="2"/>
+<text x="545.4" y="1015">1.59 KB<tspan class="mu s"> (9.23×)</tspan></text>
+<rect class="oth" x="536" y="1026" width="6.2" height="14" rx="2"/>
+<text x="548.2" y="1037">2.91 KB<tspan class="mu s"> (17.0×)</tspan></text>
+<rect class="oth" x="536" y="1048" width="145.4" height="14" rx="2"/>
+<text x="687.4" y="1059">68.4 KB<tspan class="mu s"> (398×)</tspan></text>
+<rect class="oth" x="536" y="1070" width="8.8" height="14" rx="2"/>
+<text x="550.8" y="1081">4.16 KB<tspan class="mu s"> (24.2×)</tspan></text>
+<text x="16" y="971" class="b">FeatherQR</text>
+<text x="16" y="993" class="b">FeatherQR, caller's buffer</text>
+<text x="16" y="1015">Net.Codecrete.QrCodeGenerator</text>
+<text x="16" y="1037">QRCoder</text>
+<text x="16" y="1059">ZXing.Net</text>
+<text x="16" y="1081">CodeGlyphX</text>
 </svg>
