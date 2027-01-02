@@ -97,6 +97,7 @@ if (QRCodeDecoder.TryDecodeImage(gray.Memory.Span, width, height, out string tex
     Console.WriteLine(text);
 
 // The caller disposes the buffer, which returns it to the pool. It can be longer than width * height.
+// If this method throws after renting, the buffer is not returned. For a guaranteed return, rent in the caller inside try/finally and pass the span in.
 static IMemoryOwner<byte> ReadGray(string path, out int width, out int height)
 {
     var bounds = SKBitmap.DecodeBounds(path);
