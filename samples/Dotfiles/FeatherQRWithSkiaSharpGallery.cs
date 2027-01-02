@@ -4,6 +4,7 @@
 #:package SkiaSharp
 // The card uses a system font. On Linux that takes this package and fontconfig, not SkiaSharp.NativeAssets.Linux.NoDependencies.
 #:package SkiaSharp.NativeAssets.Linux
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
@@ -140,8 +141,7 @@ static void DrawModules(SKCanvas canvas, int columns, int rows, Func<int, int, b
     {
         for (var col = 0; col < columns; col++)
         {
-            var inFinder = finders.Any(f => col >= f.X && col < f.X + f.Width && row >= f.Y && row < f.Y + f.Height);
-            if (isDark(row, col) && !inFinder)
+            if (isDark(row, col) && !IsInside(finders, row, col))
                 canvas.DrawRoundRect(SKRect.Create(col + (1 - moduleScale) / 2, row + (1 - moduleScale) / 2, moduleScale, moduleScale), radius, radius, paint);
         }
     }
@@ -157,6 +157,16 @@ static void DrawModules(SKCanvas canvas, int columns, int rows, Func<int, int, b
         else
             canvas.DrawRect(f.X + 2, f.Y + 2, 3, 3, paint);
     }
+}
+
+static bool IsInside(ModuleRect[] rectangles, int row, int col)
+{
+    foreach (var r in rectangles)
+    {
+        if (col >= r.X && col < r.X + r.Width && row >= r.Y && row < r.Y + r.Height)
+            return true;
+    }
+    return false;
 }
 
 void DrawLogo(SKCanvas canvas, string name, SKRect area)
@@ -177,11 +187,12 @@ void Save(string name, SKImage image, string content)
 // Reads the file back with the FeatherQR decoder.
 void Check(string name, string content)
 {
-    using var decoded = SKBitmap.Decode(Path.Combine(outputDirectory, name));
-    using var bitmap = decoded.Copy(SKColorType.Rgba8888);
-    var luminance = new byte[bitmap.Width * bitmap.Height];
-    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: bitmap.AlphaType == SKAlphaType.Premul, luminance);
-    var symbols = SymbolDecoder.DecodeImageSymbols(luminance, bitmap.Width, bitmap.Height);
+    var path = Path.Combine(outputDirectory, name);
+    var bounds = SKBitmap.DecodeBounds(path);
+    using var bitmap = SKBitmap.Decode(path, new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+    using var luminance = MemoryPool<byte>.Shared.Rent(bitmap.Width * bitmap.Height);
+    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance.Memory.Span);
+    var symbols = SymbolDecoder.DecodeImageSymbols(luminance.Memory.Span, bitmap.Width, bitmap.Height);
     var reads = symbols.Length == 1 && symbols[0].Text == content;
     Console.WriteLine($"{name,-22} {(reads ? "decodes" : "DOES NOT DECODE")}");
     if (!reads)

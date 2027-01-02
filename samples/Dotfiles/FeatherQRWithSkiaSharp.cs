@@ -4,6 +4,7 @@
 #:package SkiaSharp
 // SkiaSharp and its native assets need the same version. This repository sets both in Directory.Packages.props.
 #:package SkiaSharp.NativeAssets.Linux.NoDependencies
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
@@ -80,7 +81,7 @@ static SKBitmap CreateWithGradient(string content)
     const int scale = 10; // pixels per module
     var qr = QRCodeGenerator.Create(content, QREccLevel.H);
     var size = qr.Size * scale; // Size includes the quiet zone
-    var bitmap = new SKBitmap(size, size);
+    var bitmap = new SKBitmap(size, size, isOpaque: true);
 
     using var canvas = new SKCanvas(bitmap);
     canvas.Clear(SKColors.White);
@@ -104,18 +105,28 @@ static SKBitmap CreateWithGradient(string content)
     {
         for (var col = 0; col < qr.Size; col++)
         {
-            var inFinder = finders.Any(f => col >= f.X && col < f.X + f.Width && row >= f.Y && row < f.Y + f.Height);
-            if (qr[row, col] && !inFinder)
+            if (qr[row, col] && !IsInside(finders, row, col))
                 canvas.DrawCircle((col + 0.5f) * scale, (row + 0.5f) * scale, 0.45f * scale, dark);
         }
     }
     return bitmap;
 }
 
+static bool IsInside(ModuleRect[] rectangles, int row, int col)
+{
+    foreach (var r in rectangles)
+    {
+        if (col >= r.X && col < r.X + r.Width && row >= r.Y && row < r.Y + r.Height)
+            return true;
+    }
+    return false;
+}
+
+// Opaque, so SkiaSharp writes a PNG without an alpha channel. For a transparent background, use SKAlphaType.Premul.
 static SKBitmap ToBitmap(QRCodeData qr, SymbolImageOptions options)
 {
     var (width, height) = SymbolImageWriter.GetImageSize(qr, options);
-    var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+    var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
     SymbolImageWriter.TryWritePixels(qr, bitmap.GetPixelSpan(), bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, out _, out _, options);
     return bitmap;
 }
@@ -124,15 +135,25 @@ static SKBitmap ToBitmap(QRCodeData qr, SymbolImageOptions options)
 static bool TryReadFile(string path, out string text)
 {
     text = "";
-    using var decoded = SKBitmap.Decode(path);
-    if (decoded is null)
+    // The pixel format of a decoded file depends on the file and the platform, so ask for one that PixelLayout names.
+    var bounds = SKBitmap.DecodeBounds(path);
+    using var bitmap = SKBitmap.Decode(path, new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+    if (bitmap is null)
         return false; // not an image SkiaSharp can open
 
-    // The pixel format of a decoded file depends on the file and the platform, so convert it to one that PixelLayout names.
-    using var bitmap = decoded.Copy(SKColorType.Rgba8888);
-    var luminance = new byte[bitmap.Width * bitmap.Height];
-    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: bitmap.AlphaType == SKAlphaType.Premul, luminance);
+    // A rented array can be longer than the length asked for, so slice it.
+    var pixelCount = bitmap.Width * bitmap.Height;
+    var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
+    try
+    {
+        var luminance = rented.AsSpan(0, pixelCount);
+        LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
 
-    // To read every QR code, Micro QR code and rMQR code in the image, use SymbolDecoder.DecodeImageSymbols.
-    return QRCodeDecoder.TryDecodeImage(luminance, bitmap.Width, bitmap.Height, out text, out _);
+        // To read every QR code, Micro QR code and rMQR code in the image, use SymbolDecoder.DecodeImageSymbols.
+        return QRCodeDecoder.TryDecodeImage(luminance, bitmap.Width, bitmap.Height, out text, out _);
+    }
+    finally
+    {
+        ArrayPool<byte>.Shared.Return(rented);
+    }
 }
