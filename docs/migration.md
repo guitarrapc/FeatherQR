@@ -54,6 +54,8 @@ Review the diff before you commit.
 
 ### Packages
 
+To keep using the 1.x image builders and `SKBitmap` overloads, reference `FeatherQR.SkiaSharp`:
+
 ```diff
 -<PackageReference Include="SkiaSharp.QrCode" Version="1.2.0" />
 +<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
@@ -61,15 +63,15 @@ Review the diff before you commit.
 
 | You use | Reference |
 |---|---|
-| Image builders, `SymbolRenderer`, icons and shapes, `SKBitmap` decoding | `FeatherQR.SkiaSharp` (brings in `FeatherQR`) |
-| Generators, decoders, `GetModuleRectangles`, plain SVG and PNG | `FeatherQR` (no SkiaSharp) |
+| Image builders, `SymbolRenderer`, icons and shapes, `SKBitmap` decoding | `FeatherQR.SkiaSharp` (includes `FeatherQR`, requires SkiaSharp 4.148.0 or later) |
+| Generators, decoders, `GetModuleRectangles`, plain SVG and PNG | `FeatherQR` (no SkiaSharp dependency) |
 | GS1 element strings and GS1 Digital Link URIs (new) | `FeatherQR.Gs1` |
 
-- The builders are in `FeatherQR.SkiaSharp`, so moving to it needs the fewest changes. An app that only writes PNG or SVG can use `FeatherQR` alone, also when it uses SkiaSharp for other things. See [When to Add FeatherQR.SkiaSharp](../README.md#when-to-add-featherqrskiasharp).
+- To keep your existing SkiaSharp version, use [`FeatherQR` with your own SkiaSharp](../README.md#featherqr-with-your-own-skiasharp). Replace the builders with `SymbolImageWriter`, or draw the module rectangles yourself.
 - `SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`. An existing reference still restores, but your code needs the same changes.
 - Use the same version for all FeatherQR packages. `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when another version is referenced.
 - A library compiled against `SkiaSharp.QrCode` 1.x needs the 1.x assembly. With `SkiaSharp.QrCode` 2.0.0 in the app, it throws `FileNotFoundException` when it runs. Until the library moves to 2.0.0, reference `FeatherQR.SkiaSharp` in the app and leave `SkiaSharp.QrCode` at 1.x. The two can run in one app, because the assembly names and namespaces differ.
-- `FeatherQR.SkiaSharp` needs SkiaSharp 4.148.0 or later, as 1.x did. From 0.x, also follow [SkiaSharp 4](#skiasharp-4).
+- If you are migrating from 0.x to `FeatherQR.SkiaSharp`, also follow [SkiaSharp 4](#skiasharp-4).
 
 ### Target frameworks
 
@@ -743,7 +745,7 @@ The `QrCode` class is removed. Use `QRCodeImageBuilder`.
 
 ### SkiaSharp 4
 
-1.0.0 needs SkiaSharp 4.148.0 or later. 0.12.0 needed 3.119.1. If your project references `SkiaSharp` or a `SkiaSharp.NativeAssets.*` package, set all of them to the same version, 4.148.0 or later:
+1.x and `FeatherQR.SkiaSharp` need SkiaSharp 4.148.0 or later. 0.12.0 needed 3.119.1. Skip this section when you move to `FeatherQR` alone. If your project references `SkiaSharp` or a `SkiaSharp.NativeAssets.*` package, set all of them to the same version, 4.148.0 or later:
 
 ```diff
 -<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.1" />

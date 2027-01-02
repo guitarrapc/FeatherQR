@@ -51,7 +51,7 @@ These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
-Start with `FeatherQR`, also when your app already uses SkiaSharp. It writes PNG, SVG, and raw pixels with colors, round modules, and room for an icon, and it works [with your own SkiaSharp](#featherqr-with-your-own-skiasharp). Add `FeatherQR.SkiaSharp` only when you want its [ready-made features](#when-to-add-featherqrskiasharp).
+Start with `FeatherQR`. If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
 
 ```bash
 dotnet add package FeatherQR
@@ -106,9 +106,9 @@ static byte[] ReadGray(string path, out int width, out int height)
 }
 ```
 
-The same two packages also draw logos and gradients and write JPEG. See [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp). `FeatherQR.SkiaSharp` is optional and does these in fewer lines. See [When to Add FeatherQR.SkiaSharp](#when-to-add-featherqrskiasharp).
+See [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp) for logos, gradients, and JPEG output.
 
-The examples below use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. Examples with an `SK` type also need `using SkiaSharp;`. Only the sections that name `FeatherQR.SkiaSharp` in their title need that package and `using FeatherQR.SkiaSharp;`. Examples that read an image file use `ReadGray` from above. Replace file names such as `logo.png` with your own.
+The examples use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. Add `using SkiaSharp;` for `SK` types, and `using FeatherQR.SkiaSharp;` for the optional package. Image decoding examples reuse `ReadGray` above. Replace file names such as `logo.png` with your own.
 
 ## API Overview
 
@@ -727,7 +727,7 @@ Pattern 15 in [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/
 
 ### FeatherQR with Your Own SkiaSharp
 
-An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.119.4 and 4.159.0.
+An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.116.0, 3.119.4, and 4.159.0.
 
 ```csharp
 using FeatherQR;
