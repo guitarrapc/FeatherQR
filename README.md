@@ -755,7 +755,7 @@ if (QRCodeDecoder.TryDecodeImage(luminance, w, h, out string text, out _))
     Console.WriteLine(text);
 ```
 
-Full samples: [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/SystemDrawing.cs), [WPF](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs), and [ImageSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
+Full samples: [SkiaSharp without FeatherQR.SkiaSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/FeatherQRWithSkiaSharp.cs), [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/SystemDrawing.cs), [WPF](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs), and [ImageSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
 
 ## Decoders
 

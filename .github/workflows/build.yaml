@@ -136,6 +136,9 @@ jobs:
       - name: Run SimpleGenerate
         run: dotnet run -c Release -r ${{ matrix.rid }}
         working-directory: ./samples/SimpleGenerate
+      # The FeatherQR package with SkiaSharp, without FeatherQR.SkiaSharp
+      - name: Run FeatherQRWithSkiaSharp
+        run: dotnet run -c Release samples/Dotfiles/FeatherQRWithSkiaSharp.cs
       # System.Drawing and WPF run on Windows only.
       - name: Run SystemDrawing
         if: ${{ runner.os == 'Windows' }}
