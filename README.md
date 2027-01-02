@@ -51,7 +51,7 @@ These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
-Start with `FeatherQR`. It writes a plain 512 × 512 PNG 73 to 336 times faster than `FeatherQR.SkiaSharp` and uses less memory ([benchmarks](#benchmarks)). If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
+Start with `FeatherQR`. It writes a plain PNG much faster than `FeatherQR.SkiaSharp` and uses less memory ([benchmarks](#benchmarks)). If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
 
 ```bash
 dotnet add package FeatherQR
