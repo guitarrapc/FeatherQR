@@ -8,12 +8,14 @@ using FeatherQR;
 using SkiaSharp;
 
 // SkiaSharp with the FeatherQR package, without FeatherQR.SkiaSharp: a plain QR code, one with a logo, one with a gradient, and image files read back to text.
-// Run from the repository root: dotnet run samples/Dotfiles/FeatherQRWithSkiaSharp.cs
+// Run from any directory, for example from the repository root: dotnet run samples/Dotfiles/FeatherQRWithSkiaSharp.cs
 // Each function below stands on its own, so you can copy the ones you need.
 
 const string url = "https://github.com/guitarrapc/FeatherQR";
-var logoPath = Path.Combine(Environment.CurrentDirectory, "samples", "ConsoleApp", "samples", "instarich-logo.png");
-var outputDirectory = Path.Combine(Environment.CurrentDirectory, "samples", "Dotfiles", "output", "skiasharp");
+// dotnet run sets this to the directory of this file.
+var sampleDirectory = (string)AppContext.GetData("EntryPointFileDirectoryPath")!;
+var logoPath = Path.Combine(sampleDirectory, "..", "ConsoleApp", "samples", "instarich-logo.png");
+var outputDirectory = Path.Combine(sampleDirectory, "output", "skiasharp");
 Directory.CreateDirectory(outputDirectory);
 var failures = 0;
 
@@ -66,7 +68,7 @@ static SKBitmap CreateWithLogo(string content, string logoPath)
     var bitmap = ToBitmap(qr, options);
 
     using var canvas = new SKCanvas(bitmap);
-    using var logo = SKImage.FromEncodedData(logoPath);
+    using var logo = SKImage.FromEncodedData(logoPath) ?? throw new InvalidOperationException($"Cannot open the logo: {logoPath}");
     var (x, y, width, height) = SymbolImageWriter.GetIconRectangle(qr, options);
     canvas.DrawImage(logo, SKRect.Create(x, y, width, height), new SKSamplingOptions(SKCubicResampler.Mitchell));
     return bitmap;
