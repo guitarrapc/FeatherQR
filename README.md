@@ -13,16 +13,16 @@
 
 FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The span overloads generate and decode without allocation, and all packages support trimming and NativeAOT. The core package has no dependencies on .NET 10 and later, and only BCL compatibility packages on .NET Standard. It does not use System.Drawing.
 
-| ![Instagram-style](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern15_instagram_frame.png) | ![Gradient QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern6_builder_gradient.png) | ![Icon QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern7_builder_icon.png) |
+| ![Instagram-style](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/card.png) | ![Gradient QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/gradient.png) | ![Icon QR](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/logo.png) |
 | --- | --- | --- |
 
-| ![MicroQR static](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern24_microqr_static.png) | ![MicroQR styled](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern25_microqr_styled.png) |
+| ![MicroQR static](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/microqr.png) | ![MicroQR styled](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/microqr-gradient.png) |
 | --- | --- |
 
-| ![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern28_rmqr_fixed_height.png) |
+| ![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/rmqr-gradient.png) |
 | --- |
 
-[samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) has the code for these images. The [benchmarks](#benchmarks) compare FeatherQR with other libraries:
+These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [the code](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/FeatherQRWithSkiaSharpGallery.cs). The [benchmarks](#benchmarks) compare FeatherQR with other libraries:
 
 ![Time and memory to encode one Standard QR code by library](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/assets/benchmark_overview_encode.svg)
 
@@ -85,21 +85,23 @@ if (QRCodeDecoder.TryDecode(qr, out var text))
     Console.WriteLine(text);
 ```
 
-With `FeatherQR.SkiaSharp`:
+To read an image file, open it with the image library you already use, and pass the pixels to `FeatherQR`. With SkiaSharp:
 
 ```csharp
-using SkiaSharp;
 using FeatherQR;
-using FeatherQR.SkiaSharp;
+using SkiaSharp;
 
-File.WriteAllBytes("qrcode.png", QRCodeImageBuilder.GetPngBytes("https://example.com"));
-
-using var bitmap = SKBitmap.Decode("qrcode.png");
-if (QRCodeDecoder.TryDecode(bitmap, out var text))
+using var file = SKBitmap.Decode("qrcode.png");
+using var bitmap = file.Copy(SKColorType.Rgba8888);
+var gray = new byte[bitmap.Width * bitmap.Height];
+LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray);
+if (QRCodeDecoder.TryDecodeImage(gray, bitmap.Width, bitmap.Height, out string text, out _))
     Console.WriteLine(text);
 ```
 
-The examples below use .NET 10, C# 14, implicit usings, and the three `using` directives above. Replace file names such as `logo.png` with your own.
+The same two packages also draw logos and gradients and write JPEG. See [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp). `FeatherQR.SkiaSharp` is optional and does these in fewer lines. See [When to Add FeatherQR.SkiaSharp](#when-to-add-featherqrskiasharp).
+
+The examples below use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. Examples with a builder, a renderer, or an `SK` type also need `using SkiaSharp;` and `using FeatherQR.SkiaSharp;`. Replace file names such as `logo.png` with your own.
 
 ## API Overview
 
@@ -115,7 +117,7 @@ The examples below use .NET 10, C# 14, implicit usings, and the three `using` di
 | Decode all symbol types from grayscale pixels | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 | Convert pixels to grayscale for decoding | `LuminanceConverter` | `LuminanceConverter` | `LuminanceConverter` |
 
-`FeatherQR.SkiaSharp` adds gradients, custom shapes, icons drawn into raster images, JPEG and WebP output, drawing to an `SKCanvas`, and decoding from `SKBitmap` objects and image files.
+`FeatherQR.SkiaSharp` is optional. It has ready-made calls for gradients, custom shapes, icons drawn into raster images, JPEG and WebP output, drawing to an `SKCanvas`, and decoding from `SKBitmap` objects and image files.
 
 | What | Standard QR | Micro QR | rMQR |
 | --- | --- | --- | --- |
@@ -436,6 +438,8 @@ if (RmQRCodeGenerator.TryGetRequiredBufferSize("content", RmQREccLevel.M, out va
 
 ## Draw and Write Images
 
+`FeatherQR` alone writes PNG, SVG, and raw pixels to a file, a stream, or an HTTP response. For a logo in a raster image, a gradient, or JPEG, draw and encode with the image library you already use, as in [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp).
+
 [samples/ConsoleAppCore](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleAppCore) and [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/main/samples/ConsoleApp) make the images in this section.
 
 ### The Same Task in Each Package
@@ -450,9 +454,11 @@ In this table, `options` is a `SymbolImageOptions` and `builder` is a `QRCodeIma
 | Finder patterns | `FinderPatternStyle = FinderPatternStyle.Circle` | `.WithFinderPatternShape(CircleFinderPatternShape.Default)` |
 | Rounded finder patterns | `FinderPatternStyle = FinderPatternStyle.RoundedSquare, FinderPatternCornerRadiusPercent = 30` | `.WithFinderPatternShape(new RoundedRectangleFinderPatternShape(30))` |
 | Colors | `DarkColor = new SymbolColor(30, 58, 138), LightColor = new SymbolColor(255, 255, 255, 0)` | `.WithColors(new SKColor(30, 58, 138), SKColors.Transparent)` |
-| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
+| Icon | `IconSizeModules = 7, IconImage = File.ReadAllBytes("logo.png")` (SVG embeds it. In pixels, draw it at `GetIconRectangle`) | `.WithIcon(IconData.FromImage(logo, IconSize.Modules(7)))` |
+| Gradient | Fill [`GetModuleRectangles`](#module-rectangles-for-your-renderer) with your renderer | `.WithGradient(new GradientOptions([SKColors.Blue, SKColors.Purple]))` |
 | PNG | `SymbolImageWriter.GetPngBytes(qr, options)` | `builder.ToByteArray()` |
 | SVG | `SymbolImageWriter.GetSvgString(qr, options)` | `builder.ToSvgString()` |
+| JPEG, WebP | Encode the raw pixels with your image library | `.WithFormat(SKEncodedImageFormat.Jpeg, quality: 90)` |
 | Stream | `stream.Write(SymbolImageWriter.GetPngBytes(qr, options))` | `builder.SaveTo(stream)` |
 | Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await builder.SaveToAsync(stream)` |
 | Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `builder.SaveTo(bufferWriter)` |
@@ -807,7 +813,7 @@ if (QRCodeDecoder.TryDecodeImage(luminance, w, h, out string text, out _))
     Console.WriteLine(text);
 ```
 
-Full samples: [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/SystemDrawing.cs), [WPF](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs), and [ImageSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
+Full samples: [SkiaSharp without FeatherQR.SkiaSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/FeatherQRWithSkiaSharp.cs), [System.Drawing](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/SystemDrawing.cs), [WPF](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/Wpf.cs), and [ImageSharp](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/ImageSharp.cs). ImageSharp 3.2.0 and later need a Six Labors license key for Release builds.
 
 ## Decoders
 
@@ -850,7 +856,7 @@ QRCodeDecoderExtensions.TryDecode(bitmap, out text);
 
 A symbol or a matrix has no corners, and `Corners.IsEmpty` is `true`. [samples/Dotfiles/DecodeCorners.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/DecodeCorners.cs) draws the outlines over sample images.
 
-Pixels from any other source go through `LuminanceConverter`, which puts transparent pixels on white.
+With `FeatherQR` alone, pixels from your image library or a camera go through `LuminanceConverter`, which puts transparent pixels on white.
 
 ```csharp
 // RGBA. rowBytes is the row stride.
@@ -936,7 +942,36 @@ var count = QRCodeDecoder.DecodeImageSymbols(luminance, width, height, results, 
 
 ## Async and Stream I/O
 
-Only methods that do I/O have an async version. These are in `FeatherQR.SkiaSharp`. The core reads pixels, not image files, so it has no stream overloads.
+`FeatherQR` alone is enough to write to a stream or an HTTP response. It makes the image in memory with no I/O, so only your own write is async.
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
+app.MapGet("/qr.png", (string text) =>
+    Results.Bytes(SymbolImageWriter.GetPngBytes(QRCodeGenerator.Create(text, QREccLevel.M)), "image/png"));
+
+app.MapGet("/qr.svg", (string text) =>
+    Results.Text(SymbolImageWriter.GetSvgString(QRCodeGenerator.Create(text, QREccLevel.M)), "image/svg+xml"));
+
+// Into the response's PipeWriter, with no copy. Cancellation applies only to the flush.
+app.MapGet("/qr-pipe.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
+{
+    response.ContentType = "image/png";
+    SymbolImageWriter.WritePng(QRCodeGenerator.Create(text, QREccLevel.M), response.BodyWriter);
+    await response.BodyWriter.FlushAsync(cancellationToken);
+});
+
+app.Run();
+```
+
+For any other stream, use `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr))`.
+
+To read an image from a stream, open it with your image library and pass the pixels to `TryDecodeImage`, as in the [Quick Start](#quick-start). For uploads from users, check the image's size before you decode its pixels, because a small file can hold a very large image.
+
+### Stream Methods in FeatherQR.SkiaSharp
+
+These methods open and encode the images for you, and the read methods limit the size of the input.
 
 | Task | Sync | Async |
 |---|---|---|
@@ -946,29 +981,9 @@ Only methods that do I/O have an async version. These are in `FeatherQR.SkiaShar
 | Read every symbol | `QRCodeDecoder.DecodeSymbols(stream)` | `QRCodeDecoder.DecodeSymbolsAsync(stream)` |
 | Read every symbol of all symbologies | `SymbolDecoder.DecodeSymbols(stream)` | `SymbolDecoder.DecodeSymbolsAsync(stream)` |
 
-ASP.NET Core disables synchronous I/O on request and response bodies by default. Use the async methods, return the bytes, or write to the response's `PipeWriter`.
+ASP.NET Core disables synchronous I/O on request and response bodies by default, so use the async methods there.
 
 ```csharp
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
-
-app.MapGet("/qr.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
-{
-    response.ContentType = "image/png";
-    await new QRCodeImageBuilder(text).SaveToAsync(response.Body, cancellationToken);
-});
-
-app.MapGet("/qr.svg", (string text) =>
-    Results.Text(SymbolImageWriter.GetSvgString(QRCodeGenerator.Create(text, QREccLevel.M)), "image/svg+xml"));
-
-// No copy. Cancellation applies only to the flush.
-app.MapGet("/qr-pipe.png", async (string text, HttpResponse response, CancellationToken cancellationToken) =>
-{
-    response.ContentType = "image/png";
-    SymbolImageWriter.WritePng(QRCodeGenerator.Create(text, QREccLevel.M), response.BodyWriter);
-    await response.BodyWriter.FlushAsync(cancellationToken);
-});
-
 app.MapPost("/scan", async (HttpRequest request, CancellationToken cancellationToken) =>
 {
     try
@@ -983,8 +998,6 @@ app.MapPost("/scan", async (HttpRequest request, CancellationToken cancellationT
         return Results.BadRequest(); // not an image, or over a limit
     }
 });
-
-app.Run();
 ```
 
 - A write renders the whole image first, so a rendering failure leaves the stream unchanged. It does not flush the stream. A canceled write may leave partial output.
