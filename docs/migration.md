@@ -65,6 +65,7 @@ Review the diff before you commit.
 | Generators, decoders, `GetModuleRectangles`, plain SVG and PNG | `FeatherQR` (no SkiaSharp) |
 | GS1 element strings and GS1 Digital Link URIs (new) | `FeatherQR.Gs1` |
 
+- The builders are in `FeatherQR.SkiaSharp`, so moving to it needs the fewest changes. An app that only writes PNG or SVG can use `FeatherQR` alone, also when it uses SkiaSharp for other things. See [When to Add FeatherQR.SkiaSharp](../README.md#when-to-add-featherqrskiasharp).
 - `SkiaSharp.QrCode` 2.0.0 is an empty package that depends on `FeatherQR.SkiaSharp`. An existing reference still restores, but your code needs the same changes.
 - Use the same version for all FeatherQR packages. `FeatherQR.SkiaSharp` requires exactly its own version of `FeatherQR`, and restore warns with NU1608 when another version is referenced.
 - A library compiled against `SkiaSharp.QrCode` 1.x needs the 1.x assembly. With `SkiaSharp.QrCode` 2.0.0 in the app, it throws `FileNotFoundException` when it runs. Until the library moves to 2.0.0, reference `FeatherQR.SkiaSharp` in the app and leave `SkiaSharp.QrCode` at 1.x. The two can run in one app, because the assembly names and namespaces differ.

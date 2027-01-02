@@ -47,16 +47,16 @@ FeatherQR generates and decodes QR Code, Micro QR, and rMQR symbols in .NET. The
 | Package | What |
 |---|---|
 | [FeatherQR](https://www.nuget.org/packages/FeatherQR) | Generates and decodes all three symbologies. Writes SVG, PNG, raw pixels, and terminal text. |
-| [FeatherQR.SkiaSharp](https://www.nuget.org/packages/FeatherQR.SkiaSharp) | Renders styled images (shapes, gradients, icons, JPEG, WebP) and decodes image files with SkiaSharp. |
+| [FeatherQR.SkiaSharp](https://www.nuget.org/packages/FeatherQR.SkiaSharp) | Optional. Ready-made SkiaSharp builders for gradients, custom shapes, icons, JPEG, and WebP, and decoding of image files. |
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
-Start with `FeatherQR` for SVG, PNG, raw pixels, and decoding from grayscale pixels. Add `FeatherQR.SkiaSharp` to decode image files, draw on an `SKCanvas`, use gradients or custom shapes, draw icons into raster images, or write JPEG and WebP.
+Start with `FeatherQR`, also when your app already uses SkiaSharp. It writes PNG, SVG, and raw pixels with colors, round modules, and room for an icon, and it works [with your own SkiaSharp](#featherqr-with-your-own-skiasharp). Add `FeatherQR.SkiaSharp` only when you want its [ready-made features](#when-to-add-featherqrskiasharp).
 
 ```bash
 dotnet add package FeatherQR
 
-# Styled images or image file decoding
+# Optional: SkiaSharp builders and image file decoding
 dotnet add package FeatherQR.SkiaSharp
 
 # GS1 data
@@ -711,6 +711,58 @@ Pattern 15 in [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/
 
 ![A symbol in a card with text below it](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern15_instagram_frame.png)
 
+### FeatherQR with Your Own SkiaSharp
+
+An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.119.4 and 4.159.0.
+
+```csharp
+using FeatherQR;
+using SkiaSharp;
+
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = QRVersionRange.AtLeast(5) });
+var options = new SymbolImageOptions { ModulePixelSize = 10, IconSizeModules = 7 };
+
+// Write the symbol into a bitmap
+var (width, height) = SymbolImageWriter.GetImageSize(qr, options);
+using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+SymbolImageWriter.TryWritePixels(qr, bitmap.GetPixelSpan(), bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, out _, out _, options);
+
+// Draw a logo in the area left for it
+using (var canvas = new SKCanvas(bitmap))
+using (var logo = SKImage.FromEncodedData("logo.png"))
+{
+    var (x, y, w, h) = SymbolImageWriter.GetIconRectangle(qr, options);
+    canvas.DrawImage(logo, SKRect.Create(x, y, w, h), new SKSamplingOptions(SKCubicResampler.Mitchell));
+}
+
+// Write a JPEG
+using (var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90))
+using (var file = File.Create("qr.jpg"))
+    jpeg.SaveTo(file);
+
+// Read an image file
+using var decoded = SKBitmap.Decode("qr.jpg");
+using var rgba = decoded.Copy(SKColorType.Rgba8888);
+var luminance = new byte[rgba.Width * rgba.Height];
+LuminanceConverter.Convert(rgba.GetPixelSpan(), rgba.Width, rgba.Height, rgba.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
+if (QRCodeDecoder.TryDecodeImage(luminance, rgba.Width, rgba.Height, out string text, out _))
+    Console.WriteLine(text);
+```
+
+To draw on an `SKCanvas`, also with a gradient, add the [module rectangles](#module-rectangles-for-your-renderer) to one `SKPath` and draw it with your `SKPaint`.
+
+#### When to Add FeatherQR.SkiaSharp
+
+It is built on `FeatherQR` and SkiaSharp, so your own code can draw the same things. It saves you that code for:
+
+- Gradients over the modules
+- Your own module, finder pattern, or icon shapes, and an icon with text below it
+- PNG, JPEG, and WebP with an icon drawn in
+- SVG with gradients or custom shapes
+- Drawing a symbol on an `SKCanvas` in one call
+- Decoding image files, streams, and an `SKBitmap` in one call, with limits on the size of a stream
+- Code written for the `SkiaSharp.QrCode` 1.x builders, with fewer changes
+
 ### System.Drawing, WPF, and ImageSharp
 
 Choose the `PixelLayout` by the byte order in memory. A format's name does not always show it.
@@ -1038,7 +1090,7 @@ SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itsel
 > [!IMPORTANT]
 > Use the same version for `SkiaSharp` and all `SkiaSharp.NativeAssets.*` packages. Otherwise the project builds, but the first use of SkiaSharp throws `The version of the native libSkiaSharp library (...) is incompatible with this version of SkiaSharp.`
 
-`FeatherQR.SkiaSharp` needs SkiaSharp 4.148.0 or later. The examples set both versions. To use a newer SkiaSharp, change every line.
+This section is for apps that add `FeatherQR.SkiaSharp`, which needs SkiaSharp 4.148.0 or later. `FeatherQR` alone needs no native assets. The examples set both versions. To use a newer SkiaSharp, change every line.
 
 Linux with font support:
 
@@ -1079,9 +1131,7 @@ WebAssembly:
 
 ### Avalonia
 
-Avalonia 12 depends on SkiaSharp 3.119, and `FeatherQR.SkiaSharp` needs 4.148.0 or later.
-
-For a plain QR code, use only `FeatherQR`. It has no SkiaSharp dependency, so Avalonia keeps its own version.
+Use `FeatherQR` alone. It has no SkiaSharp dependency, so Avalonia 12 keeps its own SkiaSharp 3.119. For a logo or JPEG, use that SkiaSharp as in [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp).
 
 ```csharp
 using Avalonia.Media.Imaging;
@@ -1091,7 +1141,7 @@ var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 var bitmap = new Bitmap(new MemoryStream(SymbolImageWriter.GetPngBytes(qr))); // Source of an Image control
 ```
 
-With `FeatherQR.SkiaSharp`, the whole app moves to SkiaSharp 4. Avalonia still brings `SkiaSharp.NativeAssets.Linux` 3.119, so reference that package with the SkiaSharp version. Adding `SkiaSharp.NativeAssets.Linux.NoDependencies` instead does not replace it, and the app throws on Linux.
+If you need `FeatherQR.SkiaSharp`, the whole app moves to SkiaSharp 4.148.0 or later. Avalonia still brings `SkiaSharp.NativeAssets.Linux` 3.119, so reference that package with the SkiaSharp version. Adding `SkiaSharp.NativeAssets.Linux.NoDependencies` instead does not replace it, and the app throws on Linux.
 
 ```xml
 <PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
