@@ -37,7 +37,7 @@ These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [
 | rMQR (R7x43–R17x139) | ISO/IEC 23941 | ✅ | ✅ |
 
 - Get the dark modules as rectangles for your own renderer, or write SVG, small 1-bit PNG, raw pixels, and terminal text without additional dependencies.
-- Render styled PNG, JPEG, WebP, and SVG images with gradients, shapes, and icons through SkiaSharp.
+- Render styled PNG, JPEG, WebP, and SVG images with gradients, shapes, and icons, with your own SkiaSharp or the ready-made builders of `FeatherQR.SkiaSharp`.
 - Decode module matrices, pixels, image files, and streams, including every symbol in one image.
 - Encode GS1 QR Codes, GS1 Digital Link URIs, binary data with any ECI, and Japanese text in Kanji mode.
 - Run on Windows, Linux, macOS, iOS, Android, and WebAssembly.
@@ -51,7 +51,7 @@ These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
-Start with `FeatherQR`, also when your app already uses SkiaSharp. It writes PNG, SVG, and raw pixels with colors, round modules, and room for an icon, and it works [with your own SkiaSharp](#featherqr-with-your-own-skiasharp). Add `FeatherQR.SkiaSharp` only when you want its [ready-made features](#when-to-add-featherqrskiasharp).
+Start with `FeatherQR`. If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
 
 ```bash
 dotnet add package FeatherQR
@@ -91,17 +91,24 @@ To read an image file, open it with the image library you already use, and pass 
 using FeatherQR;
 using SkiaSharp;
 
-using var file = SKBitmap.Decode("qrcode.png");
-using var bitmap = file.Copy(SKColorType.Rgba8888);
-var gray = new byte[bitmap.Width * bitmap.Height];
-LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray);
-if (QRCodeDecoder.TryDecodeImage(gray, bitmap.Width, bitmap.Height, out string text, out _))
+var gray = ReadGray("qrcode.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _))
     Console.WriteLine(text);
+
+static byte[] ReadGray(string path, out int width, out int height)
+{
+    using var file = SKBitmap.Decode(path);
+    using var bitmap = file.Copy(SKColorType.Rgba8888);
+    (width, height) = (bitmap.Width, bitmap.Height);
+    var gray = new byte[width * height];
+    LuminanceConverter.Convert(bitmap.GetPixelSpan(), width, height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray);
+    return gray;
+}
 ```
 
-The same two packages also draw logos and gradients and write JPEG. See [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp). `FeatherQR.SkiaSharp` is optional and does these in fewer lines. See [When to Add FeatherQR.SkiaSharp](#when-to-add-featherqrskiasharp).
+See [FeatherQR with Your Own SkiaSharp](#featherqr-with-your-own-skiasharp) for logos, gradients, and JPEG output.
 
-The examples below use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. Examples with a builder, a renderer, or an `SK` type also need `using SkiaSharp;` and `using FeatherQR.SkiaSharp;`. Replace file names such as `logo.png` with your own.
+The examples use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. Add `using SkiaSharp;` for `SK` types, and `using FeatherQR.SkiaSharp;` for the optional package. Image decoding examples reuse `ReadGray` above. Replace file names such as `logo.png` with your own.
 
 ## API Overview
 
@@ -126,6 +133,8 @@ The examples below use .NET 10, C# 14, implicit usings, and `using FeatherQR;`. 
 | Decode an `SKBitmap` or an image file | `QRCodeDecoder` | `MicroQRCodeDecoder` | `RmQRCodeDecoder` |
 | Decode all symbol types from an `SKBitmap` or an image file | `SymbolDecoder` | `SymbolDecoder` | `SymbolDecoder` |
 
+Its decoding calls are `QRCodeDecoder.TryDecode(bitmap, out var text)` and `QRCodeDecoder.DecodeSymbols(bitmap)`. In C# 13 or earlier, call them on `QRCodeDecoderExtensions`, `MicroQRCodeDecoderExtensions`, `RmQRCodeDecoderExtensions`, and `SymbolDecoderExtensions`.
+
 [The Same Task in Each Package](#the-same-task-in-each-package) shows the image APIs of both packages side by side.
 
 ## Generate
@@ -148,8 +157,7 @@ var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 var boosted = QRCodeGenerator.Create("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true });
 Console.WriteLine(boosted.EccLevel); // Q, at the same version
 
-// The builders take the same arguments
-var png = new QRCodeImageBuilder("https://example.com", QREccLevel.M, new QRCodeGeneratorOptions { BoostEccLevel = true }).ToByteArray();
+var png = SymbolImageWriter.GetPngBytes(boosted);
 ```
 
 Default square modules scan best. Circles, rounded squares, and smaller modules cause more scan errors, and icons cover symbol data. Use `H`, or boosting, with any of them.
@@ -203,8 +211,8 @@ if (QRCodeGenerator.TryGetRequiredBufferSize("content", QREccLevel.M, out var si
 The generator applies the mask pattern that scores best. Set `MaskPattern` to fix it, or to test a scanner with each pattern. rMQR has one fixed mask.
 
 ```csharp
-using var bitmap = SKBitmap.Decode("qr.png");
-if (QRCodeDecoder.TryDecode(bitmap, out var text, out var info))
+var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out var info))
 {
     // The same content with the version, level, and mask that the decoder read
     var again = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { Version = info.Version, MaskPattern = info.MaskPattern });
@@ -289,9 +297,9 @@ var micro = MicroQRCodeGenerator.Create(payload, MicroQREccLevel.L);            
 if (QRCodeDecoder.TryDecodeBytes(declared, out var bytes, out var info))
     Console.WriteLine($"{bytes.Length} bytes, ECI {info.EciAssignment?.ToString() ?? "none"}"); // 5 bytes, ECI 899
 
-// From an image. For grayscale pixels, use TryDecodeImageBytes.
-using var bitmap = SKBitmap.Decode("qr.png");
-if (QRCodeDecoder.TryDecodeBytes(bitmap, out var imageBytes, out _))
+// From an image
+var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImageBytes(gray, width, height, out byte[] imageBytes, out _))
     File.WriteAllBytes("payload.bin", imageBytes);
 ```
 
@@ -660,7 +668,7 @@ var roundedFinders = new QRCodeImageBuilder("https://example.com")
 | ![Navy modules on a moccasin background](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern4_builder_colors.png) | ![Circle modules](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern5_builder_shape.png) | ![Rounded finder patterns](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern13_finderpattern_rounded_rectangle.png) |
 | --- | --- | --- |
 
-#### Gradients and Icons
+#### Gradients and Icons with FeatherQR.SkiaSharp
 
 ```csharp
 var gradient = new QRCodeImageBuilder("https://example.com", QREccLevel.H)
@@ -691,7 +699,7 @@ var withText = new IconData
 | ![Gradient from blue to pink](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern6_builder_gradient.png) | ![A logo in the center](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern7_builder_icon.png) |
 | --- | --- |
 
-#### Image Formats
+#### Image Formats with FeatherQR.SkiaSharp
 
 ```csharp
 var builder = new QRCodeImageBuilder("https://example.com");
@@ -701,7 +709,7 @@ byte[] jpeg = builder.WithFormat(SKEncodedImageFormat.Jpeg, quality: 90).ToByteA
 byte[] webp = builder.WithFormat(SKEncodedImageFormat.Webp, quality: 80).ToByteArray();
 ```
 
-### Drawing into Your Own SKCanvas
+### Drawing into an SKCanvas with FeatherQR.SkiaSharp
 
 `SymbolRenderer` draws a symbol of any type on an existing `SKCanvas`.
 
@@ -719,7 +727,7 @@ Pattern 15 in [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/
 
 ### FeatherQR with Your Own SkiaSharp
 
-An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.119.4 and 4.159.0.
+An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.116.0, 3.119.4, and 4.159.0.
 
 ```csharp
 using FeatherQR;
@@ -755,7 +763,22 @@ if (QRCodeDecoder.TryDecodeImage(luminance, rgba.Width, rgba.Height, out string 
     Console.WriteLine(text);
 ```
 
-To draw on an `SKCanvas`, also with a gradient, add the [module rectangles](#module-rectangles-for-your-renderer) to one `SKPath` and draw it with your `SKPaint`.
+To draw on an `SKCanvas`, fill the [module rectangles](#module-rectangles-for-your-renderer) with your `SKPaint`. This example draws a gradient:
+
+```csharp
+const int scale = 10; // pixels per module
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.H);
+using var bitmap = new SKBitmap(qr.Size * scale, qr.Size * scale);
+using var canvas = new SKCanvas(bitmap);
+canvas.Clear(SKColors.White);
+
+using var shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(bitmap.Width, bitmap.Height), [SKColors.Blue, SKColors.Purple], SKShaderTileMode.Clamp);
+using var paint = new SKPaint { Shader = shader };
+foreach (var r in qr.GetModuleRectangles())
+    canvas.DrawRect(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale, paint);
+```
+
+For round modules and more, see [samples/Dotfiles/FeatherQRWithSkiaSharp.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/FeatherQRWithSkiaSharp.cs).
 
 #### When to Add FeatherQR.SkiaSharp
 
@@ -829,9 +852,9 @@ var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
 if (QRCodeDecoder.TryDecode(qr, out var text))
     Console.WriteLine(text);
 
-// An image file, with FeatherQR.SkiaSharp
-using var bitmap = SKBitmap.Decode("qr.png");
-if (QRCodeDecoder.TryDecode(bitmap, out text, out var info))
+// An image file
+var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray, width, height, out text, out var info))
 {
     Console.WriteLine($"{text} (version {info.Version}, ECC {info.EccLevel}, {info.ErrorsCorrected} errors corrected)");
 
@@ -849,9 +872,6 @@ else
         var other => other.ToString(),
     });
 }
-
-// C# 13 or earlier. Also MicroQRCodeDecoderExtensions, RmQRCodeDecoderExtensions, and SymbolDecoderExtensions.
-QRCodeDecoderExtensions.TryDecode(bitmap, out text);
 ```
 
 A symbol or a matrix has no corners, and `Corners.IsEmpty` is `true`. [samples/Dotfiles/DecodeCorners.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/DecodeCorners.cs) draws the outlines over sample images.
@@ -881,12 +901,12 @@ static bool ReadYPlane(byte[] y, int width, int height, int rowBytes, out string
 Each method returns every decodable symbol once. A QR code drawn inside another QR code is returned too when its modules measure from 0.15 to under 0.6 times the outer one's. Any other symbol inside a decoded symbol is skipped.
 
 ```csharp
-using var sheet = SKBitmap.Decode("sheet.jpg");
-foreach (var result in QRCodeDecoder.DecodeSymbols(sheet))
+var gray = ReadGray("sheet.jpg", out var width, out var height);
+foreach (var result in QRCodeDecoder.DecodeImageSymbols(gray, width, height))
     Console.WriteLine($"{result.Text} at ({result.Info.Corners.TopLeft.X}, {result.Info.Corners.TopLeft.Y})");
 
 // All three symbologies
-foreach (var symbol in SymbolDecoder.DecodeSymbols(sheet))
+foreach (var symbol in SymbolDecoder.DecodeImageSymbols(gray, width, height))
 {
     var version = symbol.Symbology switch
     {
@@ -1018,44 +1038,43 @@ The limits come before the [decode options](#faster-reads-for-camera-frames). To
 
 ## Micro QR and rMQR
 
-Micro QR and rMQR have their own generators, image builders, and decoders, with the same shape as the Standard QR ones. See [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) for the versions and their limits.
+Micro QR and rMQR have their own generators and decoders, with the same shape as the Standard QR ones. See [Data Capacity](https://github.com/guitarrapc/FeatherQR/blob/main/docs/data-capacity.md) for the versions and their limits.
 
 ### Micro QR
 
 Micro QR is a smaller square symbol for short data. The generator selects the smallest version from M1 to M4 that fits.
 
 ```csharp
-var pngBytes = MicroQRCodeImageBuilder.GetPngBytes("01234567", MicroQREccLevel.L, size: 256);
-
-var styled = new MicroQRCodeImageBuilder("SKU-42", MicroQREccLevel.M)
-    .WithModulePixelSize(14)
-    .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-    .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 92)
-    .WithGradient(new GradientOptions([SKColor.Parse("00B894"), SKColor.Parse("0984E3")], GradientDirection.TopLeftToBottomRight))
-    .ToByteArray();
-
 var micro = MicroQRCodeGenerator.Create("01234567", MicroQREccLevel.L);
+var png = SymbolImageWriter.GetPngBytes(micro, new SymbolImageOptions { Width = 256, Height = 256 });
+
+var styled = SymbolImageWriter.GetPngBytes(micro, new SymbolImageOptions
+{
+    ModulePixelSize = 14,
+    ModuleStyle = ModuleStyle.RoundedSquare,
+    ModuleScalePercent = 92,
+    DarkColor = new SymbolColor(0x09, 0x84, 0xE3),
+});
+
 if (MicroQRCodeDecoder.TryDecode(micro, out var text, out var info))
     Console.WriteLine($"{text} ({info.Version}, ECC {info.EccLevel})"); // 01234567 (M2, ECC L)
 ```
 
-| ![Micro QR M2](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern24_microqr_static.png) | ![Styled Micro QR with a gradient](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern25_microqr_styled.png) |
+| ![Micro QR M2](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/microqr.png) | ![Styled Micro QR with a gradient](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/microqr-gradient.png) |
 | --- | --- |
+
+[FeatherQRWithSkiaSharpGallery.cs](https://github.com/guitarrapc/FeatherQR/blob/main/samples/Dotfiles/FeatherQRWithSkiaSharpGallery.cs) draws the gradients in this section.
 
 ### rMQR
 
 rMQR is a rectangular symbol for space where a square does not fit well. By default, the generator selects the version with the smallest area.
 
 ```csharp
-// size sets the width. The height follows the symbol's aspect ratio.
-var pngBytes = RmQRCodeImageBuilder.GetPngBytes("https://example.com/r/12345", RmQREccLevel.M, size: 512);
+// The height follows the symbol's aspect ratio
+var png = SymbolImageWriter.GetPngBytes(RmQRCodeGenerator.Create("https://example.com/r/12345", RmQREccLevel.M), new SymbolImageOptions { Width = 512 });
 
 // A fixed height. The generator selects the width.
-var fixedHeight = new RmQRCodeImageBuilder("https://example.com/r/12345", RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 })
-    .WithModulePixelSize(12)
-    .WithColors(codeColor: SKColor.Parse("2D3436"), backgroundColor: SKColors.White)
-    .WithModuleShape(RoundedRectangleModuleShape.Default, moduleScalePercent: 90)
-    .ToByteArray();
+var fixedHeight = RmQRCodeGenerator.Create("https://example.com/r/12345", RmQREccLevel.H, new RmQRCodeGeneratorOptions { Height = RmQRHeight.H9 });
 
 // MinimizeArea, MinimizeWidth, or MinimizeHeight. They compare modules without the quiet zone.
 var flat = RmQRCodeGenerator.Create("012345678901", RmQREccLevel.M, new RmQRCodeGeneratorOptions { FitStrategy = RmQRFitStrategy.MinimizeHeight });
@@ -1066,7 +1085,7 @@ if (RmQRCodeDecoder.TryDecode(rmqr, out var text, out var info))
     Console.WriteLine($"{text} ({info.Version}, ECC {info.EccLevel})"); // 012345678901 (R11x27, ECC M)
 ```
 
-![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/ConsoleApp/samples/pattern28_rmqr_fixed_height.png)
+![rMQR R9x139 with a fixed 9-module height](https://raw.githubusercontent.com/guitarrapc/FeatherQR/main/samples/Dotfiles/gallery/rmqr-gradient.png)
 
 #### Fit a Frame with the Largest Modules
 
