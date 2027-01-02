@@ -1035,10 +1035,16 @@ var png = SymbolImageWriter.GetPngBytes(rmqr, new SymbolImageOptions { Width = f
 
 SkiaSharp brings its native assets for Windows, macOS, iOS, and Android by itself. Add a native asset package for Linux, NativeAOT, and WebAssembly.
 
+> [!IMPORTANT]
+> Use the same version for `SkiaSharp` and all `SkiaSharp.NativeAssets.*` packages. Otherwise the project builds, but the first use of SkiaSharp throws `The version of the native libSkiaSharp library (...) is incompatible with this version of SkiaSharp.`
+
+`FeatherQR.SkiaSharp` needs SkiaSharp 4.148.0 or later. The examples set both versions. To use a newer SkiaSharp, change every line.
+
 Linux with font support:
 
 ```xml
 <PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
+<PackageReference Include="SkiaSharp" Version="4.148.0" />
 <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.148.0" />
 ```
 
@@ -1049,12 +1055,16 @@ sudo apt update && sudo apt install -y libfontconfig1
 Linux without font dependencies. It can draw text, but [cannot use system fonts](https://github.com/mono/SkiaSharp/issues/964#issuecomment-549385484) or find fonts by character.
 
 ```xml
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
+<PackageReference Include="SkiaSharp" Version="4.148.0" />
 <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.148.0" />
 ```
 
 NativeAOT on Windows or macOS, for each runtime you publish:
 
 ```xml
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
+<PackageReference Include="SkiaSharp" Version="4.148.0" />
 <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.148.0" />
 <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="4.148.0" />
 ```
@@ -1062,8 +1072,34 @@ NativeAOT on Windows or macOS, for each runtime you publish:
 WebAssembly:
 
 ```xml
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
+<PackageReference Include="SkiaSharp" Version="4.148.0" />
 <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="4.148.0" />
 ```
+
+### Avalonia
+
+Avalonia 12 depends on SkiaSharp 3.119, and `FeatherQR.SkiaSharp` needs 4.148.0 or later.
+
+For a plain QR code, use only `FeatherQR`. It has no SkiaSharp dependency, so Avalonia keeps its own version.
+
+```csharp
+using Avalonia.Media.Imaging;
+using FeatherQR;
+
+var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.M);
+var bitmap = new Bitmap(new MemoryStream(SymbolImageWriter.GetPngBytes(qr))); // Source of an Image control
+```
+
+With `FeatherQR.SkiaSharp`, the whole app moves to SkiaSharp 4. Avalonia still brings `SkiaSharp.NativeAssets.Linux` 3.119, so reference that package with the SkiaSharp version. Adding `SkiaSharp.NativeAssets.Linux.NoDependencies` instead does not replace it, and the app throws on Linux.
+
+```xml
+<PackageReference Include="FeatherQR.SkiaSharp" Version="2.0.0" />
+<PackageReference Include="SkiaSharp" Version="4.148.0" />
+<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.148.0" />
+```
+
+Both ways are tested on Linux x64 with Avalonia 12.2.2, by rendering a QR code off screen. Windows, macOS, and the browser are not tested. Avalonia 12 is built against SkiaSharp 3, so test the rest of your app's drawing too. In the browser, Avalonia also brings `SkiaSharp.NativeAssets.WebAssembly` 3.119, which needs the same version change.
 
 ### NativeAOT and Trimming
 
