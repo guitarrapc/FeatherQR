@@ -97,9 +97,9 @@ if (QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _))
 
 static byte[] ReadGray(string path, out int width, out int height)
 {
-    using var file = SKBitmap.Decode(path);
-    using var bitmap = file.Copy(SKColorType.Rgba8888);
-    (width, height) = (bitmap.Width, bitmap.Height);
+    var bounds = SKBitmap.DecodeBounds(path);
+    (width, height) = (bounds.Width, bounds.Height);
+    using var bitmap = SKBitmap.Decode(path, new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
     var gray = new byte[width * height];
     LuminanceConverter.Convert(bitmap.GetPixelSpan(), width, height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray);
     return gray;
@@ -736,9 +736,9 @@ using SkiaSharp;
 var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.H, new QRCodeGeneratorOptions { Version = QRVersionRange.AtLeast(5) });
 var options = new SymbolImageOptions { ModulePixelSize = 10, IconSizeModules = 7 };
 
-// Write the symbol into a bitmap
+// Write the symbol into a bitmap. For a transparent background, use SKAlphaType.Premul.
 var (width, height) = SymbolImageWriter.GetImageSize(qr, options);
-using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
 SymbolImageWriter.TryWritePixels(qr, bitmap.GetPixelSpan(), bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, out _, out _, options);
 
 // Draw a logo in the area left for it
@@ -755,8 +755,8 @@ using (var file = File.Create("qr.jpg"))
     jpeg.SaveTo(file);
 
 // Read an image file
-using var decoded = SKBitmap.Decode("qr.jpg");
-using var rgba = decoded.Copy(SKColorType.Rgba8888);
+var bounds = SKBitmap.DecodeBounds("qr.jpg");
+using var rgba = SKBitmap.Decode("qr.jpg", new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
 var luminance = new byte[rgba.Width * rgba.Height];
 LuminanceConverter.Convert(rgba.GetPixelSpan(), rgba.Width, rgba.Height, rgba.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
 if (QRCodeDecoder.TryDecodeImage(luminance, rgba.Width, rgba.Height, out string text, out _))
@@ -768,7 +768,7 @@ To draw on an `SKCanvas`, fill the [module rectangles](#module-rectangles-for-yo
 ```csharp
 const int scale = 10; // pixels per module
 var qr = QRCodeGenerator.Create("https://example.com", QREccLevel.H);
-using var bitmap = new SKBitmap(qr.Size * scale, qr.Size * scale);
+using var bitmap = new SKBitmap(qr.Size * scale, qr.Size * scale, isOpaque: true);
 using var canvas = new SKCanvas(bitmap);
 canvas.Clear(SKColors.White);
 
