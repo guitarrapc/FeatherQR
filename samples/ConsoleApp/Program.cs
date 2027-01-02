@@ -32,8 +32,7 @@ var iconInstaPath = Path.Combine(outputDir, "instarich-logo.png");
 
 var content = "https://github.com/guitarrapc/FeatherQR/blob/main/README.md";
 
-// The README shows patterns 4, 5, 6, 7, 13, 15, 24 and 25 at their pixel size, some three to a row, so they are all 248 px.
-// Pattern 28 has a row to itself and is 798 px wide.
+// The README shows patterns 4, 5, 6, 7, 13 and 15 at their pixel size, some three to a row, so they are all 248 px.
 
 Directory.CreateDirectory(outputDir);
 

@@ -139,6 +139,10 @@ jobs:
       # The FeatherQR package with SkiaSharp, without FeatherQR.SkiaSharp
       - name: Run FeatherQRWithSkiaSharp
         run: dotnet run -c Release samples/Dotfiles/FeatherQRWithSkiaSharp.cs
+      # The images at the top of the README. One platform is enough, and its card needs fontconfig on Linux.
+      - name: Run FeatherQRWithSkiaSharpGallery
+        if: ${{ matrix.rid == 'linux-x64' }}
+        run: dotnet run -c Release samples/Dotfiles/FeatherQRWithSkiaSharpGallery.cs
       # System.Drawing and WPF run on Windows only.
       - name: Run SystemDrawing
         if: ${{ runner.os == 'Windows' }}
