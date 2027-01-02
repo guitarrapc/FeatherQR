@@ -4,6 +4,7 @@
 #:package SkiaSharp
 // The card uses a system font. On Linux that takes this package and fontconfig, not SkiaSharp.NativeAssets.Linux.NoDependencies.
 #:package SkiaSharp.NativeAssets.Linux
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
@@ -189,9 +190,9 @@ void Check(string name, string content)
     var path = Path.Combine(outputDirectory, name);
     var bounds = SKBitmap.DecodeBounds(path);
     using var bitmap = SKBitmap.Decode(path, new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
-    var luminance = new byte[bitmap.Width * bitmap.Height];
-    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
-    var symbols = SymbolDecoder.DecodeImageSymbols(luminance, bitmap.Width, bitmap.Height);
+    using var luminance = MemoryPool<byte>.Shared.Rent(bitmap.Width * bitmap.Height);
+    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance.Memory.Span);
+    var symbols = SymbolDecoder.DecodeImageSymbols(luminance.Memory.Span, bitmap.Width, bitmap.Height);
     var reads = symbols.Length == 1 && symbols[0].Text == content;
     Console.WriteLine($"{name,-22} {(reads ? "decodes" : "DOES NOT DECODE")}");
     if (!reads)

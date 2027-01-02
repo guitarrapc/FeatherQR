@@ -51,7 +51,7 @@ These images use `FeatherQR` and SkiaSharp, without `FeatherQR.SkiaSharp`. See [
 | [FeatherQR.Gs1](https://www.nuget.org/packages/FeatherQR.Gs1) | Generates and reads GS1 QR Codes and GS1 Digital Link URIs. |
 | [SkiaSharp.QrCode](https://www.nuget.org/packages/SkiaSharp.QrCode) | Empty package that depends on `FeatherQR.SkiaSharp`, for upgrading existing projects. |
 
-Start with `FeatherQR`. If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
+Start with `FeatherQR`. It writes a plain 512 × 512 PNG 73 to 336 times faster than `FeatherQR.SkiaSharp` and uses less memory ([benchmarks](#benchmarks)). If your app already uses SkiaSharp 3.x or 4.x, [keep your existing version](#featherqr-with-your-own-skiasharp). The optional [`FeatherQR.SkiaSharp`](#when-to-add-featherqrskiasharp) package requires SkiaSharp 4.148.0 or later.
 
 ```bash
 dotnet add package FeatherQR
@@ -88,20 +88,22 @@ if (QRCodeDecoder.TryDecode(qr, out var text))
 To read an image file, open it with the image library you already use, and pass the pixels to `FeatherQR`. With SkiaSharp:
 
 ```csharp
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
-var gray = ReadGray("qrcode.png", out var width, out var height);
-if (QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _))
+using var gray = ReadGray("qrcode.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray.Memory.Span, width, height, out string text, out _))
     Console.WriteLine(text);
 
-static byte[] ReadGray(string path, out int width, out int height)
+// The caller disposes the buffer, which returns it to the pool. It can be longer than width * height.
+static IMemoryOwner<byte> ReadGray(string path, out int width, out int height)
 {
     var bounds = SKBitmap.DecodeBounds(path);
     (width, height) = (bounds.Width, bounds.Height);
     using var bitmap = SKBitmap.Decode(path, new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
-    var gray = new byte[width * height];
-    LuminanceConverter.Convert(bitmap.GetPixelSpan(), width, height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray);
+    var gray = MemoryPool<byte>.Shared.Rent(width * height);
+    LuminanceConverter.Convert(bitmap.GetPixelSpan(), width, height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, gray.Memory.Span);
     return gray;
 }
 ```
@@ -211,8 +213,8 @@ if (QRCodeGenerator.TryGetRequiredBufferSize("content", QREccLevel.M, out var si
 The generator applies the mask pattern that scores best. Set `MaskPattern` to fix it, or to test a scanner with each pattern. rMQR has one fixed mask.
 
 ```csharp
-var gray = ReadGray("qr.png", out var width, out var height);
-if (QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out var info))
+using var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray.Memory.Span, width, height, out string text, out var info))
 {
     // The same content with the version, level, and mask that the decoder read
     var again = QRCodeGenerator.Create(text, info.EccLevel, new QRCodeGeneratorOptions { Version = info.Version, MaskPattern = info.MaskPattern });
@@ -298,8 +300,8 @@ if (QRCodeDecoder.TryDecodeBytes(declared, out var bytes, out var info))
     Console.WriteLine($"{bytes.Length} bytes, ECI {info.EciAssignment?.ToString() ?? "none"}"); // 5 bytes, ECI 899
 
 // From an image
-var gray = ReadGray("qr.png", out var width, out var height);
-if (QRCodeDecoder.TryDecodeImageBytes(gray, width, height, out byte[] imageBytes, out _))
+using var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImageBytes(gray.Memory.Span, width, height, out byte[] imageBytes, out _))
     File.WriteAllBytes("payload.bin", imageBytes);
 ```
 
@@ -471,7 +473,7 @@ In this table, `options` is a `SymbolImageOptions` and `builder` is a `QRCodeIma
 | Stream, async | `await stream.WriteAsync(SymbolImageWriter.GetPngBytes(qr, options))` | `await builder.SaveToAsync(stream)` |
 | Buffer writer | `SymbolImageWriter.WritePng(qr, bufferWriter, options)` | `builder.SaveTo(bufferWriter)` |
 | Raw pixels | `SymbolImageWriter.TryWritePixels(qr, buffer, PixelLayout.Rgba8888, premultipliedAlpha: false, out var width, out var height, options)` | `builder.ToBitmap()` |
-| Read an image | `QRCodeDecoder.TryDecodeImage(gray, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
+| Read an image | `QRCodeDecoder.TryDecodeImage(gray.Memory.Span, width, height, out string text, out _)` | `QRCodeDecoder.TryDecode(bitmap, out string text)` |
 
 With default colors and square modules, both give the same pixels for the same size. Without a size, the core writes 8 pixels per module and the builders write 512 × 512, or 512 pixels wide for rMQR. The core writes a plain PNG in 1 bit per pixel and a styled one in 4. `FeatherQR.SkiaSharp` writes 8-bit RGB.
 
@@ -730,6 +732,7 @@ Pattern 15 in [samples/ConsoleApp](https://github.com/guitarrapc/FeatherQR/tree/
 An app that already uses SkiaSharp does not need `FeatherQR.SkiaSharp`. Write the pixels into an `SKBitmap`, and use your SkiaSharp for the rest. This code runs on SkiaSharp 3.116.0, 3.119.4, and 4.159.0.
 
 ```csharp
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
@@ -757,9 +760,9 @@ using (var file = File.Create("qr.jpg"))
 // Read an image file
 var bounds = SKBitmap.DecodeBounds("qr.jpg");
 using var rgba = SKBitmap.Decode("qr.jpg", new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
-var luminance = new byte[rgba.Width * rgba.Height];
-LuminanceConverter.Convert(rgba.GetPixelSpan(), rgba.Width, rgba.Height, rgba.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
-if (QRCodeDecoder.TryDecodeImage(luminance, rgba.Width, rgba.Height, out string text, out _))
+using var luminance = MemoryPool<byte>.Shared.Rent(rgba.Width * rgba.Height);
+LuminanceConverter.Convert(rgba.GetPixelSpan(), rgba.Width, rgba.Height, rgba.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance.Memory.Span);
+if (QRCodeDecoder.TryDecodeImage(luminance.Memory.Span, rgba.Width, rgba.Height, out string text, out _))
     Console.WriteLine(text);
 ```
 
@@ -853,8 +856,8 @@ if (QRCodeDecoder.TryDecode(qr, out var text))
     Console.WriteLine(text);
 
 // An image file
-var gray = ReadGray("qr.png", out var width, out var height);
-if (QRCodeDecoder.TryDecodeImage(gray, width, height, out text, out var info))
+using var gray = ReadGray("qr.png", out var width, out var height);
+if (QRCodeDecoder.TryDecodeImage(gray.Memory.Span, width, height, out text, out var info))
 {
     Console.WriteLine($"{text} (version {info.Version}, ECC {info.EccLevel}, {info.ErrorsCorrected} errors corrected)");
 
@@ -879,20 +882,22 @@ A symbol or a matrix has no corners, and `Corners.IsEmpty` is `true`. [samples/D
 With `FeatherQR` alone, pixels from your image library or a camera go through `LuminanceConverter`, which puts transparent pixels on white.
 
 ```csharp
+using System.Buffers;
+
 // RGBA. rowBytes is the row stride.
 static bool ReadRgba(byte[] rgba, int width, int height, int rowBytes, out string text)
 {
-    var luminance = new byte[width * height];
-    LuminanceConverter.Convert(rgba, width, height, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false, luminance);
-    return QRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
+    using var luminance = MemoryPool<byte>.Shared.Rent(width * height);
+    LuminanceConverter.Convert(rgba, width, height, rowBytes, PixelLayout.Rgba8888, premultipliedAlpha: false, luminance.Memory.Span);
+    return QRCodeDecoder.TryDecodeImage(luminance.Memory.Span, width, height, out text, out _);
 }
 
 // A camera frame in NV12, NV21, or I420. The Y plane is the luminance.
 static bool ReadYPlane(byte[] y, int width, int height, int rowBytes, out string text)
 {
-    var luminance = new byte[width * height];
-    LuminanceConverter.Convert(y, width, height, rowBytes, PixelLayout.Gray8, premultipliedAlpha: false, luminance);
-    return QRCodeDecoder.TryDecodeImage(luminance, width, height, out text, out _);
+    using var luminance = MemoryPool<byte>.Shared.Rent(width * height);
+    LuminanceConverter.Convert(y, width, height, rowBytes, PixelLayout.Gray8, premultipliedAlpha: false, luminance.Memory.Span);
+    return QRCodeDecoder.TryDecodeImage(luminance.Memory.Span, width, height, out text, out _);
 }
 ```
 
@@ -901,12 +906,12 @@ static bool ReadYPlane(byte[] y, int width, int height, int rowBytes, out string
 Each method returns every decodable symbol once. A QR code drawn inside another QR code is returned too when its modules measure from 0.15 to under 0.6 times the outer one's. Any other symbol inside a decoded symbol is skipped.
 
 ```csharp
-var gray = ReadGray("sheet.jpg", out var width, out var height);
-foreach (var result in QRCodeDecoder.DecodeImageSymbols(gray, width, height))
+using var gray = ReadGray("sheet.jpg", out var width, out var height);
+foreach (var result in QRCodeDecoder.DecodeImageSymbols(gray.Memory.Span, width, height))
     Console.WriteLine($"{result.Text} at ({result.Info.Corners.TopLeft.X}, {result.Info.Corners.TopLeft.Y})");
 
 // All three symbologies
-foreach (var symbol in SymbolDecoder.DecodeImageSymbols(gray, width, height))
+foreach (var symbol in SymbolDecoder.DecodeImageSymbols(gray.Memory.Span, width, height))
 {
     var version = symbol.Symbology switch
     {

@@ -4,6 +4,7 @@
 #:package SkiaSharp
 // SkiaSharp and its native assets need the same version. This repository sets both in Directory.Packages.props.
 #:package SkiaSharp.NativeAssets.Linux.NoDependencies
+using System.Buffers;
 using FeatherQR;
 using SkiaSharp;
 
@@ -140,9 +141,19 @@ static bool TryReadFile(string path, out string text)
     if (bitmap is null)
         return false; // not an image SkiaSharp can open
 
-    var luminance = new byte[bitmap.Width * bitmap.Height];
-    LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
+    // A rented array can be longer than the length asked for, so slice it.
+    var pixelCount = bitmap.Width * bitmap.Height;
+    var rented = ArrayPool<byte>.Shared.Rent(pixelCount);
+    try
+    {
+        var luminance = rented.AsSpan(0, pixelCount);
+        LuminanceConverter.Convert(bitmap.GetPixelSpan(), bitmap.Width, bitmap.Height, bitmap.RowBytes, PixelLayout.Rgba8888, premultipliedAlpha: true, luminance);
 
-    // To read every QR code, Micro QR code and rMQR code in the image, use SymbolDecoder.DecodeImageSymbols.
-    return QRCodeDecoder.TryDecodeImage(luminance, bitmap.Width, bitmap.Height, out text, out _);
+        // To read every QR code, Micro QR code and rMQR code in the image, use SymbolDecoder.DecodeImageSymbols.
+        return QRCodeDecoder.TryDecodeImage(luminance, bitmap.Width, bitmap.Height, out text, out _);
+    }
+    finally
+    {
+        ArrayPool<byte>.Shared.Return(rented);
+    }
 }
